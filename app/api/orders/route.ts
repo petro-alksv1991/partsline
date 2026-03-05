@@ -154,58 +154,42 @@ export async function POST(req: Request) {
     // підрахунки number, у БД — як рядки для Decimal(10,2)
     const subtotal = safeItems.reduce((n, it) => n + it.priceNum * it.qty, 0);
 
-    const created = await prisma.$transaction(async (tx) => {
-      for (const it of safeItems) {
-        if (it.includeProductId) {
-          await tx.product.updateMany({
-            where: { id: it.productId },
-            data: {
-              reserved: {
-                set: it.qty,
-              },
-            },
-          });
-        }
-      }
-
-      const order = await tx.order.create({
-        data: {
-          status: OrderStatus.PENDING,
-          customerName: String(customer.name),
-          customerEmail: customerEmail,
-          userId: userId ?? undefined,
-          customerPhone: customer.phone ?? null,
-          totalNet: toMoneyString(subtotal) as any,
-          totalGross: toMoneyString(subtotal) as any,
-          customerCountry: customer.country,
-          customerCity: customer.city,
-          customerStreet: customer.street,
-          customerHouse: customer.house,
-          customerZip: customer.zip,
-          items: {
-            create: safeItems.map((it) => ({
-              ...(it.includeProductId
-                ? { productId: it.productId as any }
-                : {}),
-              title: it.title,
-              price: toMoneyString(it.priceNum) as any,
-              qty: it.qty,
-              image: it.image ?? undefined,
-            })),
-          },
+    const order = await prisma.order.create({
+      data: {
+        status: OrderStatus.PENDING,
+        customerName: String(customer.name),
+        customerEmail: customerEmail,
+        userId: userId ?? undefined,
+        customerPhone: customer.phone ?? null,
+        totalNet: toMoneyString(subtotal) as any,
+        totalGross: toMoneyString(subtotal) as any,
+        customerCountry: customer.country,
+        customerCity: customer.city,
+        customerStreet: customer.street,
+        customerHouse: customer.house,
+        customerZip: customer.zip,
+        items: {
+          create: safeItems.map((it) => ({
+            ...(it.includeProductId
+              ? { productId: it.productId as any }
+              : {}),
+            title: it.title,
+            price: toMoneyString(it.priceNum) as any,
+            qty: it.qty,
+            image: it.image ?? undefined,
+          })),
         },
-        include: { items: true },
-      });
-
-      return order;
+      },
+      include: { items: true },
     });
+
     return NextResponse.json(
       {
-        id: created.id,
-        status: created.status,
+        id: order.id,
+        status: order.status,
         totals: {
-          subtotal: toNum(created.totalNet),
-          total: toNum(created.totalGross),
+          subtotal: toNum(order.totalNet),
+          total: toNum(order.totalGross),
           currency: "EUR",
         },
       },

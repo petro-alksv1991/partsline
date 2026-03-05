@@ -28,7 +28,6 @@ export async function getOrderById(id: number) {
           product: {
             select: {
               id: true,
-              reserved: true,
               quantityStore: true,
             },
           },
