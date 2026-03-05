@@ -1,0 +1,223 @@
+import Link from "next/link";
+import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
+import { prisma } from "@/lib/prisma";
+import { PriceUtils } from "@/utils/price.utils";
+import { getUserRoleFromSession } from "@/actions/user.action";
+import { getDiscountPercent } from "@/actions/discount.action";
+import InStock from "@/components/category/InStock";
+
+export default async function CategoryPage({
+  params,
+  searchParams,
+}: {
+  params: { slug: string };
+  searchParams?: Record<string, string | string[] | undefined>;
+}) {
+  const userRole = await getUserRoleFromSession();
+  const discountPercent = await getDiscountPercent();
+  const selectedCat = params.slug;
+  const selectedSub =
+    typeof searchParams?.sub === "string" ? (searchParams.sub as string) : "";
+
+  // Сайдбар: кореневі категорії з підкатегоріями
+  const roots = await prisma.category.findMany({
+    where: { parentId: null },
+    include: { children: { orderBy: [{ sort: "asc" }, { name: "asc" }] } },
+    orderBy: [{ sort: "asc" }, { name: "asc" }],
+  });
+
+  // Поточна root-категорія
+  const cat = await prisma.category.findUnique({
+    where: { slug: selectedCat },
+    include: { children: true },
+  });
+
+  if (!cat) {
+    return (
+      <main className="mx-auto max-w-7xl px-4 py-10">
+        <h1 className="text-2xl font-semibold">Catégorie introuvable</h1>
+        <p className="mt-2">
+          Retourner à{" "}
+          <Link href="/" className="text-blue-600 underline">
+            l'accueil
+          </Link>
+          .
+        </p>
+      </main>
+    );
+  }
+
+  const products = selectedSub
+    ? await prisma.product.findMany({
+        where: { category: { slug: selectedSub } },
+        orderBy: [{ createdAt: "desc" }],
+        include: { images: true },
+      })
+    : await prisma.product.findMany({
+        where: {
+          OR: [
+            { category: { slug: selectedCat } },
+            { category: { parent: { slug: selectedCat } } },
+          ],
+        },
+        orderBy: [{ createdAt: "desc" }],
+        include: { images: true },
+      });
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10">
+      <nav className="text-sm text-gray-500">
+        <Link href="/" className="hover:underline">
+          Accueil
+        </Link>{" "}
+        / <span>{cat.name}</span>
+      </nav>
+      <h1 className="mt-3 text-3xl font-semibold">{cat.name}</h1>
+
+      <div className="mt-8 grid gap-6 md:grid-cols-12">
+        {/* LEFT: sidebar with categories & subcategories */}
+        <aside className="md:col-span-3 h-fit rounded-2xl border p-4 md:sticky md:top-24">
+          <h3 className="text-base font-semibold">Catégories</h3>
+          <div className="mt-3 divide-y">
+            {roots.map((c) => {
+              const active = c.slug === selectedCat;
+              return (
+                <div key={c.slug} className="py-3">
+                  <Link
+                    href={`/category/${c.slug}`}
+                    className={`block text-sm font-medium ${
+                      active ? "text-black" : "text-gray-700 hover:text-black"
+                    }`}
+                  >
+                    {c.name}
+                  </Link>
+                  {!!c.children.length && (
+                    <ul className="mt-2 space-y-1">
+                      {c.children.map((sub) => {
+                        const isSubActive = active && selectedSub === sub.slug;
+                        return (
+                          <li
+                            key={sub.slug}
+                            className="flex items-center justify-between gap-2"
+                          >
+                            <Link
+                              href={`/category/${c.slug}?sub=${sub.slug}`}
+                              className={`text-sm ${
+                                isSubActive
+                                  ? "text-black"
+                                  : "text-gray-600 hover:text-black"
+                              }`}
+                            >
+                              {sub.name}
+                            </Link>
+                            <span className="text-gray-400">+</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </aside>
+
+        <div className="md:col-span-9">
+          <div className="flex items-center gap-3 text-sm text-gray-600">
+            <span>Nombre d’articles trouvés :</span>
+            <span className="font-semibold">{products.length}</span>
+          </div>
+
+          <div className="mt-6 space-y-6">
+            {products.map((p) => {
+              const price = PriceUtils.getPrice(
+                p.price,
+                discountPercent,
+                userRole,
+              );
+              return (
+                <article
+                  key={p.id}
+                  className="grid gap-4 rounded-2xl border p-4 md:grid-cols-[160px_1fr_220px]"
+                >
+                  <div className="flex aspect-square items-center justify-center overflow-hidden rounded bg-gray-100">
+                    {p.images?.length > 0 ? (
+                      <img
+                        src={p.images[0].url}
+                        alt={p.title}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-sm text-gray-400">
+                        Photo indisponible
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <div className="flex flex-wrap gap-4 text-sm text-gray-600">
+                      {p.code && (
+                        <span>
+                          Code: <b>{p.code}</b>
+                        </span>
+                      )}
+                    </div>
+                    <Link
+                      href={`/product/${p.slug}`}
+                      className="text-base font-semibold hover:underline"
+                    >
+                      <h3 className="mt-1 text-lg font-semibold">{p.title}</h3>
+                    </Link>
+                    {p.description && (
+                      <p className="mt-2 text-sm text-gray-600 line-clamp-2 break-words">
+                        {p.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col justify-between h-full">
+                    <div className="text-right">
+                      <div className="text-2xl font-semibold">{price} €</div>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-end gap-3 flex-wrap">
+                      {(p.quantityStock > 0 || p.quantityStore > 0) && (
+                        <InStock
+                          quantityStock={p.quantityStock}
+                          quantityStore={p.quantityStore}
+                        />
+                      )}
+                      {(p.quantityStore === 0 && p.quantityStock === 0) && (
+                        <>
+                          <span className="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs text-red-800">
+                            Fabriqué sur commande.
+                          </span>
+                          <span className="inline-flex items-center px-3 text-xs text-red-800">
+                            Livraison sous 5 à 10 jours.
+                          </span>
+                        </>
+                      )}
+                      <div className="flex grow">
+                       <AddToCartWithQty
+                          product={{
+                            id: String(p.id),
+                            title: p.title,
+                            price,
+                            image:
+                              (p.images[0]?.url as string | undefined) ||
+                              undefined,
+                            description: p?.description,
+                            quantity: p.quantityStore
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

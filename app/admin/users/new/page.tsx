@@ -1,0 +1,91 @@
+import Link from "next/link";
+import UserForm from "../UserForm";
+import * as z from "zod";
+import { PasswordUtils } from "@/utils/password.utils";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { Role } from "@prisma/client";
+import bcrypt from "bcryptjs";
+import { HandleError } from "@/utils/handle-error.utils";
+
+const schema = z.object({
+  lastName: z.string({ message: "Поле прізвище обовязкове" }).trim(),
+  firstName: z.string({ message: "Поле імя обовязкове" }).trim(),
+  phone: z.string().optional(),
+  email: z
+    .string({ message: "Поле пошта обовязкове" })
+    .email({ message: "Введіть коректну пошту" }),
+  role: z.string({ message: "Поле роль обовязкове" }),
+  password: z.string({ message: "Пароль обовязковий" }),
+});
+
+export default function NewUserPage() {
+  async function handleAction(formData: FormData) {
+    "use server";
+
+    const lastName = String(formData.get("userLastName"));
+    const firstName = String(formData.get("userFirstName"));
+    const phone = String(formData.get("userPhone")) || undefined;
+    const email = String(formData.get("userEmail"));
+    const role = formData.get("userRole") as Role;
+    const password = String(formData.get("userPassword")) || undefined;
+
+    const validate = schema.safeParse({
+      lastName,
+      firstName,
+      phone,
+      email,
+      role,
+      password,
+    });
+
+    if (!validate.success) {
+      return {
+        status: "ERROR",
+        message: validate?.error?.issues[0]?.message,
+      };
+    }
+
+    try {
+      const passwordHash = await bcrypt.hash(password, 12);
+      await prisma.user.create({
+        data: {
+          lastName,
+          firstName,
+          phone,
+          email,
+          role,
+          passwordHash,
+          verified: true,
+        },
+      });
+
+    } catch (e) {
+      const message = HandleError.handlePrismaError(e).message
+      return {
+        status: "ERROR",
+        message: message,
+      };
+    }
+
+    revalidatePath("/admin/users");
+    redirect("/admin/users");
+  }
+
+  const password = PasswordUtils.generatePassword();
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold">Додати користувача</h1>
+        <Link
+          href="/admin/users"
+          className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
+        >
+          ← До списку користувачів
+        </Link>
+      </div>
+      <UserForm handleAction={handleAction} password={password} />
+    </div>
+  );
+}

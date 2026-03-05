@@ -1,0 +1,8 @@
+.order-container{
+    height: calc(100vh - 15rem);
+}
+.order-item-container{
+    display: block;
+    max-height: calc(100vh - 20rem);
+    overflow: auto;
+}

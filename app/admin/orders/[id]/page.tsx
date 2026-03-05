@@ -1,0 +1,50 @@
+import OrderForm from "@/components/admin/OrderForm";
+import { PriceUtils } from "@/utils/price.utils";
+import { Order } from "@prisma/client";
+import { revalidatePath } from "next/cache";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { getOrderById, updateOrder } from "@/actions/admin/orders.action";
+import { Status } from "@/utils/status-action.utils";
+
+export default async function OrderEditPage({
+  params,
+}: {
+  params: { id: string };
+}) {
+  const orderId = Number(params.id);
+
+  if (!Number.isInteger(orderId) || orderId <= 0) notFound();
+
+  const order = await getOrderById(orderId);
+
+  if (!order) notFound();
+
+  async function handleAction(formatDate: FormData) {
+    "use server";
+
+    const result = await updateOrder(order, formatDate);
+
+    if (result?.status !== Status.ERROR) {
+      revalidatePath("/admin/orders");
+      redirect("/admin/orders");
+    }
+
+    return result
+  }
+
+  return (
+    <div className="space-y-5 overflow-auto">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold">Переглянути замовоення</h1>
+        <Link
+          href="/admin/orders"
+          className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
+        >
+          ← До списку замовлень
+        </Link>
+      </div>
+      <OrderForm order={order} handleAction={handleAction} />
+    </div>
+  );
+}

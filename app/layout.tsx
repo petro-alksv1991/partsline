@@ -1,0 +1,128 @@
+import "./globals.css";
+import "react-quill/dist/quill.snow.css";
+import React from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import Image from "next/image";
+import Providers from "@/components/Providers";
+import Header from "@/components/header/Header";
+import PrefillFromAccount from "@/components/account/PrefillFromAccount.client";
+import { prisma } from "@/lib/prisma";
+
+export const revalidate = 0;
+
+export const metadata: Metadata = {
+  title: "Pièces automobiles",
+  description: "Magasin de pièces automobiles",
+  icons: {
+    icon: "/favicon.png",
+  },
+};
+
+export default async function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const contact = await prisma.contactInfo.findFirst();
+
+  return (
+    <html lang="fr" translate="yes">
+      <body className="min-h-screen flex flex-col">
+        <Providers>
+          <Header />
+          <PrefillFromAccount />
+          <main className="flex-1">{children}</main>
+          <footer className="border-t border-gray-200 bg-gray-50 text-gray-800">
+            {/* верхній інфо-бар */}
+            <div className="text-sm text-gray-600 border-b border-gray-200">
+              <div className="mx-auto max-w-7xl px-4 py-3">
+                UNE QUESTION ? Contactez-nous au :{" "}
+                <a className="font-medium" href={`tel:${contact?.phone || ""}`}>
+                  {contact?.phone || ""}
+                </a>{" "}
+                du lundi au vendredi de 9h à 18h et le samedi de 9h à 13h
+              </div>
+            </div>
+
+            {/* основна сітка */}
+            <div className="mx-auto max-w-7xl px-4 py-8 grid gap-8 md:grid-cols-4">
+              {/* логотип */}
+              <div className="col-span-1">
+                <Link href="/" aria-label="PartsLine">
+                  <Image
+                    src="/logo.png"
+                    alt="PartsLine"
+                    width={180}
+                    height={48}
+                    className="w-auto"
+                    sizes="15rem"
+                  />
+                </Link>
+              </div>
+
+              {/* колонки посилань */}
+              <div>
+                <h3 className="text-sm font-semibold mb-3">A PROPOS DE NOUS</h3>
+                <ul className="space-y-2 text-sm">
+                  <li>
+                    <Link href="/about" className="hover:text-blue-700">
+                      Qui Sommes Nous
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/careers" className="hover:text-blue-700">
+                      Carrière
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 className="text-sm font-semibold mb-3">SERVICE CLIENTS</h3>
+                <ul className="space-y-2 text-sm">
+                  <li>
+                    <Link href="/livraison" className="hover:text-blue-700">
+                      Informations Livraison
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/retours" className="hover:text-blue-700">
+                      Retours et Garantie
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/contact" className="hover:text-blue-700">
+                      Contact
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+
+              {/* розсилка */}
+              <div></div>
+            </div>
+
+            {/* нижня смуга з посиланнями */}
+            <div className="bg-blue-700 text-white text-sm">
+              <div className="mx-auto max-w-7xl px-4 py-3 flex flex-wrap gap-4">
+                <Link href="/about" className="hover:underline">
+                  A PROPOS DE NOUS
+                </Link>
+                <Link href="/support" className="hover:underline">
+                  SERVICE CLIENT
+                </Link>
+                <Link href="/faq" className="hover:underline">
+                  QUESTIONS FREQUENTES
+                </Link>
+                <Link href="/contact" className="hover:underline">
+                  CONTACT
+                </Link>
+              </div>
+            </div>
+          </footer>
+        </Providers>
+      </body>
+    </html>
+  );
+}

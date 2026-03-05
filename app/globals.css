@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root {
+  --bg: #ffffff;
+  --fg: #111111;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+/* 3D embossed logo text */
+.logo-3d {
+  background: linear-gradient(180deg,#f8f8f8 0%,#e6e6e6 28%,#d0d0d0 48%,#b8b8b8 68%,#a8a8a8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow:
+    0 1px 0 rgba(255,255,255,.85),
+    0 -1px 0 rgba(0,0,0,.25),
+    0 6px 12px rgba(0,0,0,.12),
+    0 12px 24px rgba(0,0,0,.10);
+  letter-spacing: -0.02em;
+}
+/* === Reusable button islands (account) — layered === */
+@layer components {
+  .btn { @apply inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm; }
+  .btn-primary { @apply bg-blue-600 text-white hover:bg-blue-700 border-transparent; }
+  .btn-neutral  { @apply bg-slate-100 text-slate-900 hover:bg-slate-200 border-slate-300; }
+  .btn-danger   { @apply bg-rose-600 text-white hover:bg-rose-700 border-transparent; }
+}
+
+
+.quill .ql-container{
+  min-height: 200px;
+}

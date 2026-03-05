@@ -1,0 +1,40 @@
+// app/api/upload/route.ts
+import { NextResponse } from 'next/server';
+import path from 'path';
+import { uploadToS3 } from '@/lib/s3';
+
+export const runtime = 'nodejs';
+
+function sanitizeFilename(name: string) {
+    const base = path.basename(name).replace(/\s+/g, '-').replace(/[^a-zA-Z0-9._-]/g, '');
+    const dot = base.lastIndexOf('.');
+    if (dot === -1) return base;
+    return `${base.slice(0, dot).slice(0, 80)}${base.slice(dot)}`;
+}
+
+export async function POST(req: Request) {
+    const form = await req.formData();
+    const file = form.get('file');
+
+    if (!(file instanceof File)) {
+        return NextResponse.json({ error: 'Файл не передано' }, { status: 400 });
+    }
+    if (!file.type.startsWith('image/')) {
+        return NextResponse.json({ error: 'Дозволені лише зображення' }, { status: 400 });
+    }
+
+    const maxSize = 5 * 1024 * 1024; // 5MB
+    if (file.size > maxSize) {
+        return NextResponse.json({ error: 'Файл завеликий (макс. 5MB)' }, { status: 400 });
+    }
+
+    const origName = sanitizeFilename(file.name || 'image.jpg');
+    const ext = path.extname(origName) || '.jpg';
+    const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
+    const key = `categories/${filename}`;
+
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const url = await uploadToS3(key, buffer, file.type);
+
+    return NextResponse.json({ url });
+}

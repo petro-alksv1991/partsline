@@ -1,0 +1,108 @@
+// app/admin/users/[id]/page.tsx
+import Link from "next/link";
+import UserForm from "../UserForm";
+import { PasswordUtils } from "@/utils/password.utils";
+import { notFound, redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import * as z from "zod";
+import bcrypt from "bcryptjs";
+import { Role, User } from "@prisma/client";
+import { revalidatePath } from "next/cache";
+import { HandleError } from "@/utils/handle-error.utils";
+
+const schema = z.object({
+  lastName: z.string({ message: "Поле прізвище обовязкове" }).trim(),
+  firstName: z.string({ message: "Поле імя обовязкове" }).trim(),
+  phone: z.string().optional(),
+  email: z
+    .string({ message: "Поле пошта обовязкове" })
+    .email({ message: "Введіть коректну пошту" }),
+  role: z.string({ message: "Поле роль обовязкове" }),
+  password: z.string({ message: "Пароль обовязковий" }),
+});
+
+export default async function EditUserPage({
+  params,
+}: {
+  params: { id: string };
+}) {
+  const userId = params?.id;
+  if (!userId) notFound();
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+  });
+
+  if (!user) notFound();
+
+  const password = PasswordUtils.generatePassword();
+
+  async function updateUser(formData: FormData) {
+    "use server";
+
+    const lastName = String(formData.get("userLastName"));
+    const firstName = String(formData.get("userFirstName"));
+    const phone = String(formData.get("userPhone")) || undefined;
+    const email = String(formData.get("userEmail"));
+    const role = formData.get("userRole") as Role;
+    const password = String(formData.get("userPassword")) || undefined;
+
+    const validate = schema.safeParse({
+      lastName,
+      firstName,
+      phone,
+      email,
+      role,
+      password,
+    });
+
+    if (!validate.success) {
+      return {
+        status: "ERROR",
+        message: validate?.error?.issues[0]?.message,
+      };
+    }
+
+    try {
+      const passwordHash = await bcrypt.hash(password, 12);
+      const data = {
+        lastName,
+        firstName,
+        phone,
+        email,
+        role,
+        passwordHash:
+          password && password !== "null" ? passwordHash : undefined,
+      };
+
+      await prisma.user.update({
+        where: { id: userId },
+        data,
+      });
+    } catch (e) {
+      const message = HandleError.handlePrismaError(e).message;
+      return {
+        status: "ERROR",
+        message: message,
+      };
+    }
+
+    revalidatePath("/admin/users");
+    redirect("/admin/users");
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold">Редагувати користувача</h1>
+        <Link
+          href="/admin/users"
+          className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
+        >
+          ← До списку користувачів
+        </Link>
+      </div>
+      <UserForm handleAction={updateUser} password={password} user={user} />
+    </div>
+  );
+}

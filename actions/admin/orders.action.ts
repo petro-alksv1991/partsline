@@ -1,0 +1,121 @@
+import { prisma } from "@/lib/prisma";
+import { HandleError } from "@/utils/handle-error.utils";
+import { PriceUtils } from "@/utils/price.utils";
+import { StatusAction } from "@/utils/status-action.utils";
+import { OrderStatus, PaymentStatus } from "@prisma/client";
+import * as z from "zod";
+
+const schema = z.object({
+  customerName: z.string({ message: "Поле клієнт обовязкове" }).trim(),
+  customerPhone: z.string({ message: "Поле номер телефону обовязкове" }).trim(),
+  customerEmail: z.string().email({ message: "Не правильна пошта" }).optional(),
+  status: z.string({ message: "Поле статус обовязкове" }).trim(),
+  paymentStatus: z.string({ message: "Поле статус оплати обовязкове" }).trim(),
+  country: z.string({ message: "Поле країна обовязкове" }).trim(),
+  city: z.string({ message: "Поле місто обовязкове" }).trim(),
+  street: z.string({ message: "Поле вулиця обовязкове" }).trim(),
+  house: z.number({ message: "Поле номер будинку обовязкове" }),
+  zip: z.string({ message: "Поле zip обовязкове" }).trim(),
+});
+
+
+export async function getOrderById(id: number) {
+  const data =  await prisma.order.findUnique({
+    where: { id },
+    include: {
+      items: {
+        include: {
+          product: {
+            select: {
+              id: true,
+              reserved: true,
+              quantityStore: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  return PriceUtils.transformDecimal(data);
+}
+
+export async function updateOrder(order, formatDate: FormData) {
+  const customerName = String(formatDate.get("customer-name")) || null;
+  const customerPhone = String(formatDate.get("customer-phone")) || null;
+  const customerEmail = String(formatDate.get("customer-email")) || undefined;
+  const status = String(formatDate.get("order-status")) as OrderStatus;
+  const paymentStatus = String(
+    formatDate.get("payment-status"),
+  ) as PaymentStatus;
+  const country = String(formatDate.get("country")) || null;
+  const city = String(formatDate.get("city")) || null;
+  const street = String(formatDate.get("street")) || null;
+  const house = Number(formatDate.get("house")) || null;
+  const zip = String(formatDate.get("zip")) || null;
+
+  const validate = schema.safeParse({
+    customerName,
+    customerPhone,
+    customerEmail,
+    status,
+    paymentStatus,
+    country,
+    city,
+    street,
+    house,
+    zip,
+  });
+
+  if (!validate.success) {
+    return StatusAction.error(validate?.error?.issues[0]?.message);
+  }
+
+  const alreadyCompleted =
+    order.status === OrderStatus.COMPLETED &&
+    order.paymentStatus === PaymentStatus.PAID;
+
+  const shouldDeductStock =
+    status === OrderStatus.COMPLETED &&
+    paymentStatus === PaymentStatus.PAID &&
+    !alreadyCompleted;
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (shouldDeductStock) {
+        for (const item of order.items) {
+          if (!item.productId) continue;
+
+          await tx.product.updateMany({
+            where: { id: item.productId, quantityStore: { gte: item.qty } },
+            data: { quantityStore: { decrement: item.qty } },
+          });
+
+          await tx.product.updateMany({
+            where: { id: item.productId, quantityStore: { lt: item.qty } },
+            data: { quantityStore: 0 },
+          });
+        }
+      }
+
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          customerName,
+          customerPhone,
+          customerEmail,
+          status,
+          paymentStatus,
+          customerCountry: country,
+          customerCity: city,
+          customerStreet: street,
+          customerHouse: house,
+          customerZip: zip,
+        },
+      });
+    });
+  } catch (e) {
+    const message = HandleError.handlePrismaError(e).message;
+    return StatusAction.error(message);
+  }
+}

@@ -1,0 +1,167 @@
+// app/product/[slug]/page.tsx
+import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import ProductTabs from "@/components/product/ProductTabs";
+import { PriceUtils } from "@/utils/price.utils";
+import { getUserRoleFromSession } from "@/actions/user.action";
+import { getDiscountPercent } from "@/actions/discount.action";
+import GalleryOverview from "@/components/product/GalleryOverview";
+import Gallery from "@/components/product/Gallery";
+import { getQuantity } from "@/helpers/product.helper";
+import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
+
+export default async function ProductPage({
+  params,
+}: {
+  params: { slug: string };
+}) {
+  const userRole = await getUserRoleFromSession();
+  const discountPercent = await getDiscountPercent();
+  const product = await prisma.product.findUnique({
+    where: { slug: params.slug },
+    include: {
+      images: true,
+      category: true,
+    },
+  });
+
+  if (!product) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-10">
+        <h1 className="text-2xl font-semibold">Produit introuvable</h1>
+        <p className="mt-2">
+          Retourner à{" "}
+          <Link href="/" className="text-blue-600 underline">
+            l'accueil
+          </Link>
+          .
+        </p>
+      </div>
+    );
+  }
+
+  const price = PriceUtils.getPrice(product.price, discountPercent, userRole);
+  const qtyStock = getQuantity(product.quantityStock);
+  const qtyStore = getQuantity(product.quantityStore);
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-8">
+      <nav className="text-sm text-gray-500">
+        <Link href="/" className="hover:underline">
+          Accueil
+        </Link>
+        {product.category && (
+          <>
+            {" / "}
+            <Link
+              href={`/category/${product.category.slug}`}
+              className="hover:underline"
+            >
+              {product.category.name}
+            </Link>
+          </>
+        )}
+        {" / "}
+        <span>{product.title}</span>
+      </nav>
+
+      <div className="mt-4 grid gap-8 md:grid-cols-12">
+        <Gallery images={product.images} title={product.title} />
+
+        <div className="md:col-span-7">
+          <h1 className="text-2xl md:text-3xl font-semibold">
+            {product.title}
+          </h1>
+          <div className="mt-2 text-sm text-gray-600 flex flex-wrap gap-4">
+            <span>
+              SKU: <b>{product.sku}</b>
+            </span>
+            {product.category?.name && (
+              <span>
+                Catégorie: <b>{product.category.name}</b>
+              </span>
+            )}
+          </div>
+
+          {(product.quantityStock > 0 || product.quantityStore > 0) && (
+            <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-green-100 px-3 py-1 text-green-800 text-xs">
+              En stock
+            </div>
+          )}
+
+          {product.quantityStore === 0 && product.quantityStock === 0 && (
+            <div>
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-red-100 px-3 py-1 text-red-800 text-xs">
+                Fabriqué sur commande.
+              </div>
+              <div className="mt-4 inline-flex items-center gap-2 px-3 text-red-800 text-xs">
+                Livraison sous 5 à 10 jours.
+              </div>
+            </div>
+          )}
+
+          {product.quantityStock > 0 && <div className="flex items-center gap-2 rounded-full px-3 py-1 text-red-500 text-xs mt-2">
+            Disponible en stock {qtyStock}
+          </div>}
+
+          {(product.quantityStore > 0) && (
+            <div className="mt-2">
+              <table className="border w-[38%] border-collapse">
+                <thead className="border">
+                  <tr>
+                    <th className="border p-[8px] text-left">Entrepôt</th>
+                    <th className="border p-[8px] text-left">Stocker</th>
+                  </tr>
+                </thead>
+                <tbody className="border">
+                  <tr>
+                    <td className="border p-[8px] text-left text-gray-600">
+                      Gonesse
+                    </td>
+                    <td className="border p-[8px] text-left text-gray-600">
+                      <b>{qtyStore}</b>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="mt-4 text-3xl font-semibold">{price} euro</div>
+          <div className="mt-1 text-sm text-gray-600">
+            Hors frais de livraison
+          </div>
+          <div className="mt-6">
+            <h2 className="text-lg font-semibold">Description</h2>
+            <div className="mt-2 grid sm:grid-cols-2 gap-x-10 gap-y-1 text-sm">
+              {product.description ?? (
+                <span className="text-gray-500">Description indisponible.</span>
+              )}
+            </div>
+          </div>
+          <div className="mt-8 max-w-sm space-y-3">
+            {/* Кількість з кнопками ± */}
+            <AddToCartWithQty
+              label="Quantité"
+              product={{
+                id: String(product.id),
+                title: product.title ?? "Produit",
+                price,
+                image: product?.images[0]?.url ?? undefined,
+                sku: (product as any).sku ?? undefined,
+                slug: (product as any).slug,
+                code: (product as any).code ?? undefined,
+                description: product?.description,
+                quantity: product.quantityStore,
+              }}
+            />
+          </div>
+        </div>
+      </div>
+      <ProductTabs
+        description={product?.longDescription}
+        crossCode={product?.crossCode}
+      />
+      <GalleryOverview images={product.images} title={product.title} />
+    </div>
+  );
+}
