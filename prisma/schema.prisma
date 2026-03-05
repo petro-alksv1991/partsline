@@ -37,7 +37,6 @@ model Product {
   updatedAt       DateTime @updatedAt
   longDescription String?
   quantityStore   Int      @default(0)
-  reserved        Int      @default(0)
   quantityStock   Int      @default(0)
   category         Category @relation(fields: [categoryId], references: [id])
   categoryId       Int
