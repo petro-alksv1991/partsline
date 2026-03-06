@@ -109,12 +109,6 @@ export default async function RootLayout({
                 <Link href="/about" className="hover:underline">
                   A PROPOS DE NOUS
                 </Link>
-                <Link href="/support" className="hover:underline">
-                  SERVICE CLIENT
-                </Link>
-                <Link href="/faq" className="hover:underline">
-                  QUESTIONS FREQUENTES
-                </Link>
                 <Link href="/contact" className="hover:underline">
                   CONTACT
                 </Link>
