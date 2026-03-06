@@ -3,9 +3,6 @@ import Credentials from "next-auth/providers/credentials";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 
-// Потрібен Node.js runtime (bcrypt не працює в Edge)
-export const runtime = "nodejs";
-
 // Переконуємось, що секрет заданий і стабільний між рестартами
 const NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || "";
 if (NEXTAUTH_SECRET.length < 32) {
