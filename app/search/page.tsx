@@ -1,4 +1,5 @@
 // app/search/page.tsx
+import BreadCrumbs from "@/components/BreadCrumbs";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 
@@ -190,13 +191,11 @@ export default async function SearchPage({
   return (
     <>
       <main className="max-w-7xl mx-auto px-4 py-8">
-        <nav className="text-sm text-gray-500">
-          <Link href="/" className="hover:underline">
-            Accueil
-          </Link>{" "}
-          / <span>Recherche</span>
-        </nav>
-
+        <BreadCrumbs>
+          <>
+            / <span>Recherche</span>
+          </>
+        </BreadCrumbs>
         <h1 className="mt-3 text-3xl font-semibold">Recherche</h1>
         {!isVin && !isText && !isCode && (
           <p className="mt-3 text-gray-600">

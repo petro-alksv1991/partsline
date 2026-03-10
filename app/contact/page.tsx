@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import * as z from "zod";
 import { ContactInfo } from "@prisma/client";
 import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
+import BreadCrumbs from "@/components/BreadCrumbs";
 applyGoogleTranslateFix();
 
 const schema = z.object({
@@ -38,7 +39,7 @@ export default function ContactPage() {
           phone: data?.phone ?? "",
           email: data?.email ?? "",
         } as ContactInfo);
-      } catch {}
+      } catch { }
     })();
   }, []);
 
@@ -91,7 +92,11 @@ export default function ContactPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold mb-6">Contact</h1>
+
+      <BreadCrumbs>
+        / <span>Contact</span>
+      </BreadCrumbs>
+      <h1 className="text-3xl font-bold mb-4 mt-4">Contact</h1>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Блок контактів зліва */}

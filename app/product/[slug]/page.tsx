@@ -9,6 +9,7 @@ import GalleryOverview from "@/components/product/GalleryOverview";
 import Gallery from "@/components/product/Gallery";
 import { getQuantity } from "@/helpers/product.helper";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
+import BreadCrumbs from "@/components/BreadCrumbs";
 
 export default async function ProductPage({
   params,
@@ -45,7 +46,25 @@ export default async function ProductPage({
   const qtyStore = getQuantity(product.quantityStore);
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
-      <nav className="text-sm text-gray-500">
+      <BreadCrumbs>
+        <>
+          {product.category && (
+            <>
+              {" / "}
+              <Link
+                href={`/category/${product.category.slug}`}
+                className="hover:underline"
+              >
+                {product.category.name}
+              </Link>
+            </>
+          )}
+          {" / "}
+          <span>{product.title}</span>
+        </>
+      </BreadCrumbs>
+
+      {/*<nav className="text-sm text-gray-500">
         <Link href="/" className="hover:underline">
           Accueil
         </Link>
@@ -62,7 +81,7 @@ export default async function ProductPage({
         )}
         {" / "}
         <span>{product.title}</span>
-      </nav>
+      </nav>*/}
 
       <div className="mt-4 grid gap-8 md:grid-cols-12">
         <Gallery images={product.images} title={product.title} />

@@ -41,7 +41,7 @@ export default async function RootLayout({
                 <a className="font-medium" href={`tel:${contact?.phone || ""}`}>
                   {contact?.phone || ""}
                 </a>{" "}
-                du lundi au vendredi de 9h à 18h et le samedi de 9h à 13h
+                du lundi au vendredi de 8h à 20h
               </div>
             </div>
 

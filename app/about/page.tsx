@@ -1,4 +1,5 @@
 // app/about/page.tsx — About page content (replaces mistaken search code)
+import BreadCrumbs from '@/components/BreadCrumbs';
 import Link from 'next/link';
 
 export const metadata = {
@@ -8,11 +9,11 @@ export const metadata = {
 export default function AboutPage() {
   return (
     <main className="max-w-4xl mx-auto px-4 py-8">
-      <nav className="mb-6 text-sm text-gray-500">
-        <Link href="/" className="hover:underline">Accueil</Link> / <span>Qui Sommes Nous</span>
-      </nav>
+      <BreadCrumbs>
+        / <span>Qui Sommes Nous</span>
+      </BreadCrumbs>
 
-      <h1 className="text-3xl font-bold mb-4">Qui Sommes Nous</h1>
+      <h1 className="text-3xl font-bold mb-4 mt-6">Qui Sommes Nous</h1>
 
       <p className="mb-4">🚘 <strong>PARTSLINE</strong> – Pièces détachées de qualité et entretien professionnel pour votre voiture.</p>
       <p className="mb-4"><strong>Magasin et entrepôt de pièces automobiles</strong> : la garantie d'un avenir serein. Notre entrepôt compte plus de 35&nbsp;000 références.</p>

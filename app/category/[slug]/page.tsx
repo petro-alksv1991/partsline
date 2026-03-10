@@ -5,6 +5,7 @@ import { PriceUtils } from "@/utils/price.utils";
 import { getUserRoleFromSession } from "@/actions/user.action";
 import { getDiscountPercent } from "@/actions/discount.action";
 import InStock from "@/components/category/InStock";
+import BreadCrumbs from "@/components/BreadCrumbs";
 
 export default async function CategoryPage({
   params,
@@ -66,12 +67,11 @@ export default async function CategoryPage({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
-      <nav className="text-sm text-gray-500">
-        <Link href="/" className="hover:underline">
-          Accueil
-        </Link>{" "}
-        / <span>{cat.name}</span>
-      </nav>
+      <BreadCrumbs>
+        <>
+          / <span>{cat.name}</span>
+        </>
+      </BreadCrumbs>
       <h1 className="mt-3 text-3xl font-semibold">{cat.name}</h1>
 
       <div className="mt-8 grid gap-6 md:grid-cols-12">

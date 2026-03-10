@@ -1,3 +1,5 @@
+import BreadCrumbs from "@/components/BreadCrumbs";
+
 export const metadata = {
   title: 'Retours et Garantie | PARTSLINE',
 };
@@ -5,7 +7,10 @@ export const metadata = {
 export default function RetoursPage() {
   return (
     <main className="max-w-3xl mx-auto px-4 py-10">
-      <h1 className="text-2xl font-bold mb-6">Retours et Garantie</h1>
+      <BreadCrumbs>
+        / <span>Retours et Garantie</span>
+      </BreadCrumbs>
+      <h1 className="text-2xl font-bold mb-4 mt-6">Retours et Garantie</h1>
 
       <h2 className="text-xl font-semibold mb-4">Politique de retour</h2>
       <p className="mb-3">Vous pouvez retourner le produit dans les 14 jours suivant l'achat.</p>

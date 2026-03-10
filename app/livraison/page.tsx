@@ -1,8 +1,14 @@
+import BreadCrumbs from "@/components/BreadCrumbs";
 
 export default function LivraisonPage() {
   return (
     <main className="max-w-4xl mx-auto p-6">
-      <h1 className="text-3xl font-bold mb-6">INFORMATIONS SUR LA LIVRAISON</h1>
+
+      <BreadCrumbs>
+        / <span>Informations Livraison</span>
+      </BreadCrumbs>
+
+      <h1 className="text-3xl font-bold mb-4 mt-6">INFORMATIONS SUR LA LIVRAISON</h1>
 
       <p className="mb-2">Nous expédions par défaut avec DHL, UPS ou Raben.</p>
       <p className="mb-6">DHL • UPS • Raben</p>
@@ -16,31 +22,31 @@ export default function LivraisonPage() {
 
       <h2 className="text-xl font-semibold mt-6 mb-3">Les frais de port à l’étranger</h2>
       <pre className="bg-gray-50 p-4 rounded border text-sm overflow-auto">
-Allemagne  6,50€
-Autriche  9,50€
-Belgique  11,90€
-Bulgarie  21,95€
-Chypre  21,95€
-Croatie  21,95€
-Danemark  16,95€
-Espagne*  17,85€
-Finlande  14,90€
-Grèce*  21,95€
-Hongrie  21,95€
-Irlande  21,95€
-Italie  11,90€
-Lettonie  21,95€
-Lituanie  21,95€
-Luxembourg  12,95€
-Malte  21,95€
-Pays-Bas  11,90€
-Portugal*  17,50€
-République tchèque  21,95€
-Roumanie  21,95€
-Slovaquie  21,95€
-Slovénie  21,95€
-Suède  17,85€
-* pas de livraison possible aux îles Canaries, aux îles grecques, aux îles portugaises et aux DROM
+        Allemagne  6,50€
+        Autriche  9,50€
+        Belgique  11,90€
+        Bulgarie  21,95€
+        Chypre  21,95€
+        Croatie  21,95€
+        Danemark  16,95€
+        Espagne*  17,85€
+        Finlande  14,90€
+        Grèce*  21,95€
+        Hongrie  21,95€
+        Irlande  21,95€
+        Italie  11,90€
+        Lettonie  21,95€
+        Lituanie  21,95€
+        Luxembourg  12,95€
+        Malte  21,95€
+        Pays-Bas  11,90€
+        Portugal*  17,50€
+        République tchèque  21,95€
+        Roumanie  21,95€
+        Slovaquie  21,95€
+        Slovénie  21,95€
+        Suède  17,85€
+        * pas de livraison possible aux îles Canaries, aux îles grecques, aux îles portugaises et aux DROM
       </pre>
 
       <h2 className="text-xl font-semibold mt-6 mb-3">Livraison d'articles encombrants</h2>
