@@ -49,20 +49,20 @@ export default async function CategoryPage({
 
   const products = selectedSub
     ? await prisma.product.findMany({
-        where: { category: { slug: selectedSub } },
-        orderBy: [{ createdAt: "desc" }],
-        include: { images: true },
-      })
+      where: { category: { slug: selectedSub } },
+      orderBy: [{ createdAt: "desc" }],
+      include: { images: true },
+    })
     : await prisma.product.findMany({
-        where: {
-          OR: [
-            { category: { slug: selectedCat } },
-            { category: { parent: { slug: selectedCat } } },
-          ],
-        },
-        orderBy: [{ createdAt: "desc" }],
-        include: { images: true },
-      });
+      where: {
+        OR: [
+          { category: { slug: selectedCat } },
+          { category: { parent: { slug: selectedCat } } },
+        ],
+      },
+      orderBy: [{ createdAt: "desc" }],
+      include: { images: true },
+    });
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
@@ -85,9 +85,8 @@ export default async function CategoryPage({
                 <div key={c.slug} className="py-3">
                   <Link
                     href={`/category/${c.slug}`}
-                    className={`block text-sm font-medium ${
-                      active ? "text-black" : "text-gray-700 hover:text-black"
-                    }`}
+                    className={`block text-sm font-medium ${active ? "text-black" : "text-gray-700 hover:text-black"
+                      }`}
                   >
                     {c.name}
                   </Link>
@@ -102,11 +101,10 @@ export default async function CategoryPage({
                           >
                             <Link
                               href={`/category/${c.slug}?sub=${sub.slug}`}
-                              className={`text-sm ${
-                                isSubActive
-                                  ? "text-black"
-                                  : "text-gray-600 hover:text-black"
-                              }`}
+                              className={`text-sm ${isSubActive
+                                ? "text-black"
+                                : "text-gray-600 hover:text-black"
+                                }`}
                             >
                               {sub.name}
                             </Link>
@@ -141,17 +139,22 @@ export default async function CategoryPage({
                   className="grid gap-4 rounded-2xl border p-4 md:grid-cols-[160px_1fr_220px]"
                 >
                   <div className="flex aspect-square items-center justify-center overflow-hidden rounded bg-gray-100">
-                    {p.images?.length > 0 ? (
-                      <img
-                        src={p.images[0].url}
-                        alt={p.title}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-sm text-gray-400">
-                        Photo indisponible
-                      </span>
-                    )}
+                    <Link
+                      href={`/product/${p.slug}`}
+                      className="h-full w-full">
+                      {p.images?.length > 0 ? (
+                        <img
+                          src={p.images[0].url}
+                          alt={p.title}
+                          className="h-full w-full object-cover"
+                        />
+
+                      ) : (
+                        <span className="text-sm text-gray-400">
+                          Photo indisponible
+                        </span>
+                      )}
+                    </Link>
                   </div>
                   <div>
                     <div className="flex flex-wrap gap-4 text-sm text-gray-600">
@@ -197,7 +200,7 @@ export default async function CategoryPage({
                         </>
                       )}
                       <div className="flex grow">
-                       <AddToCartWithQty
+                        <AddToCartWithQty
                           product={{
                             id: String(p.id),
                             title: p.title,

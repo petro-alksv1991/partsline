@@ -82,11 +82,6 @@ export default async function ProductPage({
             )}
           </div>
 
-          {(product.quantityStock > 0 || product.quantityStore > 0) && (
-            <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-green-100 px-3 py-1 text-green-800 text-xs">
-              En stock
-            </div>
-          )}
 
           {product.quantityStore === 0 && product.quantityStock === 0 && (
             <div>
@@ -99,31 +94,34 @@ export default async function ProductPage({
             </div>
           )}
 
-          {product.quantityStock > 0 && <div className="flex items-center gap-2 rounded-full px-3 py-1 text-red-500 text-xs mt-2">
-            Disponible en stock {qtyStock}
-          </div>}
+          {product.quantityStock > 0 && (
+            <div className="flex items-center rounded-full bg-green-100 px-3 py-1 text-green-800 text-xs w-fit mt-2">
+              Entrepôt de transit: {qtyStock}
+            </div>
+          )}
 
           {(product.quantityStore > 0) && (
-            <div className="mt-2">
-              <table className="border w-[38%] border-collapse">
-                <thead className="border">
-                  <tr>
-                    <th className="border p-[8px] text-left">Entrepôt</th>
-                    <th className="border p-[8px] text-left">Stocker</th>
-                  </tr>
-                </thead>
-                <tbody className="border">
-                  <tr>
-                    <td className="border p-[8px] text-left text-gray-600">
-                      Gonesse
-                    </td>
-                    <td className="border p-[8px] text-left text-gray-600">
-                      <b>{qtyStore}</b>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <>
+              <div className="flex items-center rounded-full bg-green-100 px-3 py-1 text-green-800 text-xs w-fit mt-2">
+                En stock: {qtyStore}
+              </div>
+              <div className="mt-2">
+                <table className="border w-[18%] border-collapse">
+                  <thead className="border">
+                    <tr>
+                      <th className="border p-[8px] text-left">Ville</th>
+                    </tr>
+                  </thead>
+                  <tbody className="border">
+                    <tr>
+                      <td className="border p-[8px] text-left text-gray-600">
+                        Gonesse
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
           <div className="mt-4 text-3xl font-semibold">{price} euro</div>
