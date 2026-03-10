@@ -27,7 +27,7 @@ type CartItemRow = {
   productQuantity: number;
 };
 
-const SHIPPING_FR = 12; // Frais de port (France)
+const deliveryPrice = Number(process.env.NEXT_PUBLIC_DELIVERY_PRICE || 0);
 
 // Build product link (prefer slug, fallback to search by title/id)
 const productHref = (it: CartItemRow) => {
@@ -68,7 +68,7 @@ function Totals({
   );
 
   const gross = +net.toFixed(2);
-  const total = +(gross + SHIPPING_FR).toFixed(2);
+  const total = +(gross + deliveryPrice).toFixed(2);
 
   return (
     <div className="mt-6 space-y-2 rounded-lg border p-4">
@@ -84,7 +84,7 @@ function Totals({
           Frais de port{" "}
           <span className="text-gray-500">(en cas de livraison en France)</span>
         </span>
-        <span>{toEUR(SHIPPING_FR)}</span>
+        <span>{toEUR(deliveryPrice)}</span>
       </div>
       <div className="flex justify-between font-semibold">
         <span>Total</span>

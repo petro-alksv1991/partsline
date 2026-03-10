@@ -158,6 +158,10 @@ export default function OrderForm({ order, handleAction }) {
               <span>Сума:</span>
               <span>{fmtMoney(order.totalNet)}</span>
             </div>
+            <div className="flex justify-between text-sm gap-4">
+              <span>Доставка:</span>
+              <span>{fmtMoney(order.deliveryPrice)}</span>
+            </div>
             <div className="flex justify-between font-semibold gap-4">
               <span>Разом:</span>
               <span>{fmtMoney(order.totalGross)}</span>

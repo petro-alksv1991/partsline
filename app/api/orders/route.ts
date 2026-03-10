@@ -49,6 +49,8 @@ function normalizeOrder(o: any) {
 }
 
 export async function POST(req: Request) {
+  const deliveryPrice = Number(process.env.NEXT_PUBLIC_DELIVERY_PRICE || 0);
+  
   try {
     const body = await req.json();
 
@@ -153,6 +155,8 @@ export async function POST(req: Request) {
 
     // підрахунки number, у БД — як рядки для Decimal(10,2)
     const subtotal = safeItems.reduce((n, it) => n + it.priceNum * it.qty, 0);
+    const totalGross = toMoneyString(subtotal + deliveryPrice);
+    const totalNet = toMoneyString(subtotal);
 
     const order = await prisma.order.create({
       data: {
@@ -161,8 +165,9 @@ export async function POST(req: Request) {
         customerEmail: customerEmail,
         userId: userId ?? undefined,
         customerPhone: customer.phone ?? null,
-        totalNet: toMoneyString(subtotal) as any,
-        totalGross: toMoneyString(subtotal) as any,
+        totalNet,
+        totalGross,
+        deliveryPrice,
         customerCountry: customer.country,
         customerCity: customer.city,
         customerStreet: customer.street,
