@@ -6,6 +6,8 @@ import { useCart } from "@/context/CartContext";
 import StripeCheckout from "@/components/payments/StripeCheckout.client";
 import Brands from "@/components/Brands";
 import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
+import Message from "@/components/message/Message";
+import { MessageType } from "@/components/message/message-type.enum";
 applyGoogleTranslateFix();
 
 // ---- Utils ----
@@ -495,7 +497,8 @@ export default function CartPage() {
       setOrder(data);
       setStep(3);
     } catch (e: any) {
-      setError(e?.message || "Impossible de créer la commande");
+      const message = JSON.parse(e?.message);
+      setError(message?.error || "Impossible de créer la commande");
     } finally {
       setSubmitting(false);
     }
@@ -509,6 +512,9 @@ export default function CartPage() {
       }}
       className="mx-auto max-w-xl space-y-4 rounded-md border bg-white p-4"
     >
+      {error && (
+        <Message message={error} severity={MessageType.ERROR} />
+      )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
           <label className="mb-1 block text-sm text-gray-600">Prénom</label>
@@ -626,9 +632,6 @@ export default function CartPage() {
           onChange={(e) => setCustomer((s) => ({ ...s, zip: e.target.value }))}
         />
       </div>
-
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
       <div className="flex items-center justify-between  gap-3">
         <button
           type="button"

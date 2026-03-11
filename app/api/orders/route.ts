@@ -2,8 +2,29 @@
 import { NextResponse } from "next/server";
 import { OrderStatus } from "@prisma/client";
 import { getServerSession } from "next-auth";
+import { z } from "zod";
 import { authOptions } from "./../../../lib/auth";
 import { prisma } from "@/lib/prisma";
+
+const customerSchema = z.object({
+  name: z.string().min(1, "Saisissez un nom"),
+  phone: z
+    .string()
+    .min(1, "Saisissez votre numéro de téléphone")
+    .regex(/^[0-9+]+$/, "Le numéro de téléphone ne peut contenir que des chiffres et le symbole +"),
+  country: z.string().min(1, "Précisez le pays"),
+  city: z.string().min(1, "Précisez la ville"),
+  street: z.string().min(1, "Précisez la rue"),
+  house: z.coerce
+    .string()
+    .min(1, "Entrez le numéro de la maison")
+    .regex(/^\d+$/, "Le numéro de la maison doit être composé de chiffres"),
+  zip: z.coerce
+    .string()
+    .min(1, "Saisissez votre code postal")
+    .regex(/^\d+$/, "Le code postal doit être composé de chiffres"),
+  email: z.string().optional(),
+});
 
 // безпечне округлення до 2 знаків (під Decimal(10,2))
 function toMoneyString(n: number): string {
@@ -57,48 +78,17 @@ export async function POST(req: Request) {
     const session = await getServerSession(authOptions);
     const userId: string = session?.user?.id || null;
 
-    const customerEmail = (body?.customer?.email ?? "").trim() || null;
-
-    const customer = body?.customer ?? {};
-
     const rawItems: any[] = Array.isArray(body?.items) ? body.items : [];
 
-    if (!customer?.name) {
-      return NextResponse.json({ error: "Saisissez un nom" }, { status: 400 });
+    const parsed = customerSchema.safeParse(body?.customer ?? {});
+   
+    if (!parsed.success) {
+      const error = parsed.error.errors[0]?.message ?? "Données invalides";
+      return NextResponse.json({ error }, { status: 400 });
     }
 
-    if (!customer?.phone) {
-      return NextResponse.json(
-        { error: "Saisissez votre numéro de téléphone" },
-        { status: 400 },
-      );
-    }
-
-    if (!customer?.country) {
-      return NextResponse.json({ error: "Précisez le pays" }, { status: 400 });
-    }
-
-    if (!customer?.city) {
-      return NextResponse.json({ error: "Précisez la ville" }, { status: 400 });
-    }
-
-    if (!customer?.street) {
-      return NextResponse.json({ error: "Précisez la rue" }, { status: 400 });
-    }
-
-    if (!customer?.house) {
-      return NextResponse.json(
-        { error: "Entrez le numéro de la maison" },
-        { status: 400 },
-      );
-    }
-
-    if (!customer?.zip) {
-      return NextResponse.json(
-        { error: "Saisissez votre code postal" },
-        { status: 400 },
-      );
-    }
+    const customer = parsed.data;
+    const customerEmail = (customer.email ?? "").trim() || null;
 
     if (!rawItems.length) {
       return NextResponse.json(
@@ -171,7 +161,7 @@ export async function POST(req: Request) {
         customerCountry: customer.country,
         customerCity: customer.city,
         customerStreet: customer.street,
-        customerHouse: customer.house,
+        customerHouse: Number(customer.house),
         customerZip: customer.zip,
         items: {
           create: safeItems.map((it) => ({
