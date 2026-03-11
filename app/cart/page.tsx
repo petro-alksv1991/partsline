@@ -31,32 +31,31 @@ type CartItemRow = {
 
 const deliveryPrice = Number(process.env.NEXT_PUBLIC_DELIVERY_PRICE || 0);
 
-// Build product link (prefer slug, fallback to search by title/id)
 const productHref = (it: CartItemRow) => {
   if (it?.slug) return `/product/${it.slug}`;
   const q = encodeURIComponent(it?.title || String(it?.id ?? ""));
   return `/search?q=${q}`;
 };
 
-// ---- Stepper (UI only) ----
+// ---- Stepper ----
 function Stepper({ step }: { step: 1 | 2 | 3 }) {
   const cls = (n: number) =>
     [
-      "flex items-center gap-2 rounded-full px-3 py-1.5 text-sm",
+      "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs sm:text-sm whitespace-nowrap",
       step === n ? "bg-black text-white" : "bg-gray-100 text-gray-700",
     ].join(" ");
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+    <div className="mb-6 flex flex-wrap items-center gap-2">
       <div className={cls(1)}>1 — Contenu du panier</div>
-      <span className="text-gray-400">→</span>
+      <span className="text-gray-400 text-sm">→</span>
       <div className={cls(2)}>2 — Adresse et coordonnées</div>
-      <span className="text-gray-400">→</span>
+      <span className="text-gray-400 text-sm">→</span>
       <div className={cls(3)}>3 — Paiement</div>
     </div>
   );
 }
 
-// ---- Totals box reused on steps ----
+// ---- Totals ----
 function Totals({
   items,
   footer,
@@ -68,29 +67,26 @@ function Totals({
     () => items.reduce((s, it) => s + Number(it.price) * (it.qty || 1), 0),
     [items],
   );
-
   const gross = +net.toFixed(2);
   const total = +(gross + deliveryPrice).toFixed(2);
 
   return (
-    <div className="mt-6 space-y-2 rounded-lg border p-4">
-      <div className="flex justify-between">
+    <div className="space-y-2 rounded-lg border p-4 text-sm sm:text-base">
+      <div className="flex items-center justify-between gap-2">
         <span>Sous-total</span>
-        <span>{toEUR(net)}</span>
+        <span className="shrink-0">{toEUR(net)}</span>
       </div>
-      <div className="flex justify-between">
-        <span>TVA de (20%) incluse</span>
-      </div>
-      <div className="flex justify-between">
-        <span>
+      <div className="text-gray-500 text-xs sm:text-sm">TVA de 20% incluse</div>
+      <div className="flex items-start justify-between gap-2">
+        <span className="leading-snug">
           Frais de port{" "}
-          <span className="text-gray-500">(en cas de livraison en France)</span>
+          <span className="text-gray-400 text-xs">(livraison en France)</span>
         </span>
-        <span>{toEUR(deliveryPrice)}</span>
+        <span className="shrink-0">{toEUR(deliveryPrice)}</span>
       </div>
-      <div className="flex justify-between font-semibold">
+      <div className="flex items-center justify-between gap-2 border-t pt-2 font-semibold">
         <span>Total</span>
-        <span>{toEUR(total)}</span>
+        <span className="shrink-0">{toEUR(total)}</span>
       </div>
       {footer}
     </div>
@@ -99,14 +95,14 @@ function Totals({
 
 function TrustBox() {
   return (
-    <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
-      <h3 className="text-base font-semibold text-amber-900">Achats fiables</h3>
-
-      <div className="mt-3 space-y-4 text-sm text-amber-900/90">
-        {/* Livraison rapide */}
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm">
+      <h3 className="text-sm font-semibold text-amber-900 sm:text-base">
+        Achats fiables
+      </h3>
+      <div className="mt-3 space-y-4 text-xs text-amber-900/90 sm:text-sm">
         <div className="flex gap-3">
           <svg
-            className="h-5 w-5 mt-0.5 text-amber-700"
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 sm:h-5 sm:w-5"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -119,19 +115,15 @@ function TrustBox() {
           </svg>
           <div>
             <p className="font-medium">Livraison rapide</p>
-            <p className="mt-1">
-              Nos entrepôts fonctionnent 24&nbsp;heures sur 24 et 7&nbsp;jours
-              sur 7, c'est pourquoi nous sommes en mesure d'envoyer les
-              marchandises même dans les 8&nbsp;h à compter de la commande
-              passée.
+            <p className="mt-0.5">
+              Nos entrepôts fonctionnent 24&nbsp;h sur 24, 7&nbsp;j sur 7 —
+              expédition possible dans les 8&nbsp;h suivant la commande.
             </p>
           </div>
         </div>
-
-        {/* Retours des articles */}
         <div className="flex gap-3">
           <svg
-            className="h-5 w-5 mt-0.5 text-amber-700"
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 sm:h-5 sm:w-5"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -142,18 +134,14 @@ function TrustBox() {
           </svg>
           <div>
             <p className="font-medium">Retours des articles</p>
-            <p className="mt-1">
-              Dans notre boutique en ligne, vous pouvez nous retourner la
-              marchandise achetée dans un délai de 30&nbsp;jours sans avoir à en
-              donner la raison.
+            <p className="mt-0.5">
+              Retour possible dans les 30&nbsp;jours sans justification.
             </p>
           </div>
         </div>
-
-        {/* Sans défauts */}
         <div className="flex gap-3">
           <svg
-            className="h-5 w-5 mt-0.5 text-amber-700"
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 sm:h-5 sm:w-5"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -163,7 +151,7 @@ function TrustBox() {
           </svg>
           <div>
             <p className="font-medium">Sans défauts</p>
-            <p className="mt-1">
+            <p className="mt-0.5">
               Les produits que nous vous livrons sont exempts de défauts.
             </p>
           </div>
@@ -191,14 +179,8 @@ export default function CartPage() {
   const cart = useCart() as any;
   const items: CartItemRow[] = (cart?.items ?? []) as CartItemRow[];
 
-  const increment = (item: CartItemRow) => {
-    const id = String(item.id);
-    cart?.increment?.(id);
-  };
-  const decrement = (item: CartItemRow) => {
-    const id = String(item.id);
-    cart?.decrement?.(id);
-  };
+  const increment = (item: CartItemRow) => cart?.increment?.(String(item.id));
+  const decrement = (item: CartItemRow) => cart?.decrement?.(String(item.id));
   const remove = (id: string | number) => cart?.remove?.(id);
   const clear = () => cart?.clear?.();
 
@@ -220,7 +202,6 @@ export default function CartPage() {
   });
   const [preview, setPreview] = useState<CartItemRow | null>(null);
 
-  // Prefill step-2 fields from account (if logged in)
   useEffect(() => {
     (async () => {
       try {
@@ -229,7 +210,6 @@ export default function CartPage() {
         const dataJson = await res.json().catch(() => null);
         const data = dataJson?.data;
         if (!data) return;
-
         setCustomer((s) => ({
           firstName: s.firstName || data?.firstName || "",
           lastName: s.lastName || data?.lastName || "",
@@ -241,9 +221,7 @@ export default function CartPage() {
           house: s.house || data?.house || "",
           zip: s.zip || data?.zip || "",
         }));
-      } catch (_) {
-        // silent fail — prefill is optional
-      }
+      } catch (_) {}
     })();
   }, []);
 
@@ -258,13 +236,10 @@ export default function CartPage() {
   // ---------- Empty cart ----------
   if (!items || items.length === 0) {
     return (
-      <main className="max-w-6xl mx-auto px-4 py-10">
-        <div className="flex items-center justify-between mb-6">
+      <main className="mx-auto max-w-6xl px-4 py-10">
+        <div className="mb-6 flex items-center justify-between">
           <h1 className="text-2xl font-bold">Panier</h1>
-          <Link
-            href="/"
-            className="border rounded-md px-3 py-2 hover:bg-gray-100"
-          >
+          <Link href="/" className="rounded-md border px-3 py-2 text-sm hover:bg-gray-100">
             Accueil
           </Link>
         </div>
@@ -273,22 +248,20 @@ export default function CartPage() {
     );
   }
 
-  // ---------- Step 1: cart review ----------
+  // ---------- Step 1 ----------
   const Step1 = (
     <>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Panier</h1>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/"
-            className="border rounded-md px-3 py-2 hover:bg-gray-100"
-          >
+      {/* Header */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold sm:text-2xl">Panier</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/" className="rounded-md border px-3 py-2 text-sm hover:bg-gray-100">
             Accueil
           </Link>
           <button
             type="button"
             onClick={clear}
-            className="border rounded-md px-3 py-2 hover:bg-gray-100"
+            className="rounded-md border px-3 py-2 text-sm hover:bg-gray-100"
           >
             Vider le panier
           </button>
@@ -296,91 +269,144 @@ export default function CartPage() {
       </div>
 
       <section className="grid gap-6 lg:grid-cols-3">
+        {/* Items list */}
         <div className="lg:col-span-2">
           <div className="divide-y rounded-md border">
             {items.map((it: CartItemRow) => (
-              <div className="p-4" key={String(it.id)}>
-                <div className="flex items-center gap-4">
+              <div className="p-3 sm:p-4" key={String(it.id)}>
+             
+
+                {/* ---- ROW 1 ---- */}
+                <div className="flex items-start md:items-center gap-3">
+                  {/* Thumbnail */}
                   <button
                     type="button"
                     onClick={() => setPreview(it)}
-                    className="group flex items-center gap-4 flex-1 min-w-0 text-left"
+                    className="group shrink-0"
                     title={it.title}
                   >
-                    <div className="shrink-0">
-                      <img
-                        alt={it.title}
-                        src={(it.image as string) || "/icon-192.png"}
-                        width={80}
-                        height={80}
-                        className="rounded-md object-cover transition group-hover:opacity-90"
-                      />
-                    </div>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium truncate group-hover:underline">
-                        {it.title}
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        {toEUR(Number(it.price))} / pièce
-                      </div>
-                    </div>
+                    <img
+                      alt={it.title}
+                      src={(it.image as string) || "/icon-192.png"}
+                      width={80}
+                      height={80}
+                      className="h-16 w-16 rounded-md object-cover transition group-hover:opacity-80 sm:h-20 sm:w-20"
+                    />
                   </button>
 
-                  <div className="flex items-center gap-2">
+                  {/* Title + unit price */}
+                  <div className="min-w-0 flex-1">
                     <button
                       type="button"
-                      onClick={() => decrement(it)}
-                      className="h-8 w-8 border rounded-md"
-                      aria-label="Diminuer la quantité"
+                      onClick={() => setPreview(it)}
+                      className="group w-full text-left"
+                      title={it.title}
                     >
-                      −
+                      <p className="line-clamp-2 font-medium leading-snug group-hover:underline md:truncate">
+                        {it.title}
+                      </p>
                     </button>
-                    <span className="w-8 text-center select-none">
-                      {it.qty}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => increment(it)}
-                      className="h-8 w-8 border rounded-md"
-                      aria-label="Augmenter la quantité"
-                    >
-                      +
-                    </button>
+                    <p className="mt-1 text-sm text-gray-500">
+                      {toEUR(Number(it.price))} / pièce
+                    </p>
+
+                    {/* ---- ROW 2 (mobile/tablet only, indented) ---- */}
+                    <div className="mt-2 flex items-center justify-between md:hidden">
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => decrement(it)}
+                          className="flex h-8 w-8 items-center justify-center rounded-md border text-base"
+                          aria-label="Diminuer la quantité"
+                        >
+                          −
+                        </button>
+                        <span className="w-8 select-none text-center text-sm font-medium">
+                          {it.qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => increment(it)}
+                          className="flex h-8 w-8 items-center justify-center rounded-md border text-base"
+                          aria-label="Augmenter la quantité"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <span className="font-semibold">
+                        {toEUR(Number(it.price) * Number(it.qty))}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="w-28 text-right font-medium">
-                    {toEUR(Number(it.price) * Number(it.qty))}
-                  </div>
-
+                  {/* Remove — mobile/tablet */}
                   <button
                     type="button"
                     onClick={() => remove(String(it.id))}
-                    className="ml-2 h-8 w-8 border rounded-md"
-                    aria-label="Supprimer l’article"
-                    title="Supprimer l’article"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border text-gray-500 hover:bg-gray-100 md:hidden"
+                    aria-label="Supprimer l'article"
+                    title="Supprimer l'article"
                   >
                     ×
                   </button>
-                </div>
-                {it.qty > it.productQuantity && (
-                  <div className="pl-4 inline-flex items-center gap-2 pt-3 text-red-800 text-xs">
-                    Livraison sous 5 à 10 jours.
+
+                  {/* Desktop-only controls (stepper + price + remove) */}
+                  <div className="hidden shrink-0 items-center gap-3 md:flex">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => decrement(it)}
+                        className="flex h-8 w-8 items-center justify-center rounded-md border"
+                        aria-label="Diminuer la quantité"
+                      >
+                        −
+                      </button>
+                      <span className="w-8 select-none text-center text-sm font-medium">
+                        {it.qty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => increment(it)}
+                        className="flex h-8 w-8 items-center justify-center rounded-md border"
+                        aria-label="Augmenter la quantité"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <span className="w-24 text-right font-semibold">
+                      {toEUR(Number(it.price) * Number(it.qty))}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => remove(String(it.id))}
+                      className="flex h-8 w-8 items-center justify-center rounded-md border text-gray-500 hover:bg-gray-100"
+                      aria-label="Supprimer l'article"
+                      title="Supprimer l'article"
+                    >
+                      ×
+                    </button>
                   </div>
+                </div>
+
+                {it.qty > it.productQuantity && (
+                  <p className="mt-2 text-xs text-red-700">
+                    Livraison sous 5 à 10 jours.
+                  </p>
                 )}
               </div>
             ))}
           </div>
         </div>
 
-        <aside className="lg:col-span-1 lg:sticky lg:top-6 h-max space-y-4">
+        {/* Sidebar */}
+        <aside className="h-max space-y-4 lg:sticky lg:top-6">
           <Totals
             items={items}
             footer={
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="mt-3 w-full rounded-md bg-black px-4 py-2.5 text-white"
+                className="mt-3 w-full rounded-md bg-black px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-900 sm:text-base"
               >
                 Commander
               </button>
@@ -389,6 +415,8 @@ export default function CartPage() {
           <TrustBox />
         </aside>
       </section>
+
+      {/* Product preview modal */}
       {preview && (
         <div className="fixed inset-0 z-50">
           <div
@@ -399,42 +427,44 @@ export default function CartPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="cart-product-title"
-            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(900px,calc(100%-2rem))] rounded-xl bg-white shadow-xl overflow-hidden"
+            className="absolute left-1/2 top-1/2 max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-white shadow-xl"
           >
             <button
               type="button"
               aria-label="Fermer"
-              className="absolute right-3 top-3 h-8 w-8 rounded-full border hover:bg-gray-50"
+              className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border hover:bg-gray-100"
               onClick={() => setPreview(null)}
               title="Fermer"
             >
               ×
             </button>
-
-            <div className="grid md:grid-cols-2">
-              <div className="p-5 border-b md:border-b-0 md:border-r">
+            <div className="grid sm:grid-cols-2">
+              <div className="border-b p-5 sm:border-b-0 sm:border-r">
                 <img
                   alt={preview.title}
                   src={(preview.image as string) || "/icon-192.png"}
                   width={800}
                   height={600}
-                  className="mx-auto h-64 w-full max-w-full object-contain"
+                  className="mx-auto h-52 w-full object-contain sm:h-64"
                 />
               </div>
               <div className="p-5">
-                <h3 id="cart-product-title" className="text-lg font-semibold">
+                <h3
+                  id="cart-product-title"
+                  className="pr-8 text-base font-semibold leading-snug sm:text-lg"
+                >
                   {preview.title}
                 </h3>
-                <p className="mt-2 text-sm text-gray-700">
+                <p className="mt-2 text-sm text-gray-600">
                   {preview.description || "Description non disponible."}
                 </p>
                 <div className="mt-4 text-xl font-semibold">
-                  {preview.price.toString()}
+                  {toEUR(Number(preview.price))}
                 </div>
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <Link
                     href={productHref(preview)}
-                    className="rounded-md border px-3 py-2 hover:bg-gray-50"
+                    className="rounded-md border px-3 py-2 text-sm hover:bg-gray-50"
                     title="Voir la fiche du produit"
                   >
                     Voir la fiche
@@ -442,7 +472,7 @@ export default function CartPage() {
                   <button
                     type="button"
                     onClick={() => setPreview(null)}
-                    className="rounded-md bg-black px-4 py-2 text-white"
+                    className="rounded-md bg-black px-4 py-2 text-sm text-white"
                   >
                     Fermer
                   </button>
@@ -452,12 +482,12 @@ export default function CartPage() {
           </div>
         </div>
       )}
-      {/* Brands info at the bottom of the cart (logos) */}
+
       <Brands />
     </>
   );
 
-  // ---------- Step 2: details ----------
+  // ---------- Step 2 ----------
   async function submitOrder() {
     setSubmitting(true);
     setError(null);
@@ -510,17 +540,16 @@ export default function CartPage() {
         e.preventDefault();
         submitOrder();
       }}
-      className="mx-auto max-w-xl space-y-4 rounded-md border bg-white p-4"
+      className="mx-auto max-w-xl space-y-4 rounded-md border bg-white p-4 sm:p-6"
     >
-      {error && (
-        <Message message={error} severity={MessageType.ERROR} />
-      )}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {error && <Message message={error} severity={MessageType.ERROR} />}
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-sm text-gray-600">Prénom</label>
           <input
             required
-            className="w-full rounded-md border px-3 py-2"
+            className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.firstName}
             onChange={(e) =>
               setCustomer((s) => ({ ...s, firstName: e.target.value }))
@@ -531,7 +560,7 @@ export default function CartPage() {
           <label className="mb-1 block text-sm text-gray-600">Nom</label>
           <input
             required
-            className="w-full rounded-md border px-3 py-2"
+            className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.lastName}
             onChange={(e) =>
               setCustomer((s) => ({ ...s, lastName: e.target.value }))
@@ -540,7 +569,7 @@ export default function CartPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-sm text-gray-600">
             Téléphone mobile
@@ -548,7 +577,7 @@ export default function CartPage() {
           <input
             inputMode="tel"
             required
-            className="w-full rounded-md border px-3 py-2"
+            className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.phone}
             onChange={(e) =>
               setCustomer((s) => ({ ...s, phone: e.target.value }))
@@ -559,7 +588,7 @@ export default function CartPage() {
           <label className="mb-1 block text-sm text-gray-600">E-mail</label>
           <input
             inputMode="email"
-            className="w-full rounded-md border px-3 py-2"
+            className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.email}
             onChange={(e) =>
               setCustomer((s) => ({ ...s, email: e.target.value }))
@@ -567,13 +596,13 @@ export default function CartPage() {
           />
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-sm text-gray-600">Pays</label>
           <input
-            inputMode="text"
             required
-            className="w-full rounded-md border px-3 py-2"
+            className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.country}
             onChange={(e) =>
               setCustomer((s) => ({ ...s, country: e.target.value }))
@@ -583,9 +612,8 @@ export default function CartPage() {
         <div>
           <label className="mb-1 block text-sm text-gray-600">Ville</label>
           <input
-            inputMode="text"
             required
-            className="w-full rounded-md border px-3 py-2"
+            className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.city}
             onChange={(e) =>
               setCustomer((s) => ({ ...s, city: e.target.value }))
@@ -594,13 +622,12 @@ export default function CartPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-sm text-gray-600">Rue</label>
           <input
-            inputMode="text"
             required
-            className="w-full rounded-md border px-3 py-2"
+            className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.street}
             onChange={(e) =>
               setCustomer((s) => ({ ...s, street: e.target.value }))
@@ -614,7 +641,7 @@ export default function CartPage() {
           <input
             inputMode="numeric"
             required
-            className="w-full rounded-md border px-3 py-2"
+            className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.house}
             onChange={(e) =>
               setCustomer((s) => ({ ...s, house: e.target.value }))
@@ -622,57 +649,54 @@ export default function CartPage() {
           />
         </div>
       </div>
+
       <div>
         <label className="mb-1 block text-sm text-gray-600">Code postal</label>
         <input
           inputMode="numeric"
-          className="w-full rounded-md border px-3 py-2"
-          value={customer.zip}
           required
+          className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
+          value={customer.zip}
           onChange={(e) => setCustomer((s) => ({ ...s, zip: e.target.value }))}
         />
       </div>
-      <div className="flex items-center justify-between  gap-3">
+
+      <div className="flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => setStep(1)}
-          className="rounded-md border px-4 py-2 hover:bg-gray-50"
+          className="rounded-md border px-4 py-2 text-sm hover:bg-gray-50"
         >
           Retour au panier
         </button>
-
         <button
           type="submit"
           disabled={submitting}
-          className="flex justify-center rounded-md bg-black px-4 py-2 text-white disabled:opacity-50 min-w-[180px]"
+          className="flex min-w-[150px] justify-center rounded-md bg-black px-4 py-2 text-sm text-white disabled:opacity-50 sm:min-w-[180px] sm:text-base"
         >
           {!submitting && "Valider la commande"}
           {submitting && (
-            <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
           )}
         </button>
       </div>
     </form>
   );
 
-  // ---------- Step 3: payment placeholder ----------
+  // ---------- Step 3 ----------
   const Step3 = (
-    <div className="mx-auto max-w-xl space-y-4 rounded-md border bg-white p-4">
-      <h2 className="text-lg font-semibold">
-        <span>Commande créée</span>
-      </h2>
+    <div className="mx-auto max-w-xl space-y-4 rounded-md border bg-white p-4 sm:p-6">
+      <h2 className="text-lg font-semibold">Commande créée</h2>
       <p className="text-sm text-gray-700">
-        <span>
-          Numéro de commande : <strong>#{(order as any)?.id ?? "—"}</strong>
-        </span>
+        Numéro de commande :{" "}
+        <strong>#{(order as any)?.id ?? "—"}</strong>
       </p>
-
       {order?.id && <StripeCheckout orderId={+order.id} />}
     </div>
   );
 
   return (
-    <main className="max-w-6xl mx-auto px-4 py-10">
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
       <Stepper step={step} />
       {step === 1 && Step1}
       {step === 2 && Step2}
