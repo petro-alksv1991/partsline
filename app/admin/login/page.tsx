@@ -10,28 +10,28 @@ applyGoogleTranslateFix();
 
 export default function AdminLoginPage() {
   const [error, setError] = useState<string | null>(null);
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isPending, setPending] = useState(false);
 
-   const handleLogin = async (e: any) => {
+  const handleLogin = async (e: any) => {
     e.preventDefault();
-
-    const res =  await signIn("credentials", {
+    setPending(true);
+    const res = await signIn("credentials", {
       email,
       password,
       redirect: false,
     });
-     if (res?.ok) {
+    if (res?.ok) {
       window.location.href = "/admin";
     } else {
       if (res.status === 401) {
         setError('Невірний логін або пароль');
-      } else{
+      } else {
         setError(res.error)
       }
     }
-   
+    setPending(false);
   };
 
   return (
@@ -44,7 +44,7 @@ export default function AdminLoginPage() {
         </div>
       )}
 
-      <form onSubmit={handleLogin}  className="space-y-4" autoComplete="off">
+      <form onSubmit={handleLogin} className="space-y-4" autoComplete="off">
         <div className="space-y-1">
           <label className="block text-sm">Логін</label>
           <input
@@ -74,10 +74,14 @@ export default function AdminLoginPage() {
 
         <button
           type="submit"
-          className="w-full rounded-md bg-black px-4 py-2 text-white"
+          className="w-full rounded-md bg-black px-4 py-2 text-white flex justify-center"
         >
-          Увійти
+          {isPending && (
+            <div className="w-6 h-6 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+          )}
+          {!isPending && <span>Увійти</span>}
         </button>
+
       </form>
     </div>
   );

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import AdminLogoutButton from "@/components/admin/AdminLogoutButton";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -95,11 +96,12 @@ export default async function AdminLayout({
                 Зворотній звязок
               </Link>
 
-              <form action={logout}>
+              {/*<form action={logout}>
                 <button className="text-red-600 hover:underline" type="submit">
                   Вийти
                 </button>
-              </form>
+              </form>*/}
+              <AdminLogoutButton />
             </nav>
           )}
         </div>
