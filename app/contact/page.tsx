@@ -74,9 +74,9 @@ export default function ContactPage() {
         });
 
         if (!res.ok) {
-          const message = await res?.json().catch(() => res.statusText);
+          const message = await res?.json().catch(() => null);
           setOk(false);
-          throw new Error(message.message || res.statusText);
+          throw new Error(message?.message || res.statusText);
         }
 
         setOk(true);
