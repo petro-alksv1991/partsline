@@ -4,10 +4,17 @@ import { prisma } from "@/lib/prisma";
 const BASE_URL = "https://partsline.net";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [categories, products] = await Promise.all([
-    prisma.category.findMany({ select: { slug: true, updatedAt: true } }),
-    prisma.product.findMany({ select: { slug: true, updatedAt: true } }),
-  ]);
+  let categories: { slug: string; updatedAt: Date }[] = [];
+  let products: { slug: string; updatedAt: Date }[] = [];
+
+  try {
+    [categories, products] = await Promise.all([
+      prisma.category.findMany({ select: { slug: true, updatedAt: true } }),
+      prisma.product.findMany({ select: { slug: true, updatedAt: true } }),
+    ]);
+  } catch (error) {
+    console.error("Failed to generate dynamic sitemap entries:", error);
+  }
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: BASE_URL, lastModified: new Date(), changeFrequency: "daily", priority: 1 },
