@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 
 const getGallery = (images: any[]) => {
@@ -8,8 +9,6 @@ const getGallery = (images: any[]) => {
     const u = im?.url ?? null;
     if (u) urls.push(String(u));
   }
-
-  // унікалізуємо та чистимо
   return Array.from(new Set(urls.filter(Boolean)));
 };
 
@@ -26,10 +25,13 @@ export default function Gallery({ images, title }) {
       <div className="rounded-xl">
         {gallery.length ? (
           <a onClick={() => openOverView(0)} className="block">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <Image
               src={gallery[0]}
               alt={title}
+              width={665}
+              height={443}
+              sizes="(max-width: 768px) 100vw, 45vw"
+              priority
               className="mx-auto w-auto max-h-[380px] object-contain cursor-zoom-in transition-transform duration-200 hover:scale-[1.02]"
             />
           </a>
@@ -48,10 +50,12 @@ export default function Gallery({ images, title }) {
               onClick={() => openOverView(i)}
               className="block border rounded-lg overflow-hidden bg-white hover:opacity-90"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 src={u}
                 alt={`${title} preview ${i + 1}`}
+                width={128}
+                height={64}
+                sizes="(max-width: 768px) 20vw, 9vw"
                 className="h-16 w-full object-cover"
               />
             </a>
