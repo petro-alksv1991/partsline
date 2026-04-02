@@ -63,26 +63,6 @@ export default async function ProductPage({
           <span>{product.title}</span>
         </>
       </BreadCrumbs>
-
-      {/*<nav className="text-sm text-gray-500">
-        <Link href="/" className="hover:underline">
-          Accueil
-        </Link>
-        {product.category && (
-          <>
-            {" / "}
-            <Link
-              href={`/category/${product.category.slug}`}
-              className="hover:underline"
-            >
-              {product.category.name}
-            </Link>
-          </>
-        )}
-        {" / "}
-        <span>{product.title}</span>
-      </nav>*/}
-
       <div className="mt-4 grid gap-8 md:grid-cols-12">
         <Gallery images={product.images} title={product.title} />
 
