@@ -164,7 +164,7 @@ function HomeInner() {
         </p>
 
         <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {categoriesData.map((cat) => (
+          {categoriesData.map((cat, index) => (
             <article key={cat.slug} className="border rounded-2xl p-4">
               <div className="mb-3 relative h-32 overflow-hidden rounded-lg bg-gray-100">
                 {/* prefer real image; fallback to icon */}
@@ -174,6 +174,8 @@ function HomeInner() {
                     alt={cat.title}
                     className="w-full h-full absolute  object-cover"
                     sizes="(min-width: 1024px) 25vw, 50vw"
+                    fetchPriority={index === 0 ? "high" : "auto"}
+                    loading={index === 0 ? "eager" : "lazy"}
                   />
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center bg-gray-50">
