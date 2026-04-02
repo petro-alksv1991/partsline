@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 
 const getGallery = (images: any[]) => {
@@ -109,9 +110,13 @@ export default function GalleryOverview({ images, title }) {
           />
 
           <div className="lb__content">
-            <img
+            <Image
               src={gallery[index]}
               alt={`${title} image ${index}`}
+              width={1536}
+              height={1024}
+              sizes="92vw"
+              quality={90}
               className="lb__img"
             />
             <a
