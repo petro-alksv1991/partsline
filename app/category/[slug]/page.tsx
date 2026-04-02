@@ -182,7 +182,7 @@ export default async function CategoryPage({
                       <div className="text-2xl font-semibold">{price} €</div>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-end gap-3 flex-wrap">
+                    <div className="mt-3 flex flex-col items-end gap-1 md:flex-row md:items-center md:justify-end md:gap-3">
                       {(p.quantityStock > 0 || p.quantityStore > 0) && (
                         <InStock
                           quantityStock={p.quantityStock}
@@ -190,29 +190,30 @@ export default async function CategoryPage({
                         />
                       )}
                       {(p.quantityStore === 0 && p.quantityStock === 0) && (
-                        <>
+                        <div className="flex flex-col items-end gap-1">
                           <span className="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs text-red-800">
                             Fabriqué sur commande.
                           </span>
                           <span className="inline-flex items-center px-3 text-xs text-red-800">
                             Livraison sous 5 à 10 jours.
                           </span>
-                        </>
+                        </div>
                       )}
-                      <div className="flex grow">
-                        <AddToCartWithQty
-                          product={{
-                            id: String(p.id),
-                            title: p.title,
-                            price,
-                            image:
-                              (p.images[0]?.url as string | undefined) ||
-                              undefined,
-                            description: p?.description,
-                            quantity: p.quantityStore
-                          }}
-                        />
-                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-start md:justify-end md:pr-12">
+                      <AddToCartWithQty
+                        product={{
+                          id: String(p.id),
+                          title: p.title,
+                          price,
+                          image:
+                            (p.images[0]?.url as string | undefined) ||
+                            undefined,
+                          description: p?.description,
+                          quantity: p.quantityStore
+                        }}
+                      />
                     </div>
                   </div>
                 </article>

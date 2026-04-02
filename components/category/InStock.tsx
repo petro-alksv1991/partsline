@@ -14,8 +14,7 @@ export default function InStock({
   const qtyStock = getQuantity(quantityStock);
   const qtyStore = getQuantity(quantityStore);
   return (
-    <div className="relative text-end w-[180px]">
-
+    <div className="relative flex flex-col items-end gap-1">
       {quantityStock > 0 && <span
         className="inline-flex items-center px-3 py-1 rounded-full bg-green-100 text-xs text-green-800"
       >
@@ -23,9 +22,9 @@ export default function InStock({
       </span>}
 
       {quantityStore > 0 &&
-        <>
+        <div className="relative">
           <span
-            className="cursor-pointer inline-flex items-center rounded-full bg-green-100 px-3 py-1 text-xs text-green-800 mt-2"
+            className="cursor-pointer inline-flex items-center rounded-full bg-green-100 px-3 py-1 text-xs text-green-800"
             onMouseEnter={() => setVisible(true)}
             onMouseLeave={() => setVisible(false)}
           >
@@ -36,9 +35,8 @@ export default function InStock({
               <span>Gonesse</span>
             </div>
           )}
-        </>
+        </div>
       }
-
     </div>
   );
 }
