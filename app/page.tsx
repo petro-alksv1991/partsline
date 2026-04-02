@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, Suspense, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -169,13 +170,13 @@ function HomeInner() {
               <div className="mb-3 relative h-32 overflow-hidden rounded-lg bg-gray-100">
                 {/* prefer real image; fallback to icon */}
                 {cat.image ? (
-                  <img
+                  <Image
                     src={cat.image}
                     alt={cat.title}
-                    className="w-full h-full absolute  object-cover"
+                    fill
+                    className="object-cover"
                     sizes="(min-width: 1024px) 25vw, 50vw"
-                    fetchPriority={index === 0 ? "high" : "auto"}
-                    loading={index === 0 ? "eager" : "lazy"}
+                    priority={index === 0}
                   />
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center bg-gray-50">
@@ -220,14 +221,14 @@ function HomeInner() {
               className="flex items-center justify-center rounded-xl border bg-white py-4 px-3 shadow-sm"
               title={b.name}
             >
-              <img
+              <Image
                 src={b.src}
                 alt={b.name}
                 width={254}
                 height={186}
                 className="h-10 md:h-12 lg:h-14 w-auto object-contain"
-                loading={i === 0 ? "eager" : "lazy"}
-                fetchPriority={i === 0 ? "high" : "auto"}
+                sizes="(min-width: 1024px) 12.5vw, (min-width: 640px) 25vw, 50vw"
+                priority={i === 0}
               />
             </li>
           ))}
