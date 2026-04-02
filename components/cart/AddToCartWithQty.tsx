@@ -56,6 +56,7 @@ export default function AddToCartWithQty({
             min={1}
             disabled={true}
             value={qty}
+            aria-label="Quantity of the product"
             className="w-14 border-l border-r px-2 py-1.5 text-center"
           />
           <button

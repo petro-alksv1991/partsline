@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
 import { prisma } from "@/lib/prisma";
 import { PriceUtils } from "@/utils/price.utils";
@@ -126,7 +127,7 @@ export default async function CategoryPage({
           </div>
 
           <div className="mt-6 space-y-6">
-            {products.map((p) => {
+            {products.map((p, index) => {
               const price = PriceUtils.getPrice(
                 p.price,
                 discountPercent,
@@ -137,17 +138,19 @@ export default async function CategoryPage({
                   key={p.id}
                   className="grid gap-4 rounded-2xl border p-4 md:grid-cols-[160px_1fr_220px]"
                 >
-                  <div className="flex aspect-square items-center justify-center overflow-hidden rounded bg-gray-100">
+                  <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded bg-gray-100">
                     <Link
                       href={`/product/${p.slug}`}
                       className="h-full w-full">
                       {p.images?.length > 0 ? (
-                        <img
+                        <Image
                           src={p.images[0].url}
                           alt={p.title}
-                          className="h-full w-full object-cover"
+                          fill
+                          sizes="(min-width: 768px) 160px, 100vw"
+                          className="object-cover"
+                          priority={index === 0}
                         />
-
                       ) : (
                         <span className="text-sm text-gray-400">
                           Photo indisponible
