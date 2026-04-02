@@ -22,6 +22,8 @@ export default function Brands() {
             <img
               src={b.src}
               alt={b.name}
+              width={254}
+              height={186}
               loading="lazy"
               className="h-[4.5rem] w-auto opacity-80 hover:opacity-100 transition"
               onError={(e) => {

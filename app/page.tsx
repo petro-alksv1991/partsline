@@ -223,7 +223,9 @@ function HomeInner() {
               <img
                 src={b.src}
                 alt={b.name}
-                className="h-10 md:h-12 lg:h-14 object-contain"
+                width={254}
+                height={186}
+                className="h-10 md:h-12 lg:h-14 w-auto object-contain"
                 loading={i === 0 ? "eager" : "lazy"}
                 fetchPriority={i === 0 ? "high" : "auto"}
               />
