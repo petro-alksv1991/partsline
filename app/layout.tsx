@@ -24,13 +24,26 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const contact = await prisma.contactInfo.findFirst();
+  const [contact, roots] = await Promise.all([
+    prisma.contactInfo.findFirst(),
+    prisma.category.findMany({
+      where: { parentId: null },
+      include: { children: { orderBy: [{ sort: "asc" }, { name: "asc" }] } },
+      orderBy: [{ sort: "asc" }, { name: "asc" }],
+    }),
+  ]);
+
+  const categories = roots.map((c) => ({
+    name: c.name,
+    slug: c.slug,
+    children: c.children.map((s) => ({ name: s.name, slug: s.slug })),
+  }));
 
   return (
     <html lang="fr" translate="yes">
       <body className="min-h-screen flex flex-col">
         <Providers>
-          <Header />
+          <Header categories={categories} />
           <PrefillFromAccount />
           <main className="flex-1">{children}</main>
           <footer className="border-t border-gray-200 bg-gray-50 text-gray-800">

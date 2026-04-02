@@ -5,11 +5,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import CartButton from "@/components/cart/CartButton";
+import SideMenu, { type SideMenuCategory } from "@/components/header/SideMenu";
 import { useSession } from "next-auth/react";
 
-export default function Header() {
+export default function Header({ categories }: { categories: SideMenuCategory[] }) {
   const router = useRouter();
   const [search, setSearch] = useState<string>("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const { status } = useSession();
   const accountHref = status === "authenticated" ? "/account" : "/login";
 
@@ -67,6 +69,30 @@ export default function Header() {
     <header className="px-4 py-3 border-b border-blue-100 bg-blue-50 header-dark">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Menu"
+              onClick={() => setMenuOpen(true)}
+              className="md:hidden inline-flex items-center justify-center rounded-md p-1.5 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="512"
+                height="512"
+                viewBox="0 0 512 512"
+                className="h-7 w-7"
+              >
+                <path
+                  fill="none"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeMiterlimit="10"
+                  strokeWidth="48"
+                  d="M88 152h336M88 256h336M88 360h336"
+                />
+              </svg>
+            </button>
           <Link href="/" className="flex shrink-0 items-center" aria-label="PartsLine">
             <Image
               src="/logo.png"
@@ -77,6 +103,7 @@ export default function Header() {
               priority
             />
           </Link>
+          </div>
 
           {/* Search bar — tablet and desktop */}
           <div className="hidden md:flex flex-1 justify-center max-w-xl">
@@ -116,6 +143,8 @@ export default function Header() {
           {searchBar}
         </div>
       </div>
+
+      <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} categories={categories} />
     </header>
   );
 }
