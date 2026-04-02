@@ -214,7 +214,7 @@ function HomeInner() {
           Pièces détachées de grandes marques
         </h2>
         <ul className="mt-6 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4">
-          {BRANDS.map((b) => (
+          {BRANDS.map((b, i) => (
             <li
               key={b.name}
               className="flex items-center justify-center rounded-xl border bg-white py-4 px-3 shadow-sm"
@@ -224,7 +224,8 @@ function HomeInner() {
                 src={b.src}
                 alt={b.name}
                 className="h-10 md:h-12 lg:h-14 object-contain"
-                loading="lazy"
+                loading={i === 0 ? "eager" : "lazy"}
+                fetchPriority={i === 0 ? "high" : "auto"}
               />
             </li>
           ))}
