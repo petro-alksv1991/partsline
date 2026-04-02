@@ -44,7 +44,7 @@ export default function SideMenu({ open, onClose, categories }: SideMenuProps) {
 
       {/* drawer panel */}
       <nav
-        className={`absolute top-0 left-0 h-full w-72 max-w-[80vw] bg-white shadow-xl transform transition-transform duration-300 ${
+        className={`absolute top-0 left-0 h-full w-60 max-w-[80vw] bg-white shadow-xl transform transition-transform duration-300 ${
           open ? "translate-x-0" : "-translate-x-full"
         } flex flex-col`}
       >
@@ -92,7 +92,7 @@ export default function SideMenu({ open, onClose, categories }: SideMenuProps) {
                   <Link
                     href={`/category/${c.slug}`}
                     onClick={onClose}
-                    className={`block text-sm font-medium ${
+                    className={`block text-lg font-medium ${
                       active ? "text-black" : "text-gray-700 hover:text-black"
                     }`}
                   >
@@ -106,12 +106,12 @@ export default function SideMenu({ open, onClose, categories }: SideMenuProps) {
                         return (
                           <li
                             key={sub.slug}
-                            className="flex items-center justify-between gap-2"
+                            className="flex items-center justify-between gap-2 pl-1 py-1"
                           >
                             <Link
                               href={`/category/${c.slug}?sub=${sub.slug}`}
                               onClick={onClose}
-                              className={`text-sm ${
+                              className={`text-base ${
                                 isSubActive
                                   ? "text-black"
                                   : "text-gray-600 hover:text-black"
@@ -119,7 +119,6 @@ export default function SideMenu({ open, onClose, categories }: SideMenuProps) {
                             >
                               {sub.name}
                             </Link>
-                            <span className="text-gray-400">+</span>
                           </li>
                         );
                       })}

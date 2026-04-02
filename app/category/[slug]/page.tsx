@@ -76,7 +76,7 @@ export default async function CategoryPage({
 
       <div className="mt-8 grid gap-6 md:grid-cols-12">
         {/* LEFT: sidebar with categories & subcategories */}
-        <aside className="md:col-span-3 h-fit rounded-2xl border p-4 md:sticky md:top-24">
+        <aside className="hidden md:block md:col-span-3 h-fit rounded-2xl border p-4 md:sticky md:top-24">
           <h3 className="text-base font-semibold">Catégories</h3>
           <div className="mt-3 divide-y">
             {roots.map((c) => {
@@ -108,7 +108,6 @@ export default async function CategoryPage({
                             >
                               {sub.name}
                             </Link>
-                            <span className="text-gray-400">+</span>
                           </li>
                         );
                       })}

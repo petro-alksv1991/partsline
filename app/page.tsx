@@ -196,7 +196,6 @@ function HomeInner() {
                     >
                       {it.name}
                     </a>
-                    <span className="text-gray-400">+</span>
                   </li>
                 ))}
               </ul>
