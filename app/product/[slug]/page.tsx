@@ -1,5 +1,6 @@
 // app/product/[slug]/page.tsx
 import Link from "next/link";
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import ProductTabs from "@/components/product/ProductTabs";
 import { PriceUtils } from "@/utils/price.utils";
@@ -10,6 +11,51 @@ import Gallery from "@/components/product/Gallery";
 import { getQuantity } from "@/helpers/product.helper";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
 import BreadCrumbs from "@/components/BreadCrumbs";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: { slug: string };
+}): Promise<Metadata> {
+  const product = await prisma.product.findUnique({
+    where: { slug: params.slug },
+    include: { category: true, images: true },
+  });
+
+  if (!product) {
+    return { title: "Produit introuvable | PARTSLINE" };
+  }
+
+  const catName = product.category?.name;
+  const desc = product.description
+    ? `${product.description.slice(0, 120)}…`
+    : null;
+  const description = [
+    `${product.title}`,
+    product.sku ? `— réf. ${product.sku}` : null,
+    catName ? `| ${catName}` : null,
+    desc ? `— ${desc}` : null,
+    "Achetez en ligne chez PARTSLINE. Livraison rapide en Europe.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const ogImage = product.images?.[0]?.url;
+
+  return {
+    title: `${product.title} | PARTSLINE — Achat pièces auto`,
+    description,
+    openGraph: {
+      title: `${product.title} | PARTSLINE`,
+      description,
+      url: `https://partsline.net/product/${params.slug}`,
+      siteName: "PARTSLINE",
+      locale: "fr_FR",
+      type: "website",
+      ...(ogImage && { images: [{ url: ogImage }] }),
+    },
+  };
+}
 
 export default async function ProductPage({
   params,

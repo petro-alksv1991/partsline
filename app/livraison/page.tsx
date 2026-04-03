@@ -1,4 +1,20 @@
+import type { Metadata } from "next";
 import BreadCrumbs from "@/components/BreadCrumbs";
+
+export const metadata: Metadata = {
+  title: "Livraison | PARTSLINE — Frais et délais de livraison en Europe",
+  description:
+    "Informations livraison PARTSLINE : expédition DHL, UPS, Raben. Délais 2-4 jours ouvrables. Livraison vers la France, Allemagne, Belgique, Italie, Espagne et toute l'UE.",
+  openGraph: {
+    title: "Livraison | PARTSLINE — Frais et délais",
+    description:
+      "Expédition DHL, UPS, Raben vers la France et toute l'Europe. Délais 2-6 jours ouvrables.",
+    url: "https://partsline.net/livraison",
+    siteName: "PARTSLINE",
+    locale: "fr_FR",
+    type: "website",
+  },
+};
 
 export default function LivraisonPage() {
   return (

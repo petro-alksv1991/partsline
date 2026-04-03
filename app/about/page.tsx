@@ -3,7 +3,18 @@ import BreadCrumbs from '@/components/BreadCrumbs';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Qui Sommes Nous | PARTSLINE',
+  title: 'Qui Sommes Nous | PARTSLINE — Magasin de pièces auto en ligne',
+  description:
+    'PARTSLINE, votre spécialiste en pièces détachées automobiles. Plus de 35 000 références en stock, grandes marques Bosch, TRW, Mann-Filter. Livraison rapide en Europe.',
+  openGraph: {
+    title: 'Qui Sommes Nous | PARTSLINE',
+    description:
+      'Magasin et entrepôt de pièces automobiles avec plus de 35 000 références. Qualité garantie, grandes marques.',
+    url: 'https://partsline.net/about',
+    siteName: 'PARTSLINE',
+    locale: 'fr_FR',
+    type: 'website',
+  },
 };
 
 export default function AboutPage() {

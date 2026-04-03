@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import type { Metadata } from "next";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
 import { prisma } from "@/lib/prisma";
 import { PriceUtils } from "@/utils/price.utils";
@@ -7,6 +8,39 @@ import { getUserRoleFromSession } from "@/actions/user.action";
 import { getDiscountPercent } from "@/actions/discount.action";
 import InStock from "@/components/category/InStock";
 import BreadCrumbs from "@/components/BreadCrumbs";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: { slug: string };
+}): Promise<Metadata> {
+  const cat = await prisma.category.findUnique({
+    where: { slug: params.slug },
+    include: { children: true },
+  });
+
+  if (!cat) {
+    return { title: "Catégorie introuvable | PARTSLINE" };
+  }
+
+  const subs = cat.children.map((c) => c.name).join(", ");
+  const description = subs
+    ? `Achetez ${cat.name} en ligne chez PARTSLINE : ${subs}. Grandes marques, prix compétitifs. Livraison rapide en Europe.`
+    : `Achetez ${cat.name} en ligne chez PARTSLINE. Grandes marques, prix compétitifs. Livraison rapide en Europe.`;
+
+  return {
+    title: `${cat.name} | PARTSLINE — Pièces auto en ligne`,
+    description,
+    openGraph: {
+      title: `${cat.name} | PARTSLINE`,
+      description,
+      url: `https://partsline.net/category/${params.slug}`,
+      siteName: "PARTSLINE",
+      locale: "fr_FR",
+      type: "website",
+    },
+  };
+}
 
 export default async function CategoryPage({
   params,
