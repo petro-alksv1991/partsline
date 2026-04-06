@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 export const revalidate = 0;
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://partsline.net"),
   title: "PARTSLINE | Pièces automobiles — Livraison en Europe",
   description:
     "Achetez vos pièces détachées auto en ligne : filtres, freins, embrayage, lubrifiants. +35 000 références Bosch, Mann-Filter, TRW. Recherche par immatriculation, VIN ou véhicule. Livraison rapide en Europe.",

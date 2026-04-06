@@ -23,10 +23,9 @@ async function saveAddress(formData: FormData) {
     where: { userId },
     orderBy: { isDefault: 'desc' },
   });
-  
-  const houseToNumber = Number(house) ||  Number(existing.house);
 
   if (existing) {
+    const houseToNumber = Number(house) || Number(existing.house);
     await prisma.address.update({
       where: { id: existing.id },
       data: {
