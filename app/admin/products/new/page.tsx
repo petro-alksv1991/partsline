@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import ProductsForm from "../../../../components/admin/ProductsForm";
 import { Status } from "@/utils/status-action.utils";
 import { createProduct, getCategoriesForProduct } from "@/actions/admin/product.action";
+import logger from "@/lib/logger";
 
 export default async function NewProductPage() {
   // Catégories для селекту
@@ -32,15 +33,20 @@ export default async function NewProductPage() {
   ) {
     "use server";
 
+    const name = formData.get("name") ?? "(невідомо)";
+    logger.info({ name, urlsCount: urls.length }, "create [new product]: creating product");
+
     const result = await createProduct(urls, longDescription, formData);
 
-    if (result?.status != Status.ERROR) {
-      revalidatePath("/products");
-      revalidatePath("/admin/products");
-      redirect("/admin/products");
+    if (result?.status === Status.ERROR) {
+      logger.warn({ name, message: result.message }, "create [new product]: createProduct returned error");
+      return result;
     }
 
-    return result
+    logger.info({ name }, "create [new product]: product created successfully");
+    revalidatePath("/products");
+    revalidatePath("/admin/products");
+    redirect("/admin/products");
   }
 
 

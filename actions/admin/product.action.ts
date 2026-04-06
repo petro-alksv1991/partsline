@@ -3,6 +3,7 @@ import { StatusAction } from "@/utils/status-action.utils";
 import * as z from "zod";
 import { prisma } from "@/lib/prisma";
 import { HandleError } from "@/utils/handle-error.utils";
+import logger from "@/lib/logger";
 
 const schema = z.object({
   title: z.string({ message: "Поле обовязкове назва" }).trim(),
@@ -51,6 +52,7 @@ export async function createProduct(
   longDescription: string,
   formData: FormData,
 ) {
+  const log = logger.child({ action: 'createProduct' });
   const title = String(formData.get("title")) || null;
   const priceRaw = String(formData.get("price") ?? "").replace(",", ".");
   const quantityStock = Number(formData.get("quantityStock") ?? 0);
@@ -59,25 +61,21 @@ export async function createProduct(
   const crossCode = String(formData.get("crossCode") ?? "").trim() || null;
   const description = String(formData.get("description") ?? "").trim() || null;
   const categoryId = Number(formData.get("categoryId") ?? 0);
-
-  // SKU у схемі необов'язковий — беремо з форми або генеруємо
   const skuInput = String(formData.get("sku") ?? "").trim();
   const sku = skuInput || code || `SKU-${Date.now()}`;
-
   const rawSlug = String(formData.get("slug") ?? "").trim() || title;
   const slug = slugForProduct(rawSlug);
   const priceNum = Number(priceRaw);
-
   const urlsConvert = urls ? urls.map((item) => ({ url: item })) : [];
 
-  const validate = schema.safeParse({
-    title,
-    categoryId,
-    price: priceNum,
-  });
+  log.info({ params: { title, categoryId, price: priceNum, code, sku, imageCount: urlsConvert.length } }, 'Create product');
+
+  const validate = schema.safeParse({ title, categoryId, price: priceNum });
 
   if (!validate.success) {
-    return StatusAction.error(validate?.error?.issues[0]?.message);
+    const error = validate?.error?.issues[0]?.message;
+    log.error({ error, params: { title, categoryId } }, 'Validation failed');
+    return StatusAction.error(error);
   }
 
   const quantityStoreParse = getQuantity(quantityStore);
@@ -87,8 +85,8 @@ export async function createProduct(
     await prisma.product.create({
       data: {
         title,
-        sku, // опційно
-        price: toMoneyString(priceNum) as any, // Decimal(10,2)
+        sku,
+        price: toMoneyString(priceNum) as any,
         quantityStock: quantityStockParse,
         quantityStore: quantityStoreParse,
         code,
@@ -104,8 +102,10 @@ export async function createProduct(
         },
       },
     });
+    log.info({ result: { title, slug, categoryId } }, 'Product created');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
+    log.error({ error: message, params: { title, categoryId } }, 'Create product failed');
     return StatusAction.error(message);
   }
 }
@@ -116,6 +116,7 @@ export async function updateProduct(
   longDescription: string,
   formData: FormData,
 ) {
+  const log = logger.child({ action: 'updateProduct' });
   const title = String(formData.get("title")) || null;
   const priceRaw = String(formData.get("price") ?? "").replace(",", ".");
   const quantityStock = Number(formData.get("quantityStock") ?? 0);
@@ -126,27 +127,23 @@ export async function updateProduct(
   const categoryId = Number(formData.get("categoryId") ?? 0);
   const skuInput = String(formData.get("sku") ?? "").trim();
   const slugInput = String(formData.get("slug") ?? "").trim();
-
   const priceNum = Number(priceRaw);
 
-  const validate = schema.safeParse({
-    title,
-    categoryId,
-    price: priceNum,
-  });
+  log.info({ params: { productId: product.id, title, categoryId, price: priceNum } }, 'Update product');
+
+  const validate = schema.safeParse({ title, categoryId, price: priceNum });
 
   if (!validate.success) {
-    return StatusAction.error(validate?.error?.issues[0]?.message);
+    const error = validate?.error?.issues[0]?.message;
+    log.error({ error, params: { productId: product.id, title } }, 'Validation failed');
+    return StatusAction.error(error);
   }
 
-  // якщо slug не задано — згенеруємо з назви; інакше — почистимо
   const slug =
     (slugInput ? slugForProduct(slugInput) : slugForProduct(title)) ||
     product.slug;
 
-  // sku опційний: якщо порожній — залишимо існуючий або створимо дефолт
   const sku = skuInput || product.sku || `SKU-${product.id}`;
-
   const urlsConvert = urls ? urls.map((item) => ({ url: item })) : [];
 
   const quantityStoreParse = getQuantity(quantityStore);
@@ -175,17 +172,23 @@ export async function updateProduct(
         },
       },
     });
+    log.info({ result: { productId: product.id, title, slug } }, 'Product updated');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
+    log.error({ error: message, params: { productId: product.id, title } }, 'Update product failed');
     return StatusAction.error(message);
   }
 }
 
 export async function removeProduct(id: number) {
+  const log = logger.child({ action: 'removeProduct' });
+  log.info({ params: { id } }, 'Remove product');
   try {
     await prisma.product.delete({ where: { id } });
+    log.info({ result: { id } }, 'Product removed');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
+    log.error({ error: message, params: { id } }, 'Remove product failed');
     return StatusAction.error(message);
   }
 }

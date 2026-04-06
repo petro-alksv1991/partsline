@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { Decimal } from "@prisma/client/runtime/library";
 import { HandleError } from "@/utils/handle-error.utils";
 import { StatusAction } from "@/utils/status-action.utils";
+import logger from "@/lib/logger";
 import { z } from "zod";
 
 const invoiceSchema = z.object({
@@ -48,24 +49,33 @@ export async function generateInvoiceNumber(): Promise<string> {
 
 
 export async function createInvoice(formData: FormData) {
+  const log = logger.child({ action: 'createInvoice' });
   const number = (formData.get("number") as string)?.trim() || await generateInvoiceNumber();
   const date = formData.get("date") as string;
   const supplier = (formData.get("supplier") as string)?.trim() || null;
   const itemsRaw = formData.get("items") as string;
 
+  log.info({ params: { number, date, supplier } }, 'Create invoice');
+
   const validation = invoiceSchema.safeParse({ number });
   if (!validation.success) {
-    return StatusAction.error(validation.error.errors[0].message);
+    const error = validation.error.errors[0].message;
+    log.error({ error, params: { number } }, 'Validation failed');
+    return StatusAction.error(error);
   }
 
   let items: ItemInput[] = [];
   try {
     items = JSON.parse(itemsRaw || "[]");
   } catch {
+    log.error({ error: 'Invalid items format' }, 'Validation failed');
     return StatusAction.error("Невірний формат позицій");
   }
 
-  if (items.length === 0) return StatusAction.error("Накладна не містить жодної позиції");
+  if (items.length === 0) {
+    log.error({ error: 'No items in invoice', params: { number } }, 'Validation failed');
+    return StatusAction.error("Накладна не містить жодної позиції");
+  }
 
   const total = items.reduce((sum, it) => sum + it.price * it.qty, 0);
 
@@ -104,8 +114,10 @@ export async function createInvoice(formData: FormData) {
         });
       }
     });
+    log.info({ result: { number, itemCount: items.length, total } }, 'Invoice created');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
+    log.error({ error: message, params: { number } }, 'Create invoice failed');
     return StatusAction.error(message);
   }
 
@@ -114,24 +126,33 @@ export async function createInvoice(formData: FormData) {
 }
 
 export async function updateInvoice(id: number, formData: FormData) {
+  const log = logger.child({ action: 'updateInvoice' });
   const number = (formData.get("number") as string)?.trim();
   const date = formData.get("date") as string;
   const supplier = (formData.get("supplier") as string)?.trim() || null;
   const itemsRaw = formData.get("items") as string;
 
+  log.info({ params: { id, number, supplier } }, 'Update invoice');
+
   const validation = invoiceSchema.safeParse({ number });
   if (!validation.success) {
-    return StatusAction.error(validation.error.errors[0].message);
+    const error = validation.error.errors[0].message;
+    log.error({ error, params: { id, number } }, 'Validation failed');
+    return StatusAction.error(error);
   }
 
   let items: ItemInput[] = [];
   try {
     items = JSON.parse(itemsRaw || "[]");
   } catch {
+    log.error({ error: 'Invalid items format', params: { id } }, 'Validation failed');
     return StatusAction.error("Невірний формат позицій");
   }
 
-  if (items.length === 0) return StatusAction.error("Накладна не містить жодної позиції");
+  if (items.length === 0) {
+    log.error({ error: 'No items in invoice', params: { id } }, 'Validation failed');
+    return StatusAction.error("Накладна не містить жодної позиції");
+  }
 
   const total = items.reduce((sum, it) => sum + it.price * it.qty, 0);
 
@@ -182,8 +203,10 @@ export async function updateInvoice(id: number, formData: FormData) {
         });
       }
     });
+    log.info({ result: { id, number, itemCount: items.length, total } }, 'Invoice updated');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
+    log.error({ error: message, params: { id, number } }, 'Update invoice failed');
     return StatusAction.error(message);
   }
 
@@ -192,20 +215,24 @@ export async function updateInvoice(id: number, formData: FormData) {
 }
 
 export async function deleteInvoice(formData: FormData) {
+  const log = logger.child({ action: 'deleteInvoice' });
   const id = Number(formData.get("id"));
+  log.info({ params: { id } }, 'Delete invoice');
 
-  if (!id) throw new Error("ID не вказано");
+  if (!id) {
+    log.error({ error: 'ID not provided' }, 'Validation failed');
+    throw new Error("ID не вказано");
+  }
 
   try {
     await prisma.$transaction(async (tx) => {
       await tx.invoiceItem.deleteMany({ where: { invoiceId: id } });
       await tx.invoice.delete({ where: { id } });
     });
-
-    
+    log.info({ result: { id } }, 'Invoice deleted');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
-    console.error("Помилка при видаленні накладної:", message);
+    log.error({ error: message, params: { id } }, 'Delete invoice failed');
     return StatusAction.error(message);
   }
 
@@ -213,14 +240,18 @@ export async function deleteInvoice(formData: FormData) {
 }
 
 export async function deleteInvoiceById(id: number) {
+  const log = logger.child({ action: 'deleteInvoiceById' });
+  log.info({ params: { id } }, 'Delete invoice by id');
+
   try {
     await prisma.$transaction(async (tx) => {
       await tx.invoiceItem.deleteMany({ where: { invoiceId: id } });
       await tx.invoice.delete({ where: { id } });
     });
+    log.info({ result: { id } }, 'Invoice deleted');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
-    console.error("Помилка при видаленні накладної:", message);
+    log.error({ error: message, params: { id } }, 'Delete invoice failed');
     return StatusAction.error(message);
   }
 

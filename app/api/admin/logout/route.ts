@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { cookies } from "next/headers";
+import logger from '@/lib/logger';
 
 export async function POST() {
+  const log = logger.child({ handler: 'POST /api/admin/logout' });
+  log.info({}, 'Admin logout');
   const store = cookies();
   const all = store.getAll();
 
@@ -11,5 +14,6 @@ export async function POST() {
     }
   });
 
+  log.info({ result: { success: true } }, 'Admin logout success');
   return NextResponse.json({ success: true });
 }

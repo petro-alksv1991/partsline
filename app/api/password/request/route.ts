@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import crypto from 'crypto';
+import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
-// HMAC-підпис: payload.base64url + '.' + sig
 function b64url(buf: Buffer | string) {
   return Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/,'');
 }
@@ -16,27 +16,29 @@ function signToken(payload: object, secret: string) {
 }
 
 export async function POST(req: Request) {
+  const log = logger.child({ handler: 'POST /api/password/request' });
   try {
     const { email } = await req.json();
-    if (!email) return NextResponse.json({ error: 'Adresse électronique requise' }, { status: 400 });
+    log.info({ params: { email } }, 'Password reset request');
 
-    // Перевіримо існування (але не палимо користувача стороннім)
+    if (!email) {
+      log.error({ error: 'Missing email' }, 'Validation failed');
+      return NextResponse.json({ error: 'Adresse électronique requise' }, { status: 400 });
+    }
+
     const user = await prisma.user.findUnique({ where: { email } });
 
-    // Токен діє 1 годину
     const exp = Math.floor(Date.now() / 1000) + 60 * 60;
     const secret = process.env.NEXTAUTH_SECRET || 'dev_secret_change_me_please';
-
-    // Якщо користувач існує — генеруємо токен; якщо ні — віддаємо «успіх» без лінка
     const token = user ? signToken({ email, exp }, secret) : null;
 
     const base = process.env.NEXTAUTH_URL || 'http://localhost:3000';
     const resetUrl = token ? `${base}/reset-password?token=${token}` : null;
 
-    // У проді ти б вислав email; у dev повертаємо лінк напряму
+    log.info({ result: { ok: true, userFound: !!user } }, 'Password reset token generated');
     return NextResponse.json({ ok: true, resetUrl }, { status: 200 });
-  } catch (e) {
-    console.error('PASSWORD_REQUEST_ERROR', e);
+  } catch (e: any) {
+    log.error({ error: e?.message }, 'Password reset request failed');
     return NextResponse.json({ error: 'Server error' }, { status: 500 });
   }
 }

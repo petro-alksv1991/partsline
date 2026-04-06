@@ -4,11 +4,13 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from './../../../lib/auth';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import logger from '@/lib/logger';
 
 async function saveAddress(formData: FormData) {
   'use server';
   const session = await getServerSession(authOptions);
   if (!(session?.user as any)?.id) {
+    logger.warn('saveAddress: unauthenticated access attempt');
     redirect('/login');
   }
   const userId: string = session.user.id;
@@ -19,38 +21,47 @@ async function saveAddress(formData: FormData) {
   const zip = (formData.get('zip') as string | null)?.trim() || '';
   const city = (formData.get('city') as string | null)?.trim() || '';
 
+  logger.info({ userId, country, street, house, zip, city }, 'saveAddress: saving address');
+
   const existing = await prisma.address.findFirst({
     where: { userId },
     orderBy: { isDefault: 'desc' },
   });
 
-  if (existing) {
-    const houseToNumber = Number(house) || Number(existing.house);
-    await prisma.address.update({
-      where: { id: existing.id },
-      data: {
-        country: country || existing.country,
-        house: houseToNumber || null,
-        street: street || existing.street,
-        zip: zip || existing.zip,
-        city: city || existing.city,
-        isDefault: true,
-        updatedAt: new Date(),
-      },
-    });
-  } else {
-    await prisma.address.create({
-      data: {
-        userId,
-        country,
-        house: Number(house) || null,
-        street,
-        zip,
-        city,
-        isDefault: true,
-        updatedAt: new Date(),
-      },
-    });
+  try {
+    if (existing) {
+      const houseToNumber = Number(house) || Number(existing.house);
+      await prisma.address.update({
+        where: { id: existing.id },
+        data: {
+          country: country || existing.country,
+          house: houseToNumber || null,
+          street: street || existing.street,
+          zip: zip || existing.zip,
+          city: city || existing.city,
+          isDefault: true,
+          updatedAt: new Date(),
+        },
+      });
+      logger.info({ userId, addressId: existing.id }, 'saveAddress: address updated');
+    } else {
+      const created = await prisma.address.create({
+        data: {
+          userId,
+          country,
+          house: Number(house) || null,
+          street,
+          zip,
+          city,
+          isDefault: true,
+          updatedAt: new Date(),
+        },
+      });
+      logger.info({ userId, addressId: created.id }, 'saveAddress: address created');
+    }
+  } catch (err) {
+    logger.error({ userId, err }, 'saveAddress: failed to save address');
+    throw err;
   }
 
   revalidatePath('/account/address');

@@ -3,11 +3,13 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from './../../../lib/auth';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import logger from '@/lib/logger';
 
 async function saveProfile(formData: FormData) {
   'use server';
   const session = await getServerSession(authOptions);
   if (!(session?.user as any)?.id) {
+    logger.warn('saveProfile: unauthenticated access attempt');
     redirect('/login?returnTo=/account/vehicles');
   }
   const userId: string = session.user.id;
@@ -19,18 +21,26 @@ async function saveProfile(formData: FormData) {
   const companyName = (formData.get('companyName') as string | null)?.trim() || '';
   const vatNumber = (formData.get('vatNumber') as string | null)?.trim() || '';
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: {
-      email: email || undefined,
-      phone: phone || null,
-      firstName: firstName || null,
-      lastName: lastName || null,
-      companyName: companyName || null,
-      vatNumber: vatNumber || null,
-      updatedAt: new Date(),
-    },
-  });
+  logger.info({ userId, email, phone, firstName, lastName, companyName, vatNumber }, 'saveProfile: updating user');
+
+  try {
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        email: email || undefined,
+        phone: phone || null,
+        firstName: firstName || null,
+        lastName: lastName || null,
+        companyName: companyName || null,
+        vatNumber: vatNumber || null,
+        updatedAt: new Date(),
+      },
+    });
+    logger.info({ userId }, 'saveProfile: user updated successfully');
+  } catch (err) {
+    logger.error({ userId, err }, 'saveProfile: failed to update user');
+    throw err;
+  }
 
   revalidatePath('/account/vehicles');
   redirect('/account/vehicles?ok=1');

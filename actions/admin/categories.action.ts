@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { HandleError } from "@/utils/handle-error.utils";
 import { slugify } from "@/utils/slug.utils";
 import { StatusAction } from "@/utils/status-action.utils";
+import logger from "@/lib/logger";
 import * as z from "zod";
 
 const schema = z.object({
@@ -47,8 +48,7 @@ export async function getAllCategories() {
 }
 
 export async function getAllCategoriesExceptId(id: number) {
-
-   const categories = await prisma.category.findMany({
+  const categories = await prisma.category.findMany({
     select: {
       id: true,
       name: true,
@@ -65,6 +65,7 @@ export async function getCategoryById(id: number) {
 }
 
 export async function createCategory(formData: FormData) {
+  const log = logger.child({ action: 'createCategory' });
   const name = String(formData.get("name")) || null;
   const slug = String(formData.get("slug") || slugify(name));
   const image = (formData.get("image") as string) || null;
@@ -72,12 +73,14 @@ export async function createCategory(formData: FormData) {
   const showOnHome = !!formData.get("showOnHome");
   const sort = Number(formData.get("sort") || 0);
 
-  const validate = schema.safeParse({
-    name,
-  });
+  log.info({ params: { name, slug, parentId: parentIdRaw, showOnHome, sort } }, 'Create category');
+
+  const validate = schema.safeParse({ name });
 
   if (!validate.success) {
-    return StatusAction.error(validate?.error?.issues[0]?.message);
+    const error = validate?.error?.issues[0]?.message;
+    log.error({ error, params: { name } }, 'Validation failed');
+    return StatusAction.error(error);
   }
 
   try {
@@ -91,8 +94,10 @@ export async function createCategory(formData: FormData) {
         parentId: parentIdRaw ? Number(parentIdRaw) : null,
       },
     });
+    log.info({ result: { name, slug } }, 'Category created');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
+    log.error({ error: message, params: { name } }, 'Create category failed');
     return StatusAction.error(message);
   }
 }
@@ -102,12 +107,15 @@ export async function updateCategory(
   image: string,
   id: number,
 ) {
+  const log = logger.child({ action: 'updateCategory' });
   const name = String(formData.get("name")) || null;
   const slug = String(formData.get("slug") || slugify(name));
   const imageRaw = (formData.get("image") as string) || null;
   const parentIdRaw = formData.get("parentId") as string | null;
   const showOnHome = !!formData.get("showOnHome");
   const sort = Number(formData.get("sort") || 0);
+
+  log.info({ params: { id, name, slug, parentId: parentIdRaw, showOnHome, sort } }, 'Update category');
 
   let img: string = image || null;
 
@@ -117,17 +125,17 @@ export async function updateCategory(
   }
 
   if (parentIdRaw && parentIdRaw === id + "") {
-    return StatusAction.error(
-      "Вибрана категорія не може бути нащадком поточної категорії",
-    );
+    const error = "Вибрана категорія не може бути нащадком поточної категорії";
+    log.error({ error, params: { id } }, 'Validation failed');
+    return StatusAction.error(error);
   }
 
-  const validate = schema.safeParse({
-    name,
-  });
+  const validate = schema.safeParse({ name });
 
   if (!validate.success) {
-    return StatusAction.error(validate?.error?.issues[0]?.message);
+    const error = validate?.error?.issues[0]?.message;
+    log.error({ error, params: { id, name } }, 'Validation failed');
+    return StatusAction.error(error);
   }
 
   try {
@@ -142,13 +150,18 @@ export async function updateCategory(
         parentId: parentIdRaw ? Number(parentIdRaw) : null,
       },
     });
+    log.info({ result: { id, name } }, 'Category updated');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
+    log.error({ error: message, params: { id, name } }, 'Update category failed');
     return StatusAction.error(message);
   }
 }
 
 export async function removeCategory(id: number) {
+  const log = logger.child({ action: 'removeCategory' });
+  log.info({ params: { id } }, 'Remove category');
+
   const category = await prisma.category.findUnique({
     where: { id },
     include: {
@@ -162,9 +175,17 @@ export async function removeCategory(id: number) {
   });
 
   if (category._count.children > 0 || category._count.products > 0) {
-    return await StatusAction.error(
-      "Неможливо видалити.Категоря має нащадків або продукти",
-    );
+    const error = "Неможливо видалити.Категоря має нащадків або продукти";
+    log.error({ error, params: { id, children: category._count.children, products: category._count.products } }, 'Remove category failed');
+    return await StatusAction.error(error);
   }
-  return await prisma.category.delete({ where: { id } });
+
+  try {
+    await prisma.category.delete({ where: { id } });
+    log.info({ result: { id } }, 'Category removed');
+  } catch (e) {
+    const message = HandleError.handlePrismaError(e).message;
+    log.error({ error: message, params: { id } }, 'Remove category failed');
+    return StatusAction.error(message);
+  }
 }

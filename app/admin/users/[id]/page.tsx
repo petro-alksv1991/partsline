@@ -9,6 +9,7 @@ import bcrypt from "bcryptjs";
 import { Role, User } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { HandleError } from "@/utils/handle-error.utils";
+import logger from "@/lib/logger";
 
 const schema = z.object({
   lastName: z.string({ message: "Поле прізвище обовязкове" }).trim(),
@@ -57,12 +58,15 @@ export default async function EditUserPage({
     });
 
     if (!validate.success) {
+      const message = validate?.error?.issues[0]?.message;
+      logger.warn({ userId, email, role, message }, "updateUser: validation failed");
       return {
         status: "ERROR",
-        message: validate?.error?.issues[0]?.message,
+        message,
       };
     }
 
+    logger.info({ userId, email, role, firstName, lastName }, "updateUser: updating user");
     try {
       const passwordHash = await bcrypt.hash(password, 12);
       const data = {
@@ -79,11 +83,13 @@ export default async function EditUserPage({
         where: { id: userId },
         data,
       });
+      logger.info({ userId, email, role }, "updateUser: user updated successfully");
     } catch (e) {
       const message = HandleError.handlePrismaError(e).message;
+      logger.error({ userId, email, role, err: e, message }, "updateUser: failed to update user");
       return {
         status: "ERROR",
-        message: message,
+        message,
       };
     }
 

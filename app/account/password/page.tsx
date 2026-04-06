@@ -5,6 +5,7 @@ import ChangePasswordForm from "./ChangePasswordForm";
 import { prisma } from "@/lib/prisma";
 import * as z from "zod";
 import bcrypt from "bcrypt";
+import logger from "@/lib/logger";
 
 const schema = z
   .object({
@@ -18,7 +19,10 @@ const schema = z
 async function savePassword(formData: FormData) {
   "use server";
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/login");
+  if (!session?.user?.id) {
+    logger.warn("savePassword: unauthenticated access attempt");
+    redirect("/login");
+  }
 
   const password = formData.get("account-new-password") || undefined;
   const confirmPassword =
@@ -28,13 +32,16 @@ async function savePassword(formData: FormData) {
     confirmPassword,
   });
   if (!result.success) {
+    const message = result?.error?.issues[0]?.message;
+    logger.warn({ userId: session.user.id, message }, "savePassword: validation failed");
     return {
       status: "ERROR",
-      message: result?.error?.issues[0]?.message,
+      message,
     };
   }
 
   const userId: string = session.user.id;
+  logger.info({ userId }, "savePassword: updating password");
   const passwordHash = await bcrypt.hash(password, 12);
   try {
     await prisma.user.update({
@@ -43,15 +50,16 @@ async function savePassword(formData: FormData) {
         passwordHash,
       },
     });
-
+    logger.info({ userId }, "savePassword: password updated successfully");
     return {
-      status:"SUCCESS",
-      message:"Mot de passe mis à jour avec succès"
-    }
-  } catch (e) {
+      status: "SUCCESS",
+      message: "Mot de passe mis à jour avec succès",
+    };
+  } catch (err) {
+    logger.error({ userId, err }, "savePassword: failed to update password");
     return {
       status: "ERROR",
-      message:"Impossible de mettre à jour le mot de passe"
+      message: "Impossible de mettre à jour le mot de passe",
     };
   }
 }

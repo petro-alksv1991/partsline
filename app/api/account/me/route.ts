@@ -3,15 +3,20 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from './../../../../lib/auth';
 import { prisma } from '@/lib/prisma';
+import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
 export async function GET() {
+  const log = logger.child({ handler: 'GET /api/account/me' });
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.email) {
+      log.error({ error: 'Unauthorized' }, 'Auth failed');
       return NextResponse.json({ ok: false }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
     }
+
+    log.info({ params: { email: session.user.email } }, 'Get account info');
 
     const user = await prisma.user.findFirst({
       where: { email: { equals: session.user.email, mode: 'insensitive' } },
@@ -26,11 +31,12 @@ export async function GET() {
         addresses: {
           take: 1,
           orderBy: { updatedAt: 'desc' },
-          select: { city: true, zip: true, country: true, },
+          select: { city: true, zip: true, country: true },
         },
       },
     });
 
+    log.info({ result: { userId: user?.id, found: !!user } }, 'Account info fetched');
     return NextResponse.json(
       {
         ok: true,
@@ -48,6 +54,7 @@ export async function GET() {
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (e: any) {
+    log.error({ error: e?.message || 'Server error' }, 'Get account info failed');
     return NextResponse.json({ ok: false, error: e?.message || 'Server error' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
   }
 }

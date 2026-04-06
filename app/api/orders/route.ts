@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "./../../../lib/auth";
 import { prisma } from "@/lib/prisma";
+import logger from "@/lib/logger";
 
 const customerSchema = z.object({
   name: z.string().min(1, "Saisissez un nom"),
@@ -70,6 +71,7 @@ function normalizeOrder(o: any) {
 }
 
 export async function POST(req: Request) {
+  const log = logger.child({ handler: 'POST /api/orders' });
   const deliveryPrice = Number(process.env.NEXT_PUBLIC_DELIVERY_PRICE || 0);
   
   try {
@@ -81,9 +83,18 @@ export async function POST(req: Request) {
     const rawItems: any[] = Array.isArray(body?.items) ? body.items : [];
 
     const parsed = customerSchema.safeParse(body?.customer ?? {});
+
+    log.info({
+      params: {
+        userId,
+        customerEmail: body?.customer?.email,
+        itemCount: rawItems.length,
+      },
+    }, 'Create order');
    
     if (!parsed.success) {
       const error = parsed.error.errors[0]?.message ?? "Données invalides";
+      log.error({ error, params: { customerEmail: body?.customer?.email } }, 'Validation failed');
       return NextResponse.json({ error }, { status: 400 });
     }
 
@@ -91,6 +102,7 @@ export async function POST(req: Request) {
     const customerEmail = (customer.email ?? "").trim() || null;
 
     if (!rawItems.length) {
+      log.error({ error: 'Empty cart', params: { userId } }, 'Validation failed');
       return NextResponse.json(
         { error: "Le panier est vide." },
         { status: 400 },
@@ -178,6 +190,8 @@ export async function POST(req: Request) {
       include: { items: true },
     });
 
+    log.info({ result: { orderId: order.id, status: order.status, totalGross } }, 'Order created');
+
     return NextResponse.json(
       {
         id: order.id,
@@ -191,7 +205,7 @@ export async function POST(req: Request) {
       { status: 201 },
     );
   } catch (err: any) {
-    console.error("Create order error:", err);
+    log.error({ error: err?.message }, 'Create order failed');
     return NextResponse.json(
       { error: err?.message ?? "Impossible de créer la commande" },
       { status: 500 },
@@ -201,11 +215,14 @@ export async function POST(req: Request) {
 
 // для адмінки: отримати замовлення з пагінацією
 export async function GET(req: Request) {
+  const log = logger.child({ handler: 'GET /api/orders' });
   try {
     const { searchParams } = new URL(req.url);
     const page = Math.max(1, parseInt(searchParams.get("page") ?? "1", 10));
     const take = Math.min(200, Math.max(1, parseInt(searchParams.get("take") ?? "50", 10)));
     const skip = (page - 1) * take;
+
+    log.info({ params: { page, take } }, 'List orders');
 
     const [orders, total] = await Promise.all([
       prisma.order.findMany({
@@ -217,6 +234,8 @@ export async function GET(req: Request) {
       prisma.order.count(),
     ]);
 
+    log.info({ result: { total, returned: orders.length, page } }, 'Orders fetched');
+
     return NextResponse.json({
       orders: orders.map(normalizeOrder),
       total,
@@ -225,7 +244,7 @@ export async function GET(req: Request) {
       hasMore: skip + orders.length < total,
     });
   } catch (e: any) {
-    console.error("Orders GET error:", e);
+    log.error({ error: e?.message }, 'List orders failed');
     return NextResponse.json(
       { error: e?.message ?? "Échec du chargement de la commande" },
       { status: 500 },

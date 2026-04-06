@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { StatusAction } from "@/utils/status-action.utils";
+import logger from "@/lib/logger";
 
 const schema = z.object({
   percent: z
@@ -21,7 +22,10 @@ export default async function DiscountPage() {
   async function handleAction(formData: FormData) {
     "use server";
     const session = await getServerSession(authOptions);
-    if (!session?.user?.id) redirect("/admin/login");
+    if (!session?.user?.id) {
+      logger.warn("handleAction [discount]: unauthenticated access attempt");
+      redirect("/admin/login");
+    }
 
     const discountNumber = Number(formData.get("discount")) || 0;
 
@@ -30,11 +34,15 @@ export default async function DiscountPage() {
     });
 
     if (!validate.success) {
+      const message = validate?.error?.issues[0]?.message;
+      logger.warn({ userId: session.user.id, discountNumber, message }, "handleAction [discount]: validation failed");
       return {
         status: "ERROR",
-        message: validate?.error?.issues[0]?.message,
+        message,
       };
     }
+
+    logger.info({ userId: session.user.id, discountNumber, isUpdate: !!discount }, "handleAction [discount]: saving discount");
     try {
       if (discount) {
         await prisma.discount.updateMany({
@@ -42,18 +50,21 @@ export default async function DiscountPage() {
             percent: discountNumber,
           },
         });
+        logger.info({ userId: session.user.id, discountNumber }, "handleAction [discount]: discount updated");
       } else {
         await prisma.discount.create({
           data: {
             percent: discountNumber,
           },
         });
+        logger.info({ userId: session.user.id, discountNumber }, "handleAction [discount]: discount created");
       }
     } catch (e) {
       const message = HandleError.handlePrismaError(e).message;
+      logger.error({ userId: session.user.id, discountNumber, err: e, message }, "handleAction [discount]: failed to save discount");
       return StatusAction.error(message);
     }
-    
+
     revalidatePath("/admin/discount");
     redirect("/admin/discount");
   }

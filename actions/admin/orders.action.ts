@@ -3,6 +3,7 @@ import { HandleError } from "@/utils/handle-error.utils";
 import { PriceUtils } from "@/utils/price.utils";
 import { StatusAction } from "@/utils/status-action.utils";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
+import logger from "@/lib/logger";
 import * as z from "zod";
 
 const schema = z.object({
@@ -20,7 +21,7 @@ const schema = z.object({
 
 
 export async function getOrderById(id: number) {
-  const data =  await prisma.order.findUnique({
+  const data = await prisma.order.findUnique({
     where: { id },
     include: {
       items: {
@@ -40,18 +41,27 @@ export async function getOrderById(id: number) {
 }
 
 export async function updateOrder(order, formatDate: FormData) {
+  const log = logger.child({ action: 'updateOrder' });
   const customerName = String(formatDate.get("customer-name")) || null;
   const customerPhone = String(formatDate.get("customer-phone")) || null;
   const customerEmail = String(formatDate.get("customer-email")) || undefined;
   const status = String(formatDate.get("order-status")) as OrderStatus;
-  const paymentStatus = String(
-    formatDate.get("payment-status"),
-  ) as PaymentStatus;
+  const paymentStatus = String(formatDate.get("payment-status")) as PaymentStatus;
   const country = String(formatDate.get("country")) || null;
   const city = String(formatDate.get("city")) || null;
   const street = String(formatDate.get("street")) || null;
   const house = Number(formatDate.get("house")) || null;
   const zip = String(formatDate.get("zip")) || null;
+
+  log.info({
+    params: {
+      orderId: order.id,
+      status,
+      paymentStatus,
+      customerName,
+      customerEmail,
+    },
+  }, 'Update order');
 
   const validate = schema.safeParse({
     customerName,
@@ -67,7 +77,9 @@ export async function updateOrder(order, formatDate: FormData) {
   });
 
   if (!validate.success) {
-    return StatusAction.error(validate?.error?.issues[0]?.message);
+    const error = validate?.error?.issues[0]?.message;
+    log.error({ error, params: { orderId: order.id } }, 'Validation failed');
+    return StatusAction.error(error);
   }
 
   const alreadyCompleted =
@@ -113,8 +125,10 @@ export async function updateOrder(order, formatDate: FormData) {
         },
       });
     });
+    log.info({ result: { orderId: order.id, status, paymentStatus, stockDeducted: shouldDeductStock } }, 'Order updated');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
+    log.error({ error: message, params: { orderId: order.id } }, 'Update order failed');
     return StatusAction.error(message);
   }
 }

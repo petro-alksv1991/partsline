@@ -1,6 +1,7 @@
 // app/admin/contacts/page.tsx
 import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
+import logger from '@/lib/logger';
 
 
 export default async function ContactsPage() {
@@ -13,24 +14,25 @@ export default async function ContactsPage() {
       subtitle: String(formData.get('subtitle') ?? ''),
       phone: String(formData.get('phone') ?? ''),
       email: String(formData.get('email') ?? ''),
-    }; 
+    };
 
-    const data =  await prisma.contactInfo.findFirst();
+    logger.info({ ...payload }, 'saveAction [contacts]: saving contact info');
 
-    if (!data){
-      await prisma.contactInfo.create({
-        data: payload
-      }) 
-    } else {
-       await prisma.contactInfo.update({
-        where: {
-          id: data.id
-        },
-        data: payload
-      }) 
+    const data = await prisma.contactInfo.findFirst();
+
+    try {
+      if (!data) {
+        await prisma.contactInfo.create({ data: payload });
+        logger.info({ ...payload }, 'saveAction [contacts]: contact info created');
+      } else {
+        await prisma.contactInfo.update({ where: { id: data.id }, data: payload });
+        logger.info({ id: data.id, ...payload }, 'saveAction [contacts]: contact info updated');
+      }
+    } catch (err) {
+      logger.error({ err, ...payload }, 'saveAction [contacts]: failed to save contact info');
+      throw err;
     }
 
-    // Повернемось на сторінку редагування
     redirect('/admin');
   }
 

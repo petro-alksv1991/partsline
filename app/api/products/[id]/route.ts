@@ -1,17 +1,20 @@
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import logger from "@/lib/logger";
 
 export async function GET(
   _req: Request,
   { params }: { params: { id: string } },
 ) {
+  const log = logger.child({ handler: 'GET /api/products/[id]' });
   const { id } = params;
 
-  // Перевірка id
   if (!id || !/^\d+$/.test(id)) {
+    log.error({ error: 'Invalid id', params: { id } }, 'Validation failed');
     return NextResponse.json({ error: "Invalid id" }, { status: 400 });
   }
   const idNum = Number(id);
+  log.info({ params: { id: idNum } }, 'Get product');
 
   try {
     const product = await prisma.product.findUnique({
@@ -23,18 +26,20 @@ export async function GET(
     });
 
     if (!product) {
+      log.error({ error: 'Not found', params: { id: idNum } }, 'Product not found');
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    // Безпечна серіалізація BigInt (якщо є у моделях)
+    log.info({ result: { productId: product.id, title: product.title } }, 'Product fetched');
+
     const json = JSON.stringify(product);
 
     return new NextResponse(json, {
       status: 200,
       headers: { "content-type": "application/json; charset=utf-8" },
     });
-  } catch (e) {
-    console.error("GET /api/products/[id] error:", e);
+  } catch (e: any) {
+    log.error({ error: e?.message, params: { id: idNum } }, 'Get product failed');
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   } finally {
     await prisma.$disconnect();

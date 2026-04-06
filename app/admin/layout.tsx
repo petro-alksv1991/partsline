@@ -16,21 +16,6 @@ export default async function AdminLayout({
   modal: React.ReactNode;
 }) {
   const session = await getServerSession(authOptions);
-  async function logout() {
-    "use server";
-    const store = cookies();
-    const all = store.getAll();
-    for (const cookie of all) {
-      store.delete({
-        name: cookie.name,
-        path: "/",
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-      });
-    }
-    redirect("/admin/login");
-  }
-
   return (
     <div className="bg-gray-50 h-full">
       <header className="border-b bg-white">
@@ -96,11 +81,6 @@ export default async function AdminLayout({
                 Зворотній звязок
               </Link>
 
-              {/*<form action={logout}>
-                <button className="text-red-600 hover:underline" type="submit">
-                  Вийти
-                </button>
-              </form>*/}
               <AdminLogoutButton />
             </nav>
           )}

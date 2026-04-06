@@ -1,7 +1,6 @@
 // app/admin/categories/page.tsx
 import { Fragment } from "react";
 import Link from "next/link";
-import ImportCategoriesButton from "@/components/admin/ImportCategoriesButton";
 import { prisma } from "@/lib/prisma";
 import DeleteButton from "@/components/admin/DeleteButton";
 import { removeCategory } from "@/actions/admin/categories.action";
@@ -37,7 +36,6 @@ export default async function CategoriesPage({
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Catégories</h1>
         <div className="flex items-center gap-2">
-          <ImportCategoriesButton />
           <Link
             href="/admin/categories/new"
             className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
@@ -53,7 +51,6 @@ export default async function CategoriesPage({
             В базі поки що немає категорій. Додайте вручну або імпортуйте
             базові.
           </p>
-          <ImportCategoriesButton />
         </div>
       ) : (
         <div className="rounded-md border bg-white">

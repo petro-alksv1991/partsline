@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { HandleError } from "@/utils/handle-error.utils";
+import logger from "@/lib/logger";
 
 const schema = z.object({
   lastName: z.string({ message: "Поле прізвище обовязкове" }).trim(),
@@ -41,15 +42,18 @@ export default function NewUserPage() {
     });
 
     if (!validate.success) {
+      const message = validate?.error?.issues[0]?.message;
+      logger.warn({ email, role, message }, "handleAction [new user]: validation failed");
       return {
         status: "ERROR",
-        message: validate?.error?.issues[0]?.message,
+        message,
       };
     }
 
+    logger.info({ email, role, firstName, lastName }, "handleAction [new user]: creating user");
     try {
       const passwordHash = await bcrypt.hash(password, 12);
-      await prisma.user.create({
+      const created = await prisma.user.create({
         data: {
           lastName,
           firstName,
@@ -60,12 +64,13 @@ export default function NewUserPage() {
           verified: true,
         },
       });
-
+      logger.info({ userId: created.id, email, role }, "handleAction [new user]: user created successfully");
     } catch (e) {
-      const message = HandleError.handlePrismaError(e).message
+      const message = HandleError.handlePrismaError(e).message;
+      logger.error({ email, role, err: e, message }, "handleAction [new user]: failed to create user");
       return {
         status: "ERROR",
-        message: message,
+        message,
       };
     }
 
