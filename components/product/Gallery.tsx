@@ -48,7 +48,7 @@ export default function Gallery({ images, title }) {
               <img
                 src={u}
                 alt={`${title} preview ${i + 1}`}
-                className="h-16 w-full object-cover"
+                className="h-16 w-full object-contain"
               />
             </a>
           ))}
