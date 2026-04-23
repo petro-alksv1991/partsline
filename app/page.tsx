@@ -167,19 +167,19 @@ function HomeInner() {
         <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {categoriesData.map((cat, index) => (
             <article key={cat.slug} className="border rounded-2xl p-4">
-              <div className="mb-3 relative h-32 overflow-hidden rounded-lg bg-gray-100">
+              <div className="mb-3 relative h-40 rounded-lg bg-gray-100 overflow-hidden">
                 {/* prefer real image; fallback to icon */}
                 {cat.image ? (
                   <Image
                     src={cat.image}
                     alt={cat.title}
                     fill
-                    className="object-cover"
-                    sizes="(min-width: 1024px) 25vw, 50vw"
                     priority={index === 0}
+                    sizes="(min-width: 1024px) 25vw, 50vw"
+                    style={{ objectFit: 'fill'}}
                   />
                 ) : (
-                  <div className="absolute inset-0 flex items-center justify-center bg-gray-50">
+                  <div className="absolute inset-0 flex items-center justify-center">
                     {cat.icon}
                   </div>
                 )}

@@ -182,7 +182,7 @@ export default async function CategoryPage({
                           alt={p.title}
                           fill
                           sizes="(min-width: 768px) 160px, 100vw"
-                          className="object-cover"
+                          style={{ objectFit: 'contain'}}
                           priority={index === 0}
                         />
                       ) : (
