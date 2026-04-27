@@ -19,6 +19,9 @@ export const metadata: Metadata = {
   icons: {
     icon: "/favicon.png",
   },
+  verification: {
+    google: "gPnWxWR2H_N1JeeFY1l8Uqgf9RAinGTyB3cJ2dbrqf4",
+  },
   openGraph: {
     title: "PARTSLINE | Pièces automobiles — Livraison en Europe",
     description:
