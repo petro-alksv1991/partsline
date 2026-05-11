@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcrypt";
 import { Prisma } from "@prisma/client";
-import crypto from "crypto";
+import crypto from "node:crypto";
 import { EmailUtils } from "@/utils/email.utils";
 import logger from "@/lib/logger";
 

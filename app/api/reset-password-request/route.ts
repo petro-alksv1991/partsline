@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import crypto from "crypto";
+import crypto from "node:crypto";
 import { EmailUtils } from "@/utils/email.utils";
 import logger from "@/lib/logger";
 
