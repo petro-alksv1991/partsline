@@ -6,12 +6,13 @@ interface CategorySelect {
 }
 export function SelectCategory({
   categories,
+  selectedValue,
 }: {
   categories: CategorySelect[];
+  selectedValue?: number;
 }) {
-
   return (
-    <select name="parentId" className="w-full rounded border px-3 py-2">
+    <select name="parentId" defaultValue={selectedValue?.toString() || ""} className="w-full rounded border px-3 py-2">
       <option value="" className="font-medium">(Коренева)</option>
       {categories.map((cat) => (
         <OptionCategory key={cat.id} category={cat} />

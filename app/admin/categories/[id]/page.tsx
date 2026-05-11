@@ -1,10 +1,9 @@
 // app/admin/categories/[id]/page.tsx
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
 import { CategoryForm } from "../CategoryForm";
 import {
-  getAllCategoriesExceptId,
+  getAllCategories,
   getCategoryById,
   updateCategory,
 } from "@/actions/admin/categories.action";
@@ -21,7 +20,7 @@ export default async function EditCategoryPage({
 
   if (!category) return notFound();
 
-  const allCats = await getAllCategoriesExceptId(id);
+  const allCats = await getAllCategories();
 
   async function save(formData: FormData) {
     "use server";

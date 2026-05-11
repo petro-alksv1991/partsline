@@ -83,7 +83,7 @@ export function CategoryForm({
 
           <label className="space-y-1">
             <span className="text-sm text-gray-600">Батьківська категорія</span>
-            <SelectCategory categories={parentCategory} />
+            <SelectCategory categories={parentCategory} selectedValue={category?.parentId ?? undefined} />
           </label>
         </div>
 
