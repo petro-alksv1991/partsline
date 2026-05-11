@@ -1,6 +1,6 @@
 import { prisma, } from "@/lib/prisma";
 import { toPlain } from "@/lib/json";
-import { HomeInner, type UICategory, type ContactInfo } from "./_components/home-inner";
+import { HomeInner, type UICategory, type ContactInfo } from "@/components/home/home-inner";
 
 export default async function Home() {
   const [rawCats, rawContact] = await Promise.all([
