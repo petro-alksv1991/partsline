@@ -28,7 +28,6 @@ const formats = [
   "underline",
   "strike",
   "list",
-  "bullet",
   "indent",
 ];
 
