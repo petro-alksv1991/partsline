@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Decimal } from "@prisma/client/runtime/library";
+import { Decimal } from "@prisma/client/runtime/client";
 import { HandleError } from "@/utils/handle-error.utils";
 import { StatusAction } from "@/utils/status-action.utils";
 import logger from "@/lib/logger";
@@ -59,7 +59,7 @@ export async function createInvoice(formData: FormData) {
 
   const validation = invoiceSchema.safeParse({ number });
   if (!validation.success) {
-    const error = validation.error.errors[0].message;
+    const error = validation.error.issues[0].message;
     log.error({ error, params: { number } }, 'Validation failed');
     return StatusAction.error(error);
   }
@@ -136,7 +136,7 @@ export async function updateInvoice(id: number, formData: FormData) {
 
   const validation = invoiceSchema.safeParse({ number });
   if (!validation.success) {
-    const error = validation.error.errors[0].message;
+    const error = validation.error.issues[0].message;
     log.error({ error, params: { id, number } }, 'Validation failed');
     return StatusAction.error(error);
   }

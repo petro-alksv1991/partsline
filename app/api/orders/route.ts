@@ -93,7 +93,7 @@ export async function POST(req: Request) {
     }, 'Create order');
    
     if (!parsed.success) {
-      const error = parsed.error.errors[0]?.message ?? "Données invalides";
+      const error = parsed.error.issues[0]?.message ?? "Données invalides";
       log.error({ error, params: { customerEmail: body?.customer?.email } }, 'Validation failed');
       return NextResponse.json({ error }, { status: 400 });
     }
