@@ -31,7 +31,12 @@ function buildTree(categories: any, excludeId?: number): any[] {
     }
   });
 
-  return roots;
+  const bySort = (a: any, b: any) =>
+    a.sort !== b.sort ? a.sort - b.sort : a.name.localeCompare(b.name);
+
+  roots.forEach((r) => r.children.sort(bySort));
+
+  return roots.sort(bySort);
 }
 
 export async function getAllCategories() {
@@ -40,6 +45,7 @@ export async function getAllCategories() {
       id: true,
       name: true,
       parentId: true,
+      sort: true,
     },
     orderBy: [{ sort: "asc" }, { name: "asc" }],
   });
@@ -53,6 +59,7 @@ export async function getAllCategoriesExceptId(id: number) {
       id: true,
       name: true,
       parentId: true,
+      sort: true,
     },
     orderBy: [{ sort: "asc" }, { name: "asc" }],
   });
