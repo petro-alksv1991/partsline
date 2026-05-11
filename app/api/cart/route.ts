@@ -4,8 +4,9 @@ import logger from '@/lib/logger';
 
 type Line = { productId: string; qty: number };
 
-function readCart(): Line[] {
-  const c = cookies().get('cart')?.value;
+async function readCart(): Promise<Line[]> {
+  const cookieStore = await cookies();
+  const c = cookieStore.get('cart')?.value;
   if (!c) return [];
   try {
     const parsed = JSON.parse(c);
@@ -34,7 +35,7 @@ function responseWithCart(lines: Line[]) {
 
 export async function GET() {
   const log = logger.child({ handler: 'GET /api/cart' });
-  const lines = readCart();
+  const lines = await readCart();
   log.info({ result: { lineCount: lines.length } }, 'Get cart');
   return responseWithCart(lines);
 }
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'productId required' }, { status: 400 });
   }
 
-  const lines = readCart();
+  const lines = await readCart();
   const i = lines.findIndex((l) => l.productId === productId);
   if (i >= 0) lines[i].qty += qty;
   else lines.push({ productId, qty });
@@ -74,7 +75,7 @@ export async function PATCH(req: Request) {
     log.error({ error: 'productId and qty required', params: { productId, qty } }, 'Cart update failed');
     return NextResponse.json({ ok: false, error: 'productId and qty required' }, { status: 400 });
   }
-  const lines = readCart();
+  const lines = await readCart();
   const i = lines.findIndex((l) => l.productId === productId);
   if (i === -1) {
     log.error({ error: 'Product not in cart', params: { productId } }, 'Cart update failed');
@@ -102,7 +103,7 @@ export async function DELETE(req: Request) {
     return responseWithCart([]);
   }
 
-  const lines = readCart().filter((l) => l.productId !== productId);
+  const lines = (await readCart()).filter((l) => l.productId !== productId);
   log.info({ result: { productId, remaining: lines.length } }, 'Cart item removed');
   return responseWithCart(lines);
 }

@@ -11,11 +11,12 @@ import {
 } from "@/actions/admin/product.action";
 import { Status } from "@/utils/status-action.utils";
 
-export default async function EditProductPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+export default async function EditProductPage(
+  props: {
+    params: Promise<{ id: string }>;
+  }
+) {
+  const params = await props.params;
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) notFound();
 

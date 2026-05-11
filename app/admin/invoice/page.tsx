@@ -5,11 +5,12 @@ import { deleteInvoiceById } from '@/actions/admin/invoice.action';
 
 const PAGE_SIZE = 50;
 
-export default async function InvoicePage({
-  searchParams,
-}: {
-  searchParams?: { page?: string };
-}) {
+export default async function InvoicePage(
+  props: {
+    searchParams?: Promise<{ page?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const page = Math.max(1, parseInt(searchParams?.page ?? '1', 10) || 1);
 
   const [invoices, total] = await Promise.all([

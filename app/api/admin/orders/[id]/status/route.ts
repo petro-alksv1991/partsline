@@ -5,10 +5,8 @@ import { authOptions } from './../../../../../../lib/auth';
 import { OrderStatus } from '@prisma/client';
 import logger from '@/lib/logger';
 
-export async function PATCH(
-  req: Request,
-  { params }: { params: { id: string } }
-) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const log = logger.child({ handler: 'PATCH /api/admin/orders/[id]/status' });
   try {
     const session = await getServerSession(authOptions);

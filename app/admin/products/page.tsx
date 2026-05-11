@@ -6,7 +6,10 @@ import { prisma } from '@/lib/prisma';
 
 const PAGE_SIZE = 30;
 
-export default async function ProductsPage({ searchParams }: { searchParams?: { q?: string; modal?: string; page?: string } }) {
+export default async function ProductsPage(
+  props: { searchParams?: Promise<{ q?: string; modal?: string; page?: string }> }
+) {
+  const searchParams = await props.searchParams;
   const rawQ = typeof searchParams?.q === 'string' ? searchParams.q : '';
   const qTrim = rawQ.trim();
   const showAddModal = (searchParams?.modal || '') === 'add';

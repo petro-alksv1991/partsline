@@ -46,7 +46,8 @@ async function saveProfile(formData: FormData) {
   redirect('/account/vehicles?ok=1');
 }
 
-export default async function ProfilePage({ searchParams }: { searchParams?: { ok?: string } }) {
+export default async function ProfilePage(props: { searchParams?: Promise<{ ok?: string }> }) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   if (!(session?.user as any)?.id) redirect('/login?returnTo=/account/vehicles');
   const userId: string = session.user.id;

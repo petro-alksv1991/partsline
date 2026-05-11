@@ -5,7 +5,7 @@ import logger from '@/lib/logger';
 export async function POST() {
   const log = logger.child({ handler: 'POST /api/admin/logout' });
   log.info({}, 'Admin logout');
-  const store = cookies();
+  const store = await cookies();
   const all = store.getAll();
 
   all.forEach(c => {

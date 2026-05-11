@@ -22,11 +22,12 @@ const schema = z.object({
   password: z.string({ message: "Пароль обовязковий" }),
 });
 
-export default async function EditUserPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+export default async function EditUserPage(
+  props: {
+    params: Promise<{ id: string }>;
+  }
+) {
+  const params = await props.params;
   const userId = params?.id;
   if (!userId) notFound();
 

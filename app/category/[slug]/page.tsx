@@ -9,11 +9,12 @@ import { getDiscountPercent } from "@/actions/discount.action";
 import InStock from "@/components/category/InStock";
 import BreadCrumbs from "@/components/BreadCrumbs";
 
-export async function generateMetadata({
-  params,
-}: {
-  params: { slug: string };
-}): Promise<Metadata> {
+export async function generateMetadata(
+  props: {
+    params: Promise<{ slug: string }>;
+  }
+): Promise<Metadata> {
+  const params = await props.params;
   const cat = await prisma.category.findUnique({
     where: { slug: params.slug },
     include: { children: true },
@@ -42,13 +43,14 @@ export async function generateMetadata({
   };
 }
 
-export default async function CategoryPage({
-  params,
-  searchParams,
-}: {
-  params: { slug: string };
-  searchParams?: Record<string, string | string[] | undefined>;
-}) {
+export default async function CategoryPage(
+  props: {
+    params: Promise<{ slug: string }>;
+    searchParams?: Promise<Record<string, string | string[] | undefined>>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const userRole = await getUserRoleFromSession();
   const discountPercent = await getDiscountPercent();
   const selectedCat = params.slug;

@@ -7,11 +7,12 @@ import { notFound, redirect } from "next/navigation";
 import { getOrderById, updateOrder } from "@/actions/admin/orders.action";
 import { Status } from "@/utils/status-action.utils";
 
-export default async function OrderEditPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+export default async function OrderEditPage(
+  props: {
+    params: Promise<{ id: string }>;
+  }
+) {
+  const params = await props.params;
   const orderId = Number(params.id);
 
   if (!Number.isInteger(orderId) || orderId <= 0) notFound();

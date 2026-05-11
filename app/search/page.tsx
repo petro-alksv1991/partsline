@@ -73,11 +73,12 @@ function extractQuery(raw: string) {
 type SearchParams = { [key: string]: string | string[] | undefined };
 
 // ---------- page ----------
-export default async function SearchPage({
-  searchParams,
-}: {
-  searchParams: SearchParams;
-}) {
+export default async function SearchPage(
+  props: {
+    searchParams: Promise<SearchParams>;
+  }
+) {
+  const searchParams = await props.searchParams;
   // можливі параметри: ?q=, ?query=, ?vin=, ?code=, ?plate=
   const vinParam = getFirstString(searchParams, ["vin"]);
   const codeParam = getFirstString(searchParams, ["plate", "code"]);

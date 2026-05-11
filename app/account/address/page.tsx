@@ -68,7 +68,8 @@ async function saveAddress(formData: FormData) {
   redirect('/account/address?ok=1');
 }
 
-export default async function AddressPage({ searchParams }: { searchParams?: { ok?: string } }) {
+export default async function AddressPage(props: { searchParams?: Promise<{ ok?: string }> }) {
+  const searchParams = await props.searchParams;
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect('/login');
   const userId: string = session.user.id;

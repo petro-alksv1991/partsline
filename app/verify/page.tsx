@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-export default async function VerifyPage({ searchParams }) {
+export default async function VerifyPage(props) {
+  const searchParams = await props.searchParams;
   const token = searchParams.token;
 
   if (!token) {

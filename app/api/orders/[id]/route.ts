@@ -3,7 +3,8 @@ import { OrderStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import logger from '@/lib/logger';
 
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const log = logger.child({ handler: 'GET /api/orders/[id]' });
   const id = Number(params.id);
   log.info({ params: { id } }, 'Get order');
@@ -16,7 +17,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   return NextResponse.json(order);
 }
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+export async function PATCH(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const log = logger.child({ handler: 'PATCH /api/orders/[id]' });
   const id = Number(params.id);
   try {

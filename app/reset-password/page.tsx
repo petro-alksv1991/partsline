@@ -1,12 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, Suspense } from 'react';
+import { useState, Suspense, use } from 'react';
 import Loading from '../loading';
 import { applyGoogleTranslateFix } from '@/utils/apply-google-translate';
 applyGoogleTranslateFix();
 
-export default function ResetPasswordPage({searchParams}){
+export default function ResetPasswordPage(props: { searchParams: Promise<{ token?: string }> }) {
+  const searchParams = use(props.searchParams);
   return (
     <Suspense fallback={<Loading />}>
       <ResetPasswordInnerPage token={searchParams.token} />

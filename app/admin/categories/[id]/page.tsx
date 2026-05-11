@@ -10,11 +10,12 @@ import {
 import { Status } from "@/utils/status-action.utils";
 import Link from "next/link";
 
-export default async function EditCategoryPage({
-  params,
-}: {
-  params: { id: string };
-}) {
+export default async function EditCategoryPage(
+  props: {
+    params: Promise<{ id: string }>;
+  }
+) {
+  const params = await props.params;
   const id = Number(params.id);
   const category = await getCategoryById(id);
 

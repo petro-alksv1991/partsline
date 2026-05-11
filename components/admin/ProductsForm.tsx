@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import Message from "../message/Message";
 import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
-const ReactQuill = dynamic(() => import("react-quill"), { ssr: false });
+const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
 
 applyGoogleTranslateFix();
 

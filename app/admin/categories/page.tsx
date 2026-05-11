@@ -7,11 +7,12 @@ import { removeCategory } from "@/actions/admin/categories.action";
 
 const PAGE_SIZE = 4;
 
-export default async function CategoriesPage({
-  searchParams,
-}: {
-  searchParams?: { page?: string };
-}) {
+export default async function CategoriesPage(
+  props: {
+    searchParams?: Promise<{ page?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
   const page = Math.max(1, parseInt(searchParams?.page ?? "1", 10) || 1);
 
   const [roots, total] = await Promise.all([

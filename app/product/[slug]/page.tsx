@@ -12,11 +12,12 @@ import { getQuantity } from "@/helpers/product.helper";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
 import BreadCrumbs from "@/components/BreadCrumbs";
 
-export async function generateMetadata({
-  params,
-}: {
-  params: { slug: string };
-}): Promise<Metadata> {
+export async function generateMetadata(
+  props: {
+    params: Promise<{ slug: string }>;
+  }
+): Promise<Metadata> {
+  const params = await props.params;
   const product = await prisma.product.findUnique({
     where: { slug: params.slug },
     include: { category: true, images: true },
@@ -57,11 +58,12 @@ export async function generateMetadata({
   };
 }
 
-export default async function ProductPage({
-  params,
-}: {
-  params: { slug: string };
-}) {
+export default async function ProductPage(
+  props: {
+    params: Promise<{ slug: string }>;
+  }
+) {
+  const params = await props.params;
   const userRole = await getUserRoleFromSession();
   const discountPercent = await getDiscountPercent();
   const product = await prisma.product.findUnique({
