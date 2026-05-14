@@ -3,12 +3,12 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import ProductTabs from "@/components/product/ProductTabs";
-import { PriceUtils } from "@/utils/price.utils";
+import { PriceUtils } from "@/utils/common/price.utils";
 import { getUserRoleFromSession } from "@/actions/user.action";
 import { getDiscountPercent } from "@/actions/discount.action";
 import GalleryOverview from "@/components/product/GalleryOverview";
 import Gallery from "@/components/product/Gallery";
-import { getQuantity } from "@/helpers/product.helper";
+import { getQuantity } from "@/utils/pages/product.helper";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
 import BreadCrumbs from "@/components/BreadCrumbs";
 

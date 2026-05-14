@@ -1,6 +1,6 @@
 "use client";
 
-import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
+import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 
 export default function Error({
   error,

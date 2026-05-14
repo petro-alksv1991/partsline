@@ -1,8 +1,8 @@
-import { slugForProduct } from "@/utils/slug.utils";
-import { StatusAction } from "@/utils/status-action.utils";
+import { slugForProduct } from "@/utils/common/slug.utils";
+import { StatusAction } from "@/utils/common/status-action.utils";
 import * as z from "zod";
 import { prisma } from "@/lib/prisma";
-import { HandleError } from "@/utils/handle-error.utils";
+import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
 
 const schema = z.object({

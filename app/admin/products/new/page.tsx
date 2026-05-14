@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import ProductsForm from "../../../../components/admin/ProductsForm";
-import { Status } from "@/utils/status-action.utils";
+import { Status } from "@/utils/common/status-action.utils";
 import { createProduct, getCategoriesForProduct } from "@/actions/admin/product.action";
 import logger from "@/lib/logger";
 

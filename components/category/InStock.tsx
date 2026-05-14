@@ -1,6 +1,6 @@
 "use client";
 
-import { getQuantity } from "@/helpers/product.helper";
+import { getQuantity } from "@/utils/pages/product.helper";
 import { useState } from "react";
 
 export default function InStock({

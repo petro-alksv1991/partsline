@@ -4,9 +4,9 @@ import {
   fmtMoney,
   getStatusOrder,
   getStatusPayment,
-} from "@/helpers/orders.helper";
-import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
-import { DateTimeUtils } from "@/utils/date-time.utils";
+} from "@/utils/pages/orders.helper";
+import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
+import { DateTimeUtils } from "@/utils/common/date-time.utils";
 import { OrderStatus, Order } from "@prisma/client";
 import Link from "next/link";
 import { useEffect, useState } from "react";

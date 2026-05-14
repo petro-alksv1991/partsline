@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import * as z from "zod";
 import { ContactInfo } from "@prisma/client";
-import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
+import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import BreadCrumbs from "@/components/BreadCrumbs";
 applyGoogleTranslateFix();
 

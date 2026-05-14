@@ -1,14 +1,14 @@
 // app/admin/users/[id]/page.tsx
 import Link from "next/link";
 import UserForm from "../UserForm";
-import { PasswordUtils } from "@/utils/password.utils";
+import { PasswordUtils } from "@/utils/common/password.utils";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import * as z from "zod";
 import bcrypt from "bcryptjs";
 import { Role, User } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { HandleError } from "@/utils/handle-error.utils";
+import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
 
 const schema = z.object({

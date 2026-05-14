@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcrypt";
 import { Prisma } from "@prisma/client";
 import crypto from "node:crypto";
-import { EmailUtils } from "@/utils/email.utils";
+import { EmailUtils } from "@/utils/common/email.utils";
 import logger from "@/lib/logger";
 
 // Щоб bcrypt працював стабільно

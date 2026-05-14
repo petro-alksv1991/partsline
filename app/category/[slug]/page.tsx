@@ -3,7 +3,7 @@ import Image from "next/image";
 import type { Metadata } from "next";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
 import { prisma } from "@/lib/prisma";
-import { PriceUtils } from "@/utils/price.utils";
+import { PriceUtils } from "@/utils/common/price.utils";
 import { getUserRoleFromSession } from "@/actions/user.action";
 import { getDiscountPercent } from "@/actions/discount.action";
 import InStock from "@/components/category/InStock";

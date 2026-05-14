@@ -4,7 +4,7 @@ import CategoryPicker from "@/components/admin/CategoryPicker";
 import { useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import Message from "../message/Message";
-import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
+import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
 
 applyGoogleTranslateFix();

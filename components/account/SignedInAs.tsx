@@ -1,5 +1,5 @@
 'use client';
-import { applyGoogleTranslateFix } from '@/utils/apply-google-translate';
+import { applyGoogleTranslateFix } from '@/utils/common/apply-google-translate';
 import { useSession } from 'next-auth/react';
 applyGoogleTranslateFix();
 

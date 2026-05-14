@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { applyGoogleTranslateFix } from '@/utils/apply-google-translate';
+import { applyGoogleTranslateFix } from '@/utils/common/apply-google-translate';
 applyGoogleTranslateFix();
 
 export default function LoginPage() {

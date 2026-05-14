@@ -7,7 +7,7 @@ import {
   getCategoryById,
   updateCategory,
 } from "@/actions/admin/categories.action";
-import { Status } from "@/utils/status-action.utils";
+import { Status } from "@/utils/common/status-action.utils";
 import Link from "next/link";
 
 export default async function EditCategoryPage(

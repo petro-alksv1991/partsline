@@ -5,7 +5,7 @@ import {
   fmtMoney,
   getStatusOrder,
   getStatusPayment,
-} from "@/helpers/orders.helper";
+} from "@/utils/pages/orders.helper";
 import OrderItem from "./OrderItem";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
 import { useState, useTransition } from "react";

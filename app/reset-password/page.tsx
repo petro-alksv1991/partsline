@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, Suspense, use } from 'react';
 import Loading from '../loading';
-import { applyGoogleTranslateFix } from '@/utils/apply-google-translate';
+import { applyGoogleTranslateFix } from '@/utils/common/apply-google-translate';
 applyGoogleTranslateFix();
 
 export default function ResetPasswordPage(props: { searchParams: Promise<{ token?: string }> }) {

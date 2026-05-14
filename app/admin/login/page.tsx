@@ -2,7 +2,7 @@
 // app/admin/login/page.tsx
 
 "use client";
-import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
+import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 

@@ -3,7 +3,7 @@
 import React from "react";
 import { CartProvider } from "../context/CartContext";
 import { SessionProvider } from "next-auth/react";
-import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
+import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 
 applyGoogleTranslateFix();
 

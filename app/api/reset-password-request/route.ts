@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import crypto from "node:crypto";
-import { EmailUtils } from "@/utils/email.utils";
+import { EmailUtils } from "@/utils/common/email.utils";
 import logger from "@/lib/logger";
 
 export async function POST(req: Request) {

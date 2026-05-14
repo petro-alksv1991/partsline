@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { createProduct } from "./product.action";
-import { Status, StatusAction } from "@/utils/status-action.utils";
+import { Status, StatusAction } from "@/utils/common/status-action.utils";
 import logger from "@/lib/logger";
 
 export async function createProductForModal(

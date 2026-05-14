@@ -1,6 +1,6 @@
 import { Feedback } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { DateTimeUtils } from "@/utils/date-time.utils";
+import { DateTimeUtils } from "@/utils/common/date-time.utils";
 
 export default async function FeedbackPage() {
   const feedbacks: Feedback[] = await prisma.feedback.findMany();

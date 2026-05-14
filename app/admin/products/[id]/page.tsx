@@ -9,7 +9,7 @@ import {
   updateProduct,
   removeProduct,
 } from "@/actions/admin/product.action";
-import { Status } from "@/utils/status-action.utils";
+import { Status } from "@/utils/common/status-action.utils";
 
 export default async function EditProductPage(
   props: {

@@ -1,13 +1,13 @@
 import Link from "next/link";
 import UserForm from "../UserForm";
 import * as z from "zod";
-import { PasswordUtils } from "@/utils/password.utils";
+import { PasswordUtils } from "@/utils/common/password.utils";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { HandleError } from "@/utils/handle-error.utils";
+import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
 
 const schema = z.object({

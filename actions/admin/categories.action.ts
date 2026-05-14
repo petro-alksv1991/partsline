@@ -1,8 +1,8 @@
 "use server";
 import { prisma } from "@/lib/prisma";
-import { HandleError } from "@/utils/handle-error.utils";
-import { slugify } from "@/utils/slug.utils";
-import { StatusAction } from "@/utils/status-action.utils";
+import { HandleError } from "@/utils/common/handle-error.utils";
+import { slugify } from "@/utils/common/slug.utils";
+import { StatusAction } from "@/utils/common/status-action.utils";
 import logger from "@/lib/logger";
 import * as z from "zod";
 

@@ -2,7 +2,7 @@
 
 import { NextResponse } from 'next/server';
 import path from 'path';
-import { FileUpload } from '@/utils/file-upload.utils';
+import { FileUpload } from '@/utils/common/file-upload.utils';
 import { uploadToS3, deleteFromS3 } from '@/lib/s3';
 import logger from '@/lib/logger';
 

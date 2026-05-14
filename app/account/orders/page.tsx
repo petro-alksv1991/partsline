@@ -1,5 +1,5 @@
 'use client';
-import { applyGoogleTranslateFix } from '@/utils/apply-google-translate';
+import { applyGoogleTranslateFix } from '@/utils/common/apply-google-translate';
 import { useEffect, useState } from 'react';
 
 type OrderItem = {

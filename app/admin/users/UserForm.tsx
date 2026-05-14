@@ -1,7 +1,7 @@
 "use client";
 
 import Message from "@/components/message/Message";
-import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
+import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import { Role, User } from "@prisma/client";
 import { useState, useTransition } from "react";
 applyGoogleTranslateFix();

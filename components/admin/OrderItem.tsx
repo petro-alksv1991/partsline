@@ -1,4 +1,4 @@
-import { fmtMoney } from "@/helpers/orders.helper";
+import { fmtMoney } from "@/utils/pages/orders.helper";
 
 export default function OrderItem({ item }) {
   return (

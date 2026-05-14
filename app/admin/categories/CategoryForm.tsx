@@ -4,7 +4,7 @@ import CategoryImageField from "@/components/admin/CategoryImageField";
 import { useState, useTransition } from "react";
 import Message from "@/components/message/Message";
 import { SelectCategory } from "@/components/admin/categories/SelectCategory";
-import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
+import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 
 applyGoogleTranslateFix();
 

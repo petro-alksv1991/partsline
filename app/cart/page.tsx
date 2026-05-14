@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCart } from "@/context/CartContext";
 import StripeCheckout from "@/components/payments/StripeCheckout.client";
 import Brands from "@/components/Brands";
-import { applyGoogleTranslateFix } from "@/utils/apply-google-translate";
+import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import Message from "@/components/message/Message";
 import { MessageType } from "@/components/message/message-type.enum";
 applyGoogleTranslateFix();
