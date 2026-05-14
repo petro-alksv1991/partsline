@@ -1,6 +1,23 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+  --color-brand-red: #c40202;
+  --color-brand-dark: #1f1f1e;
+}
+
+/* Restore v3 defaults: border color + white background for form fields */
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    border-color: var(--color-gray-200);
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    background-color: white;
+  }
+}
+
 :root {
   --bg: #ffffff;
   --fg: #111111;
@@ -14,6 +31,7 @@ body {
   background: var(--bg);
   color: var(--fg);
 }
+
 /* 3D embossed logo text */
 .logo-3d {
   background: linear-gradient(180deg,#f8f8f8 0%,#e6e6e6 28%,#d0d0d0 48%,#b8b8b8 68%,#a8a8a8 100%);
@@ -27,14 +45,14 @@ body {
     0 12px 24px rgba(0,0,0,.10);
   letter-spacing: -0.02em;
 }
-/* === Reusable button islands (account) — layered === */
+
+/* Reusable button islands (account) */
 @layer components {
   .btn { @apply inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm; }
   .btn-primary { @apply bg-blue-600 text-white hover:bg-blue-700 border-transparent; }
   .btn-neutral  { @apply bg-slate-100 text-slate-900 hover:bg-slate-200 border-slate-300; }
   .btn-danger   { @apply bg-rose-600 text-white hover:bg-rose-700 border-transparent; }
 }
-
 
 .quill .ql-container{
   min-height: 200px;

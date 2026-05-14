@@ -33,7 +33,7 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
   const searchBar = (
     <div className="flex items-center w-full">
       <input
-        className="border rounded-md px-3 py-1.5 w-full min-w-0"
+        className="border rounded-md px-3 py-1.5 w-full min-w-0 bg-white"
         name="plate"
         placeholder="Recherche"
         value={search}
