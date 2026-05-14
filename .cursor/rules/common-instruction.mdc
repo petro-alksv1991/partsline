@@ -1,0 +1,23 @@
+---
+alwaysApply: true
+---
+
+# Parstline інструкції
+
+## Огляд проекту
+
+Partsline інтернет магазин з продажу запчастин для автомобілів. 
+
+### Стек технологій
+
+Технології які використовуються:
+- Next js
+- react
+- Tailwindcss
+- TypeScript
+- Node.js
+- next-auth
+- prisma orm
+- zod
+- pino
+- resend
