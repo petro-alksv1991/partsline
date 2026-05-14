@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import BreadCrumbs from "@/components/BreadCrumbs";
+import BreadCrumbs from "@/components/common/BreadCrumbs";
 
 export const metadata: Metadata = {
   title: "Livraison | PARTSLINE — Frais et délais de livraison en Europe",

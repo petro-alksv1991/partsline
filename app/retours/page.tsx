@@ -1,4 +1,4 @@
-import BreadCrumbs from "@/components/BreadCrumbs";
+import BreadCrumbs from "@/components/common/BreadCrumbs";
 
 export const metadata = {
   title: 'Retours et Garantie | PARTSLINE',

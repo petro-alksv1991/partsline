@@ -2,7 +2,7 @@
 import { Category } from "@prisma/client";
 import CategoryImageField from "@/components/admin/CategoryImageField";
 import { useState, useTransition } from "react";
-import Message from "@/components/message/Message";
+import Message from "@/components/common/message/Message";
 import { SelectCategory } from "@/components/admin/categories/SelectCategory";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 

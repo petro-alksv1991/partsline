@@ -1,5 +1,5 @@
 // app/about/page.tsx — About page content (replaces mistaken search code)
-import BreadCrumbs from '@/components/BreadCrumbs';
+import BreadCrumbs from '@/components/common/BreadCrumbs';
 import Link from 'next/link';
 
 export const metadata = {

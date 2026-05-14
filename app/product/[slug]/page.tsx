@@ -10,7 +10,7 @@ import GalleryOverview from "@/components/product/GalleryOverview";
 import Gallery from "@/components/product/Gallery";
 import { getQuantity } from "@/utils/pages/product.helper";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
-import BreadCrumbs from "@/components/BreadCrumbs";
+import BreadCrumbs from "@/components/common/BreadCrumbs";
 
 export async function generateMetadata(
   props: {

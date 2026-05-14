@@ -1,5 +1,5 @@
 "use client";
-import Brands from "@/components/Brands";
+import Brands from "@/components/common/Brands";
 import { useCart } from "@/context/CartContext";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import { useSearchParams } from "next/navigation";

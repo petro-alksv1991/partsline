@@ -9,7 +9,7 @@ import {
 import OrderItem from "./OrderItem";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
 import { useState, useTransition } from "react";
-import Message from "../message/Message";
+import Message from "../common/message/Message";
 
 
 export default function OrderForm({ order, handleAction }) {

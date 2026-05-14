@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
 import StripeCheckout from "@/components/payments/StripeCheckout.client";
-import Brands from "@/components/Brands";
+import Brands from "@/components/common/Brands";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
-import Message from "@/components/message/Message";
-import { MessageType } from "@/components/message/message-type.enum";
+import Message from "@/components/common/message/Message";
+import { MessageType } from "@/components/common/message/message-type.enum";
 applyGoogleTranslateFix();
 
 // ---- Utils ----

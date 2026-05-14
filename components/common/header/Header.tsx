@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import CartButton from "@/components/cart/CartButton";
-import SideMenu, { type SideMenuCategory } from "@/components/header/SideMenu";
+import SideMenu, { type SideMenuCategory } from "@/components/common/header/SideMenu";
 import { useSession } from "next-auth/react";
 
 export default function Header({ categories }: { categories: SideMenuCategory[] }) {

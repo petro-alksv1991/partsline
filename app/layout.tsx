@@ -4,8 +4,8 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import Providers from "@/components/Providers";
-import Header from "@/components/header/Header";
+import Providers from "@/components/common/Providers";
+import Header from "@/components/common/header/Header";
 import PrefillFromAccount from "@/components/account/PrefillFromAccount.client";
 import { prisma } from "@/lib/prisma";
 

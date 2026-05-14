@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import * as z from "zod";
 import { ContactInfo } from "@prisma/client";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
-import BreadCrumbs from "@/components/BreadCrumbs";
+import BreadCrumbs from "@/components/common/BreadCrumbs";
 applyGoogleTranslateFix();
 
 const schema = z.object({

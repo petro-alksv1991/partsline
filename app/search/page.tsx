@@ -1,5 +1,5 @@
 // app/search/page.tsx
-import BreadCrumbs from "@/components/BreadCrumbs";
+import BreadCrumbs from "@/components/common/BreadCrumbs";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 

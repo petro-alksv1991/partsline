@@ -1,5 +1,5 @@
 "use client";
-import Message from "@/components/message/Message";
+import Message from "@/components/common/message/Message";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import { useState, useTransition } from "react";
 applyGoogleTranslateFix();

@@ -6,7 +6,7 @@ import {
   generateInvoiceNumber,
   updateInvoice,
 } from "@/actions/admin/invoice.action";
-import Message from "@/components/message/Message";
+import Message from "@/components/common/message/Message";
 import InvoiceItemModal, {
   type ModalState,
   type ProductHit,
