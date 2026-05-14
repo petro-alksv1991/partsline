@@ -21,7 +21,25 @@
     "paths": {
       "@/*": [
         "*"
-      ]
+      ],
+      "@lib/*": [
+        "./lib/*"
+      ],
+      "@components/*": [
+        "./components/*"
+      ],
+      "@styles/*": [
+        "./styles/*"
+      ],
+      "@types/*": [
+        "./types/*"
+      ],
+      "@utils/*": [
+        "./utils/*"
+      ],
+      "@actions/*": [
+        "./actions/*"
+      ],
     },
     "incremental": true,
     "plugins": [
