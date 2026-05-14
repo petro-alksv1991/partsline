@@ -187,7 +187,7 @@ export default async function SearchPage({
       const needle = `%${crossSearchNorm}%`;
       const rows = await prisma.$queryRaw<{ id: number }[]>`
         SELECT id FROM "Product"
-        WHERE REPLACE(UPPER("crossCode"), ' ', '') LIKE ${needle}
+        WHERE REGEXP_REPLACE(UPPER("crossCode"), '[^A-Z0-9]', '', 'g') LIKE ${needle}
       `;
       if (rows.length > 0) {
         const ids = rows.map((r) => r.id);
