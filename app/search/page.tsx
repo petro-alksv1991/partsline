@@ -97,7 +97,7 @@ export default async function SearchPage(
     const s = (codeParam || "").trim();
     if (!s) return "";
     const afterColon = s.includes(":") ? s.split(":").pop()!.trim() : s;
-    return afterColon;
+    return afterColon.replace(/\s/g, "");
   })();
   const codeNorm = normalizePartCode(codeParam);
   const qNorm = normalizePartCode(q);
@@ -114,6 +114,15 @@ export default async function SearchPage(
   const colonPairs = [...colonPairsQ, ...colonPairsCode];
   const colonRawList = Array.from(new Set(colonPairs.map((p) => p.raw)));
   const colonNormList = Array.from(new Set(colonPairs.map((p) => p.norm)));
+
+  // Нормалізований рядок пошуку для crossCode: без пробілів і не-альфанумеричних символів
+  // Використовується для порівняння з боку БД (де в коді можуть бути пробіли)
+  const crossSearchNorm =
+    (isCode ? codeNorm : qNorm).length >= MIN_CODE_LEN
+      ? isCode
+        ? codeNorm
+        : qNorm
+      : "";
 
   let products: any[] = [];
   let errorMsg = "";
@@ -159,17 +168,35 @@ export default async function SearchPage(
           { slug: { contains: q.toLowerCase(), mode: "insensitive" } },
           { sku: { contains: qNorm, mode: "insensitive" } },
           { code: { contains: q, mode: "insensitive" } },
-          { crossCode: { contains: q, mode: "insensitive" } }
+          { crossCode: { contains: q, mode: "insensitive" } },
+          // якщо у запиті були пробіли — також шукаємо нормалізований варіант
+          { crossCode: { contains: qNorm, mode: "insensitive" } }
         );
       }
       if (isCode) {
         ors.push(
           { sku: { contains: codeRaw, mode: "insensitive" } },
           { code: { contains: codeRaw, mode: "insensitive" } },
-          { crossCode: { contains: codeRaw, mode: "insensitive" } }
+          { crossCode: { contains: codeRaw, mode: "insensitive" } },
+          // пошук у crossCode за нормалізованим кодом (пробіли з боку користувача)
+          { crossCode: { contains: codeNorm, mode: "insensitive" } }
         );
       }
       if (ors.length) where = { OR: ors };
+    }
+    if (crossSearchNorm && !isVin && colonPairs.length === 0) {
+      const needle = `%${crossSearchNorm}%`;
+      const rows = await prisma.$queryRaw<{ id: number }[]>`
+        SELECT id FROM "Product"
+        WHERE REGEXP_REPLACE(UPPER("crossCode"), '[^A-Z0-9]', '', 'g') LIKE ${needle}
+      `;
+      if (rows.length > 0) {
+        const ids = rows.map((r) => r.id);
+        const idCondition = { id: { in: ids } };
+        where = where
+          ? { OR: [where, idCondition] }
+          : idCondition;
+      }
     }
 
     if (where) {

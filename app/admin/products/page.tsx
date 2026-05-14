@@ -29,15 +29,27 @@ export default async function ProductsPage(
   }
   const qNorm = normalizePartCode(qTrim);
 
+  // Для пошуку по crossCode: видаляємо всі пробіли з запиту і збереженого поля,
+  // щоб "mj789p" знаходило "mj 789 p", "579f" → "Cross: 5 7 9f" тощо
+  const qCrossSearch = qTrim.replace(/\s+/g, '').toUpperCase();
+
+  let crossIds: number[] = [];
+  if (qCrossSearch) {
+    const rows = await prisma.$queryRaw<{ id: number }[]>`
+      SELECT id FROM "Product"
+      WHERE upper(regexp_replace(COALESCE("crossCode", ''), '[[:space:]]+', '', 'g'))
+        LIKE ${`%${qCrossSearch}%`}
+    `;
+    crossIds = rows.map((r: { id: number }) => r.id);
+  }
+
   const where: any = qTrim
     ? {
         OR: [
-          // Зручний текстовий пошук за назвою
           { title: { contains: qTrim, mode: 'insensitive' } },
-          // Строгий пошук по коду (після двокрапки)
           { sku:  { contains: qNorm, mode: 'insensitive' } },
           { code: { contains: qNorm, mode: 'insensitive' } },
-          // Пошук по зв'язаній таблиці крос-кодів (нормалізоване поле)
+          ...(crossIds.length > 0 ? [{ id: { in: crossIds } }] : []),
         ],
       }
     : {};
@@ -73,7 +85,7 @@ export default async function ProductsPage(
               type="text"
               name="q"
               defaultValue={qTrim}
-              placeholder="Пошук товару… (код після «:»)"
+              placeholder="Назва, код, крос-код…"
               className="h-9 w-64 rounded-lg border border-gray-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30"
             />
             <button
