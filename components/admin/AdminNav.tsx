@@ -30,7 +30,7 @@ const catalogItems = [
 
 const clientItems = [
   { href: "/admin/schedule", label: "Графік" },
-  { href: "/admin/budget", label: "Кошторис" },
+  { href: "/admin/estimate", label: "Кошторис" },
   { href: "/admin/completed-works", label: "Виконані роботи" },
   { href: "/admin/to", label: "TO" },
 ]
