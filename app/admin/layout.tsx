@@ -14,14 +14,14 @@ export default async function AdminLayout({
 }) {
   const session = await getServerSession(authOptions);
   return (
-    <div className="bg-gray-50 h-full">
+    <div className="bg-gray-50 min-h-full">
       <header className="border-b bg-white">
         <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="font-bold">Адмінка PARTSLINE</div>
           {session?.user?.role === "ADMIN" && <AdminNav />}
         </div>
       </header>
-      <main className="max-w-7xl mx-auto px-4 py-6 h-full">{children}</main>
+      <main className="max-w-7xl mx-auto px-4 py-6">{children}</main>
       {modal}
     </div>
   );
