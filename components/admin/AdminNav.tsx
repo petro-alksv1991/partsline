@@ -29,10 +29,10 @@ const catalogItems = [
 ]
 
 const clientItems = [
-  { href: "/admin", label: "Графік" },
-  { href: "/admin", label: "Кошторис" },
-  { href: "/admin", label: "Виконані роботи" },
-  { href: "/admin", label: "TO" },
+  { href: "/admin/schedule", label: "Графік" },
+  { href: "/admin/budget", label: "Кошторис" },
+  { href: "/admin/completed-works", label: "Виконані роботи" },
+  { href: "/admin/to", label: "TO" },
 ]
 
 export function AdminNav() {
