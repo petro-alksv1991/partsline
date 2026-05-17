@@ -8,6 +8,10 @@ import Providers from "@/components/common/Providers";
 import Header from "@/components/common/header/Header";
 import PrefillFromAccount from "@/components/account/PrefillFromAccount.client";
 import { prisma } from "@/lib/prisma";
+import { Geist } from "next/font/google";
+import { cn } from "@/lib/utils";
+
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 export const revalidate = 0;
 
@@ -54,7 +58,7 @@ export default async function RootLayout({
   }));
 
   return (
-    <html lang="fr" translate="yes">
+    <html lang="fr" translate="yes" className={cn("font-sans", geist.variable)}>
       <body className="min-h-screen flex flex-col">
         <Providers>
           <Header categories={categories} />
