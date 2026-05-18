@@ -5,79 +5,147 @@ import { Calendar, momentLocalizer, Views, SlotInfo } from 'react-big-calendar'
 import moment from 'moment'
 import 'moment/locale/uk'
 import { useState, useCallback, useMemo } from 'react'
+import { useModal } from '@/context/ModalContext'
+import { EventModal, type EventFormData } from '@/components/schedule/EventModal'
 
-moment.locale('uk')
 const localizer = momentLocalizer(moment)
 
+type CalendarEvent = {
+  id: string
+  title: string
+  start: Date
+  end: Date
+  data: EventFormData
+}
 
 const today = new Date()
+
 export default function SchedulePage() {
-    const [events, setEvents] = useState([])
-    const [selectedEvent, setSelectedEvent] = useState(null)
-    const [selectedSlot, setSelectedSlot] = useState(null)
-    const [date, setDate] = useState(today)
-    const view = Views.MONTH
+  const { openModal } = useModal()
+  const [events, setEvents] = useState<CalendarEvent[]>([])
+  const [date, setDate] = useState(today)
+  const view = Views.MONTH
 
-    const handleNavigate = useCallback((newDate: Date) => {
-        setDate(newDate)
-    }, [])
+  const handleNavigate = useCallback((newDate: Date) => {
+    setDate(newDate)
+  }, [])
 
-    const handleSelectEvent = useCallback((event) => {
-    }, [])
+  const handleSelectSlot = useCallback(
+    (slot: SlotInfo) => {
+      openModal(
+        <EventModal
+          initialData={{time: moment(slot.start).format('HH:mm')}}
+          onSave={(data) => {
+            const start = new Date(slot.start)
+            const end = new Date(slot.end)
+            setEvents((prev) => [
+              ...prev,
+              {
+                id: crypto.randomUUID(),
+                title: `${data.carNumber} — ${data.clientName}`,
+                start,
+                end,
+                data,
+              },
+            ])
+          }}
+        />,
+        { title: 'Створити запис' }
+      )
+    },
+    [openModal]
+  )
 
-    const handleSelectSlot = useCallback((slot: SlotInfo) => {
-    }, [])
+  const handleSelectEvent = useCallback(
+    (event: CalendarEvent) => {
+     /* openModal(
+        <EventModal
+          initialData={event.data}
+          isEditing
+          onSave={(data) => {
+            const [hours, minutes] = data.time.split(':').map(Number)
+            const start = new Date(event.start)
+            start.setHours(hours, minutes, 0, 0)
+            const end = new Date(start)
+            end.setHours(end.getHours() + 1)
 
-    const { messages } = useMemo(() => ({
-        messages: {
-            allDay: 'Весь день',
-            previous: '‹',
-            next: '›',
-            today: 'Сьогодні',
-            month: 'Місяць',
-            week: 'Тиждень',
-            day: 'День',
-            agenda: 'Порядок денний',
-            date: 'Дата',
-            time: 'Час',
-            event: 'Подія',
-            noEventsInRange: 'Немає подій у цьому діапазоні',
-            showMore: (total: number) => `+${total} ще`,
-        },
-    }), [])
+            setEvents((prev) =>
+              prev.map((e) =>
+                e.id === event.id
+                  ? {
+                      ...e,
+                      title: `${data.carNumber} — ${data.clientName}`,
+                      start,
+                      end,
+                      data,
+                    }
+                  : e
+              )
+            )
+          }}
+          onDelete={() => {
+            setEvents((prev) => prev.filter((e) => e.id !== event.id))
+          }}
+        />,
+        { title: 'Редагування запису' }
+      )*/
+    },
+    [openModal]
+  )
 
-    return (
-        <div className="flex flex-col gap-4 h-full">
-            <div className="flex items-center justify-between">
-                <h1 className="text-xl font-semibold text-gray-900">Графік</h1>
-            </div>
+  const { messages } = useMemo(
+    () => ({
+      messages: {
+        allDay: 'Весь день',
+        previous: '‹',
+        next: '›',
+        today: 'Сьогодні',
+        month: 'Місяць',
+        week: 'Тиждень',
+        day: 'День',
+        agenda: 'Порядок денний',
+        date: 'Дата',
+        time: 'Час',
+        event: 'Подія',
+        noEventsInRange: 'Немає подій у цьому діапазоні',
+        showMore: (total: number) => `+${total} ще`,
+      },
+    }),
+    []
+  )
 
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex-1 min-h-[600px]">
-                <Calendar
-                    localizer={localizer}
-                    events={events}
-                    date={date}
-                    onNavigate={handleNavigate}
-                    view={view}
-                    views={[Views.MONTH]}
-                    selectable
-                    onSelectEvent={handleSelectEvent}
-                    onSelectSlot={handleSelectSlot}
-                    eventPropGetter={(event) => ({
-                        style: {
-                            backgroundColor: event.color ?? '#3b82f6',
-                            borderRadius: '6px',
-                            border: 'none',
-                            color: '#fff',
-                            fontSize: '12px',
-                            padding: '2px 6px',
-                        },
-                    })}
-                    messages={messages}
-                    style={{ height: '100%', minHeight: 580 }}
-                    popup
-                />
-            </div>
-        </div>
-    )
+  return (
+    <div className="flex flex-col gap-4 h-full">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold text-gray-900">Графік</h1>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex-1 min-h-[600px]">
+        <Calendar
+          localizer={localizer}
+          events={events}
+          date={date}
+          onNavigate={handleNavigate}
+          view={view}
+          views={[Views.MONTH]}
+          selectable
+          onSelectEvent={handleSelectEvent}
+          onSelectSlot={handleSelectSlot}
+          eventPropGetter={(event) => ({
+            style: {
+              backgroundColor: event.color ?? '#3b82f6',
+              borderRadius: '6px',
+              border: 'none',
+              color: '#fff',
+              fontSize: '12px',
+              padding: '2px 6px',
+            },
+          })}
+          messages={messages}
+          style={{ height: '100%', minHeight: 580 }}
+          popup
+        />
+      </div>
+    </div>
+  )
 }

@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { ModalProvider } from "@/context/ModalContext";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -14,15 +15,17 @@ export default async function AdminLayout({
 }) {
   const session = await getServerSession(authOptions);
   return (
-    <div className="bg-gray-50 min-h-full">
-      <header className="border-b bg-white">
-        <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="font-bold">Адмінка PARTSLINE</div>
-          {session?.user?.role === "ADMIN" && <AdminNav />}
-        </div>
-      </header>
-      <main className="max-w-7xl mx-auto px-4 py-6">{children}</main>
-      {modal}
-    </div>
+    <ModalProvider>
+      <div className="bg-gray-50 min-h-full">
+        <header className="border-b bg-white">
+          <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+            <div className="font-bold">Адмінка PARTSLINE</div>
+            {session?.user?.role === "ADMIN" && <AdminNav />}
+          </div>
+        </header>
+        <main className="max-w-7xl mx-auto px-4 py-6">{children}</main>
+        {modal}
+      </div>
+    </ModalProvider>
   );
 }
