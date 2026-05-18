@@ -58,16 +58,13 @@ export default function SchedulePage() {
 
   const handleSelectEvent = useCallback(
     (event: CalendarEvent) => {
-     /* openModal(
+      openModal(
         <EventModal
           initialData={event.data}
           isEditing
           onSave={(data) => {
-            const [hours, minutes] = data.time.split(':').map(Number)
             const start = new Date(event.start)
-            start.setHours(hours, minutes, 0, 0)
-            const end = new Date(start)
-            end.setHours(end.getHours() + 1)
+            const end = new Date(event.end)
 
             setEvents((prev) =>
               prev.map((e) =>
@@ -88,7 +85,7 @@ export default function SchedulePage() {
           }}
         />,
         { title: 'Редагування запису' }
-      )*/
+      )
     },
     [openModal]
   )
