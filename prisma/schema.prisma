@@ -224,6 +224,18 @@ model InvoiceItem {
   qty         Int
 }
 
+model Schedule {
+  id          Int      @id @default(autoincrement())
+  carNumber   String
+  name        String
+  phone       String
+  time        String
+  description String
+  startDate   DateTime
+  endDate     DateTime
+  eventId     String
+}
+
 enum PaymentMethod {
   COD
   CARD

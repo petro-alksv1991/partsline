@@ -4,11 +4,10 @@ import 'react-big-calendar/lib/css/react-big-calendar.css'
 import { Calendar, momentLocalizer, Views, SlotInfo } from 'react-big-calendar'
 import moment from 'moment'
 import 'moment/locale/uk'
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useEffect, useTransition } from 'react'
 import { useModal } from '@/context/ModalContext'
 import { EventModal, type EventFormData } from '@/components/schedule/EventModal'
-
-const localizer = momentLocalizer(moment)
+import { getSchedules } from '@/actions/admin/schedule.action'
 
 type CalendarEvent = {
   id: string
@@ -18,13 +17,42 @@ type CalendarEvent = {
   data: EventFormData
 }
 
-const today = new Date()
+
+const today = new Date();
+const localizer = momentLocalizer(moment);
 
 export default function SchedulePage() {
   const { openModal } = useModal()
+  const [isPending, startTransition] = useTransition()
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [date, setDate] = useState(today)
   const view = Views.MONTH
+
+  useEffect(() => {
+    startTransition(async () => {  
+      try {
+        const schedules = await getSchedules();
+        if (schedules.length > 0) {
+          setEvents(schedules.map((schedule) => ({
+            id: schedule.eventId,
+            title: schedule.carNumber,
+            start: new Date(schedule.startDate),
+            end: new Date(schedule.endDate),
+            data: {
+              carNumber: schedule.carNumber,
+              clientName: schedule.name,
+              phone: schedule.phone,
+              time: schedule.time,
+              description: schedule.description,
+            },
+          })))
+        }
+      
+      } catch (error) {}
+  
+    })
+  }, [])
+
 
   const handleNavigate = useCallback((newDate: Date) => {
     setDate(newDate)
@@ -34,7 +62,7 @@ export default function SchedulePage() {
     (slot: SlotInfo) => {
       openModal(
         <EventModal
-          initialData={{time: moment(slot.start).format('HH:mm')}}
+          initialData={{ time: moment(slot.start).format('HH:mm') }}
           onSave={(data) => {
             const start = new Date(slot.start)
             const end = new Date(slot.end)
@@ -70,12 +98,12 @@ export default function SchedulePage() {
               prev.map((e) =>
                 e.id === event.id
                   ? {
-                      ...e,
-                      title: `${data.carNumber} — ${data.clientName}`,
-                      start,
-                      end,
-                      data,
-                    }
+                    ...e,
+                    title: `${data.carNumber} — ${data.clientName}`,
+                    start,
+                    end,
+                    data,
+                  }
                   : e
               )
             )
@@ -110,7 +138,6 @@ export default function SchedulePage() {
     }),
     []
   )
-
   return (
     <div className="flex flex-col gap-4 h-full">
       <div className="flex items-center justify-between">
