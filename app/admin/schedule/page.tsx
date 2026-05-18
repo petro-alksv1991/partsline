@@ -6,6 +6,7 @@ import moment from 'moment'
 import 'moment/locale/uk'
 import { useState, useCallback, useMemo } from 'react'
 
+moment.locale('uk')
 const localizer = momentLocalizer(moment)
 
 
@@ -14,7 +15,12 @@ export default function SchedulePage() {
     const [events, setEvents] = useState([])
     const [selectedEvent, setSelectedEvent] = useState(null)
     const [selectedSlot, setSelectedSlot] = useState(null)
+    const [date, setDate] = useState(today)
     const view = Views.MONTH
+
+    const handleNavigate = useCallback((newDate: Date) => {
+        setDate(newDate)
+    }, [])
 
     const handleSelectEvent = useCallback((event) => {
     }, [])
@@ -50,7 +56,8 @@ export default function SchedulePage() {
                 <Calendar
                     localizer={localizer}
                     events={events}
-                    defaultDate={today}
+                    date={date}
+                    onNavigate={handleNavigate}
                     view={view}
                     views={[Views.MONTH]}
                     selectable
