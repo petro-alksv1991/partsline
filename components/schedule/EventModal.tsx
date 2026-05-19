@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@/components/ui/button'
@@ -30,7 +31,6 @@ export function EventModal({
   onDelete,
 }: EventModalProps) {
   const { closeModal } = useModal()
-
   const {
     register,
     handleSubmit,
@@ -92,17 +92,15 @@ export function EventModal({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="phone">Телефон<span className="text-destructive">*</span></FieldLabel>
+          <FieldLabel htmlFor="event-contact-x">Телефон<span className="text-destructive">*</span></FieldLabel>
           <Input
-            id="phone"
+            {...register('phone')}
+            id="event-contact-x"
+            name="event-contact-x"
             type="text"
             inputMode="tel"
             placeholder="+380 00 000 0000"
             autoComplete="off"
-            spellCheck="false"
-            readOnly
-            onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
-            {...register('phone')}
           />
           <FieldError>{errors.phone?.message}</FieldError>
         </Field>
