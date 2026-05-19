@@ -58,7 +58,7 @@ export function EventModal({
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)}>
+    <form onSubmit={handleSubmit(onSubmit)} autoComplete="off">
       <FieldGroup>
         <div className="grid grid-cols-2 gap-2">
           <Field>
@@ -95,9 +95,9 @@ export function EventModal({
           <FieldLabel htmlFor="phone">Телефон<span className="text-destructive">*</span></FieldLabel>
           <Input
             id="phone"
-            type="tel"
+            type="text"
+            inputMode="tel"
             placeholder="+380 00 000 0000"
-            autoComplete="off"
             {...register('phone')}
           />
           <FieldError>{errors.phone?.message}</FieldError>
