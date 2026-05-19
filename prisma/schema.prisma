@@ -233,7 +233,6 @@ model Schedule {
   description String
   startDate   DateTime
   endDate     DateTime
-  eventId     String
 }
 
 enum PaymentMethod {

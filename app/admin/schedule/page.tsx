@@ -6,16 +6,16 @@ import moment from 'moment'
 import 'moment/locale/uk'
 import { useState, useCallback, useMemo, useEffect, useTransition } from 'react'
 import { useModal } from '@/context/ModalContext'
-import { EventModal, type EventFormData } from '@/components/schedule/EventModal'
-import { getSchedules } from '@/actions/admin/schedule.action'
-
-type CalendarEvent = {
-  id: string
-  title: string
-  start: Date
-  end: Date
-  data: EventFormData
-}
+import { EventModal } from '@/components/schedule/EventModal'
+import {
+  getSchedules,
+  createSchedule,
+  updateSchedule,
+  deleteSchedule,
+} from '@/actions/admin/schedule.action'
+import { type CalendarEvent } from '@/types/schedule'
+import { toast } from 'sonner'
+import { Status } from '@/utils/common/status-action.utils'
 
 
 const today = new Date();
@@ -29,29 +29,32 @@ export default function SchedulePage() {
   const view = Views.MONTH
 
   useEffect(() => {
-    startTransition(async () => {  
+    fetchEvents()
+  }, [])
+
+
+  const fetchEvents = useCallback(() => {
+    startTransition(async () => {
       try {
-        const schedules = await getSchedules();
-        if (schedules.length > 0) {
-          setEvents(schedules.map((schedule) => ({
-            id: schedule.eventId,
-            title: schedule.carNumber,
+        const schedules = await getSchedules()
+        setEvents(
+          schedules.map((schedule) => ({
+            id: schedule.id,
+            title: schedule.name,
             start: new Date(schedule.startDate),
             end: new Date(schedule.endDate),
             data: {
               carNumber: schedule.carNumber,
-              clientName: schedule.name,
+              name: schedule.name,
               phone: schedule.phone,
               time: schedule.time,
               description: schedule.description,
             },
-          })))
-        }
-      
+          }))
+        )
       } catch (error) {}
-  
     })
-  }, [])
+  }, [startTransition])
 
 
   const handleNavigate = useCallback((newDate: Date) => {
@@ -66,22 +69,29 @@ export default function SchedulePage() {
           onSave={(data) => {
             const start = new Date(slot.start)
             const end = new Date(slot.end)
-            setEvents((prev) => [
-              ...prev,
-              {
-                id: crypto.randomUUID(),
-                title: `${data.carNumber} — ${data.clientName}`,
-                start,
-                end,
-                data,
-              },
-            ])
+            startTransition(async () => {
+              const result = await createSchedule({
+                carNumber: data.carNumber,
+                name: data.name,
+                phone: data.phone,
+                time: data.time,
+                description: data.description,
+                startDate: start,
+                endDate: end,
+              })
+              
+              if (result.status === Status.ERROR) {
+                toast.error(result.message)
+                return
+              }
+              fetchEvents()
+            })
           }}
         />,
         { title: 'Створити запис' }
       )
     },
-    [openModal]
+    [openModal, startTransition, fetchEvents]
   )
 
   const handleSelectEvent = useCallback(
@@ -91,31 +101,34 @@ export default function SchedulePage() {
           initialData={event.data}
           isEditing
           onSave={(data) => {
-            const start = new Date(event.start)
-            const end = new Date(event.end)
-
-            setEvents((prev) =>
-              prev.map((e) =>
-                e.id === event.id
-                  ? {
-                    ...e,
-                    title: `${data.carNumber} — ${data.clientName}`,
-                    start,
-                    end,
-                    data,
-                  }
-                  : e
-              )
-            )
+            startTransition(async () => {
+              const result = await updateSchedule(event.id, {
+                carNumber: data.carNumber,
+                name: data.name,
+                phone: data.phone,
+                time: data.time,
+                description: data.description,
+                startDate: event.start,
+                endDate: event.end,
+              })
+              if (result.status === Status.ERROR) {
+                toast.error(result.message)
+                return
+              }
+              fetchEvents()
+            })
           }}
           onDelete={() => {
-            setEvents((prev) => prev.filter((e) => e.id !== event.id))
+            startTransition(async () => {
+              await deleteSchedule(event.id)
+              fetchEvents()
+            })
           }}
         />,
         { title: 'Редагування запису' }
       )
     },
-    [openModal]
+    [openModal, startTransition, fetchEvents]
   )
 
   const { messages } = useMemo(

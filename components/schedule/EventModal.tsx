@@ -2,7 +2,6 @@
 
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import {
   Field,
@@ -14,22 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useModal } from '@/context/ModalContext'
 import { TrashIcon } from 'lucide-react'
-
-const eventSchema = z.object({
-  carNumber: z.string().min(1, 'Введіть номер машини'),
-  clientName: z.string().min(1, "Введіть ім'я клієнта"),
-  phone: z
-    .string()
-    .min(1, 'Введіть номер телефону')
-    .regex(
-      /^\+?[0-9\s\-().]{7,20}$/,
-      'Невірний формат номера телефону'
-    ),
-  time: z.string().min(1, 'Введіть час'),
-  description: z.string(),
-})
-
-export type EventFormData = z.infer<typeof eventSchema>
+import { eventSchema, type EventFormData } from '@/types/schedule'
 
 type EventModalProps = {
   initialData?: Partial<EventFormData>
@@ -55,7 +39,7 @@ export function EventModal({
     mode: 'onChange',
     defaultValues: {
       carNumber: initialData?.carNumber ?? '',
-      clientName: initialData?.clientName ?? '',
+      name: initialData?.name ?? '',
       phone: initialData?.phone ?? '',
       time: initialData?.time ?? '',
       description: initialData?.description ?? '',
@@ -63,7 +47,6 @@ export function EventModal({
   })
 
   function onSubmit(data: EventFormData) {
-    console.log('data', data)
     onSave(data)
     closeModal()
   }
@@ -78,7 +61,7 @@ export function EventModal({
       <FieldGroup>
         <div className="grid grid-cols-2 gap-2">
           <Field>
-            <FieldLabel htmlFor="carNumber">Номер машини</FieldLabel>
+            <FieldLabel htmlFor="carNumber">Номер машини<span className="text-destructive">*</span></FieldLabel>
             <Input
               id="carNumber"
               placeholder="AA 1234 BB"
@@ -87,7 +70,7 @@ export function EventModal({
             <FieldError>{errors.carNumber?.message}</FieldError>
           </Field>
           <Field>
-            <FieldLabel htmlFor="time">Час</FieldLabel>
+            <FieldLabel htmlFor="time">Час<span className="text-destructive">*</span></FieldLabel>
             <Input
               id="time"
               type="time"
@@ -98,17 +81,17 @@ export function EventModal({
         </div>
 
         <Field>
-          <FieldLabel htmlFor="clientName">Клієнт</FieldLabel>
+          <FieldLabel htmlFor="name">Клієнт<span className="text-destructive">*</span></FieldLabel>
           <Input
-            id="clientName"
+            id="name"
             placeholder="Ім'я клієнта"
-            {...register('clientName')}
+            {...register('name')}
           />
-          <FieldError>{errors.clientName?.message}</FieldError>
+          <FieldError>{errors.name?.message}</FieldError>
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="phone">Телефон</FieldLabel>
+          <FieldLabel htmlFor="phone">Телефон<span className="text-destructive">*</span></FieldLabel>
           <Input
             id="phone"
             type="tel"

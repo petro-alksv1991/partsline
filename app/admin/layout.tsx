@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { ModalProvider } from "@/context/ModalContext";
+import { Toaster } from "@/components/ui/sonner";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -25,6 +26,7 @@ export default async function AdminLayout({
         </header>
         <main className="max-w-7xl mx-auto px-4 py-6">{children}</main>
         {modal}
+        <Toaster richColors position="top-right" closeButton />
       </div>
     </ModalProvider>
   );
