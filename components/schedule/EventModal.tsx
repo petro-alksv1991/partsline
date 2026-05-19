@@ -13,7 +13,8 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useModal } from '@/context/ModalContext'
 import { TrashIcon } from 'lucide-react'
-import { eventSchema, type EventFormData } from '@/types/schedule'
+import { eventSchema } from '@/validators/schedule-validators'
+import { EventFormData } from '@/types/schedule.type'
 
 type EventModalProps = {
   initialData?: Partial<EventFormData>

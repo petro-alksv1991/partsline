@@ -1,7 +1,7 @@
 "use server";
 import { prisma } from "@/lib/prisma";
 import { Schedule } from "@prisma/client";
-import { eventSchema } from "@/types/schedule";
+import { eventSchema } from "@/validators/schedule-validators";
 import { StatusAction } from "@/utils/common/status-action.utils";
 
 export async function getSchedules(): Promise<Schedule[]> {

@@ -13,7 +13,7 @@ import {
   updateSchedule,
   deleteSchedule,
 } from '@/actions/admin/schedule.action'
-import { type CalendarEvent } from '@/types/schedule'
+import { type CalendarEvent } from '@/types/schedule.type'
 import { toast } from 'sonner'
 import { Status } from '@/utils/common/status-action.utils'
 
