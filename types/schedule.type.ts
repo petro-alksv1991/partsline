@@ -1,6 +1,10 @@
-import { Schedule } from '@prisma/client'
-export type EventFormData = Omit<Schedule, 'id' | 'startDate' | 'endDate'>
-
+export type EventFormData = {
+    name: string;
+    carNumber: string;
+    clientContact: string;
+    time: string;
+    description: string;
+}
 export type CalendarEvent = {
   id: number
   title: string

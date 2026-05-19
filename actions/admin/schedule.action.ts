@@ -1,8 +1,22 @@
 "use server";
 import { prisma } from "@/lib/prisma";
 import { Schedule } from "@prisma/client";
-import { eventSchema } from "@/validators/schedule-validators";
 import { StatusAction } from "@/utils/common/status-action.utils";
+import { z } from 'zod'
+
+const eventSchema = z.object({
+  carNumber: z.string().min(1, 'Введіть номер машини'),
+  name: z.string().min(1, "Введіть ім'я клієнта"),
+  phone: z
+      .string()
+      .min(1, 'Введіть номер телефону')
+      .regex(
+          /^\+?[0-9\s\-().]{7,20}$/,
+          'Невірний формат номера телефону'
+      ),
+  time: z.string().min(1, 'Введіть час'),
+  description: z.string(),
+})
 
 export async function getSchedules(): Promise<Schedule[]> {
   return await prisma.schedule.findMany();

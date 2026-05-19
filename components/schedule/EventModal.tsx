@@ -31,10 +31,6 @@ export function EventModal({
   onDelete,
 }: EventModalProps) {
   const { closeModal } = useModal()
-  const phoneFieldName = useMemo(
-    () => `contact-${Math.random().toString(36).slice(2, 10)}`,
-    []
-  )
 
   const {
     register,
@@ -46,7 +42,7 @@ export function EventModal({
     defaultValues: {
       carNumber: initialData?.carNumber ?? '',
       name: initialData?.name ?? '',
-      phone: initialData?.phone ?? '',
+      clientContact: initialData?.clientContact ?? '',
       time: initialData?.time ?? '',
       description: initialData?.description ?? '',
     },
@@ -97,18 +93,15 @@ export function EventModal({
         </Field>
 
         <Field>
-          <FieldLabel>Телефон<span className="text-destructive">*</span></FieldLabel>
+          <FieldLabel  htmlFor="client-contact">Телефон<span className="text-destructive">*</span></FieldLabel>
           <Input
-            id='adasdad'
-            name='adadad'
+            id='client-contact'
             type="text"
             inputMode="tel"
             placeholder="+380 00 000 0000"
-            autoComplete="off"
-            aria-label="Контакт замовника"
-            {...register('phone')}
+            {...register('clientContact')}
           />
-          <FieldError>{errors.phone?.message}</FieldError>
+          <FieldError>{errors.clientContact?.message}</FieldError>
         </Field>
 
         <Field>
