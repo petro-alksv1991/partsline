@@ -92,12 +92,13 @@ export function EventModal({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="client-phone">Телефон<span className="text-destructive">*</span></FieldLabel>
+          <FieldLabel htmlFor="phone">Телефон<span className="text-destructive">*</span></FieldLabel>
           <Input
-            id="client-phone"
+            id="phone"
             type="text"
             inputMode="tel"
             placeholder="+380 00 000 0000"
+            autoComplete="new-password"
             {...register('phone')}
           />
           <FieldError>{errors.phone?.message}</FieldError>
