@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@/components/ui/button'
@@ -31,7 +31,6 @@ export function EventModal({
   onDelete,
 }: EventModalProps) {
   const { closeModal } = useModal()
-  const [phoneReadOnly, setPhoneReadOnly] = useState(!isEditing)
   const phoneFieldName = useMemo(
     () => `contact-${Math.random().toString(36).slice(2, 10)}`,
     []
@@ -64,31 +63,7 @@ export function EventModal({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      autoComplete="off"
-      noValidate
-    >
-      {/* Honeypot fields to absorb browser autofill before the real phone field */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          width: 1,
-          height: 1,
-          padding: 0,
-          margin: -1,
-          overflow: 'hidden',
-          clip: 'rect(0,0,0,0)',
-          whiteSpace: 'nowrap',
-          border: 0,
-        }}
-      >
-        <input type="text" name="username" tabIndex={-1} autoComplete="username" />
-        <input type="password" name="password" tabIndex={-1} autoComplete="new-password" />
-        <input type="tel" name="phone" tabIndex={-1} autoComplete="tel" />
-        <input type="email" name="email" tabIndex={-1} autoComplete="email" />
-      </div>
+    <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" noValidate>
       <FieldGroup>
         <div className="grid grid-cols-2 gap-2">
           <Field>
@@ -122,23 +97,16 @@ export function EventModal({
         </Field>
 
         <Field>
-          <FieldLabel htmlFor={phoneFieldName}>Телефон<span className="text-destructive">*</span></FieldLabel>
+          <FieldLabel>Телефон<span className="text-destructive">*</span></FieldLabel>
           <Input
-            {...register('phone')}
-            id={phoneFieldName}
-            name={phoneFieldName}
+            id='adasdad'
+            name='adadad'
             type="text"
             inputMode="tel"
             placeholder="+380 00 000 0000"
             autoComplete="off"
-            spellCheck="false"
-            readOnly={phoneReadOnly}
-            onFocus={() => setPhoneReadOnly(false)}
-            aria-autocomplete="none"
-            data-lpignore="true"
-            data-1p-ignore="true"
-            data-bwignore="true"
-            data-form-type="other"
+            aria-label="Контакт замовника"
+            {...register('phone')}
           />
           <FieldError>{errors.phone?.message}</FieldError>
         </Field>
