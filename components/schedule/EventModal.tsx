@@ -95,11 +95,13 @@ export function EventModal({
           <FieldLabel htmlFor="phone">Телефон<span className="text-destructive">*</span></FieldLabel>
           <Input
             id="phone"
-            name="clientPhone"
             type="text"
             inputMode="tel"
             placeholder="+380 00 000 0000"
-            autoComplete="new-password"
+            autoComplete="off"
+            spellCheck="false"
+            readOnly
+            onFocus={(e) => e.currentTarget.removeAttribute('readonly')}
             {...register('phone')}
           />
           <FieldError>{errors.phone?.message}</FieldError>
