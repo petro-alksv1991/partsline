@@ -97,6 +97,7 @@ export function EventModal({
             id="phone"
             type="tel"
             placeholder="+380 00 000 0000"
+            autoComplete="off"
             {...register('phone')}
           />
           <FieldError>{errors.phone?.message}</FieldError>
