@@ -40,9 +40,9 @@ model Product {
   category         Category @relation(fields: [categoryId], references: [id])
   categoryId       Int
   images           ProductImage[]
-  orderItems   OrderItem[]   @relation("ProductToOrderItems")
-  cartItems    CartItem[]
-  invoiceItems InvoiceItem[]
+  orderItems       OrderItem[]        @relation("ProductToOrderItems")
+  cartItems        CartItem[]
+  invoiceItems     InvoiceItem[]
 }
 
 model ProductImage {
@@ -232,6 +232,17 @@ model Schedule {
   description String
   startDate   DateTime
   endDate     DateTime
+}
+
+model RepairOrder {
+  id        Int      @id @default(autoincrement())
+  name      String
+  phone     String
+  carNumber String
+  comment   String?
+  parts     String[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 enum PaymentMethod {
