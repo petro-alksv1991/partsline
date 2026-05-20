@@ -43,7 +43,6 @@ export function EventModal({
       carNumber: initialData?.carNumber ?? '',
       name: initialData?.name ?? '',
       clientContact: initialData?.clientContact ?? '',
-      time: initialData?.time ?? '',
       description: initialData?.description ?? '',
     },
   })
@@ -61,26 +60,15 @@ export function EventModal({
   return (
     <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" noValidate>
       <FieldGroup>
-        <div className="grid grid-cols-2 gap-2">
-          <Field>
-            <FieldLabel htmlFor="carNumber">Номер машини<span className="text-destructive">*</span></FieldLabel>
-            <Input
-              id="carNumber"
-              placeholder="AA 1234 BB"
-              {...register('carNumber')}
-            />
-            <FieldError>{errors.carNumber?.message}</FieldError>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="time">Час<span className="text-destructive">*</span></FieldLabel>
-            <Input
-              id="time"
-              type="time"
-              {...register('time')}
-            />
-            <FieldError>{errors.time?.message}</FieldError>
-          </Field>
-        </div>
+        <Field>
+          <FieldLabel htmlFor="carNumber">Номер машини<span className="text-destructive">*</span></FieldLabel>
+          <Input
+            id="carNumber"
+            placeholder="AA 1234 BB"
+            {...register('carNumber')}
+          />
+          <FieldError>{errors.carNumber?.message}</FieldError>
+        </Field>
 
         <Field>
           <FieldLabel htmlFor="name">Клієнт<span className="text-destructive">*</span></FieldLabel>

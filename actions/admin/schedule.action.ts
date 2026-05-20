@@ -14,7 +14,6 @@ const eventSchema = z.object({
           /^\+?[0-9\s\-().]{7,20}$/,
           'Невірний формат номера телефону'
       ),
-  time: z.string().min(1, 'Введіть час'),
   description: z.string(),
 })
 
@@ -35,7 +34,6 @@ export async function createSchedule(data: Omit<Schedule, "id">) {
       carNumber: data.carNumber,
       name: data.name,
       phone: data.phone,
-      time: data.time,
       description: data.description,
       startDate: data.startDate,
       endDate: data.endDate,
@@ -57,7 +55,6 @@ export async function updateSchedule(id: number, data: Omit<Schedule, "id">) {
       carNumber: data.carNumber,
       name: data.name,
       phone: data.phone,
-      time: data.time,
       description: data.description,
     },
   });

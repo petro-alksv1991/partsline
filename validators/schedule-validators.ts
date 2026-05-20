@@ -10,6 +10,5 @@ export const eventSchema = z.object({
             /^\+?[0-9\s\-().]{7,20}$/,
             'Невірний формат номера телефону'
         ),
-    time: z.string().min(1, 'Введіть час'),
     description: z.string(),
 })

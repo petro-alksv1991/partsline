@@ -26,7 +26,7 @@ export default function SchedulePage() {
   const [isPending, startTransition] = useTransition()
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [date, setDate] = useState(today)
-  const view = Views.MONTH
+  const [view, setView] = useState(Views.MONTH)
 
   useEffect(() => {
     fetchEvents()
@@ -47,7 +47,6 @@ export default function SchedulePage() {
               carNumber: schedule.carNumber,
               name: schedule.name,
               clientContact: schedule.phone,
-              time: schedule.time,
               description: schedule.description,
             },
           }))
@@ -61,11 +60,17 @@ export default function SchedulePage() {
     setDate(newDate)
   }, [])
 
+  const handleViewChange = useCallback(
+    (newView) => {
+      setView(newView)
+    },
+    []
+  )
+
   const handleSelectSlot = useCallback(
     (slot: SlotInfo) => {
       openModal(
         <EventModal
-          initialData={{ time: moment(slot.start).format('HH:mm') }}
           onSave={(data) => {
             const start = new Date(slot.start)
             const end = new Date(slot.end)
@@ -74,7 +79,6 @@ export default function SchedulePage() {
                 carNumber: data.carNumber,
                 name: data.name,
                 phone: data.clientContact,
-                time: data.time,
                 description: data.description,
                 startDate: start,
                 endDate: end,
@@ -106,7 +110,6 @@ export default function SchedulePage() {
                 carNumber: data.carNumber,
                 name: data.name,
                 phone: data.clientContact,
-                time: data.time,
                 description: data.description,
                 startDate: event.start,
                 endDate: event.end,
@@ -156,7 +159,6 @@ export default function SchedulePage() {
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-gray-900">Графік</h1>
       </div>
-
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex-1 min-h-[600px]">
         <Calendar
           localizer={localizer}
@@ -164,7 +166,8 @@ export default function SchedulePage() {
           date={date}
           onNavigate={handleNavigate}
           view={view}
-          views={[Views.MONTH]}
+          onView={handleViewChange}
+          views={[Views.MONTH, Views.WEEK, Views.DAY]}
           selectable
           onSelectEvent={handleSelectEvent}
           onSelectSlot={handleSelectSlot}

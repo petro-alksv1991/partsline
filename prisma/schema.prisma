@@ -229,7 +229,6 @@ model Schedule {
   carNumber   String
   name        String
   phone       String
-  time        String
   description String
   startDate   DateTime
   endDate     DateTime
