@@ -6,6 +6,7 @@ import type { RepairOrder } from "@prisma/client"
 import { DataTable, type DataTableColumn, type DataTablePagination } from "@/components/common/DataTable"
 import { getRepairOrders } from "../../../actions/admin/repair-order.actions"
 import { OrdersData } from "@/types/repair-order.type"
+import Link from "next/link"
 
 const columns: DataTableColumn<RepairOrder>[] = [
   {
@@ -55,11 +56,17 @@ export default function RepairOrderPage() {
     : undefined
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Кошториси</h1>
+    <div className="space-y-4">
+    <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold">Товари</h1>
         <div className="flex items-center gap-3">
-            Пошук
+          Пошук
+          <Link
+            href="/admin/repair-order"
+            className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
+          >
+            Створити кошторис
+          </Link>
         </div>
       </div>
 
