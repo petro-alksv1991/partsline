@@ -99,6 +99,7 @@ export function EventModal({
             type="text"
             inputMode="tel"
             placeholder="+380 00 000 0000"
+            autoComplete='nope'
             {...register('clientContact')}
           />
           <FieldError>{errors.clientContact?.message}</FieldError>
