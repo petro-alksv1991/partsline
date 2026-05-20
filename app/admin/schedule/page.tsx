@@ -51,7 +51,7 @@ export default function SchedulePage() {
             },
           }))
         )
-      } catch (error) {}
+      } catch (error) { }
     })
   }, [startTransition])
 
@@ -72,8 +72,20 @@ export default function SchedulePage() {
       openModal(
         <EventModal
           onSave={(data) => {
-            const start = new Date(slot.start)
-            const end = new Date(slot.end)
+            const currentHour = moment().hour()
+            let mStart = moment(slot.start)
+            let mEnd = moment(slot.end)
+            if (view === Views.MONTH) {
+              const diffDays = mEnd.diff(mStart, 'days')
+              if (diffDays <= 1) {
+                mStart = mStart.hour(currentHour).minute(0).second(0)
+                mEnd = mStart.clone().add(1, 'hour')
+              }
+            }
+
+            const start = mStart.toDate()
+            const end = mEnd.toDate()
+
             startTransition(async () => {
               const result = await createSchedule({
                 carNumber: data.carNumber,
@@ -83,7 +95,7 @@ export default function SchedulePage() {
                 startDate: start,
                 endDate: end,
               })
-              
+
               if (result.status === Status.ERROR) {
                 toast.error(result.message)
                 return
@@ -95,7 +107,7 @@ export default function SchedulePage() {
         { title: 'Створити запис' }
       )
     },
-    [openModal, startTransition, fetchEvents]
+    [openModal, startTransition, fetchEvents, view]
   )
 
   const handleSelectEvent = useCallback(
