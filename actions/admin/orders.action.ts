@@ -97,14 +97,17 @@ export async function updateOrder(order, formatDate: FormData) {
         for (const item of order.items) {
           if (!item.productId) continue;
 
-          await tx.product.updateMany({
-            where: { id: item.productId, quantityStore: { gte: item.qty } },
-            data: { quantityStore: { decrement: item.qty } },
+          const product = await tx.product.findUnique({
+            where: { id: item.productId },
+            select: { quantityStore: true },
           });
 
-          await tx.product.updateMany({
-            where: { id: item.productId, quantityStore: { lt: item.qty } },
-            data: { quantityStore: 0 },
+          const currentQty = Number(product?.quantityStore ?? 0);
+          const newQty = Math.max(0, currentQty - item.qty);
+
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { quantityStore: newQty },
           });
         }
       }
