@@ -121,10 +121,16 @@ export default function RepairOrderPage() {
               placeholder="Пошук за телефоном або номером авто"
               value={inputValue}
               onChange={(e) => handleSearchChange(e.target.value)}
-              className="w-72"
+              className="h-9 w-72 rounded-lg border bg-white border-gray-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30"
             />
-            <Button type="submit" variant="outline" size="icon" aria-label="Шукати">
-              <Search data-icon />
+            <Button
+              type="submit"
+              variant="outline"
+              size="icon"
+              aria-label="Шукати"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full  border border-gray-300 hover:bg-blue-50"
+            >
+              <Search className="h-4 w-4" />
             </Button>
           </form>
           <Link
