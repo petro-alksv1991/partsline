@@ -1,29 +1,21 @@
 "use server"
 
 import { prisma } from "@/lib/prisma"
+import { buildProductSearchWhere } from "@/actions/admin/product.action"
 import { OrdersData } from "@/types/repair-order.type"
 import { HandleError } from "@/utils/common/handle-error.utils"
 import { StatusAction } from "@/utils/common/status-action.utils"
 import { repairOrderSchema } from "@/validators/repair-order.schema"
 import { RepairOrder } from "@prisma/client"
-import { z } from "zod"
 
 export async function searchProductsForRepairOrder(query: string) {
   if (!query || query.trim().length < 1) return []
 
-  const q = query.trim()
+  const where = await buildProductSearchWhere(query)
 
   return prisma.product.findMany({
-    where: {
-      isActive: true,
-      OR: [
-        { title: { contains: q, mode: "insensitive" } },
-        { code: { contains: q, mode: "insensitive" } },
-        { crossCode: { contains: q, mode: "insensitive" } },
-      ],
-    },
+    where,
     select: { id: true, title: true },
-    take: 10,
   })
 }
 

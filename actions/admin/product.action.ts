@@ -23,6 +23,44 @@ function getQuantity(quantity: number) {
   return Number.isFinite(quantity) ? Math.max(0, Math.trunc(quantity)) : 0;
 }
 
+function normalizePartCode(input: string): string {
+  if (!input) return '';
+  return input
+    .split(':')
+    .pop()!
+    .trim()
+    .toUpperCase()
+    .replace(/[,;|]/g, ' ')
+    .replace(/\s+/g, '')
+    .replace(/[^A-Z0-9\-_.]/g, '');
+}
+
+export async function buildProductSearchWhere(query: string) {
+  const qTrim = query?.trim() ?? '';
+  if (!qTrim) return {};
+
+  const qNorm = normalizePartCode(qTrim);
+  const qCrossSearch = qTrim.replace(/\s+/g, '').toUpperCase();
+
+  let crossIds: number[] = [];
+  if (qCrossSearch) {
+    const rows = await prisma.$queryRaw<{ id: number }[]>`
+      SELECT id FROM "Product"
+      WHERE upper(regexp_replace(COALESCE("crossCode", ''), '[[:space:]]+', '', 'g'))
+        LIKE ${`%${qCrossSearch}%`}
+    `;
+    crossIds = rows.map((r) => r.id);
+  }
+
+  return {
+    OR: [
+      { title: { contains: qTrim, mode: 'insensitive' as const } },
+      { code: { contains: qNorm, mode: 'insensitive' as const } },
+      ...(crossIds.length > 0 ? [{ id: { in: crossIds } }] : []),
+    ],
+  };
+}
+
 export async function getCategoriesForProduct() {
   return await prisma.category.findMany({
     where: { parentId: null },

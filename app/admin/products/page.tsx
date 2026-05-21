@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import NewProductPage from './new/page';
 import { prisma } from '@/lib/prisma';
+import { buildProductSearchWhere } from '@/actions/admin/product.action';
 
 
 const PAGE_SIZE = 30;
@@ -15,44 +16,7 @@ export default async function ProductsPage(
   const showAddModal = (searchParams?.modal || '') === 'add';
   const page = Math.max(1, parseInt(searchParams?.page ?? '1', 10) || 1);
 
-  // Беремо строго значення після двокрапки, чистимо пробіли/роздільники
-  function normalizePartCode(input: string) {
-    if (!input) return '';
-    return input
-      .split(':')
-      .pop()! // тільки те, що після ':'
-      .trim()
-      .toUpperCase()
-      .replace(/[,;|]/g, ' ')
-      .replace(/\s+/g, '')
-      .replace(/[^A-Z0-9\-_.]/g, '');
-  }
-  const qNorm = normalizePartCode(qTrim);
-
-  // Для пошуку по crossCode: видаляємо всі пробіли з запиту і збереженого поля,
-  // щоб "mj789p" знаходило "mj 789 p", "579f" → "Cross: 5 7 9f" тощо
-  const qCrossSearch = qTrim.replace(/\s+/g, '').toUpperCase();
-
-  let crossIds: number[] = [];
-  if (qCrossSearch) {
-    const rows = await prisma.$queryRaw<{ id: number }[]>`
-      SELECT id FROM "Product"
-      WHERE upper(regexp_replace(COALESCE("crossCode", ''), '[[:space:]]+', '', 'g'))
-        LIKE ${`%${qCrossSearch}%`}
-    `;
-    crossIds = rows.map((r: { id: number }) => r.id);
-  }
-
-  const where: any = qTrim
-    ? {
-        OR: [
-          { title: { contains: qTrim, mode: 'insensitive' } },
-          { sku:  { contains: qNorm, mode: 'insensitive' } },
-          { code: { contains: qNorm, mode: 'insensitive' } },
-          ...(crossIds.length > 0 ? [{ id: { in: crossIds } }] : []),
-        ],
-      }
-    : {};
+  const where = await buildProductSearchWhere(qTrim);
 
   const [products, total] = await Promise.all([
     prisma.product.findMany({
