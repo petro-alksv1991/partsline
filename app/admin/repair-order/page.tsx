@@ -11,7 +11,7 @@ import {
 import { getRepairOrders, deleteRepairOrder } from '../../../actions/admin/repair-order.actions';
 import { OrdersData } from '@/types/repair-order.type';
 import Link from 'next/link';
-import PageLayout from '@/components/common/layout/page';
+import PageLayout from '@/components/common/layout/PageLayout';
 
 export default function RepairOrderPage() {
   const router = useRouter();

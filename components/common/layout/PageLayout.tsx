@@ -65,7 +65,7 @@ export default function PageLayout({
           {showCreateButton && (
             <Button
               variant="outline"
-              className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
+              className="rounded-md border px-3 py-1.5  hover:bg-gray-50"
               onClick={() => {
                 if (onCreate) {
                   onCreate();
