@@ -1,38 +1,63 @@
-"use client"
+'use client';
 
-import { useEffect, useState } from "react"
-import { useSearchParams } from "next/navigation"
-import type { RepairOrder } from "@prisma/client"
-import { DataTable, type DataTableColumn, type DataTablePagination } from "@/components/common/DataTable"
-import { getRepairOrders, deleteRepairOrder } from "../../../actions/admin/repair-order.actions"
-import { OrdersData } from "@/types/repair-order.type"
-import Link from "next/link"
+import { useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import type { RepairOrder } from '@prisma/client';
+import {
+  DataTable,
+  type DataTableColumn,
+  type DataTablePagination,
+} from '@/components/common/DataTable';
+import { getRepairOrders, deleteRepairOrder } from '../../../actions/admin/repair-order.actions';
+import { OrdersData } from '@/types/repair-order.type';
+import Link from 'next/link';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Search } from 'lucide-react';
 
 export default function RepairOrderPage() {
-  const searchParams = useSearchParams()
-  const page = Math.max(1, parseInt(searchParams.get("page") ?? "1", 10) || 1)
-  const search = searchParams.get("search")?.trim() ?? ""
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
+  const search = searchParams.get('search')?.trim() ?? '';
 
-  const [data, setData] = useState<OrdersData | null>(null)
-  const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [inputValue, setInputValue] = useState(search);
+  const [data, setData] = useState<OrdersData | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const loadData = () => getRepairOrders(page).then(setData)
+  const loadData = () => getRepairOrders(page, search).then(setData);
 
   useEffect(() => {
-    loadData()
-  }, [page, search])
+    loadData();
+  }, [page, search]);
+
+  const pushSearch = (value: string) => {
+    const params = new URLSearchParams();
+    if (value.trim()) params.set('search', value.trim());
+    router.push(`/admin/repair-order${params.toString() ? `?${params.toString()}` : ''}`);
+  };
+
+  const handleSearchChange = (value: string) => {
+    setInputValue(value);
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    pushSearch(inputValue);
+  };
 
   const handleDelete = async (id: number) => {
-    setDeletingId(id)
-    await deleteRepairOrder(id)
-    setDeletingId(null)
-    loadData()
-  }
+    setDeletingId(id);
+    await deleteRepairOrder(id);
+    setDeletingId(null);
+    loadData();
+  };
 
   const columns: DataTableColumn<RepairOrder>[] = [
     {
-      header: "#",
-      headerClassName: "w-12",
+      header: '#',
+      headerClassName: 'w-12',
       cell: (o) => <span className="text-muted-foreground">{o.id}</span>,
     },
     {
@@ -40,16 +65,16 @@ export default function RepairOrderPage() {
       cell: (o) => <span className="font-medium">{o.name}</span>,
     },
     {
-      header: "Телефон",
+      header: 'Телефон',
       cell: (o) => o.phone,
     },
     {
-      header: "Номер авто",
+      header: 'Номер авто',
       cell: (o) => o.carNumber,
     },
     {
-      header: "",
-      headerClassName: "w-32",
+      header: '',
+      headerClassName: 'w-32',
       cell: (o) => (
         <div className="flex items-center gap-2 justify-end">
           <Link
@@ -63,13 +88,12 @@ export default function RepairOrderPage() {
             disabled={deletingId === o.id}
             className="rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
           >
-            {deletingId === o.id ? "..." : "Видалити"}
+            {deletingId === o.id ? '...' : 'Видалити'}
           </button>
         </div>
       ),
     },
-  ]
-
+  ];
 
   const pagination: DataTablePagination | undefined = data
     ? {
@@ -78,21 +102,31 @@ export default function RepairOrderPage() {
         total: data.total,
         pageSize: data.pageSize,
         pageHref: (p) => {
-          const params = new URLSearchParams()
-          if (p > 1) params.set("page", String(p))
-          if (search) params.set("search", search)
-          const qs = params.toString()
-          return `/admin/repair-order${qs ? `?${qs}` : ""}`
+          const params = new URLSearchParams();
+          if (p > 1) params.set('page', String(p));
+          if (search) params.set('search', search);
+          const qs = params.toString();
+          return `/admin/repair-order${qs ? `?${qs}` : ''}`;
         },
       }
-    : undefined
+    : undefined;
 
   return (
     <div className="space-y-4">
-    <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Кошторис</h1>
         <div className="flex items-center gap-3">
-          Пошук
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+            <Input
+              placeholder="Пошук за телефоном або номером авто"
+              value={inputValue}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className="w-72"
+            />
+            <Button type="submit" variant="outline" size="icon" aria-label="Шукати">
+              <Search data-icon />
+            </Button>
+          </form>
           <Link
             href="/admin/repair-order/new"
             className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
@@ -105,9 +139,9 @@ export default function RepairOrderPage() {
       <DataTable
         columns={columns}
         data={data?.orders ?? []}
-        emptyMessage={search ? "Нічого не знайдено" : "Поки немає кошторисів"}
+        emptyMessage={search ? 'Нічого не знайдено' : 'Поки немає кошторисів'}
         pagination={pagination}
       />
     </div>
-  )
+  );
 }

@@ -23,9 +23,20 @@ const PAGE_SIZE = 20
 
 export async function getRepairOrders(
   page: number,
+  search?: string,
 ): Promise<OrdersData> {
+  const trimmed = search?.trim() ?? ''
+
   const where = {
     isCompleted: false,
+    ...(trimmed
+      ? {
+          OR: [
+            { phone: { contains: trimmed, mode: 'insensitive' as const } },
+            { carNumber: { contains: trimmed, mode: 'insensitive' as const } },
+          ],
+        }
+      : {}),
   }
 
   const [orders, total] = await Promise.all([
