@@ -2,6 +2,28 @@
 
 import { prisma } from "@/lib/prisma"
 import { OrdersData } from "@/types/repair-order.type"
+import { StatusAction } from "@/utils/common/status-action.utils"
+import { repairOrderSchema } from "@/validators/repair-order.schema"
+import { z } from "zod"
+
+export async function searchProductsForRepairOrder(query: string) {
+  if (!query || query.trim().length < 1) return []
+
+  const q = query.trim()
+
+  return prisma.product.findMany({
+    where: {
+      isActive: true,
+      OR: [
+        { title: { contains: q, mode: "insensitive" } },
+        { code: { contains: q, mode: "insensitive" } },
+        { crossCode: { contains: q, mode: "insensitive" } },
+      ],
+    },
+    select: { id: true, title: true },
+    take: 10,
+  })
+}
 
 const PAGE_SIZE = 20
 
@@ -23,4 +45,57 @@ export async function getRepairOrders(
   ])
 
   return { orders, total, totalPages: Math.ceil(total / PAGE_SIZE), pageSize: PAGE_SIZE }
+}
+
+export async function getRepairOrderById(id: number) {
+  return prisma.repairOrder.findUnique({ where: { id } })
+}
+
+export async function createRepairOrder(data: z.infer<typeof repairOrderSchema>) {
+  try {
+    const parsed = repairOrderSchema.safeParse(data)
+    if (!parsed.success) {
+      return StatusAction.error("Невірні дані форми")
+    }
+
+    await prisma.repairOrder.create({
+      data: {
+        carNumber: parsed.data.carNumber,
+        name: parsed.data.name,
+        phone: parsed.data.phone,
+        comment: parsed.data.comment ?? null,
+        isCompleted: parsed.data.isCompleted,
+        parts: parsed.data.parts ?? [],
+      },
+    })
+
+    return StatusAction.success("Кошторис успішно створено")
+  } catch {
+    return StatusAction.error("Помилка при створенні кошторису")
+  }
+}
+
+export async function updateRepairOrder(id: number, data: z.infer<typeof repairOrderSchema>) {
+  try {
+    const parsed = repairOrderSchema.safeParse(data)
+    if (!parsed.success) {
+      return StatusAction.error("Невірні дані форми")
+    }
+
+    await prisma.repairOrder.update({
+      where: { id },
+      data: {
+        carNumber: parsed.data.carNumber,
+        name: parsed.data.name,
+        phone: parsed.data.phone,
+        comment: parsed.data.comment ?? null,
+        isCompleted: parsed.data.isCompleted,
+        parts: parsed.data.parts ?? [],
+      },
+    })
+
+    return StatusAction.success("Кошторис успішно оновлено")
+  } catch {
+    return StatusAction.error("Помилка при оновленні кошторису")
+  }
 }

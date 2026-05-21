@@ -1,6 +1,5 @@
 'use client'
 
-import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@/components/ui/button'
@@ -14,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useModal } from '@/context/ModalContext'
 import { TrashIcon } from 'lucide-react'
-import { eventSchema } from '@/validators/schedule-validators'
+import { eventSchema } from '@/validators/schedule.schema'
 import { EventFormData } from '@/types/schedule.type'
 
 type EventModalProps = {

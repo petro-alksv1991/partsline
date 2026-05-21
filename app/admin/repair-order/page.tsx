@@ -62,7 +62,7 @@ export default function RepairOrderPage() {
         <div className="flex items-center gap-3">
           Пошук
           <Link
-            href="/admin/repair-order"
+            href="/admin/repair-order/new"
             className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
           >
             Створити кошторис
