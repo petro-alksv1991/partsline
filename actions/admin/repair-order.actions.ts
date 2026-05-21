@@ -2,8 +2,10 @@
 
 import { prisma } from "@/lib/prisma"
 import { OrdersData } from "@/types/repair-order.type"
+import { HandleError } from "@/utils/common/handle-error.utils"
 import { StatusAction } from "@/utils/common/status-action.utils"
 import { repairOrderSchema } from "@/validators/repair-order.schema"
+import { RepairOrder } from "@prisma/client"
 import { z } from "zod"
 
 export async function searchProductsForRepairOrder(query: string) {
@@ -51,7 +53,7 @@ export async function getRepairOrderById(id: number) {
   return prisma.repairOrder.findUnique({ where: { id } })
 }
 
-export async function createRepairOrder(data: z.infer<typeof repairOrderSchema>) {
+export async function createRepairOrder(data: Omit<RepairOrder, "id">) {
   try {
     const parsed = repairOrderSchema.safeParse(data)
     if (!parsed.success) {
@@ -70,12 +72,13 @@ export async function createRepairOrder(data: z.infer<typeof repairOrderSchema>)
     })
 
     return StatusAction.success("Кошторис успішно створено")
-  } catch {
-    return StatusAction.error("Помилка при створенні кошторису")
+  } catch (error) {
+    const message = HandleError.handlePrismaError(error).message
+    return StatusAction.error(message)
   }
 }
 
-export async function updateRepairOrder(id: number, data: z.infer<typeof repairOrderSchema>) {
+export async function updateRepairOrder(id: number, data:Omit<RepairOrder, "id">) {
   try {
     const parsed = repairOrderSchema.safeParse(data)
     if (!parsed.success) {
@@ -95,7 +98,8 @@ export async function updateRepairOrder(id: number, data: z.infer<typeof repairO
     })
 
     return StatusAction.success("Кошторис успішно оновлено")
-  } catch {
-    return StatusAction.error("Помилка при оновленні кошторису")
+  } catch (error) {
+    const message = HandleError.handlePrismaError(error).message
+    return StatusAction.error(message)
   }
 }
