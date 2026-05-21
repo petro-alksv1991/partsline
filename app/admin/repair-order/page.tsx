@@ -58,7 +58,7 @@ export default function RepairOrderPage() {
   return (
     <div className="space-y-4">
     <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Товари</h1>
+        <h1 className="text-xl font-semibold">Кошторис</h1>
         <div className="flex items-center gap-3">
           Пошук
           <Link
