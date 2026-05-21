@@ -1,6 +1,7 @@
 "use client"
 
 import { useTransition, useCallback } from "react"
+import { Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useRouter } from "next/navigation"
@@ -71,7 +72,6 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
 
       toast.success(result.message)
       router.push("/admin/repair-order")
-      router.refresh()
     })
   }
 
@@ -161,6 +161,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
             Скасувати
           </Button>
           <Button type="submit" disabled={isPending}>
+            {isPending && <Loader2 className="animate-spin" />}
             {isPending ? "Збереження..." : "Зберегти"}
           </Button>
         </div>
