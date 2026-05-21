@@ -103,3 +103,13 @@ export async function updateRepairOrder(id: number, data:Omit<RepairOrder, "id">
     return StatusAction.error(message)
   }
 }
+
+export async function deleteRepairOrder(id: number) {
+  try {
+    await prisma.repairOrder.delete({ where: { id } })
+    return StatusAction.success("Кошторис успішно видалено")
+  } catch (error) {
+    const message = HandleError.handlePrismaError(error).message
+    return StatusAction.error(message)
+  }
+}

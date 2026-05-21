@@ -59,7 +59,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
     [setValue]
   )
 
-  function onSubmit(data: RepairOrderFormValues) {
+  function onSubmit(data: RepairOrder) {
     startTransition(async () => {
       const result = isEditing
         ? await updateRepairOrder(order.id, data)

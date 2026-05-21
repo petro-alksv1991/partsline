@@ -22,6 +22,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox"
+import { generateUUID } from "@/utils/common/uuid.utils"
 
 type SearchProduct = {
   id: number
@@ -31,10 +32,6 @@ type SearchProduct = {
 type PartItem = {
   uid: string
   title: string
-}
-
-function nextUid() {
-  return `part-${Date.now()}`
 }
 
 type RepairOrderPartsFieldProps = {
@@ -47,7 +44,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
   const [searchResults, setSearchResults] = useState<SearchProduct[]>([])
   const [open, setOpen] = useState(false)
   const [parts, setParts] = useState<PartItem[]>(() =>
-    defaultParts.map((p) => ({ uid: nextUid(), title: p }))
+    defaultParts.map((p) => ({ uid: generateUUID(), title: p }))
   )
 
   const debounceRef = useRef(null)
@@ -82,7 +79,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
 
   function handleValueChange(product: SearchProduct | null) {
     if (!product) return
-    setParts((prev) => [...prev, { uid: nextUid(), title: product.title }])
+    setParts((prev) => [...prev, { uid: generateUUID(), title: product.title }])
     setInputValue("")
     setOpen(false)
   }

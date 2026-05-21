@@ -4,29 +4,9 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import type { RepairOrder } from "@prisma/client"
 import { DataTable, type DataTableColumn, type DataTablePagination } from "@/components/common/DataTable"
-import { getRepairOrders } from "../../../actions/admin/repair-order.actions"
+import { getRepairOrders, deleteRepairOrder } from "../../../actions/admin/repair-order.actions"
 import { OrdersData } from "@/types/repair-order.type"
 import Link from "next/link"
-
-const columns: DataTableColumn<RepairOrder>[] = [
-  {
-    header: "#",
-    headerClassName: "w-12",
-    cell: (o) => <span className="text-muted-foreground">{o.id}</span>,
-  },
-  {
-    header: "Ім'я",
-    cell: (o) => <span className="font-medium">{o.name}</span>,
-  },
-  {
-    header: "Телефон",
-    cell: (o) => o.phone,
-  },
-  {
-    header: "Номер авто",
-    cell: (o) => o.carNumber,
-  },
-]
 
 export default function RepairOrderPage() {
   const searchParams = useSearchParams()
@@ -34,10 +14,62 @@ export default function RepairOrderPage() {
   const search = searchParams.get("search")?.trim() ?? ""
 
   const [data, setData] = useState<OrdersData | null>(null)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
+
+  const loadData = () => getRepairOrders(page).then(setData)
 
   useEffect(() => {
-    getRepairOrders(page).then(setData)
+    loadData()
   }, [page, search])
+
+  const handleDelete = async (id: number) => {
+    setDeletingId(id)
+    await deleteRepairOrder(id)
+    setDeletingId(null)
+    loadData()
+  }
+
+  const columns: DataTableColumn<RepairOrder>[] = [
+    {
+      header: "#",
+      headerClassName: "w-12",
+      cell: (o) => <span className="text-muted-foreground">{o.id}</span>,
+    },
+    {
+      header: "Ім'я",
+      cell: (o) => <span className="font-medium">{o.name}</span>,
+    },
+    {
+      header: "Телефон",
+      cell: (o) => o.phone,
+    },
+    {
+      header: "Номер авто",
+      cell: (o) => o.carNumber,
+    },
+    {
+      header: "",
+      headerClassName: "w-32",
+      cell: (o) => (
+        <div className="flex items-center gap-2 justify-end">
+          <Link
+            href={`/admin/repair-order/${o.id}/edit`}
+            className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
+          >
+            Редагувати
+          </Link>
+          <button
+            onClick={() => handleDelete(o.id)}
+            disabled={deletingId === o.id}
+            className="rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+          >
+            {deletingId === o.id ? "..." : "Видалити"}
+          </button>
+        </div>
+      ),
+    },
+  ]
+
 
   const pagination: DataTablePagination | undefined = data
     ? {
