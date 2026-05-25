@@ -21,14 +21,11 @@ export async function searchProductsForRepairOrder(query: string) {
 
 const PAGE_SIZE = 20
 
-export async function getRepairOrders(
-  page: number,
-  search?: string,
-): Promise<OrdersData> {
+function buildRepairOrderWhere(isCompleted: boolean, search?: string) {
   const trimmed = search?.trim() ?? ''
 
-  const where = {
-    isCompleted: false,
+  return {
+    isCompleted,
     ...(trimmed
       ? {
           OR: [
@@ -38,6 +35,32 @@ export async function getRepairOrders(
         }
       : {}),
   }
+}
+
+export async function getRepairOrders(
+  page: number,
+  search?: string,
+): Promise<OrdersData> {
+  const where = buildRepairOrderWhere(false, search)
+
+  const [orders, total] = await Promise.all([
+    prisma.repairOrder.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take: PAGE_SIZE,
+      skip: (page - 1) * PAGE_SIZE,
+    }),
+    prisma.repairOrder.count({ where }),
+  ])
+
+  return { orders, total, totalPages: Math.ceil(total / PAGE_SIZE), pageSize: PAGE_SIZE }
+}
+
+export async function getCompletedRepairOrders(
+  page: number,
+  search?: string,
+): Promise<OrdersData> {
+  const where = buildRepairOrderWhere(true, search)
 
   const [orders, total] = await Promise.all([
     prisma.repairOrder.findMany({
@@ -111,6 +134,19 @@ export async function deleteRepairOrder(id: number) {
   try {
     await prisma.repairOrder.delete({ where: { id } })
     return StatusAction.success("Кошторис успішно видалено")
+  } catch (error) {
+    const message = HandleError.handlePrismaError(error).message
+    return StatusAction.error(message)
+  }
+}
+
+export async function restoreRepairOrder(id: number) {
+  try {
+    await prisma.repairOrder.update({
+      where: { id },
+      data: { isCompleted: false },
+    })
+    return StatusAction.success("Кошторис успішно відновлено")
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message
     return StatusAction.error(message)

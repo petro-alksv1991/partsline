@@ -1,0 +1,130 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import type { RepairOrder } from '@prisma/client';
+import {
+  DataTable,
+  type DataTableColumn,
+  type DataTablePagination,
+} from '@/components/common/DataTable';
+import {
+  getCompletedRepairOrders,
+  deleteRepairOrder,
+  restoreRepairOrder,
+} from '@/actions/admin/repair-order.actions';
+import { OrdersData } from '@/types/repair-order.type';
+import PageLayout from '@/components/common/layout/PageLayout';
+
+export default function CompletedWorksPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
+  const search = searchParams.get('search')?.trim() ?? '';
+
+  const [data, setData] = useState<OrdersData | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [restoringId, setRestoringId] = useState<number | null>(null);
+
+  const loadData = () => getCompletedRepairOrders(page, search).then(setData);
+
+  useEffect(() => {
+    loadData();
+  }, [page, search]);
+
+  const pushSearch = (value: string) => {
+    const params = new URLSearchParams();
+    if (value.trim()) params.set('search', value.trim());
+    router.push(`/admin/completed-works${params.toString() ? `?${params.toString()}` : ''}`);
+  };
+
+  const handleDelete = async (id: number) => {
+    setDeletingId(id);
+    await deleteRepairOrder(id);
+    setDeletingId(null);
+    loadData();
+  };
+
+  const handleRestore = async (id: number) => {
+    setRestoringId(id);
+    await restoreRepairOrder(id);
+    setRestoringId(null);
+    loadData();
+  };
+
+  const columns: DataTableColumn<RepairOrder>[] = [
+    {
+      header: '#',
+      headerClassName: 'w-12',
+      cell: (o) => <span className="text-muted-foreground">{o.id}</span>,
+    },
+    {
+      header: "Ім'я",
+      cell: (o) => <span className="font-medium">{o.name}</span>,
+    },
+    {
+      header: 'Телефон',
+      cell: (o) => o.phone,
+    },
+    {
+      header: 'Номер авто',
+      cell: (o) => o.carNumber,
+    },
+    {
+      header: '',
+      headerClassName: 'w-48',
+      cell: (o) => (
+        <div className="flex items-center gap-2 justify-end">
+          <button
+            onClick={() => handleRestore(o.id)}
+            disabled={restoringId === o.id}
+            className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50 disabled:opacity-50"
+          >
+            {restoringId === o.id ? '...' : 'Відновити'}
+          </button>
+          <button
+            onClick={() => handleDelete(o.id)}
+            disabled={deletingId === o.id}
+            className="rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+          >
+            {deletingId === o.id ? '...' : 'Видалити'}
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  const pagination: DataTablePagination | undefined = data
+    ? {
+        page,
+        totalPages: data.totalPages,
+        total: data.total,
+        pageSize: data.pageSize,
+        pageHref: (p) => {
+          const params = new URLSearchParams();
+          if (p > 1) params.set('page', String(p));
+          if (search) params.set('search', search);
+          const qs = params.toString();
+          return `/admin/completed-works${qs ? `?${qs}` : ''}`;
+        },
+      }
+    : undefined;
+
+  return (
+    <PageLayout
+      title="Виконані роботи"
+      showSearch={true}
+      searchPlaceholder="Пошук за телефоном або номером авто"
+      searchValue={search}
+      onSearch={pushSearch}
+      showCreateButton={false}
+    >
+      <DataTable
+        columns={columns}
+        data={data?.orders ?? []}
+        emptyMessage={search ? 'Нічого не знайдено' : 'Поки немає виконаних робіт'}
+        pagination={pagination}
+      />
+    </PageLayout>
+  );
+}

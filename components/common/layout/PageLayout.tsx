@@ -9,7 +9,7 @@ type Props = {
   showSearch?: boolean;
   searchPlaceholder?: string;
   searchValue?: string;
-  onSearch: (value: string) => void;
+  onSearch?: (value: string) => void;
   onCreate?: () => void;
   buttonText?: string;
   showCreateButton?: boolean;
@@ -48,7 +48,7 @@ export default function PageLayout({
                   placeholder={searchPlaceholder}
                   value={inputValue}
                   onChange={(e) => handleSearchChange(e.target.value)}
-                  className="h-9 w-72 rounded-lg border bg-white border-gray-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30"
+                  className="h-9 w-72 truncate rounded-lg border bg-white border-gray-300 px-3 text-sm placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap"
                 />
                 <Button
                   type="submit"
