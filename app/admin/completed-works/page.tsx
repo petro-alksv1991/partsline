@@ -80,14 +80,14 @@ export default function CompletedWorksPage() {
             disabled={restoringId === o.id}
             className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50 disabled:opacity-50"
           >
-            {restoringId === o.id ? '...' : 'Відновити'}
+            Відновити
           </button>
           <button
             onClick={() => handleDelete(o.id)}
             disabled={deletingId === o.id}
             className="rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
           >
-            {deletingId === o.id ? '...' : 'Видалити'}
+            Видалити
           </button>
         </div>
       ),

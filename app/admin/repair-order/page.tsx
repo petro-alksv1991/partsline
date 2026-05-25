@@ -75,7 +75,7 @@ export default function RepairOrderPage() {
             disabled={deletingId === o.id}
             className="rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
           >
-            {deletingId === o.id ? '...' : 'Видалити'}
+            Видалити
           </button>
         </div>
       ),
