@@ -3,9 +3,7 @@ import Link from 'next/link';
 import NewProductPage from './new/page';
 import { prisma } from '@/lib/prisma';
 import { buildProductSearchWhere } from '@/actions/admin/product.action';
-
-
-const PAGE_SIZE = 30;
+import { PAGE_SIZE } from '@/utils/app-constants';
 
 export default async function ProductsPage(
   props: { searchParams?: Promise<{ q?: string; modal?: string; page?: string }> }

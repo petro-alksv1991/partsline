@@ -7,6 +7,7 @@ import { HandleError } from "@/utils/common/handle-error.utils"
 import { StatusAction } from "@/utils/common/status-action.utils"
 import { repairOrderSchema } from "@/validators/repair-order.schema"
 import { RepairOrder } from "@prisma/client"
+import { PAGE_SIZE } from "@/utils/app-constants"
 
 export async function searchProductsForRepairOrder(query: string) {
   if (!query || query.trim().length < 1) return []
@@ -18,8 +19,6 @@ export async function searchProductsForRepairOrder(query: string) {
     select: { id: true, title: true },
   })
 }
-
-const PAGE_SIZE = 20
 
 function buildRepairOrderWhere(isCompleted: boolean, search?: string) {
   const trimmed = search?.trim() ?? ''

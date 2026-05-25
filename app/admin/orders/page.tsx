@@ -10,10 +10,8 @@ import { DateTimeUtils } from "@/utils/common/date-time.utils";
 import { OrderStatus, Order } from "@prisma/client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-
+import { PAGE_SIZE } from "@/utils/app-constants";
 applyGoogleTranslateFix();
-
-const PAGE_SIZE = 30;
 
 interface OrdersResponse {
   orders: Order[];

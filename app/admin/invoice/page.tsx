@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import DeleteButton from '@/components/admin/DeleteButton';
 import { deleteInvoiceById } from '@/actions/admin/invoice.action';
-
-const PAGE_SIZE = 50;
+import { PAGE_SIZE } from '@/utils/app-constants';
 
 export default async function InvoicePage(
   props: {
