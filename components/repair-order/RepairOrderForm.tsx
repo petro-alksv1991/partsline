@@ -6,9 +6,13 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import type { RepairOrder } from "@prisma/client"
 
-import { repairOrderSchema, type RepairOrderFormValues } from "@/validators/repair-order.schema"
+import {
+  repairOrderSchema,
+  type RepairOrderFormValues,
+  type RepairOrderPartInput,
+} from "@/validators/repair-order.schema"
+import type { RepairOrderWithParts } from "@/types/repair-order.type"
 import { createRepairOrder, updateRepairOrder } from "@/actions/admin/repair-order.actions"
 import { Status } from "@/utils/common/status-action.utils"
 
@@ -26,7 +30,7 @@ import {
 import { RepairOrderPartsField } from "@/components/repair-order/RepairOrderPartsField"
 
 type RepairOrderFormProps = {
-  order?: RepairOrder
+  order?: RepairOrderWithParts
 }
 
 export default function RepairOrderForm({ order }: RepairOrderFormProps) {
@@ -48,18 +52,22 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
       phone: order?.phone ?? "",
       comment: order?.comment ?? "",
       isCompleted: order?.isCompleted ?? false,
-      parts: order?.parts ?? [],
+      parts:
+        order?.parts.map((part) => ({
+          productId: part.productId ?? null,
+          title: part.title,
+        })) ?? [],
     },
   })
 
   const isCompleted = watch("isCompleted")
 
   const handlePartsChange = useCallback(
-    (parts: string[]) => setValue("parts", parts),
-    [setValue]
+    (parts: RepairOrderPartInput[]) => setValue("parts", parts),
+    [setValue],
   )
 
-  function onSubmit(data: RepairOrder) {
+  function onSubmit(data: RepairOrderFormValues) {
     startTransition(async () => {
       const result = isEditing
         ? await updateRepairOrder(order.id, data)
@@ -147,7 +155,12 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
         </FieldGroup>
 
         <RepairOrderPartsField
-          defaultParts={order?.parts ?? []}
+          defaultParts={
+            order?.parts.map((part) => ({
+              productId: part.productId ?? null,
+              title: part.title,
+            })) ?? []
+          }
           onChange={handlePartsChange}
         />
 

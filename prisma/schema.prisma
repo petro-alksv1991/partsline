@@ -43,6 +43,7 @@ model Product {
   orderItems       OrderItem[]        @relation("ProductToOrderItems")
   cartItems        CartItem[]
   invoiceItems     InvoiceItem[]
+  repairOrderParts RepairOrderPart[]
 }
 
 model ProductImage {
@@ -235,15 +236,27 @@ model Schedule {
 }
 
 model RepairOrder {
-  id        Int      @id @default(autoincrement())
-  name      String
-  phone     String
-  carNumber String
-  comment   String?
-  parts     String[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  isCompleted  Boolean  @default(false)
+  id          Int               @id @default(autoincrement())
+  name        String
+  phone       String
+  carNumber   String
+  comment     String?
+  parts       RepairOrderPart[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  isCompleted Boolean           @default(false)
+}
+
+model RepairOrderPart {
+  id            Int          @id @default(autoincrement())
+  repairOrder   RepairOrder  @relation(fields: [repairOrderId], references: [id], onDelete: Cascade)
+  repairOrderId Int
+  product       Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productId     Int?
+  title         String
+
+  @@index([repairOrderId])
+  @@index([productId])
 }
 
 enum PaymentMethod {

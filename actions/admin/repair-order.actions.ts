@@ -5,9 +5,59 @@ import { buildProductSearchWhere } from "@/actions/admin/product.action"
 import { OrdersData } from "@/types/repair-order.type"
 import { HandleError } from "@/utils/common/handle-error.utils"
 import { StatusAction } from "@/utils/common/status-action.utils"
-import { repairOrderSchema } from "@/validators/repair-order.schema"
-import { RepairOrder } from "@prisma/client"
+import {
+  repairOrderSchema,
+  type RepairOrderFormValues,
+  type RepairOrderPartInput,
+} from "@/validators/repair-order.schema"
 import { PAGE_SIZE } from "@/utils/app-constants"
+import type { Prisma } from "@prisma/client"
+
+function countPartsByProductId(parts: RepairOrderPartInput[]) {
+  const counts = new Map<number, number>()
+
+  for (const part of parts) {
+    if (part.productId == null) continue
+    counts.set(part.productId, (counts.get(part.productId) ?? 0) + 1)
+  }
+
+  return counts
+}
+
+async function adjustPartsStock(
+  tx: Prisma.TransactionClient,
+  parts: RepairOrderPartInput[],
+  direction: "deduct" | "restore",
+) {
+  const counts = countPartsByProductId(parts)
+
+  for (const [productId, qty] of counts) {
+    const product = await tx.product.findUnique({
+      where: { id: productId },
+      select: { quantityStore: true },
+    })
+
+    if (!product) continue
+
+    const currentQty = Number(product.quantityStore ?? 0)
+    const newQty =
+      direction === "deduct"
+        ? Math.max(0, currentQty - qty)
+        : currentQty + qty
+
+    await tx.product.update({
+      where: { id: productId },
+      data: { quantityStore: newQty },
+    })
+  }
+}
+
+function buildPartsCreateInput(parts: RepairOrderPartInput[]) {
+  return parts.map((part) => ({
+    productId: part.productId ?? null,
+    title: part.title,
+  }))
+}
 
 export async function searchProductsForRepairOrder(query: string) {
   if (!query || query.trim().length < 1) return []
@@ -16,20 +66,20 @@ export async function searchProductsForRepairOrder(query: string) {
 
   return prisma.product.findMany({
     where,
-    select: { id: true, title: true },
+    select: { id: true, title: true, quantityStore: true },
   })
 }
 
 function buildRepairOrderWhere(isCompleted: boolean, search?: string) {
-  const trimmed = search?.trim() ?? ''
+  const trimmed = search?.trim() ?? ""
 
   return {
     isCompleted,
     ...(trimmed
       ? {
           OR: [
-            { phone: { contains: trimmed, mode: 'insensitive' as const } },
-            { carNumber: { contains: trimmed, mode: 'insensitive' as const } },
+            { phone: { contains: trimmed, mode: "insensitive" as const } },
+            { carNumber: { contains: trimmed, mode: "insensitive" as const } },
           ],
         }
       : {}),
@@ -75,25 +125,40 @@ export async function getCompletedRepairOrders(
 }
 
 export async function getRepairOrderById(id: number) {
-  return prisma.repairOrder.findUnique({ where: { id } })
+  return prisma.repairOrder.findUnique({
+    where: { id },
+    include: {
+      parts: {
+        orderBy: { id: "asc" },
+      },
+    },
+  })
 }
 
-export async function createRepairOrder(data: Omit<RepairOrder, "id">) {
+export async function createRepairOrder(data: RepairOrderFormValues) {
   try {
     const parsed = repairOrderSchema.safeParse(data)
     if (!parsed.success) {
       return StatusAction.error("Невірні дані форми")
     }
 
-    await prisma.repairOrder.create({
-      data: {
-        carNumber: parsed.data.carNumber,
-        name: parsed.data.name,
-        phone: parsed.data.phone,
-        comment: parsed.data.comment ?? null,
-        isCompleted: parsed.data.isCompleted,
-        parts: parsed.data.parts ?? [],
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.repairOrder.create({
+        data: {
+          carNumber: parsed.data.carNumber,
+          name: parsed.data.name,
+          phone: parsed.data.phone,
+          comment: parsed.data.comment ?? null,
+          isCompleted: parsed.data.isCompleted,
+          parts: {
+            create: buildPartsCreateInput(parsed.data.parts),
+          },
+        },
+      })
+
+      if (parsed.data.isCompleted) {
+        await adjustPartsStock(tx, parsed.data.parts, "deduct")
+      }
     })
 
     return StatusAction.success("Кошторис успішно створено")
@@ -103,23 +168,51 @@ export async function createRepairOrder(data: Omit<RepairOrder, "id">) {
   }
 }
 
-export async function updateRepairOrder(id: number, data:Omit<RepairOrder, "id">) {
+export async function updateRepairOrder(id: number, data: RepairOrderFormValues) {
   try {
     const parsed = repairOrderSchema.safeParse(data)
     if (!parsed.success) {
       return StatusAction.error("Невірні дані форми")
     }
 
-    await prisma.repairOrder.update({
+    const existing = await prisma.repairOrder.findUnique({
       where: { id },
-      data: {
-        carNumber: parsed.data.carNumber,
-        name: parsed.data.name,
-        phone: parsed.data.phone,
-        comment: parsed.data.comment ?? null,
-        isCompleted: parsed.data.isCompleted,
-        parts: parsed.data.parts ?? [],
-      },
+      include: { parts: true },
+    })
+
+    if (!existing) {
+      return StatusAction.error("Кошторис не знайдено")
+    }
+
+    const wasCompleted = existing.isCompleted
+    const nowCompleted = parsed.data.isCompleted
+    const existingParts = existing.parts.map((part) => ({
+      productId: part.productId,
+      title: part.title,
+    }))
+
+    await prisma.$transaction(async (tx) => {
+      if (!wasCompleted && nowCompleted) {
+        await adjustPartsStock(tx, parsed.data.parts, "deduct")
+      } else if (wasCompleted && !nowCompleted) {
+        await adjustPartsStock(tx, existingParts, "restore")
+      }
+
+      await tx.repairOrderPart.deleteMany({ where: { repairOrderId: id } })
+
+      await tx.repairOrder.update({
+        where: { id },
+        data: {
+          carNumber: parsed.data.carNumber,
+          name: parsed.data.name,
+          phone: parsed.data.phone,
+          comment: parsed.data.comment ?? null,
+          isCompleted: parsed.data.isCompleted,
+          parts: {
+            create: buildPartsCreateInput(parsed.data.parts),
+          },
+        },
+      })
     })
 
     return StatusAction.success("Кошторис успішно оновлено")
@@ -141,10 +234,31 @@ export async function deleteRepairOrder(id: number) {
 
 export async function restoreRepairOrder(id: number) {
   try {
-    await prisma.repairOrder.update({
+    const existing = await prisma.repairOrder.findUnique({
       where: { id },
-      data: { isCompleted: false },
+      include: { parts: true },
     })
+
+    if (!existing) {
+      return StatusAction.error("Кошторис не знайдено")
+    }
+
+    const existingParts = existing.parts.map((part) => ({
+      productId: part.productId,
+      title: part.title,
+    }))
+
+    await prisma.$transaction(async (tx) => {
+      if (existing.isCompleted) {
+        await adjustPartsStock(tx, existingParts, "restore")
+      }
+
+      await tx.repairOrder.update({
+        where: { id },
+        data: { isCompleted: false },
+      })
+    })
+
     return StatusAction.success("Кошторис успішно відновлено")
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message

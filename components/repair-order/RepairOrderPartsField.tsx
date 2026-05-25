@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react"
 import { X } from "lucide-react"
 
 import { searchProductsForRepairOrder } from "@/actions/admin/repair-order.actions"
+import type { RepairOrderPartInput } from "@/validators/repair-order.schema"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -27,16 +28,18 @@ import { generateUUID } from "@/utils/common/uuid.utils"
 type SearchProduct = {
   id: number
   title: string
+  quantityStore: number
 }
 
 type PartItem = {
   uid: string
+  productId: number | null
   title: string
 }
 
 type RepairOrderPartsFieldProps = {
-  defaultParts?: string[]
-  onChange: (parts: string[]) => void
+  defaultParts?: RepairOrderPartInput[]
+  onChange: (parts: RepairOrderPartInput[]) => void
 }
 
 export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrderPartsFieldProps) {
@@ -44,13 +47,17 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
   const [searchResults, setSearchResults] = useState<SearchProduct[]>([])
   const [open, setOpen] = useState(false)
   const [parts, setParts] = useState<PartItem[]>(() =>
-    defaultParts.map((p) => ({ uid: generateUUID(), title: p }))
+    defaultParts.map((part) => ({
+      uid: generateUUID(),
+      productId: part.productId ?? null,
+      title: part.title,
+    })),
   )
 
-  const debounceRef = useRef(null)
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    onChange(parts.map((p) => p.title))
+    onChange(parts.map(({ productId, title }) => ({ productId: productId ?? null, title })))
   }, [parts, onChange])
 
   function handleInputValueChange(value: string, { reason }: { reason: string }) {
@@ -69,17 +76,31 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
       setSearchResults([])
       setOpen(false)
       return
-    }
+    }  
 
     debounceRef.current = setTimeout(async () => {
       const results = await searchProductsForRepairOrder(value)
-      setSearchResults(results.map((r) => ({ id: r.id, title: r.title })))
+      setSearchResults(
+        results.map((r) => ({
+          id: r.id,
+          title: r.title,
+          quantityStore: r.quantityStore,
+        })),
+      )
     }, 300)
   }
 
   function handleValueChange(product: SearchProduct | null) {
-    if (!product) return
-    setParts((prev) => [...prev, { uid: generateUUID(), title: product.title }])
+    if (!product || product.quantityStore <= 0) return
+
+    setParts((prev) => [
+      ...prev,
+      {
+        uid: generateUUID(),
+        productId: product.id,
+        title: product.title,
+      },
+    ])
     setInputValue("")
     setOpen(false)
   }
@@ -112,11 +133,25 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
         <ComboboxContent>
           <ComboboxEmpty>Товарів не знайдено</ComboboxEmpty>
           <ComboboxList>
-            {(product: SearchProduct) => (
-              <ComboboxItem key={product.id} value={product}>
-                {product.title}
-              </ComboboxItem>
-            )}
+            {(product: SearchProduct) => {
+              const outOfStock = product.quantityStore <= 0
+
+              return (
+                <ComboboxItem
+                  key={product.id}
+                  value={product}
+                  disabled={outOfStock}
+                  className={outOfStock ? "text-muted-foreground" : undefined}
+                >
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span>{product.title}</span>
+                    {outOfStock && (
+                      <span className="text-xs text-muted-foreground">Немає на складі</span>
+                    )}
+                  </span>
+                </ComboboxItem>
+              )
+            }}
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
