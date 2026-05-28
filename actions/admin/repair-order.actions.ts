@@ -147,7 +147,7 @@ export async function createRepairOrder(data: RepairOrderFormValues) {
         data: {
           carNumber: parsed.data.carNumber,
           name: parsed.data.name,
-          phone: parsed.data.customerPhone,
+          phone: parsed.data.customer_phone,
           comment: parsed.data.comment ?? null,
           isCompleted: parsed.data.isCompleted,
           parts: {
@@ -205,7 +205,7 @@ export async function updateRepairOrder(id: number, data: RepairOrderFormValues)
         data: {
           carNumber: parsed.data.carNumber,
           name: parsed.data.name,
-          phone: parsed.data.customerPhone,
+          phone: parsed.data.customer_phone,
           comment: parsed.data.comment ?? null,
           isCompleted: parsed.data.isCompleted,
           parts: {

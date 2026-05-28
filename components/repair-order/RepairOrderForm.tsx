@@ -49,7 +49,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
     defaultValues: {
       carNumber: order?.carNumber ?? "",
       name: order?.name ?? "",
-      customerPhone: order?.phone ?? "",
+      customer_phone: order?.phone ?? "",
       comment: order?.comment ?? "",
       isCompleted: order?.isCompleted ?? false,
       parts:
@@ -115,18 +115,18 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
               <FieldError errors={errors.name ? [{ message: errors.name.message }] : []} />
             </Field>
 
-            <Field data-invalid={!!errors.customerPhone}>
+            <Field data-invalid={!!errors.customer_phone}>
               <FieldLabel htmlFor="customer-phone">
                 Контакти клієнта <span className="text-destructive">*</span>
               </FieldLabel>
               <Input
                 id="customer-phone"
                 placeholder="+380 XX XXX XX XX"
-                aria-invalid={!!errors.customerPhone}
+                aria-invalid={!!errors.customer_phone}
                 autoComplete="off"
-                {...register("customerPhone")}
+                {...register("customer_phone")}
               />
-              <FieldError errors={errors.customerPhone ? [{ message: errors.customerPhone.message }] : []} />
+              <FieldError errors={errors.customer_phone ? [{ message: errors.customer_phone.message }] : []} />
             </Field>
           </div>
 
