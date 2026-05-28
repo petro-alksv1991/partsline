@@ -1,7 +1,7 @@
 export type EventFormData = {
     name: string;
     carNumber: string;
-    clientContact: string;
+    client_contact: string;
     description: string;
 }
 export type CalendarEvent = {

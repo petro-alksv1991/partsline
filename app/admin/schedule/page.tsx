@@ -46,7 +46,7 @@ export default function SchedulePage() {
             data: {
               carNumber: schedule.carNumber,
               name: schedule.name,
-              clientContact: schedule.phone,
+              client_contact: schedule.phone,
               description: schedule.description,
             },
           }))
@@ -90,7 +90,7 @@ export default function SchedulePage() {
               const result = await createSchedule({
                 carNumber: data.carNumber,
                 name: data.name,
-                phone: data.clientContact,
+                phone: data.client_contact,
                 description: data.description,
                 startDate: start,
                 endDate: end,
@@ -121,7 +121,7 @@ export default function SchedulePage() {
               const result = await updateSchedule(event.id, {
                 carNumber: data.carNumber,
                 name: data.name,
-                phone: data.clientContact,
+                phone: data.client_contact,
                 description: data.description,
                 startDate: event.start,
                 endDate: event.end,
