@@ -120,7 +120,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
                 Контакти клієнта <span className="text-destructive">*</span>
               </FieldLabel>
               <Input
-                id="customer-phone"
+                id="customer_phone"
                 placeholder="+380 XX XXX XX XX"
                 aria-invalid={!!errors.customer_phone}
                 autoComplete="off"
