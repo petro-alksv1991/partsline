@@ -110,6 +110,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
                 placeholder="Ім'я клієнта"
                 aria-invalid={!!errors.name}
                 {...register("name")}
+                autoComplete="off"
               />
               <FieldError errors={errors.name ? [{ message: errors.name.message }] : []} />
             </Field>
