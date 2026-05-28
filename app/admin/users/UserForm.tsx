@@ -38,6 +38,7 @@ export default function UserForm({
           <label className="mb-1 block text-sm">Прізвище *</label>
           <input
             name="userLastName"
+            autoComplete="off"
             required
             className="w-full rounded border px-3 py-2"
             defaultValue={user?.lastName ?? ""}
@@ -53,11 +54,12 @@ export default function UserForm({
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm">Телефон</label>
+          <label className="mb-1 block text-sm">Контакти</label>
           <input
             type="tel"
+            autoComplete="off"
             name="userPhone"
-            className="w-full rounded border px-3 py-2"
+            className="w-full rounded border px-3 py-2" 
             defaultValue={user?.phone ?? ""}
           />
         </div>
