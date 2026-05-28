@@ -540,6 +540,7 @@ export default function CartPage() {
         e.preventDefault();
         submitOrder();
       }}
+      autoComplete="off"
       className="mx-auto max-w-xl space-y-4 rounded-md border bg-white p-4 sm:p-6"
     >
       {error && <Message message={error} severity={MessageType.ERROR} />}
