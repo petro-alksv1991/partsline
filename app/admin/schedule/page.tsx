@@ -196,6 +196,8 @@ export default function SchedulePage() {
           messages={messages}
           style={{ height: '100%', minHeight: 580 }}
           popup
+          min={new Date().setHours(8, 0, 0, 0)}
+          max={new Date().setHours(21, 0, 0, 0)}
         />
       </div>
     </div>
