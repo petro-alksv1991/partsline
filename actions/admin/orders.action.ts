@@ -43,7 +43,7 @@ export async function getOrderById(id: number) {
 export async function updateOrder(order, formatDate: FormData) {
   const log = logger.child({ action: 'updateOrder' });
   const customerName = String(formatDate.get("customer-name")) || null;
-  const customerPhone = String(formatDate.get("customer-phone")) || null;
+  const customerPhone = String(formatDate.get("customer_phone")) || null;
   const customerEmail = String(formatDate.get("customer-email")) || undefined;
   const status = String(formatDate.get("order-status")) as OrderStatus;
   const paymentStatus = String(formatDate.get("payment-status")) as PaymentStatus;
