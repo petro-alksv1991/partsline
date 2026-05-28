@@ -35,7 +35,7 @@ export default function UserForm({
 
       <form className="grid gap-4 md:grid-cols-2" action={submit}>
         <div>
-          <label className="mb-1 block text-sm">Прізвище *</label>
+          <label className="mb-1 block text-sm">Прізвище користувача *</label>
           <input
             name="userLastName"
             autoComplete="off"
@@ -45,7 +45,7 @@ export default function UserForm({
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm">Імя *</label>
+          <label className="mb-1 block text-sm">Імя користувача*</label>
           <input
             name="userFirstName"
             required
