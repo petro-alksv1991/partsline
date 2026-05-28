@@ -116,14 +116,15 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
             </Field>
 
             <Field data-invalid={!!errors.phone}>
-              <FieldLabel htmlFor="phone">
+              <FieldLabel htmlFor="customer-phone">
                 Контакти клієнта <span className="text-destructive">*</span>
               </FieldLabel>
               <Input
-                id="phone"
+                id="customer-phone"
                 placeholder="+380 XX XXX XX XX"
                 aria-invalid={!!errors.phone}
                 {...register("phone")}
+                autoComplete="off"
               />
               <FieldError errors={errors.phone ? [{ message: errors.phone.message }] : []} />
             </Field>
