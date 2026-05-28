@@ -125,7 +125,6 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
                 aria-invalid={!!errors.phone}
                 autoComplete="off"
                 {...register("phone")}
-                name="customer-phone"
               />
               <FieldError errors={errors.phone ? [{ message: errors.phone.message }] : []} />
             </Field>
