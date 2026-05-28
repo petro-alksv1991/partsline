@@ -80,12 +80,12 @@ export function EventModal({
         </Field>
 
         <Field>
-          <FieldLabel  htmlFor="customer_phone">Телефон<span className="text-destructive">*</span></FieldLabel>
+          <FieldLabel  htmlFor="customer-phone">Контакти клієнта<span className="text-destructive">*</span></FieldLabel>
           <Input
             id="customer_phone"
             type="text"
             inputMode="tel"
-            placeholder="+380 00 000 0000"
+            placeholder="+380 XX XXX XX XX"
             autoComplete='off'
             {...register('customer_phone')}            
           />
