@@ -41,7 +41,7 @@ export function EventModal({
     defaultValues: {
       carNumber: initialData?.carNumber ?? '',
       name: initialData?.name ?? '',
-      client_contact: initialData?.client_contact ?? '',
+      customer_phone: initialData?.customer_phone ?? '',
       description: initialData?.description ?? '',
     },
   })
@@ -57,7 +57,7 @@ export function EventModal({
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} autoComplete="off" noValidate>
+    <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="carNumber">Номер машини<span className="text-destructive">*</span></FieldLabel>
@@ -87,9 +87,9 @@ export function EventModal({
             inputMode="tel"
             placeholder="+380 00 000 0000"
             autoComplete='off'
-            {...register('client_contact')}            
+            {...register('customer_phone')}            
           />
-          <FieldError>{errors.client_contact?.message}</FieldError>
+          <FieldError>{errors.customer_phone?.message}</FieldError>
         </Field>
 
         <Field>
