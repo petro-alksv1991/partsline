@@ -546,9 +546,10 @@ export default function CartPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-sm text-gray-600">Prénom</label>
+          <label className="mb-1 block text-sm text-gray-600">Prénоm*</label>
           <input
             required
+            autoComplete="off"
             className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.firstName}
             onChange={(e) =>
@@ -557,9 +558,10 @@ export default function CartPage() {
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm text-gray-600">Nom</label>
+          <label className="mb-1 block text-sm text-gray-600">Nоm*</label>
           <input
             required
+            autoComplete="off"
             className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.lastName}
             onChange={(e) =>
@@ -572,10 +574,11 @@ export default function CartPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-sm text-gray-600">
-            Téléphone mobile
+          Contact (tél.)*
           </label>
           <input
             inputMode="tel"
+            autoComplete="off"
             required
             className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.phone}
@@ -585,11 +588,12 @@ export default function CartPage() {
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm text-gray-600">E-mail</label>
+          <label className="mb-1 block text-sm text-gray-600">Е-mail</label>
           <input
             inputMode="email"
             className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.email}
+            autoComplete="off"
             onChange={(e) =>
               setCustomer((s) => ({ ...s, email: e.target.value }))
             }
