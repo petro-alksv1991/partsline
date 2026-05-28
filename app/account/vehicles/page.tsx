@@ -14,10 +14,10 @@ async function saveProfile(formData: FormData) {
   }
   const userId: string = session.user.id;
 
-  const email = (formData.get('email') as string | null)?.trim() || '';
-  const phone = (formData.get('phone') as string | null)?.trim() || '';
-  const firstName = (formData.get('firstName') as string | null)?.trim() || '';
-  const lastName = (formData.get('lastName') as string | null)?.trim() || '';
+  const email = (formData.get('customer_email') as string | null)?.trim() || '';
+  const phone = (formData.get('customer_phone') as string | null)?.trim() || '';
+  const firstName = (formData.get('customer_first_name') as string | null)?.trim() || '';
+  const lastName = (formData.get('customet_last_name') as string | null)?.trim() || '';
   const companyName = (formData.get('companyName') as string | null)?.trim() || '';
   const vatNumber = (formData.get('vatNumber') as string | null)?.trim() || '';
 
@@ -64,42 +64,44 @@ export default async function ProfilePage(props: { searchParams?: Promise<{ ok?:
       )}
       <form action={saveProfile} className="space-y-4">
         <div>
-          <label className="block text-sm mb-1">Adresse e-mail</label>
+          <label className="block text-sm mb-1">Adresse(E-mail)</label>
           <input
-            name="email"
+            name="customer_email"
             type="email"
             className="w-full border rounded px-3 py-2"
             defaultValue={user?.email || ''}
-            placeholder="autoclubservise@gmail.com"
+            placeholder="E-mail"
             required
+            autoComplete="off"
           />
         </div>
         <div>
           <label className="block text-sm mb-1">Numéro de téléphone</label>
           <input
-            name="phone"
+            name="customer_phone"
             className="w-full border rounded px-3 py-2"
             defaultValue={user?.phone || ''}
-            placeholder="0666049553"
+            placeholder="+380 XX XXX XX XX"
+            autoComplete="off"
           />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm mb-1">Prénom</label>
             <input
-              name="firstName"
+              name="customer_first_name"
               className="w-full border rounded px-3 py-2"
               defaultValue={user?.firstName || ''}
-              placeholder="Andrii"
+              autoComplete="off"
             />
           </div>
           <div>
             <label className="block text-sm mb-1">Nom de famille</label>
             <input
-              name="lastName"
+              name="customet_last_name"
               className="w-full border rounded px-3 py-2"
               defaultValue={user?.lastName || ''}
-              placeholder="Karpiuk"
+              autoComplete="off"
             />
           </div>
         </div>
