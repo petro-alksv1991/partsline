@@ -80,9 +80,9 @@ export function EventModal({
         </Field>
 
         <Field>
-          <FieldLabel  htmlFor="client-contact">Телефон<span className="text-destructive">*</span></FieldLabel>
+          <FieldLabel  htmlFor="customer_phone">Телефон<span className="text-destructive">*</span></FieldLabel>
           <Input
-            id='client_contact'
+            id="customer_phone"
             type="text"
             inputMode="tel"
             placeholder="+380 00 000 0000"

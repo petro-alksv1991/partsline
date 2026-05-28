@@ -12,7 +12,7 @@ export default async function ContactsPage() {
     const payload = {
       title: String(formData.get('title') ?? ''),
       subtitle: String(formData.get('subtitle') ?? ''),
-      phone: String(formData.get('phone') ?? ''),
+      phone: String(formData.get('customer_phone') ?? ''),
       email: String(formData.get('email') ?? ''),
     };
 
@@ -64,9 +64,11 @@ export default async function ContactsPage() {
           <div>
             <label className="block text-sm font-medium mb-1">Телефон</label>
             <input
-              name="phone"
+              id="customer_phone"
+              name="customer_phone"
               defaultValue={data?.phone || ''}
               className="w-full rounded-md border px-3 py-2"
+              autoComplete="off"
             />
           </div>
           <div>
