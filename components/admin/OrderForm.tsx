@@ -43,9 +43,11 @@ export default function OrderForm({ order, handleAction }) {
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm">Номер телефону *</label>
+            <label className="mb-1 block text-sm">Контакти клієнта(тел)*</label>
             <input
-              name="customer-phone"
+              id="customer_phone"
+              name="customer_phone"
+              autoComplete="off"
               required
               className="w-full rounded border px-3 py-2"
               defaultValue={order.customerPhone ?? ""}

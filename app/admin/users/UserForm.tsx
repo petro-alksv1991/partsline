@@ -35,11 +35,11 @@ export default function UserForm({
 
       <form className="grid gap-4 md:grid-cols-2" action={submit}>
         <div>
-          <label htmlFor="userLastName" className="mb-1 block text-sm">Прізвище користувача*</label>
+          <label htmlFor="userLastName" className="mb-1 block text-sm">прізвище користувача*</label>
           <input
             id="userLastName"
             name="userLastName"
-            autoComplete="false"
+            autoComplete="nope"
             required
             className="w-full rounded border px-3 py-2"
             defaultValue={user?.lastName ?? ""}
