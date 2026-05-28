@@ -121,32 +121,35 @@ export default function ContactPage() {
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm mb-1">Nom Prénom *</label>
+                <label className="block text-sm mb-1">Votre nоm*</label>
                 <input
                   name="contact-name"
                   required
                   className="w-full rounded-md border px-3 py-2 outline-none focus:border-blue-500"
-                  placeholder="Votre nom"
+                  //placeholder="Votre nom"
+                  autoComplete="off"
                 />
               </div>
               <div>
                 <label className="block text-sm mb-1">
-                  Votre adresse E-mail
+                  Votre adresse(еmail)
                 </label>
                 <input
                   type="email"
                   name="contact-email"
                   className="w-full rounded-md border px-3 py-2 outline-none focus:border-blue-500"
-                  placeholder="email@example.com"
+                  placeholder="Email"
+                  autoComplete="off"
                 />
               </div>
               <div>
-                <label className="block text-sm mb-1">Téléphone *</label>
+                <label className="block text-sm mb-1">Contacts (tél.)</label>
                 <input
                   name="contact-phone"
                   required
                   className="w-full rounded-md border px-3 py-2 outline-none focus:border-blue-500"
-                  placeholder="+33 ..."
+                  placeholder="+380 XX XXX XX XX"
+                  autoComplete="off"
                 />
               </div>
             </div>

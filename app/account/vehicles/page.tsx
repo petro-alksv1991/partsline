@@ -64,19 +64,19 @@ export default async function ProfilePage(props: { searchParams?: Promise<{ ok?:
       )}
       <form action={saveProfile} className="space-y-4">
         <div>
-          <label className="block text-sm mb-1">Adresse(E-mail)</label>
+          <label className="block text-sm mb-1">Adresse(еmail)</label>
           <input
             name="customer_email"
             type="email"
             className="w-full border rounded px-3 py-2"
             defaultValue={user?.email || ''}
-            placeholder="E-mail"
+            placeholder="Email"
             required
             autoComplete="off"
           />
         </div>
         <div>
-          <label className="block text-sm mb-1">Numéro de téléphone</label>
+          <label className="block text-sm mb-1">Contacts (tél.)</label>
           <input
             name="customer_phone"
             className="w-full border rounded px-3 py-2"
