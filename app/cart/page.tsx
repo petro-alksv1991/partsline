@@ -608,6 +608,7 @@ export default function CartPage() {
             required
             className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.country}
+            autoComplete="new-password"
             onChange={(e) =>
               setCustomer((s) => ({ ...s, country: e.target.value }))
             }
@@ -619,6 +620,7 @@ export default function CartPage() {
             required
             className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.city}
+            autoComplete="new-password"
             onChange={(e) =>
               setCustomer((s) => ({ ...s, city: e.target.value }))
             }
@@ -633,6 +635,7 @@ export default function CartPage() {
             required
             className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.street}
+            autoComplete="new-password"
             onChange={(e) =>
               setCustomer((s) => ({ ...s, street: e.target.value }))
             }
@@ -647,6 +650,7 @@ export default function CartPage() {
             required
             className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
             value={customer.house}
+            autoComplete="new-password"
             onChange={(e) =>
               setCustomer((s) => ({ ...s, house: e.target.value }))
             }
@@ -661,6 +665,7 @@ export default function CartPage() {
           required
           className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
           value={customer.zip}
+          autoComplete="new-password"
           onChange={(e) => setCustomer((s) => ({ ...s, zip: e.target.value }))}
         />
       </div>

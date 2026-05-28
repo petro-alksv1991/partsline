@@ -92,7 +92,7 @@ export default async function ProfilePage(props: { searchParams?: Promise<{ ok?:
               name="customer_first_name"
               className="w-full border rounded px-3 py-2"
               defaultValue={user?.firstName || ''}
-              autoComplete="off"
+              autoComplete="new-password"
             />
           </div>
           <div>
