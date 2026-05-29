@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react"
 import { Minus, Plus, X } from "lucide-react"
+import { cn } from "@/lib/utils"
 
 import { searchProductsForRepairOrder } from "@/actions/admin/repair-order.actions"
 import type { RepairOrderPartInput } from "@/validators/repair-order.schema"
@@ -45,25 +46,37 @@ type PartItem = {
   title: string
   qty: number
   quantityStore: number
+  productDeleted: boolean
 }
 
 type RepairOrderPartsFieldProps = {
   defaultParts?: DefaultPartItem[]
   onChange: (parts: RepairOrderPartInput[]) => void
+  onValidChange?: (isValid: boolean) => void
 }
 
-export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrderPartsFieldProps) {
+function isPartInvalid(part: PartItem): boolean {
+  if (part.productId === null) return false
+  if (part.productDeleted) return true
+  return part.qty > part.quantityStore
+}
+
+export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChange }: RepairOrderPartsFieldProps) {
   const [inputValue, setInputValue] = useState("")
   const [searchResults, setSearchResults] = useState<SearchProduct[]>([])
   const [open, setOpen] = useState(false)
   const [parts, setParts] = useState<PartItem[]>(() =>
-    defaultParts.map((part) => ({
-      uid: generateUUID(),
-      productId: part.productId ?? null,
-      title: part.title,
-      qty: part.qty,
-      quantityStore: part.quantityStore ?? 9999,
-    })),
+    defaultParts.map((part) => {
+      const productDeleted = part.productId != null && part.quantityStore === undefined
+      return {
+        uid: generateUUID(),
+        productId: part.productId ?? null,
+        title: part.title,
+        qty: part.qty,
+        quantityStore: part.quantityStore ?? 9999,
+        productDeleted,
+      }
+    }),
   )
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -76,7 +89,8 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
         qty,
       })),
     )
-  }, [parts, onChange])
+    onValidChange?.(!parts.some(isPartInvalid))
+  }, [parts, onChange, onValidChange])
 
   function handleInputValueChange(value: string, { reason }: { reason: string }) {
     if (reason === "item-press") {
@@ -128,6 +142,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
           title: product.title,
           qty: 1,
           quantityStore: product.quantityStore,
+          productDeleted: false,
         },
       ]
     })
@@ -216,54 +231,75 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
               </TableRow>
             </TableHeader>
             <TableBody>
-              {parts.map((part) => (
-                <TableRow key={part.uid}>
-                  <TableCell className="font-medium">{part.title}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1">
+              {parts.map((part) => {
+                const invalid = isPartInvalid(part)
+                return (
+                  <TableRow key={part.uid} className={invalid ? "bg-destructive/5" : undefined}>
+                    <TableCell className="font-medium">
+                      <div className="flex flex-col gap-0.5">
+                        <span className={cn(invalid && "text-destructive")}>{part.title}</span>
+                        {part.productDeleted && (
+                          <span className="text-xs font-normal text-destructive">
+                            Товар було видалено зі складу
+                          </span>
+                        )}
+                        {!part.productDeleted && part.productId !== null && part.qty > part.quantityStore && (
+                          <span className="text-xs font-normal text-destructive">
+                            На складі лише {part.quantityStore} шт.
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={part.qty <= 1 || part.productDeleted}
+                          onClick={() => updateQty(part.uid, part.qty - 1)}
+                          className={cn("size-7 p-0", invalid && "border-destructive/40")}
+                        >
+                          <Minus data-icon className="size-3" />
+                        </Button>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={part.quantityStore}
+                          value={part.qty}
+                          disabled={part.productDeleted}
+                          onChange={(e) => updateQty(part.uid, parseInt(e.target.value) || 1)}
+                          className={cn(
+                            "h-7 w-12 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+                            invalid && "border-destructive/60 text-destructive",
+                          )}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={part.qty >= part.quantityStore || part.productDeleted}
+                          onClick={() => updateQty(part.uid, part.qty + 1)}
+                          className={cn("size-7 p-0", invalid && "border-destructive/40")}
+                        >
+                          <Plus data-icon className="size-3" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                    <TableCell className="pr-3 text-right">
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={part.qty <= 1}
-                        onClick={() => updateQty(part.uid, part.qty - 1)}
-                        className="size-7 p-0"
+                        onClick={() => removePart(part.uid)}
+                        className="size-7 p-0 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
                       >
-                        <Minus data-icon className="size-3" />
+                        <X data-icon className="size-3.5" />
                       </Button>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={part.quantityStore}
-                        value={part.qty}
-                        onChange={(e) => updateQty(part.uid, parseInt(e.target.value) || 1)}
-                        className="h-7 w-12 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={part.qty >= part.quantityStore}
-                        onClick={() => updateQty(part.uid, part.qty + 1)}
-                        className="size-7 p-0"
-                      >
-                        <Plus data-icon className="size-3" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                  <TableCell className="pr-3 text-right">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => removePart(part.uid)}
-                      className="size-7 p-0 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <X data-icon className="size-3.5" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
         </div>

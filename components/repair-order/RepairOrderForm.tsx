@@ -1,7 +1,7 @@
 "use client"
 
-import { useTransition, useCallback } from "react"
-import { Loader2 } from "lucide-react"
+import { useTransition, useCallback, useState } from "react"
+import { Loader2, AlertTriangle } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useRouter } from "next/navigation"
@@ -37,6 +37,14 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const isEditing = !!order
+  const [hasInvalidParts, setHasInvalidParts] = useState(() => {
+    if (!order) return false
+    return order.parts.some((part) => {
+      if (part.productId == null) return false
+      if (part.product === null) return true
+      return part.qty > part.product.quantityStore
+    })
+  })
 
   const {
     register,
@@ -66,6 +74,11 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
   const handlePartsChange = useCallback(
     (parts: RepairOrderPartInput[]) => setValue("parts", parts),
     [setValue],
+  )
+
+  const handlePartsValidChange = useCallback(
+    (isValid: boolean) => setHasInvalidParts(!isValid),
+    [],
   )
 
   function onSubmit(data: RepairOrderFormValues) {
@@ -167,7 +180,17 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
             })) ?? []
           }
           onChange={handlePartsChange}
+          onValidChange={isEditing ? handlePartsValidChange : undefined}
         />
+
+        {isEditing && hasInvalidParts && (
+          <div className="mt-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span>
+              Деякі запчастини неактуальні — виправте або видаліть їх перед збереженням.
+            </span>
+          </div>
+        )}
 
         <div className="mt-6 flex justify-end gap-3">
           <Button
@@ -178,7 +201,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
           >
             Скасувати
           </Button>
-          <Button type="submit" disabled={isPending}>
+          <Button type="submit" disabled={isPending || (isEditing && hasInvalidParts)}>
             {isPending && <Loader2 className="animate-spin" />}
             {isPending ? "Збереження..." : "Зберегти"}
           </Button>
