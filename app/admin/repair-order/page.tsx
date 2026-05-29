@@ -65,7 +65,7 @@ export default function RepairOrderPage() {
       cell: (o) => (
         <div className="flex items-center gap-2 justify-end">
           <Link
-            href={`/admin/repair-order/${o.id}/edit`}
+            href={`/admin/repair-order/${o.id}`}
             className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
           >
             Редагувати
