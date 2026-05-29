@@ -56,6 +56,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
         order?.parts.map((part) => ({
           productId: part.productId ?? null,
           title: part.title,
+          qty: part.qty,
         })) ?? [],
     },
   })
@@ -161,6 +162,8 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
             order?.parts.map((part) => ({
               productId: part.productId ?? null,
               title: part.title,
+              qty: part.qty,
+              quantityStore: part.product?.quantityStore,
             })) ?? []
           }
           onChange={handlePartsChange}

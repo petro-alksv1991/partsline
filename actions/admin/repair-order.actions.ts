@@ -18,7 +18,7 @@ function countPartsByProductId(parts: RepairOrderPartInput[]) {
 
   for (const part of parts) {
     if (part.productId == null) continue
-    counts.set(part.productId, (counts.get(part.productId) ?? 0) + 1)
+    counts.set(part.productId, (counts.get(part.productId) ?? 0) + part.qty)
   }
 
   return counts
@@ -56,6 +56,7 @@ function buildPartsCreateInput(parts: RepairOrderPartInput[]) {
   return parts.map((part) => ({
     productId: part.productId ?? null,
     title: part.title,
+    qty: part.qty,
   }))
 }
 
@@ -130,6 +131,11 @@ export async function getRepairOrderById(id: number) {
     include: {
       parts: {
         orderBy: { id: "asc" },
+        include: {
+          product: {
+            select: { quantityStore: true },
+          },
+        },
       },
     },
   })
@@ -189,6 +195,7 @@ export async function updateRepairOrder(id: number, data: RepairOrderFormValues)
     const existingParts = existing.parts.map((part) => ({
       productId: part.productId,
       title: part.title,
+      qty: part.qty,
     }))
 
     await prisma.$transaction(async (tx) => {
@@ -246,6 +253,7 @@ export async function restoreRepairOrder(id: number) {
     const existingParts = existing.parts.map((part) => ({
       productId: part.productId,
       title: part.title,
+      qty: part.qty,
     }))
 
     await prisma.$transaction(async (tx) => {

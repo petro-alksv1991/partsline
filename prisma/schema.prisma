@@ -254,6 +254,7 @@ model RepairOrderPart {
   product       Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
   productId     Int?
   title         String
+  qty           Int          @default(1)
 
   @@index([repairOrderId])
   @@index([productId])

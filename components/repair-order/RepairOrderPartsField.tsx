@@ -1,12 +1,13 @@
 "use client"
 
 import { useState, useRef, useEffect } from "react"
-import { X } from "lucide-react"
+import { Minus, Plus, X } from "lucide-react"
 
 import { searchProductsForRepairOrder } from "@/actions/admin/repair-order.actions"
 import type { RepairOrderPartInput } from "@/validators/repair-order.schema"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Table,
   TableBody,
@@ -31,14 +32,23 @@ type SearchProduct = {
   quantityStore: number
 }
 
+type DefaultPartItem = {
+  productId: number | null
+  title: string
+  qty: number
+  quantityStore?: number
+}
+
 type PartItem = {
   uid: string
   productId: number | null
   title: string
+  qty: number
+  quantityStore: number
 }
 
 type RepairOrderPartsFieldProps = {
-  defaultParts?: RepairOrderPartInput[]
+  defaultParts?: DefaultPartItem[]
   onChange: (parts: RepairOrderPartInput[]) => void
 }
 
@@ -51,13 +61,21 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
       uid: generateUUID(),
       productId: part.productId ?? null,
       title: part.title,
+      qty: part.qty,
+      quantityStore: part.quantityStore ?? 9999,
     })),
   )
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    onChange(parts.map(({ productId, title }) => ({ productId: productId ?? null, title })))
+    onChange(
+      parts.map(({ productId, title, qty }) => ({
+        productId: productId ?? null,
+        title,
+        qty,
+      })),
+    )
   }, [parts, onChange])
 
   function handleInputValueChange(value: string, { reason }: { reason: string }) {
@@ -76,7 +94,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
       setSearchResults([])
       setOpen(false)
       return
-    }  
+    }
 
     debounceRef.current = setTimeout(async () => {
       const results = await searchProductsForRepairOrder(value)
@@ -93,16 +111,37 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
   function handleValueChange(product: SearchProduct | null) {
     if (!product || product.quantityStore <= 0) return
 
-    setParts((prev) => [
-      ...prev,
-      {
-        uid: generateUUID(),
-        productId: product.id,
-        title: product.title,
-      },
-    ])
+    setParts((prev) => {
+      const existing = prev.find((p) => p.productId === product.id)
+      if (existing) {
+        return prev.map((p) =>
+          p.uid === existing.uid
+            ? { ...p, qty: Math.min(p.qty + 1, p.quantityStore) }
+            : p,
+        )
+      }
+      return [
+        ...prev,
+        {
+          uid: generateUUID(),
+          productId: product.id,
+          title: product.title,
+          qty: 1,
+          quantityStore: product.quantityStore,
+        },
+      ]
+    })
+
     setInputValue("")
     setOpen(false)
+  }
+
+  function updateQty(uid: string, value: number) {
+    setParts((prev) =>
+      prev.map((p) =>
+        p.uid === uid ? { ...p, qty: Math.min(Math.max(1, value), p.quantityStore) } : p,
+      ),
+    )
   }
 
   function removePart(uid: string) {
@@ -135,18 +174,28 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
           <ComboboxList>
             {(product: SearchProduct) => {
               const outOfStock = product.quantityStore <= 0
+              const currentQtyInList =
+                parts.find((p) => p.productId === product.id)?.qty ?? 0
+              const remaining = product.quantityStore - currentQtyInList
+              const atMax = currentQtyInList > 0 && remaining <= 0
 
               return (
                 <ComboboxItem
                   key={product.id}
                   value={product}
-                  disabled={outOfStock}
-                  className={outOfStock ? "text-muted-foreground" : undefined}
+                  disabled={outOfStock || atMax}
+                  className={outOfStock || atMax ? "text-muted-foreground" : undefined}
                 >
                   <span className="flex w-full items-center justify-between gap-2">
                     <span>{product.title}</span>
-                    {outOfStock && (
+                    {outOfStock ? (
                       <span className="text-xs text-muted-foreground">Немає на складі</span>
+                    ) : atMax ? (
+                      <span className="text-xs text-muted-foreground">Немає на складі</span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        На складі: {product.quantityStore}
+                      </span>
                     )}
                   </span>
                 </ComboboxItem>
@@ -162,6 +211,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
             <TableHeader>
               <TableRow>
                 <TableHead className="text-muted-foreground">Назва запчастини</TableHead>
+                <TableHead className="w-36 text-muted-foreground">Кількість</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
@@ -169,6 +219,38 @@ export function RepairOrderPartsField({ defaultParts = [], onChange }: RepairOrd
               {parts.map((part) => (
                 <TableRow key={part.uid}>
                   <TableCell className="font-medium">{part.title}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={part.qty <= 1}
+                        onClick={() => updateQty(part.uid, part.qty - 1)}
+                        className="size-7 p-0"
+                      >
+                        <Minus data-icon className="size-3" />
+                      </Button>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={part.quantityStore}
+                        value={part.qty}
+                        onChange={(e) => updateQty(part.uid, parseInt(e.target.value) || 1)}
+                        className="h-7 w-12 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={part.qty >= part.quantityStore}
+                        onClick={() => updateQty(part.uid, part.qty + 1)}
+                        className="size-7 p-0"
+                      >
+                        <Plus data-icon className="size-3" />
+                      </Button>
+                    </div>
+                  </TableCell>
                   <TableCell className="pr-3 text-right">
                     <Button
                       type="button"
