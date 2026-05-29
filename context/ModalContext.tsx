@@ -17,6 +17,7 @@ import {
 
 type ModalOptions = {
   title?: string;
+  className?: string;
 };
 
 type ModalState = {
@@ -50,7 +51,7 @@ export const ModalProvider = ({ children }: { children: ReactNode }) => {
     <ModalCtx.Provider value={value}>
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className={options.className}>
           {options.title && (
             <DialogHeader>
               {options.title && <DialogTitle>{options.title}</DialogTitle>}

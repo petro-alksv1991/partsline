@@ -15,6 +15,7 @@ import {
 } from '@/actions/admin/repair-order.actions';
 import { OrdersData } from '@/types/repair-order.type';
 import PageLayout from '@/components/common/layout/PageLayout';
+import { CompletedWorkViewDialog } from '@/components/completed-works/CompletedWorkViewDialog';
 
 export default function CompletedWorksPage() {
   const router = useRouter();
@@ -72,9 +73,10 @@ export default function CompletedWorksPage() {
     },
     {
       header: '',
-      headerClassName: 'w-48',
+      headerClassName: 'w-64',
       cell: (o) => (
         <div className="flex items-center gap-2 justify-end">
+          <CompletedWorkViewDialog orderId={o.id} />
           <button
             onClick={() => handleRestore(o.id)}
             disabled={restoringId === o.id}
