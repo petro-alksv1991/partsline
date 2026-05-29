@@ -67,7 +67,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
   const [open, setOpen] = useState(false)
   const [parts, setParts] = useState<PartItem[]>(() =>
     defaultParts.map((part) => {
-      const productDeleted = part.productId != null && part.quantityStore === undefined
+      const productDeleted = part.quantityStore === undefined
       return {
         uid: generateUUID(),
         productId: part.productId ?? null,
@@ -243,7 +243,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
                             Товар було видалено зі складу
                           </span>
                         )}
-                        {!part.productDeleted && part.productId !== null && part.qty > part.quantityStore && (
+                        {!part.productDeleted && part.qty > part.quantityStore && (
                           <span className="text-xs font-normal text-destructive">
                             На складі лише {part.quantityStore} шт.
                           </span>

@@ -40,7 +40,6 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
   const [hasInvalidParts, setHasInvalidParts] = useState(() => {
     if (!order) return false
     return order.parts.some((part) => {
-      if (part.productId == null) return false
       if (part.product === null) return true
       return part.qty > part.product.quantityStore
     })
