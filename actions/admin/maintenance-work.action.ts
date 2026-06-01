@@ -107,3 +107,21 @@ export async function updateMaintenance(
     return StatusAction.error(message)
   }
 }
+
+export async function deleteMaintenance(id: number) {
+  const auth = await guardAdminMutation()
+  if (isAdminUnauthorized(auth)) return auth
+
+  try {
+    const existing = await prisma.dossierMaintenance.findUnique({ where: { id } })
+    if (!existing) {
+      return StatusAction.error("ТО не знайдено")
+    }
+
+    await prisma.dossierMaintenance.delete({ where: { id } })
+    return StatusAction.success("ТО успішно видалено")
+  } catch (error) {
+    const message = HandleError.handlePrismaError(error).message
+    return StatusAction.error(message)
+  }
+}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { deleteDossier, getDossiers } from '@/actions/admin/dossier.action';
+import { deleteMaintenance } from '@/actions/admin/maintenance-work.action';
 import type { DossiersData } from '@/types/dossier.type';
 import PageLayout from '@/components/common/layout/PageLayout';
 import {
@@ -20,6 +21,9 @@ export default function MaintenancePage() {
 
   const [data, setData] = useState<DossiersData | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingMaintenanceId, setDeletingMaintenanceId] = useState<
+    number | null
+  >(null);
 
   const loadData = () => getDossiers(page, search).then(setData);
   const openCreateDossier = useDossierCreateModal(loadData);
@@ -39,6 +43,14 @@ export default function MaintenancePage() {
     setDeletingId(id);
     const result = await deleteDossier(id);
     setDeletingId(null);
+    if (await handleAdminActionResult(result)) return;
+    loadData();
+  };
+
+  const handleDeleteMaintenance = async (id: number) => {
+    setDeletingMaintenanceId(id);
+    const result = await deleteMaintenance(id);
+    setDeletingMaintenanceId(null);
     if (await handleAdminActionResult(result)) return;
     loadData();
   };
@@ -74,8 +86,10 @@ export default function MaintenancePage() {
         emptyMessage={search ? 'Нічого не знайдено' : 'Поки немає досьє'}
         pagination={pagination}
         deletingId={deletingId}
+        deletingMaintenanceId={deletingMaintenanceId}
         onEdit={openEditDossier}
         onDelete={handleDelete}
+        onDeleteMaintenance={handleDeleteMaintenance}
       />
     </PageLayout>
   );

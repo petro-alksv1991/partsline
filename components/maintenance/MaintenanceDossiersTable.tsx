@@ -35,8 +35,10 @@ type MaintenanceDossiersTableProps = {
   emptyMessage?: string
   pagination?: DataTablePagination
   deletingId?: number | null
+  deletingMaintenanceId?: number | null
   onEdit: (dossier: DossierWithMaintenances) => void
   onDelete: (id: number) => void
+  onDeleteMaintenance: (id: number) => void
 }
 
 function formatMileage(mileage: number) {
@@ -52,8 +54,10 @@ export function MaintenanceDossiersTable({
   emptyMessage = "Немає даних",
   pagination,
   deletingId,
+  deletingMaintenanceId,
   onEdit,
   onDelete,
+  onDeleteMaintenance,
 }: MaintenanceDossiersTableProps) {
   const router = useRouter()
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set())
@@ -206,7 +210,7 @@ export function MaintenanceDossiersTable({
                                       <TableHead>
                                         Пробіг
                                       </TableHead>
-                                      <TableHead className="w-32" />
+                                      <TableHead className="w-48" />
                                     </TableRow>
                                   </TableHeader>
                                   <TableBody>
@@ -224,18 +228,39 @@ export function MaintenanceDossiersTable({
                                           {formatMileage(maintenance.mileage)}
                                         </TableCell>
                                         <TableCell>
-                                          <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                              router.push(
-                                                `/admin/maintenance/${dossier.id}/maintenance-work/${maintenance.id}`,
-                                              )
-                                            }
+                                          <div
+                                            className="flex flex-nowrap items-center justify-end gap-2"
+                                            onClick={stopRowClick}
                                           >
-                                            Редагувати
-                                          </Button>
+                                            <Button
+                                              type="button"
+                                              variant="outline"
+                                              size="sm"
+                                              onClick={() =>
+                                                router.push(
+                                                  `/admin/maintenance/${dossier.id}/maintenance-work/${maintenance.id}`,
+                                                )
+                                              }
+                                            >
+                                              Редагувати
+                                            </Button>
+                                            <Button
+                                              type="button"
+                                              variant="destructive"
+                                              size="sm"
+                                              disabled={
+                                                deletingMaintenanceId ===
+                                                maintenance.id
+                                              }
+                                              onClick={() =>
+                                                onDeleteMaintenance(
+                                                  maintenance.id,
+                                                )
+                                              }
+                                            >
+                                              Видалити
+                                            </Button>
+                                          </div>
                                         </TableCell>
                                       </TableRow>
                                     ))}
