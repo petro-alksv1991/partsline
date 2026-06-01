@@ -32,7 +32,7 @@ const clientItems = [
   { href: "/admin/schedule", label: "Графік" },
   { href: "/admin/repair-order", label: "Кошторис" },
   { href: "/admin/completed-works", label: "Виконані роботи" },
-  { href: "/admin/to", label: "TO" },
+  { href: "/admin/maintenance", label: "TO" },
 ]
 
 export function AdminNav() {
