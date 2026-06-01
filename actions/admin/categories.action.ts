@@ -130,7 +130,7 @@ export async function updateCategory(formData: FormData, image: string, id: numb
 
   const name = String(formData.get('name')) || null;
   const slug = String(formData.get('slug') || slugify(name));
-  const imageRaw = (formData.get('image') as string) || null;
+  const imageField = formData.get('image');
   const parentIdRaw = formData.get('parentId') as string | null;
   const showOnHome = !!formData.get('showOnHome');
   const sort = Number(formData.get('sort') || 0);
@@ -140,12 +140,12 @@ export async function updateCategory(formData: FormData, image: string, id: numb
     'Update category',
   );
 
- 
-  let img: string = image || null;
-
-  if (imageRaw !== null) {
-    const s = String(imageRaw).trim();
-    if (s !== '') img = s;
+  let img: string | null;
+  if (imageField === null) {
+    img = image || null;
+  } else {
+    const s = String(imageField).trim();
+    img = s === '' ? null : s;
   }
 
   if (parentIdRaw && parentIdRaw === id + '') {
