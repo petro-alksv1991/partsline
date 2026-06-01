@@ -3,7 +3,6 @@
 import { useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import type { Dossier } from '@prisma/client';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -15,34 +14,21 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useModal } from '@/context/ModalContext';
-import { updateDossier } from '@/actions/admin/dossier.action';
+import { createDossier, updateDossier } from '@/actions/admin/dossier.action';
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { Status } from '@/utils/common/status-action.utils';
+import {
+  dossierFormSchema,
+  type DossierFormInputValues,
+} from '@/validators/dossier.schema';
 
-const dossierEditFormSchema = z.object({
-  carBrand: z.string(),
-  carNumber: z.string().min(1, 'Введіть номер машини'),
-  customer_phone: z
-    .string()
-    .min(1, 'Введіть номер телефону')
-    .regex(
-      /^\+?[0-9\s\-().]{7,20}$/,
-      'Невірний формат номера телефону',
-    ),
-  contact_email: z.union([
-    z.literal(''),
-    z.string().email('Невірний формат email'),
-  ]),
-});
-
-type DossierEditFormValues = z.infer<typeof dossierEditFormSchema>;
-
-type DossierEditFormProps = {
-  dossier: Dossier;
-  onUpdated: () => void;
+type DossierFormProps = {
+  dossier?: Dossier;
+  onSuccess: () => void;
 };
 
-function DossierEditForm({ dossier, onUpdated }: DossierEditFormProps) {
+function DossierForm({ dossier, onSuccess }: DossierFormProps) {
+  const isEditing = !!dossier;
   const { closeModal } = useModal();
   const [isPending, startTransition] = useTransition();
 
@@ -50,25 +36,28 @@ function DossierEditForm({ dossier, onUpdated }: DossierEditFormProps) {
     register,
     handleSubmit,
     formState: { errors, isValid },
-  } = useForm<DossierEditFormValues>({
-    resolver: zodResolver(dossierEditFormSchema),
+  } = useForm<DossierFormInputValues>({
+    resolver: zodResolver(dossierFormSchema),
     mode: 'onChange',
     defaultValues: {
-      carBrand: dossier.carBrand ?? '',
-      carNumber: dossier.carNumber,
-      customer_phone: dossier.phone,
-      contact_email: dossier.email ?? '',
+      carBrand: dossier?.carBrand ?? '',
+      carNumber: dossier?.carNumber ?? '',
+      customer_phone: dossier?.phone ?? '',
+      contact_email: dossier?.email ?? '',
     },
   });
 
-  function onSubmit(data: DossierEditFormValues) {
+  function onSubmit(data: DossierFormInputValues) {
     startTransition(async () => {
-      const result = await updateDossier(dossier.id, {
+      const payload = {
         carBrand: data.carBrand,
         carNumber: data.carNumber,
         phone: data.customer_phone,
         email: data.contact_email,
-      });
+      }
+      const result = isEditing
+        ? await updateDossier(dossier.id, payload)
+        : await createDossier(payload);
       if (await handleAdminActionResult(result)) return;
 
       if (result?.status === Status.ERROR) {
@@ -76,9 +65,11 @@ function DossierEditForm({ dossier, onUpdated }: DossierEditFormProps) {
         return;
       }
 
-      toast.success(result?.message ?? 'Досьє оновлено');
+      toast.success(
+        result?.message ?? (isEditing ? 'Досьє оновлено' : 'Досьє створено'),
+      );
       closeModal();
-      onUpdated();
+      onSuccess();
     });
   }
 
@@ -86,9 +77,9 @@ function DossierEditForm({ dossier, onUpdated }: DossierEditFormProps) {
     <form onSubmit={handleSubmit(onSubmit)} noValidate autoComplete="off">
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="edit-carBrand">Марка машини</FieldLabel>
+          <FieldLabel htmlFor="carBrand">Марка машини</FieldLabel>
           <Input
-            id="edit-carBrand"
+            id="carBrand"
             placeholder="Toyota"
             {...register('carBrand')}
           />
@@ -96,11 +87,11 @@ function DossierEditForm({ dossier, onUpdated }: DossierEditFormProps) {
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="edit-carNumber">
+          <FieldLabel htmlFor="carNumber">
             Номер машини<span className="text-destructive">*</span>
           </FieldLabel>
           <Input
-            id="edit-carNumber"
+            id="carNumber"
             placeholder="AA 1234 BB"
             {...register('carNumber')}
           />
@@ -108,11 +99,11 @@ function DossierEditForm({ dossier, onUpdated }: DossierEditFormProps) {
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="edit-customer_phone">
-            контакти(тел)<span className="text-destructive">*</span>
+          <FieldLabel htmlFor="customer_phone">
+            Контакти(тел)<span className="text-destructive">*</span>
           </FieldLabel>
           <Input
-            id="edit-customer_phone"
+            id="customer_phone"
             type="text"
             inputMode="tel"
             placeholder="+380 XX XXX XX XX"
@@ -123,9 +114,9 @@ function DossierEditForm({ dossier, onUpdated }: DossierEditFormProps) {
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="edit-contact_email">Пошта</FieldLabel>
+          <FieldLabel htmlFor="contact_email">Електронна пошта</FieldLabel>
           <Input
-            id="edit-contact_email"
+            id="contact_email"
             type="text"
             inputMode="email"
             placeholder="Email"
@@ -150,13 +141,27 @@ function DossierEditForm({ dossier, onUpdated }: DossierEditFormProps) {
   );
 }
 
+export function useDossierCreateModal(onCreated: () => void) {
+  const { openModal } = useModal();
+
+  return () => {
+    openModal(<DossierForm onSuccess={onCreated} />, {
+      title: 'Створити досьє',
+      className: 'sm:max-w-lg',
+    });
+  };
+}
+
 export function useDossierEditModal(onUpdated: () => void) {
   const { openModal } = useModal();
 
   return (dossier: Dossier) => {
-    openModal(<DossierEditForm dossier={dossier} onUpdated={onUpdated} />, {
-      title: 'Редагувати досьє',
-      className: 'sm:max-w-lg',
-    });
+    openModal(
+      <DossierForm dossier={dossier} onSuccess={onUpdated} />,
+      {
+        title: 'Редагувати досьє',
+        className: 'sm:max-w-lg',
+      },
+    );
   };
 }

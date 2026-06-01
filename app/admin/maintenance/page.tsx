@@ -12,8 +12,10 @@ import { deleteDossier, getDossiers } from '@/actions/admin/dossier.action';
 import type { DossiersData } from '@/types/dossier.type';
 import PageLayout from '@/components/common/layout/PageLayout';
 import { useDossierViewModal } from '@/components/maintenance/DossierViewDialog';
-import { useDossierCreateModal } from '@/components/maintenance/DossierCreateDialog';
-import { useDossierEditModal } from '@/components/maintenance/DossierEditDialog';
+import {
+  useDossierCreateModal,
+  useDossierEditModal,
+} from '@/components/maintenance/DossierFormDialog';
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 
 export default function MaintenancePage() {
