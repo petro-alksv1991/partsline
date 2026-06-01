@@ -1,7 +1,7 @@
 // app/api/upload/route.ts
 import { NextResponse } from 'next/server';
 import path from 'path';
-import { uploadToS3 } from '@/lib/s3';
+import { uploadToS3, deleteFromS3 } from '@/lib/s3';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
@@ -19,6 +19,17 @@ function resolveUploadFolder(raw: FormDataEntryValue | null): string {
   if (typeof raw !== 'string') return 'categories';
   const folder = raw.trim().replace(/^\/+|\/+$/g, '');
   return ALLOWED_FOLDERS.has(folder) ? folder : 'categories';
+}
+
+function resolveS3Key(rawPath: string): string {
+  return rawPath.startsWith('http')
+    ? new URL(rawPath).pathname.replace(/^\/[^/]+\//, '')
+    : rawPath.replace(/^\//, '');
+}
+
+function isAllowedS3Key(key: string): boolean {
+  const folder = key.split('/')[0];
+  return ALLOWED_FOLDERS.has(folder);
 }
 
 export async function POST(req: Request) {
@@ -57,6 +68,34 @@ export async function POST(req: Request) {
     return NextResponse.json({ url });
   } catch (e: any) {
     log.error({ error: e?.message }, 'Upload to S3 failed');
+    return NextResponse.json({ error: e?.message || 'Server error' }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  const log = logger.child({ handler: 'DELETE /api/upload' });
+
+  try {
+    const body = await req.json();
+    const rawPath: string = body.path ?? '';
+    log.info({ params: { path: rawPath } }, 'Delete uploaded image');
+
+    const resolvedKey = resolveS3Key(rawPath);
+    if (!resolvedKey) {
+      log.error({ error: 'No path provided' }, 'Delete failed');
+      return NextResponse.json({ error: 'Шлях не вказано' }, { status: 400 });
+    }
+
+    if (!isAllowedS3Key(resolvedKey)) {
+      log.error({ error: 'Forbidden key', params: { key: resolvedKey } }, 'Delete failed');
+      return NextResponse.json({ error: 'Недозволений шлях до файлу' }, { status: 403 });
+    }
+
+    await deleteFromS3(resolvedKey);
+    log.info({ result: { key: resolvedKey } }, 'Image deleted');
+    return NextResponse.json({ message: 'Файл успішно видалено' });
+  } catch (e: any) {
+    log.error({ error: e?.message }, 'Delete from S3 failed');
     return NextResponse.json({ error: e?.message || 'Server error' }, { status: 500 });
   }
 }

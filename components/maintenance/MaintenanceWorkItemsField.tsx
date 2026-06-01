@@ -1,12 +1,25 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Plus, X } from "lucide-react"
+import { Loader2, Plus, X } from "lucide-react"
+import { toast } from "sonner"
 import ImageUploader from "@/components/admin/ImageUploader"
 import type { MaintenanceWorkItemInput } from "@/validators/maintenance-work.schema"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { generateUUID } from "@/utils/common/uuid.utils"
+
+async function deleteImageFromServer(url: string) {
+  const res = await fetch("/api/upload", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: url }),
+  })
+  const data = await res.json()
+  if (!res.ok) {
+    throw new Error(data?.error || "Не вдалося видалити файл")
+  }
+}
 
 type WorkItem = {
   uid: string
@@ -34,6 +47,7 @@ export function MaintenanceWorkItemsField({
   const [works, setWorks] = useState<WorkItem[]>(() =>
     defaultWorks.length > 0 ? defaultWorks.map(createWorkItem) : [createWorkItem()],
   )
+  const [deletingImageKey, setDeletingImageKey] = useState<string | null>(null)
 
   useEffect(() => {
     onChange(
@@ -59,22 +73,44 @@ export function MaintenanceWorkItemsField({
     )
   }
 
-  function removeImage(uid: string, index: number) {
-    setWorks((prev) =>
-      prev.map((work) =>
-        work.uid === uid
-          ? { ...work, images: work.images.filter((_, i) => i !== index) }
-          : work,
-      ),
-    )
+  async function removeImage(uid: string, index: number) {
+    const work = works.find((item) => item.uid === uid)
+    const imageUrl = work?.images[index]
+    if (!imageUrl) return
+
+    const deleteKey = `${uid}-${index}`
+    setDeletingImageKey(deleteKey)
+
+    try {
+      await deleteImageFromServer(imageUrl)
+      setWorks((prev) =>
+        prev.map((item) =>
+          item.uid === uid
+            ? { ...item, images: item.images.filter((_, i) => i !== index) }
+            : item,
+        ),
+      )
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Не вдалося видалити файл")
+    } finally {
+      setDeletingImageKey(null)
+    }
   }
 
   function addWork() {
     setWorks((prev) => [...prev, createWorkItem()])
   }
 
-  function removeWork(uid: string) {
-    setWorks((prev) => (prev.length <= 1 ? prev : prev.filter((work) => work.uid !== uid)))
+  async function removeWork(uid: string) {
+    const work = works.find((item) => item.uid === uid)
+    if (!work || works.length <= 1) return
+
+    try {
+      await Promise.all(work.images.map((url) => deleteImageFromServer(url)))
+      setWorks((prev) => prev.filter((item) => item.uid !== uid))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Не вдалося видалити файли")
+    }
   }
 
   return (
@@ -113,24 +149,50 @@ export function MaintenanceWorkItemsField({
             />
 
             <div className="space-y-3">
-              {work.images.map((image, imageIndex) => (
-                <div key={`${work.uid}-${imageIndex}`} className="flex items-start gap-3">
-                  <ImageUploader
-                    label={`Зображення ${imageIndex + 1}`}
-                    value={image}
-                    folder="maintenance"
-                    onChange={(url) => {
-                      if (!url) removeImage(work.uid, imageIndex)
-                    }}
-                  />
-                </div>
-              ))}
               <ImageUploader
                 label={work.images.length === 0 ? "Зображення" : "Додати зображення"}
                 value={null}
                 folder="maintenance"
                 onChange={(url) => addImage(work.uid, url)}
               />
+
+              {work.images.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {work.images.map((image, imageIndex) => {
+                    const deleteKey = `${work.uid}-${imageIndex}`
+                    const isDeleting = deletingImageKey === deleteKey
+
+                    return (
+                      <div
+                        key={deleteKey}
+                        className="relative shrink-0"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={image}
+                          alt={`Зображення ${imageIndex + 1}`}
+                          className="h-20 w-20 rounded border object-cover"
+                        />
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="icon-xs"
+                          className="absolute -top-1.5 -right-1.5 size-5 rounded-full shadow-sm"
+                          onClick={() => removeImage(work.uid, imageIndex)}
+                          disabled={isDeleting}
+                          aria-label={`Видалити зображення ${imageIndex + 1}`}
+                        >
+                          {isDeleting ? (
+                            <Loader2 data-icon className="size-3 animate-spin" />
+                          ) : (
+                            <X data-icon className="size-3" />
+                          )}
+                        </Button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           </div>
         ))}
