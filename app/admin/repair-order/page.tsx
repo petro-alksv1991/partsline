@@ -9,6 +9,7 @@ import {
   type DataTablePagination,
 } from '@/components/common/DataTable';
 import { getRepairOrders, deleteRepairOrder } from '../../../actions/admin/repair-order.actions';
+import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { OrdersData } from '@/types/repair-order.type';
 import Link from 'next/link';
 import PageLayout from '@/components/common/layout/PageLayout';
@@ -36,8 +37,9 @@ export default function RepairOrderPage() {
 
   const handleDelete = async (id: number) => {
     setDeletingId(id);
-    await deleteRepairOrder(id);
+    const result = await deleteRepairOrder(id);
     setDeletingId(null);
+    if (await handleAdminActionResult(result)) return;
     loadData();
   };
 

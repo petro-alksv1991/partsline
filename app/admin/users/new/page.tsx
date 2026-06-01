@@ -3,11 +3,12 @@ import UserForm from "../UserForm";
 import * as z from "zod";
 import { PasswordUtils } from "@/utils/common/password.utils";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { HandleError } from "@/utils/common/handle-error.utils";
+import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
+import { StatusAction } from "@/utils/common/status-action.utils";
 import logger from "@/lib/logger";
 
 const schema = z.object({
@@ -24,6 +25,9 @@ const schema = z.object({
 export default function NewUserPage() {
   async function handleAction(formData: FormData) {
     "use server";
+
+    const auth = await guardAdminMutation();
+    if (isAdminUnauthorized(auth)) return auth;
 
     const lastName = String(formData.get("userLastName"));
     const firstName = String(formData.get("userFirstName"));
@@ -75,7 +79,7 @@ export default function NewUserPage() {
     }
 
     revalidatePath("/admin/users");
-    redirect("/admin/users");
+    return StatusAction.success("Користувача створено");
   }
 
   const password = PasswordUtils.generatePassword();

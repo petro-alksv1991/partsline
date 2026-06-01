@@ -1,6 +1,7 @@
 // app/admin/contacts/page.tsx
 import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
+import { guardAdminMutation, isAdminUnauthorized } from '@/lib/auth';
 import logger from '@/lib/logger';
 
 
@@ -9,6 +10,12 @@ export default async function ContactsPage() {
 
   async function saveAction(formData: FormData) {
     'use server';
+
+    const auth = await guardAdminMutation();
+    if (isAdminUnauthorized(auth)) {
+      redirect('/admin/login');
+    }
+
     const payload = {
       title: String(formData.get('title') ?? ''),
       subtitle: String(formData.get('subtitle') ?? ''),

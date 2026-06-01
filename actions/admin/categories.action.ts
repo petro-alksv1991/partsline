@@ -1,13 +1,14 @@
-"use server";
-import { prisma } from "@/lib/prisma";
-import { HandleError } from "@/utils/common/handle-error.utils";
-import { slugify } from "@/utils/common/slug.utils";
-import { StatusAction } from "@/utils/common/status-action.utils";
-import logger from "@/lib/logger";
-import * as z from "zod";
+'use server';
+import { prisma } from '@/lib/prisma';
+import { HandleError } from '@/utils/common/handle-error.utils';
+import { slugify } from '@/utils/common/slug.utils';
+import { StatusAction } from '@/utils/common/status-action.utils';
+import logger from '@/lib/logger';
+import * as z from 'zod';
+import { guardAdminMutation, isAdminUnauthorized } from '@/lib/auth';
 
 const schema = z.object({
-  name: z.string({ message: "Поле обовязкове імя" }).trim(),
+  name: z.string({ message: 'Поле обовязкове імя' }).trim(),
 });
 
 function buildTree(categories: any, excludeId?: number): any[] {
@@ -47,7 +48,7 @@ export async function getAllCategories() {
       parentId: true,
       sort: true,
     },
-    orderBy: [{ sort: "asc" }, { name: "asc" }],
+    orderBy: [{ sort: 'asc' }, { name: 'asc' }],
   });
 
   return buildTree(categories);
@@ -61,7 +62,7 @@ export async function getAllCategoriesExceptId(id: number) {
       parentId: true,
       sort: true,
     },
-    orderBy: [{ sort: "asc" }, { name: "asc" }],
+    orderBy: [{ sort: 'asc' }, { name: 'asc' }],
   });
 
   return buildTree(categories, id);
@@ -72,13 +73,20 @@ export async function getCategoryById(id: number) {
 }
 
 export async function createCategory(formData: FormData) {
+  const auth = await guardAdminMutation();
   const log = logger.child({ action: 'createCategory' });
-  const name = String(formData.get("name")) || null;
-  const slug = String(formData.get("slug") || slugify(name));
-  const image = (formData.get("image") as string) || null;
-  const parentIdRaw = formData.get("parentId") as string | null;
-  const showOnHome = !!formData.get("showOnHome");
-  const sort = Number(formData.get("sort") || 0);
+
+  if (isAdminUnauthorized(auth)) {
+    log.error({ error: 'Unauthorized' }, 'createCategory');
+    return auth;
+  }
+
+  const name = String(formData.get('name')) || null;
+  const slug = String(formData.get('slug') || slugify(name));
+  const image = (formData.get('image') as string) || null;
+  const parentIdRaw = formData.get('parentId') as string | null;
+  const showOnHome = !!formData.get('showOnHome');
+  const sort = Number(formData.get('sort') || 0);
 
   log.info({ params: { name, slug, parentId: parentIdRaw, showOnHome, sort } }, 'Create category');
 
@@ -102,6 +110,7 @@ export async function createCategory(formData: FormData) {
       },
     });
     log.info({ result: { name, slug } }, 'Category created');
+    return StatusAction.success('Категорія успішно створена');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
     log.error({ error: message, params: { name } }, 'Create category failed');
@@ -109,30 +118,38 @@ export async function createCategory(formData: FormData) {
   }
 }
 
-export async function updateCategory(
-  formData: FormData,
-  image: string,
-  id: number,
-) {
+export async function updateCategory(formData: FormData, image: string, id: number) {
+  const auth = await guardAdminMutation();
   const log = logger.child({ action: 'updateCategory' });
-  const name = String(formData.get("name")) || null;
-  const slug = String(formData.get("slug") || slugify(name));
-  const imageRaw = (formData.get("image") as string) || null;
-  const parentIdRaw = formData.get("parentId") as string | null;
-  const showOnHome = !!formData.get("showOnHome");
-  const sort = Number(formData.get("sort") || 0);
 
-  log.info({ params: { id, name, slug, parentId: parentIdRaw, showOnHome, sort } }, 'Update category');
+  if (isAdminUnauthorized(auth)) {
+    log.error({ error: 'Unauthorized' }, 'updateCategory');
+    return auth;
+  }
 
+
+  const name = String(formData.get('name')) || null;
+  const slug = String(formData.get('slug') || slugify(name));
+  const imageRaw = (formData.get('image') as string) || null;
+  const parentIdRaw = formData.get('parentId') as string | null;
+  const showOnHome = !!formData.get('showOnHome');
+  const sort = Number(formData.get('sort') || 0);
+
+  log.info(
+    { params: { id, name, slug, parentId: parentIdRaw, showOnHome, sort } },
+    'Update category',
+  );
+
+ 
   let img: string = image || null;
 
   if (imageRaw !== null) {
     const s = String(imageRaw).trim();
-    if (s !== "") img = s;
+    if (s !== '') img = s;
   }
 
-  if (parentIdRaw && parentIdRaw === id + "") {
-    const error = "Вибрана категорія не може бути нащадком поточної категорії";
+  if (parentIdRaw && parentIdRaw === id + '') {
+    const error = 'Вибрана категорія не може бути нащадком поточної категорії';
     log.error({ error, params: { id } }, 'Validation failed');
     return StatusAction.error(error);
   }
@@ -158,6 +175,7 @@ export async function updateCategory(
       },
     });
     log.info({ result: { id, name } }, 'Category updated');
+    return StatusAction.success('Категорія успішно оновлена');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
     log.error({ error: message, params: { id, name } }, 'Update category failed');
@@ -166,8 +184,14 @@ export async function updateCategory(
 }
 
 export async function removeCategory(id: number) {
+  const auth = await guardAdminMutation();
   const log = logger.child({ action: 'removeCategory' });
   log.info({ params: { id } }, 'Remove category');
+
+  if (isAdminUnauthorized(auth)) {
+    log.error({ error: 'Unauthorized' }, 'Remove category failed');
+    return auth;
+  }
 
   const category = await prisma.category.findUnique({
     where: { id },
@@ -182,14 +206,21 @@ export async function removeCategory(id: number) {
   });
 
   if (category._count.children > 0 || category._count.products > 0) {
-    const error = "Неможливо видалити.Категоря має нащадків або продукти";
-    log.error({ error, params: { id, children: category._count.children, products: category._count.products } }, 'Remove category failed');
+    const error = 'Неможливо видалити.Категоря має нащадків або продукти';
+    log.error(
+      {
+        error,
+        params: { id, children: category._count.children, products: category._count.products },
+      },
+      'Remove category failed',
+    );
     return await StatusAction.error(error);
   }
 
   try {
     await prisma.category.delete({ where: { id } });
     log.info({ result: { id } }, 'Category removed');
+    return StatusAction.success('Категорія успішно видалена');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
     log.error({ error: message, params: { id } }, 'Remove category failed');

@@ -1,5 +1,4 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getAuthSession } from "@/lib/auth";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { ModalProvider } from "@/context/ModalContext";
 import { Toaster } from "@/components/ui/sonner";
@@ -14,7 +13,7 @@ export default async function AdminLayout({
   children: React.ReactNode;
   modal: React.ReactNode;
 }) {
-  const session = await getServerSession(authOptions);
+  const session = await getAuthSession();
   return (
     <ModalProvider>
       <div className="bg-gray-50 min-h-full">

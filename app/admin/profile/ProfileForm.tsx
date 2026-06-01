@@ -2,6 +2,7 @@
 import Message from "@/components/common/message/Message";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import { useState, useTransition } from "react";
+import { runAdminAction } from "@/utils/admin/admin-action.client";
 applyGoogleTranslateFix();
 
 export default function ProfileForm({ handleAction, user }) {
@@ -11,7 +12,8 @@ export default function ProfileForm({ handleAction, user }) {
   function submit(formData: FormData) {
     setMessage(null);
     startTransition(async () => {
-      const result = await handleAction(formData);
+      const result = await runAdminAction(() => handleAction(formData));
+      if (!result) return;
       setMessage(result);
     });
   }

@@ -5,6 +5,9 @@ import { useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import Message from "../common/message/Message";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
+import { Status } from "@/utils/common/status-action.utils";
+import { runAdminAction } from "@/utils/admin/admin-action.client";
+import { useRouter } from "next/navigation";
 const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
 
 applyGoogleTranslateFix();
@@ -59,15 +62,24 @@ export default function NewProductsForm({
   );
   const [message, setMessage] = useState(null);
   const [isPending, startTransition] = useTransition();
+  const router = useRouter();
 
   const priceStr = product?.price?.toString() || "0";
 
   function submit(formData: FormData) {
     setMessage(null);
     startTransition(async () => {
-      const result = await handleAction(urls, longDescription, formData);
+      const result = await runAdminAction(() =>
+        handleAction(urls, longDescription, formData),
+      );
+      if (!result) return;
+
       setMessage(result);
-      if (result?.status !== "ERROR" && onSuccess) {
+      if (result?.status === Status.SUCCESS) {
+        router.push("/admin/products");
+        return;
+      }
+      if (result?.status !== Status.ERROR && onSuccess) {
         onSuccess(result?.data);
       }
     });
@@ -76,8 +88,14 @@ export default function NewProductsForm({
   function remove() {
     setMessage(null);
     startTransition(async () => {
-      const result = await handleRemove();
+      if (!handleRemove) return;
+      const result = await runAdminAction(() => handleRemove());
+      if (!result) return;
+
       setMessage(result);
+      if (result?.status === Status.SUCCESS) {
+        router.push("/admin/products");
+      }
     });
   }
 

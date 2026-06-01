@@ -10,6 +10,7 @@ import OrderItem from "./OrderItem";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
 import { useState, useTransition } from "react";
 import Message from "../common/message/Message";
+import { runAdminAction } from "@/utils/admin/admin-action.client";
 
 
 export default function OrderForm({ order, handleAction }) {
@@ -21,7 +22,8 @@ export default function OrderForm({ order, handleAction }) {
   function submit(formData: FormData) {
     setMessage(null);
     startTransition(async () => {
-      const result = await handleAction(formData);
+      const result = await runAdminAction(() => handleAction(formData));
+      if (!result) return;
       setMessage(result);
     });
   }

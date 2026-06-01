@@ -2,12 +2,12 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { Decimal } from "@prisma/client/runtime/client";
 import { HandleError } from "@/utils/common/handle-error.utils";
 import { StatusAction } from "@/utils/common/status-action.utils";
 import logger from "@/lib/logger";
 import { z } from "zod";
+import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 
 const invoiceSchema = z.object({
   number: z.string().min(1, "Номер накладної є обов'язковим"),
@@ -49,6 +49,9 @@ export async function generateInvoiceNumber(): Promise<string> {
 
 
 export async function createInvoice(formData: FormData) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
   const log = logger.child({ action: 'createInvoice' });
   const number = (formData.get("number") as string)?.trim() || await generateInvoiceNumber();
   const date = formData.get("date") as string;
@@ -122,10 +125,13 @@ export async function createInvoice(formData: FormData) {
   }
 
   revalidatePath("/admin/invoice");
-  redirect("/admin/invoice");
+  return StatusAction.success("Накладну створено");
 }
 
 export async function updateInvoice(id: number, formData: FormData) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
   const log = logger.child({ action: 'updateInvoice' });
   const number = (formData.get("number") as string)?.trim();
   const date = formData.get("date") as string;
@@ -211,10 +217,13 @@ export async function updateInvoice(id: number, formData: FormData) {
   }
 
   revalidatePath("/admin/invoice");
-  redirect("/admin/invoice");
+  return StatusAction.success("Накладну оновлено");
 }
 
 export async function deleteInvoice(formData: FormData) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
   const log = logger.child({ action: 'deleteInvoice' });
   const id = Number(formData.get("id"));
   log.info({ params: { id } }, 'Delete invoice');
@@ -237,9 +246,13 @@ export async function deleteInvoice(formData: FormData) {
   }
 
   revalidatePath("/admin/invoice");
+  return StatusAction.success("Накладну видалено");
 }
 
 export async function deleteInvoiceById(id: number) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
   const log = logger.child({ action: 'deleteInvoiceById' });
   log.info({ params: { id } }, 'Delete invoice by id');
 
@@ -256,4 +269,5 @@ export async function deleteInvoiceById(id: number) {
   }
 
   revalidatePath("/admin/invoice");
+  return StatusAction.success("Накладну видалено");
 }

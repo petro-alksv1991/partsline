@@ -2,9 +2,9 @@ import ProfileForm from "./ProfileForm";
 import { prisma } from "@/lib/prisma";
 import * as z from "zod";
 import bcrypt from "bcrypt";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { StatusAction } from "@/utils/common/status-action.utils";
 import logger from "@/lib/logger";
 
 const schema = z
@@ -23,11 +23,12 @@ const schema = z
 async function handleAction(formData: FormData) {
   "use server";
 
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) {
     logger.warn("handleAction [admin profile]: unauthenticated access attempt");
-    redirect("/admin/login");
+    return auth;
   }
+  const session = auth;
 
   const email = formData.get("profile-username") || undefined;
   const password = formData.get("profile-password") || undefined;
@@ -61,25 +62,19 @@ async function handleAction(formData: FormData) {
       },
     });
     logger.info({ userId, email }, "handleAction [admin profile]: profile updated successfully");
-    return {
-      status: "SUCCESS",
-      message: "Логін і пароль успішно оновлено",
-    };
+    return StatusAction.success("Логін і пароль успішно оновлено");
   } catch (e) {
     const message = e?.message ? e?.message : "Не вдалося оновити логін і пароль пароль";
     logger.error({ userId, email, err: e, message }, "handleAction [admin profile]: failed to update profile");
-    return {
-      status: "ERROR",
-      message,
-    };
+    return StatusAction.error(message);
   }
 }
 
 export default async function Profile() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/admin/login");
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) redirect("/admin/login");
   
-  const userId: string =  session.user.id;
+  const userId: string = auth.user.id;
   const user = await prisma.user.findUnique({
     where: {id: userId}
   })

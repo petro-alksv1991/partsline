@@ -4,6 +4,7 @@ import * as z from "zod";
 import { prisma } from "@/lib/prisma";
 import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
+import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 
 const schema = z.object({
   title: z.string({ message: "Поле обовязкове назва" }).trim(),
@@ -90,6 +91,9 @@ export async function createProduct(
   longDescription: string,
   formData: FormData,
 ) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
   const log = logger.child({ action: 'createProduct' });
   const title = String(formData.get("title")) || null;
   const priceRaw = String(formData.get("price") ?? "").replace(",", ".");
@@ -141,6 +145,7 @@ export async function createProduct(
       },
     });
     log.info({ result: { title, slug, categoryId } }, 'Product created');
+    return StatusAction.success('Товар успішно створено');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
     log.error({ error: message, params: { title, categoryId } }, 'Create product failed');
@@ -154,6 +159,9 @@ export async function updateProduct(
   longDescription: string,
   formData: FormData,
 ) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
   const log = logger.child({ action: 'updateProduct' });
   const title = String(formData.get("title")) || null;
   const priceRaw = String(formData.get("price") ?? "").replace(",", ".");
@@ -211,6 +219,7 @@ export async function updateProduct(
       },
     });
     log.info({ result: { productId: product.id, title, slug } }, 'Product updated');
+    return StatusAction.success('Товар успішно оновлено');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
     log.error({ error: message, params: { productId: product.id, title } }, 'Update product failed');
@@ -219,11 +228,15 @@ export async function updateProduct(
 }
 
 export async function removeProduct(id: number) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
   const log = logger.child({ action: 'removeProduct' });
   log.info({ params: { id } }, 'Remove product');
   try {
     await prisma.product.delete({ where: { id } });
     log.info({ result: { id } }, 'Product removed');
+    return StatusAction.success('Товар успішно видалено');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
     log.error({ error: message, params: { id } }, 'Remove product failed');

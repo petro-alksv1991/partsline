@@ -3,7 +3,7 @@ import { PriceUtils } from "@/utils/common/price.utils";
 import { Order } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getOrderById, updateOrder } from "@/actions/admin/orders.action";
 import { Status } from "@/utils/common/status-action.utils";
 
@@ -28,7 +28,6 @@ export default async function OrderEditPage(
 
     if (result?.status !== Status.ERROR) {
       revalidatePath("/admin/orders");
-      redirect("/admin/orders");
     }
 
     return result
