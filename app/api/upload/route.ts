@@ -6,6 +6,8 @@ import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
+const ALLOWED_FOLDERS = new Set(['categories', 'maintenance']);
+
 function sanitizeFilename(name: string) {
   const base = path.basename(name).replace(/\s+/g, '-').replace(/[^a-zA-Z0-9._-]/g, '');
   const dot = base.lastIndexOf('.');
@@ -13,12 +15,19 @@ function sanitizeFilename(name: string) {
   return `${base.slice(0, dot).slice(0, 80)}${base.slice(dot)}`;
 }
 
+function resolveUploadFolder(raw: FormDataEntryValue | null): string {
+  if (typeof raw !== 'string') return 'categories';
+  const folder = raw.trim().replace(/^\/+|\/+$/g, '');
+  return ALLOWED_FOLDERS.has(folder) ? folder : 'categories';
+}
+
 export async function POST(req: Request) {
   const log = logger.child({ handler: 'POST /api/upload' });
   const form = await req.formData();
   const file = form.get('file');
+  const folder = resolveUploadFolder(form.get('folder'));
 
-  log.info({ params: { fileType: file instanceof File ? file.type : null, fileSize: file instanceof File ? file.size : null } }, 'Upload category image');
+  log.info({ params: { folder, fileType: file instanceof File ? file.type : null, fileSize: file instanceof File ? file.size : null } }, 'Upload image');
 
   if (!(file instanceof File)) {
     log.error({ error: 'File not provided' }, 'Upload failed');
@@ -38,13 +47,13 @@ export async function POST(req: Request) {
   try {
     const origName = sanitizeFilename(file.name || 'image.jpg');
     const ext = path.extname(origName) || '.jpg';
-    const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
-    const key = `categories/${filename}`;
+    const filename =`${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
+    const key = `${folder}/${filename}`;
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const url = await uploadToS3(key, buffer, file.type);
 
-    log.info({ result: { url, key } }, 'Category image uploaded');
+    log.info({ result: { url, key } }, 'Image uploaded');
     return NextResponse.json({ url });
   } catch (e: any) {
     log.error({ error: e?.message }, 'Upload to S3 failed');

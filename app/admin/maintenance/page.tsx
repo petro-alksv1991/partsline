@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { deleteDossier, getDossiers } from '@/actions/admin/dossier.action';
 import type { DossiersData } from '@/types/dossier.type';
 import PageLayout from '@/components/common/layout/PageLayout';
-import { useDossierViewModal } from '@/components/maintenance/DossierViewDialog';
 import {
   useDossierCreateModal,
   useDossierEditModal,
@@ -16,7 +15,6 @@ import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 export default function MaintenancePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const openDossier = useDossierViewModal();
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
   const search = searchParams.get('search')?.trim() ?? '';
 
@@ -76,7 +74,6 @@ export default function MaintenancePage() {
         emptyMessage={search ? 'Нічого не знайдено' : 'Поки немає досьє'}
         pagination={pagination}
         deletingId={deletingId}
-        onAddMaintenance={openDossier}
         onEdit={openEditDossier}
         onDelete={handleDelete}
       />

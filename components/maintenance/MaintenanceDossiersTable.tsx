@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, type MouseEvent } from "react"
+import { useRouter } from "next/navigation"
 import { ChevronRight } from "lucide-react"
 import type { DossierWithMaintenances } from "@/types/dossier.type"
 import {
@@ -34,7 +35,6 @@ type MaintenanceDossiersTableProps = {
   emptyMessage?: string
   pagination?: DataTablePagination
   deletingId?: number | null
-  onAddMaintenance: (dossier: DossierWithMaintenances) => void
   onEdit: (dossier: DossierWithMaintenances) => void
   onDelete: (id: number) => void
 }
@@ -52,10 +52,10 @@ export function MaintenanceDossiersTable({
   emptyMessage = "Немає даних",
   pagination,
   deletingId,
-  onAddMaintenance,
   onEdit,
   onDelete,
 }: MaintenanceDossiersTableProps) {
+  const router = useRouter()
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set())
 
   const toggleExpanded = (id: number, open: boolean) => {
@@ -159,7 +159,11 @@ export function MaintenanceDossiersTable({
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => onAddMaintenance(dossier)}
+                          onClick={() =>
+                            router.push(
+                              `/admin/maintenance/${dossier.id}/maintenance-work`,
+                            )
+                          }
                         >
                           Додати ТО
                         </Button>
@@ -199,10 +203,10 @@ export function MaintenanceDossiersTable({
                                   <TableHeader>
                                     <TableRow className="border-t-0 bg-transparent">
                                       <TableHead>Дата, час</TableHead>
-                                      <TableHead className="w-32 text-right">
+                                      <TableHead>
                                         Пробіг
                                       </TableHead>
-                                      <TableHead>Роботи</TableHead>
+                                      <TableHead className="w-32" />
                                     </TableRow>
                                   </TableHeader>
                                   <TableBody>
@@ -216,23 +220,22 @@ export function MaintenanceDossiersTable({
                                             maintenance.performedAt
                                           )}
                                         </TableCell>
-                                        <TableCell className="text-right">
+                                        <TableCell>
                                           {formatMileage(maintenance.mileage)}
                                         </TableCell>
                                         <TableCell>
-                                          {maintenance.works.length === 0 ? (
-                                            <span className="text-muted-foreground">
-                                              —
-                                            </span>
-                                          ) : (
-                                            <ul className="flex flex-col gap-1">
-                                              {maintenance.works.map((work) => (
-                                                <li key={work.id}>
-                                                  {work.description}
-                                                </li>
-                                              ))}
-                                            </ul>
-                                          )}
+                                          <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                              router.push(
+                                                `/admin/maintenance/${dossier.id}/maintenance-work/${maintenance.id}`,
+                                              )
+                                            }
+                                          >
+                                            Редагувати
+                                          </Button>
                                         </TableCell>
                                       </TableRow>
                                     ))}

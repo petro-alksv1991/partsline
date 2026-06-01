@@ -7,9 +7,10 @@ type Props = {
   value?: string | null;
   onChange: (url: string | null) => void;
   accept?: string; // за замовч. "image/*"
+  folder?: string;
 };
 
-export default function ImageUploader({ label = 'Зображення', value, onChange, accept = 'image/*' }: Props) {
+export default function ImageUploader({ label = 'Зображення', value, onChange, accept = 'image/*', folder }: Props) {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -21,6 +22,7 @@ export default function ImageUploader({ label = 'Зображення', value, o
     try {
       const fd = new FormData();
       fd.append('file', f);
+      if (folder) fd.append('folder', folder);
       const res = await fetch('/api/upload', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Помилка завантаження');
