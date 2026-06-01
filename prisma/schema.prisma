@@ -262,7 +262,7 @@ model RepairOrderPart {
 
 model Dossier {
   id           Int                 @id @default(autoincrement())
-  carBrand     String
+  carBrand     String?
   carNumber    String
   phone        String
   email        String?
