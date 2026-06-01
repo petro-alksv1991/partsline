@@ -3,6 +3,10 @@
 import { prisma } from "@/lib/prisma"
 import { PAGE_SIZE } from "@/utils/app-constants"
 import type { DossiersData, DossierWithMaintenances } from "@/types/dossier.type"
+import { dossierSchema, type DossierFormValues } from "@/validators/dossier.schema"
+import { StatusAction } from "@/utils/common/status-action.utils"
+import { HandleError } from "@/utils/common/handle-error.utils"
+import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth"
 
 function buildDossierWhere(search?: string) {
   const trimmed = search?.trim() ?? ""
@@ -53,4 +57,31 @@ export async function getDossierById(
       },
     },
   })
+}
+
+export async function createDossier(data: DossierFormValues) {
+  const auth = await guardAdminMutation()
+  if (isAdminUnauthorized(auth)) return auth
+
+  const parsed = dossierSchema.safeParse(data)
+  if (!parsed.success) {
+    const message = parsed.error.issues.map((e) => e.message).join(", ")
+    return StatusAction.error(message)
+  }
+
+  try {
+    await prisma.dossier.create({
+      data: {
+        carBrand: parsed.data.carBrand,
+        carNumber: parsed.data.carNumber,
+        phone: parsed.data.phone,
+        email: parsed.data.email || null,
+      },
+    })
+
+    return StatusAction.success("Досьє успішно створено")
+  } catch (error) {
+    const message = HandleError.handlePrismaError(error).message
+    return StatusAction.error(message)
+  }
 }

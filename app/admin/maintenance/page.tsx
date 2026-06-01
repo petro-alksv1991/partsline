@@ -12,6 +12,7 @@ import { getDossiers } from '@/actions/admin/dossier.action';
 import type { DossiersData } from '@/types/dossier.type';
 import PageLayout from '@/components/common/layout/PageLayout';
 import { useDossierViewModal } from '@/components/maintenance/DossierViewDialog';
+import { useDossierCreateModal } from '@/components/maintenance/DossierCreateDialog';
 
 export default function MaintenancePage() {
   const router = useRouter();
@@ -22,8 +23,11 @@ export default function MaintenancePage() {
 
   const [data, setData] = useState<DossiersData | null>(null);
 
+  const loadData = () => getDossiers(page, search).then(setData);
+  const openCreateDossier = useDossierCreateModal(loadData);
+
   useEffect(() => {
-    getDossiers(page, search).then(setData);
+    loadData();
   }, [page, search]);
 
   const pushSearch = (value: string) => {
@@ -35,7 +39,7 @@ export default function MaintenancePage() {
   const columns: DataTableColumn<Dossier>[] = [
     {
       header: 'Марка машини',
-      cell: (d) => <span className="font-medium">{d.carBrand}</span>,
+      cell: (d) => <span className="font-medium">{d.carBrand || '—'}</span>,
     },
     {
       header: 'Номер машини',
@@ -74,7 +78,8 @@ export default function MaintenancePage() {
       searchPlaceholder="Пошук за маркою, номером або телефоном"
       searchValue={search}
       onSearch={pushSearch}
-      showCreateButton={false}
+      onCreate={openCreateDossier}
+      buttonText="Створити досьє"
     >
       <DataTable
         columns={columns}

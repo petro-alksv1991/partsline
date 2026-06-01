@@ -95,7 +95,7 @@ export function DossierViewContent({ dossierId }: DossierViewContentProps) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <DetailRow label="Марка" value={dossierInfo.carBrand} />
+        <DetailRow label="Марка" value={dossierInfo.carBrand || '—'} />
         <DetailRow label="Номер авто" value={dossierInfo.carNumber} />
         <DetailRow label="Телефон" value={dossierInfo.phone} />
         <DetailRow label="Email" value={dossierInfo.email ?? '—'} />
@@ -119,7 +119,7 @@ export function useDossierViewModal() {
 
   return (dossier: { id: number; carBrand: string; carNumber: string }) => {
     openModal(<DossierViewContent dossierId={dossier.id} />, {
-      title: `Досьє — ${dossier.carBrand} ${dossier.carNumber}`,
+      title: `Досьє — ${[dossier.carBrand, dossier.carNumber].filter(Boolean).join(' ')}`,
       className: 'sm:max-w-2xl',
     });
   };
