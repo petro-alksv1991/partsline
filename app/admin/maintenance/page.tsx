@@ -71,23 +71,23 @@ export default function MaintenancePage() {
     },
     {
       header: '',
-      headerClassName: 'w-56',
+      headerClassName: 'w-72',
       cell: (d) => (
         <div
-          className="flex items-center justify-end gap-2"
+          className="flex flex-nowrap items-center justify-end gap-2"
           onClick={stopRowClick}
         >
           <button
             type="button"
             onClick={() => openDossier(d)}
-            className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
+            className="shrink-0 whitespace-nowrap rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
           >
             Додати ТО
           </button>
           <button
             type="button"
             onClick={() => openEditDossier(d)}
-            className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
+            className="shrink-0 whitespace-nowrap rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
           >
             Редагувати
           </button>
@@ -95,7 +95,7 @@ export default function MaintenancePage() {
             type="button"
             onClick={() => handleDelete(d.id)}
             disabled={deletingId === d.id}
-            className="rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+            className="shrink-0 whitespace-nowrap rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
           >
             Видалити
           </button>
