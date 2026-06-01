@@ -1,7 +1,7 @@
 import type { Dossier, DossierMaintenance, DossierWork } from "@prisma/client"
 
 export type DossiersData = {
-  dossiers: Dossier[]
+  dossiers: DossierWithMaintenances[]
   total: number
   totalPages: number
   pageSize: number

@@ -1,13 +1,7 @@
 'use client';
 
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import type { Dossier } from '@prisma/client';
-import {
-  DataTable,
-  type DataTableColumn,
-  type DataTablePagination,
-} from '@/components/common/DataTable';
 import { deleteDossier, getDossiers } from '@/actions/admin/dossier.action';
 import type { DossiersData } from '@/types/dossier.type';
 import PageLayout from '@/components/common/layout/PageLayout';
@@ -16,6 +10,7 @@ import {
   useDossierCreateModal,
   useDossierEditModal,
 } from '@/components/maintenance/DossierFormDialog';
+import { MaintenanceDossiersTable } from '@/components/maintenance/MaintenanceDossiersTable';
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 
 export default function MaintenancePage() {
@@ -50,67 +45,13 @@ export default function MaintenancePage() {
     loadData();
   };
 
-  const stopRowClick = (e: MouseEvent) => e.stopPropagation();
-
-  const columns: DataTableColumn<Dossier>[] = [
-    {
-      header: 'Марка машини',
-      cell: (d) => <span className="font-medium">{d.carBrand || '—'}</span>,
-    },
-    {
-      header: 'Номер машини',
-      cell: (d) => d.carNumber,
-    },
-    {
-      header: 'Номер телефона',
-      cell: (d) => d.phone,
-    },
-    {
-      header: 'Email',
-      cell: (d) => d.email ?? '—',
-    },
-    {
-      header: '',
-      headerClassName: 'w-72',
-      cell: (d) => (
-        <div
-          className="flex flex-nowrap items-center justify-end gap-2"
-          onClick={stopRowClick}
-        >
-          <button
-            type="button"
-            onClick={() => openDossier(d)}
-            className="shrink-0 whitespace-nowrap rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
-          >
-            Додати ТО
-          </button>
-          <button
-            type="button"
-            onClick={() => openEditDossier(d)}
-            className="shrink-0 whitespace-nowrap rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
-          >
-            Редагувати
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDelete(d.id)}
-            disabled={deletingId === d.id}
-            className="shrink-0 whitespace-nowrap rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
-          >
-            Видалити
-          </button>
-        </div>
-      ),
-    },
-  ];
-
-  const pagination: DataTablePagination | undefined = data
+  const pagination = data
     ? {
         page,
         totalPages: data.totalPages,
         total: data.total,
         pageSize: data.pageSize,
-        pageHref: (p) => {
+        pageHref: (p: number) => {
           const params = new URLSearchParams();
           if (p > 1) params.set('page', String(p));
           if (search) params.set('search', search);
@@ -130,13 +71,14 @@ export default function MaintenancePage() {
       onCreate={openCreateDossier}
       buttonText="Створити досьє"
     >
-      <DataTable
-        columns={columns}
+      <MaintenanceDossiersTable
         data={data?.dossiers ?? []}
         emptyMessage={search ? 'Нічого не знайдено' : 'Поки немає досьє'}
         pagination={pagination}
-        getRowKey={(d) => d.id}
-        onRowClick={(d) => openDossier(d)}
+        deletingId={deletingId}
+        onAddMaintenance={openDossier}
+        onEdit={openEditDossier}
+        onDelete={handleDelete}
       />
     </PageLayout>
   );

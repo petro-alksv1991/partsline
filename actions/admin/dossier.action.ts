@@ -33,6 +33,12 @@ export async function getDossiers(
       orderBy: { updatedAt: "desc" },
       take: PAGE_SIZE,
       skip: (page - 1) * PAGE_SIZE,
+      include: {
+        maintenances: {
+          orderBy: { performedAt: "desc" },
+          include: { works: true },
+        },
+      },
     }),
     prisma.dossier.count({ where }),
   ])
