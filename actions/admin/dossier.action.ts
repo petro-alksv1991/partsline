@@ -10,7 +10,6 @@ function buildDossierWhere(search?: string) {
   return trimmed
     ? {
         OR: [
-          { carBrand: { contains: trimmed, mode: "insensitive" as const } },
           { carNumber: { contains: trimmed, mode: "insensitive" as const } },
           { phone: { contains: trimmed, mode: "insensitive" as const } },
         ],
