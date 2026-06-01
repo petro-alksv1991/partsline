@@ -85,3 +85,49 @@ export async function createDossier(data: DossierFormValues) {
     return StatusAction.error(message)
   }
 }
+
+export async function updateDossier(id: number, data: DossierFormValues) {
+  const auth = await guardAdminMutation()
+  if (isAdminUnauthorized(auth)) return auth
+
+  const parsed = dossierSchema.safeParse(data)
+  if (!parsed.success) {
+    const message = parsed.error.issues.map((e) => e.message).join(", ")
+    return StatusAction.error(message)
+  }
+
+  try {
+    const existing = await prisma.dossier.findUnique({ where: { id } })
+    if (!existing) {
+      return StatusAction.error("Досьє не знайдено")
+    }
+
+    await prisma.dossier.update({
+      where: { id },
+      data: {
+        carBrand: parsed.data.carBrand,
+        carNumber: parsed.data.carNumber,
+        phone: parsed.data.phone,
+        email: parsed.data.email || null,
+      },
+    })
+
+    return StatusAction.success("Досьє успішно оновлено")
+  } catch (error) {
+    const message = HandleError.handlePrismaError(error).message
+    return StatusAction.error(message)
+  }
+}
+
+export async function deleteDossier(id: number) {
+  const auth = await guardAdminMutation()
+  if (isAdminUnauthorized(auth)) return auth
+
+  try {
+    await prisma.dossier.delete({ where: { id } })
+    return StatusAction.success("Досьє успішно видалено")
+  } catch (error) {
+    const message = HandleError.handlePrismaError(error).message
+    return StatusAction.error(message)
+  }
+}

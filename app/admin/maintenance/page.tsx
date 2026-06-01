@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Dossier } from '@prisma/client';
 import {
@@ -8,11 +8,13 @@ import {
   type DataTableColumn,
   type DataTablePagination,
 } from '@/components/common/DataTable';
-import { getDossiers } from '@/actions/admin/dossier.action';
+import { deleteDossier, getDossiers } from '@/actions/admin/dossier.action';
 import type { DossiersData } from '@/types/dossier.type';
 import PageLayout from '@/components/common/layout/PageLayout';
 import { useDossierViewModal } from '@/components/maintenance/DossierViewDialog';
 import { useDossierCreateModal } from '@/components/maintenance/DossierCreateDialog';
+import { useDossierEditModal } from '@/components/maintenance/DossierEditDialog';
+import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 
 export default function MaintenancePage() {
   const router = useRouter();
@@ -22,9 +24,11 @@ export default function MaintenancePage() {
   const search = searchParams.get('search')?.trim() ?? '';
 
   const [data, setData] = useState<DossiersData | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const loadData = () => getDossiers(page, search).then(setData);
   const openCreateDossier = useDossierCreateModal(loadData);
+  const openEditDossier = useDossierEditModal(loadData);
 
   useEffect(() => {
     loadData();
@@ -35,6 +39,16 @@ export default function MaintenancePage() {
     if (value.trim()) params.set('search', value.trim());
     router.push(`/admin/maintenance${params.toString() ? `?${params.toString()}` : ''}`);
   };
+
+  const handleDelete = async (id: number) => {
+    setDeletingId(id);
+    const result = await deleteDossier(id);
+    setDeletingId(null);
+    if (await handleAdminActionResult(result)) return;
+    loadData();
+  };
+
+  const stopRowClick = (e: MouseEvent) => e.stopPropagation();
 
   const columns: DataTableColumn<Dossier>[] = [
     {
@@ -52,6 +66,39 @@ export default function MaintenancePage() {
     {
       header: 'Email',
       cell: (d) => d.email ?? '—',
+    },
+    {
+      header: '',
+      headerClassName: 'w-56',
+      cell: (d) => (
+        <div
+          className="flex items-center justify-end gap-2"
+          onClick={stopRowClick}
+        >
+          <button
+            type="button"
+            onClick={() => openDossier(d)}
+            className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
+          >
+            Додати ТО
+          </button>
+          <button
+            type="button"
+            onClick={() => openEditDossier(d)}
+            className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
+          >
+            Редагувати
+          </button>
+          <button
+            type="button"
+            onClick={() => handleDelete(d.id)}
+            disabled={deletingId === d.id}
+            className="rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+          >
+            Видалити
+          </button>
+        </div>
+      ),
     },
   ];
 
