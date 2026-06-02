@@ -233,7 +233,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
             <TableHeader>
               <TableRow>
                 <TableHead className="text-muted-foreground">Назва запчастини</TableHead>
-                <TableHead className="w-24 text-right text-muted-foreground">Ціна</TableHead>
+                <TableHead className="w-24 text-muted-foreground">Ціна</TableHead>
                 <TableHead className="w-36 text-muted-foreground">Кількість</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
@@ -258,7 +258,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">
+                    <TableCell className="tabular-nums text-muted-foreground">
                       {PriceUtils.formatPrice(part.price)}
                     </TableCell>
                     <TableCell>
