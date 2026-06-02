@@ -57,7 +57,16 @@ export function CameraCapture({ folder, onCapture }: CameraCaptureProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stream])
 
-  function handleOpen() {
+  async function handleOpen() {
+    try {
+      const result = await navigator.permissions.query({ name: "camera" as PermissionName })
+      if (result.state === "denied") {
+        toast.error("Доступ до камери заборонено. Дозвольте доступ у налаштуваннях браузера.")
+        return
+      }
+    } catch {
+      // браузер не підтримує Permissions API — продовжуємо без перевірки
+    }
     setCapturedImage(null)
     setCapturedBlob(null)
     setOpen(true)
