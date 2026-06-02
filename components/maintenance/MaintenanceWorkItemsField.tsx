@@ -31,6 +31,7 @@ type WorkItem = {
 type MaintenanceWorkItemsFieldProps = {
   defaultWorks?: MaintenanceWorkItemInput[]
   onChange: (works: MaintenanceWorkItemInput[]) => void
+  error?: string
 }
 
 function createWorkItem(work?: MaintenanceWorkItemInput): WorkItem {
@@ -44,6 +45,7 @@ function createWorkItem(work?: MaintenanceWorkItemInput): WorkItem {
 export function MaintenanceWorkItemsField({
   defaultWorks = [],
   onChange,
+  error,
 }: MaintenanceWorkItemsFieldProps) {
   const [works, setWorks] = useState<WorkItem[]>(() =>
     defaultWorks.length > 0 ? defaultWorks.map(createWorkItem) : [createWorkItem()],
@@ -52,10 +54,9 @@ export function MaintenanceWorkItemsField({
 
   useEffect(() => {
     onChange(
-      works.map(({ description, images }) => ({
-        description,
-        images,
-      })),
+      works
+        .filter(({ description }) => description.trim() !== "")
+        .map(({ description, images }) => ({ description, images })),
     )
   }, [works, onChange])
 
@@ -124,8 +125,12 @@ export function MaintenanceWorkItemsField({
         </Button>
       </div>
 
+      {error && (
+        <p className="text-sm text-destructive">{error}</p>
+      )}
+
       <div className="space-y-4">
-        {works.map((work, index) => (
+          {works.map((work, index) => (
           <div key={work.uid} className="space-y-3 rounded-lg border bg-muted/20 p-4">
             <div className="flex items-start justify-between gap-3">
               <p className="text-sm font-medium">Робота {index + 1}</p>
