@@ -26,11 +26,13 @@ import {
   ComboboxList,
 } from "@/components/ui/combobox"
 import { generateUUID } from "@/utils/common/uuid.utils"
+import { PriceUtils } from "@/utils/common/price.utils"
 
 type SearchProduct = {
   id: number
   title: string
   quantityStore: number
+  price: number
 }
 
 type DefaultPartItem = {
@@ -38,6 +40,7 @@ type DefaultPartItem = {
   title: string
   qty: number
   quantityStore?: number
+  price?: number | null
 }
 
 type PartItem = {
@@ -47,6 +50,7 @@ type PartItem = {
   qty: number
   quantityStore: number
   productDeleted: boolean
+  price: number | null
 }
 
 type RepairOrderPartsFieldProps = {
@@ -75,6 +79,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
         qty: part.qty,
         quantityStore: part.quantityStore ?? 9999,
         productDeleted,
+        price: part.price,
       }
     }),
   )
@@ -117,6 +122,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
           id: r.id,
           title: r.title,
           quantityStore: r.quantityStore,
+          price: r.price,
         })),
       )
     }, 300)
@@ -143,6 +149,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
           qty: 1,
           quantityStore: product.quantityStore,
           productDeleted: false,
+          price: product.price,
         },
       ]
     })
@@ -226,6 +233,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
             <TableHeader>
               <TableRow>
                 <TableHead className="text-muted-foreground">Назва запчастини</TableHead>
+                <TableHead className="w-24 text-right text-muted-foreground">Ціна</TableHead>
                 <TableHead className="w-36 text-muted-foreground">Кількість</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
@@ -249,6 +257,9 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
                           </span>
                         )}
                       </div>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">
+                      {PriceUtils.formatPrice(part.price)}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">

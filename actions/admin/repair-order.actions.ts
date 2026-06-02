@@ -2,7 +2,8 @@
 
 import { prisma } from "@/lib/prisma"
 import { buildProductSearchWhere } from "@/actions/admin/product.action"
-import { OrdersData } from "@/types/repair-order.type"
+import { OrdersData, type RepairOrderWithParts } from "@/types/repair-order.type"
+import { PriceUtils } from "@/utils/common/price.utils"
 import { HandleError } from "@/utils/common/handle-error.utils"
 import { StatusAction } from "@/utils/common/status-action.utils"
 import {
@@ -66,10 +67,12 @@ export async function searchProductsForRepairOrder(query: string) {
 
   const where = await buildProductSearchWhere(query)
 
-  return prisma.product.findMany({
+  const products = await prisma.product.findMany({
     where,
-    select: { id: true, title: true, quantityStore: true },
+    select: { id: true, title: true, quantityStore: true, price: true },
   })
+
+  return PriceUtils.transformDecimal(products)
 }
 
 function buildRepairOrderWhere(isCompleted: boolean, search?: string) {
@@ -126,20 +129,22 @@ export async function getCompletedRepairOrders(
   return { orders, total, totalPages: Math.ceil(total / PAGE_SIZE), pageSize: PAGE_SIZE }
 }
 
-export async function getRepairOrderById(id: number) {
-  return prisma.repairOrder.findUnique({
+export async function getRepairOrderById(id: number): Promise<RepairOrderWithParts | null> {
+  const order = await prisma.repairOrder.findUnique({
     where: { id },
     include: {
       parts: {
         orderBy: { id: "asc" },
         include: {
           product: {
-            select: { quantityStore: true },
+            select: { quantityStore: true, price: true },
           },
         },
       },
     },
   })
+
+  return order ? PriceUtils.transformDecimal(order) : null
 }
 
 export async function createRepairOrder(data: RepairOrderFormValues) {
