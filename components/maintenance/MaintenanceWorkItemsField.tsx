@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Loader2, Plus, X } from "lucide-react"
 import { toast } from "sonner"
 import ImageUploader from "@/components/admin/ImageUploader"
+import { CameraCapture } from "@/components/maintenance/CameraCapture"
 import type { MaintenanceWorkItemInput } from "@/validators/maintenance-work.schema"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -149,12 +150,20 @@ export function MaintenanceWorkItemsField({
             />
 
             <div className="space-y-3">
-              <ImageUploader
-                label={work.images.length === 0 ? "Зображення" : "Додати зображення"}
-                value={null}
-                folder="maintenance"
-                onChange={(url) => addImage(work.uid, url)}
-              />
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <ImageUploader
+                    label={work.images.length === 0 ? "Зображення" : "Додати зображення"}
+                    value={null}
+                    folder="maintenance"
+                    onChange={(url) => addImage(work.uid, url)}
+                  />
+                </div>
+                <CameraCapture
+                  folder="maintenance"
+                  onCapture={(url) => addImage(work.uid, url)}
+                />
+              </div>
 
               {work.images.length > 0 && (
                 <div className="flex flex-wrap gap-2">
