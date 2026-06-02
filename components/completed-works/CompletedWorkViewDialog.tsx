@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { getRepairOrderById } from '@/actions/admin/repair-order.actions';
 import type { RepairOrderWithParts } from '@/types/repair-order.type';
-import { Button } from '@/components/ui/button';
 import { useModal } from '@/context/ModalContext';
 import {
   Table,
@@ -15,20 +14,16 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
-type CompletedWorkViewDialogProps = {
-  orderId: number;
-};
-
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid grid-cols-[minmax(0,9rem)_1fr] gap-x-3 gap-y-1 text-sm">
       <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium">{value}</span>
+      <span className="font-medium whitespace-pre-wrap">{value}</span>
     </div>
   );
 }
 
-function CompletedWorkViewContent({ orderId }: { orderId: number }) {
+export function CompletedWorkViewContent({ orderId }: { orderId: number }) {
   const [order, setOrder] = useState<RepairOrderWithParts | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -67,6 +62,7 @@ function CompletedWorkViewContent({ orderId }: { orderId: number }) {
         <DetailRow label="Номер авто" value={order.carNumber} />
         <DetailRow label="Клієнт" value={order.name} />
         <DetailRow label="Контакти" value={order.phone} />
+        <DetailRow label="Коментарі" value={order.comment?.trim() || '—'} />
       </div>
 
       <div className="space-y-2">
@@ -98,19 +94,13 @@ function CompletedWorkViewContent({ orderId }: { orderId: number }) {
   );
 }
 
-export function CompletedWorkViewDialog({ orderId }: CompletedWorkViewDialogProps) {
+export function useCompletedWorkViewModal() {
   const { openModal } = useModal();
 
-  const handleOpen = () => {
+  return (orderId: number) => {
     openModal(<CompletedWorkViewContent orderId={orderId} />, {
       title: `Кошторис #${orderId}`,
       className: 'sm:max-w-lg',
     });
   };
-
-  return (
-    <Button variant="outline" size="sm" type="button" onClick={handleOpen}>
-      Переглянути
-    </Button>
-  );
 }

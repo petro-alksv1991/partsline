@@ -16,11 +16,13 @@ import {
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { OrdersData } from '@/types/repair-order.type';
 import PageLayout from '@/components/common/layout/PageLayout';
-import { CompletedWorkViewDialog } from '@/components/completed-works/CompletedWorkViewDialog';
+import { useCompletedWorkViewModal } from '@/components/completed-works/CompletedWorkViewDialog';
+import { Button } from '@/components/ui/button';
 
 export default function CompletedWorksPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const openViewModal = useCompletedWorkViewModal();
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
   const search = searchParams.get('search')?.trim() ?? '';
 
@@ -79,21 +81,32 @@ export default function CompletedWorksPage() {
       headerClassName: 'w-64',
       cell: (o) => (
         <div className="flex items-center gap-2 justify-end">
-          <CompletedWorkViewDialog orderId={o.id} />
-          <button
-            onClick={() => handleRestore(o.id)}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => openViewModal(o.id)}
+          >
+            Переглянути
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             disabled={restoringId === o.id}
-            className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50 disabled:opacity-50"
+            onClick={() => handleRestore(o.id)}
           >
             Відновити
-          </button>
-          <button
-            onClick={() => handleDelete(o.id)}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
             disabled={deletingId === o.id}
-            className="rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
+            onClick={() => handleDelete(o.id)}
           >
             Видалити
-          </button>
+          </Button>
         </div>
       ),
     },
