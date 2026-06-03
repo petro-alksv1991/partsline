@@ -3,23 +3,27 @@ import { prisma } from "@/lib/prisma";
 import bcrypt from "bcrypt";
 import { Prisma } from "@prisma/client";
 import crypto from "node:crypto";
+import { registerSchema } from "@/validators/register.schema";
 import { EmailUtils } from "@/utils/common/email.utils";
 import logger from "@/lib/logger";
 
-// Щоб bcrypt працював стабільно
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   const log = logger.child({ handler: 'POST /api/register' });
   try {
-    const { email, password, firstName, lastName } = await req.json();
+    const body = await req.json();
+    const parsed = registerSchema.safeParse(body);
+
+    if (!parsed.success) {
+      const message = parsed.error.issues[0]?.message ?? "Données invalides";
+      log.error({ error: message, params: { email: body?.email } }, 'Validation failed');
+      return NextResponse.json({ error: message }, { status: 400 });
+    }
+
+    const { email, password, phone, firstName, lastName } = parsed.data;
 
     log.info({ params: { email, firstName, lastName } }, 'User registration');
-
-    if (!email || !password) {
-      log.error({ error: 'Missing email or password', params: { email } }, 'Validation failed');
-      return NextResponse.json({ error: "Un courriel et un mot de passe sont requis." }, { status: 400 });
-    }
 
     const exists = await prisma.user.findUnique({ where: { email } });
     if (exists) {
@@ -33,6 +37,7 @@ export async function POST(req: Request) {
       data: {
         email,
         passwordHash,
+        phone,
         ...(firstName ? { firstName } : {}),
         ...(lastName ? { lastName } : {}),
       },
@@ -52,7 +57,7 @@ export async function POST(req: Request) {
     await EmailUtils.sendVerifyEmail(email, token);
 
     log.info({ result: { userId: user.id, email: user.email } }, 'User registered');
-    return NextResponse.json({ ok: true}, { status: 201 });
+    return NextResponse.json({ ok: true }, { status: 201 });
   } catch (e: any) {
     if (e instanceof Prisma.PrismaClientKnownRequestError) {
       if (e.code === "P2002") {
