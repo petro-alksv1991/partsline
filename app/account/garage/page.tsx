@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { useEffect, useState } from "react";
-import { Car, Wrench, Calendar, Gauge } from "lucide-react";
+import { useEffect, useState } from 'react';
+import { Car, Wrench, Calendar, Gauge } from 'lucide-react';
 
 type Work = {
   id: number;
@@ -26,12 +26,12 @@ export default function GaragePage() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await fetch("/api/garage/maintenances", { cache: "no-store" });
+        const res = await fetch('/api/garage/maintenances', { cache: 'no-store' });
         const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(data?.error || "Erreur serveur");
+        if (!res.ok) throw new Error(data?.error || 'Erreur serveur');
         setMaintenances(data?.maintenances || []);
       } catch (e: unknown) {
-        setErr((e as Error)?.message || "Server error");
+        setErr((e as Error)?.message || 'Server error');
       } finally {
         setLoading(false);
       }
@@ -78,28 +78,28 @@ export default function GaragePage() {
                   </div>
                   <div>
                     <p className="font-semibold text-gray-900 text-sm">
-                      {m.carBrand ? `${m.carBrand} · ` : ""}
+                      {m.carBrand ? `${m.carBrand} · ` : ''}
                       <span className="font-bold uppercase tracking-wide">{m.carNumber}</span>
                     </p>
                     <div className="flex items-center gap-3 mt-0.5 text-xs text-gray-500">
                       <span className="flex items-center gap-1">
                         <Calendar className="w-3.5 h-3.5" />
-                        {new Date(m.performedAt).toLocaleDateString("fr-FR", {
-                          day: "numeric",
-                          month: "long",
-                          year: "numeric",
+                        {new Date(m.performedAt).toLocaleDateString('fr-FR', {
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
                         })}
                       </span>
                       <span className="flex items-center gap-1">
                         <Gauge className="w-3.5 h-3.5" />
-                        {m.mileage.toLocaleString("fr-FR")} km
+                        {m.mileage.toLocaleString('fr-FR')} km
                       </span>
                     </div>
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 text-green-700 border border-green-200 text-xs font-medium">
                   <Wrench className="w-3 h-3" />
-                  {m.works.length} travail{m.works.length !== 1 ? "x" : ""}
+                  {m.works.length} travail{m.works.length !== 1 ? 'x' : ''}
                 </span>
               </div>
 
@@ -112,19 +112,11 @@ export default function GaragePage() {
                     {w.images.length > 0 && (
                       <div className="flex flex-wrap gap-2">
                         {w.images.map((img, idx) => (
-                          <a
-                            key={idx}
-                            href={img}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="block"
-                          >
-                            <img
-                              src={img}
-                              alt={`Photo ${idx + 1}`}
-                              className="w-24 h-24 object-cover rounded-lg border border-gray-200 hover:opacity-90 transition-opacity cursor-pointer"
-                            />
-                          </a>
+                          <img
+                            src={img}
+                            alt={`Photo ${idx + 1}`}
+                            className="w-24 h-24 object-cover rounded-lg border border-gray-200 hover:opacity-90 transition-opacity cursor-pointer"
+                          />
                         ))}
                       </div>
                     )}
