@@ -8,6 +8,16 @@ import { getUserRoleFromSession } from "@/actions/user.action";
 import { getDiscountPercent } from "@/actions/discount.action";
 import InStock from "@/components/category/InStock";
 import BreadCrumbs from "@/components/common/BreadCrumbs";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
+import { PAGE_SIZE } from "@/utils/app-constants";
 
 export async function generateMetadata(
   props: {
@@ -56,6 +66,11 @@ export default async function CategoryPage(
   const selectedCat = params.slug;
   const selectedSub =
     typeof searchParams?.sub === "string" ? (searchParams.sub as string) : "";
+  const currentPage = Math.max(
+    1,
+    parseInt(typeof searchParams?.page === "string" ? searchParams.page : "1", 10) || 1,
+  );
+  const skip = (currentPage - 1) * PAGE_SIZE;
 
   // Сайдбар: кореневі категорії з підкатегоріями
   const roots = await prisma.category.findMany({
@@ -85,22 +100,47 @@ export default async function CategoryPage(
     );
   }
 
-  const products = selectedSub
-    ? await prisma.product.findMany({
-      where: { category: { slug: selectedSub } },
-      orderBy: [{ createdAt: "desc" }],
-      include: { images: true },
-    })
-    : await prisma.product.findMany({
-      where: {
+  const productWhere = selectedSub
+    ? { category: { slug: selectedSub } }
+    : {
         OR: [
           { category: { slug: selectedCat } },
           { category: { parent: { slug: selectedCat } } },
         ],
-      },
+      };
+
+  const [products, totalCount] = await Promise.all([
+    prisma.product.findMany({
+      where: productWhere,
       orderBy: [{ createdAt: "desc" }],
       include: { images: true },
-    });
+      skip,
+      take: PAGE_SIZE,
+    }),
+    prisma.product.count({ where: productWhere }),
+  ]);
+
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
+
+  function buildHref(page: number) {
+    const sp = new URLSearchParams();
+    if (selectedSub) sp.set("sub", selectedSub);
+    if (page > 1) sp.set("page", String(page));
+    const qs = sp.toString();
+    return `/category/${selectedCat}${qs ? `?${qs}` : ""}`;
+  }
+
+  function getPageNumbers(): (number | "ellipsis")[] {
+    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+    const pages: (number | "ellipsis")[] = [1];
+    if (currentPage > 3) pages.push("ellipsis");
+    for (let p = Math.max(2, currentPage - 1); p <= Math.min(totalPages - 1, currentPage + 1); p++) {
+      pages.push(p);
+    }
+    if (currentPage < totalPages - 2) pages.push("ellipsis");
+    pages.push(totalPages);
+    return pages;
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
@@ -159,7 +199,7 @@ export default async function CategoryPage(
         <div className="md:col-span-9">
           <div className="flex items-center gap-3 text-sm text-gray-600">
             <span>Nombre d’articles trouvés :</span>
-            <span className="font-semibold">{products.length}</span>
+            <span className="font-semibold">{totalCount}</span>
           </div>
 
           <div className="mt-6 space-y-6">
@@ -257,6 +297,44 @@ export default async function CategoryPage(
               );
             })}
           </div>
+
+          {totalPages > 1 && (
+            <Pagination className="mt-8">
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
+                    href={buildHref(currentPage - 1)}
+                    aria-disabled={currentPage === 1}
+                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                    text="Précédent"
+                  />
+                </PaginationItem>
+
+                {getPageNumbers().map((p, i) =>
+                  p === "ellipsis" ? (
+                    <PaginationItem key={`ellipsis-${i}`}>
+                      <PaginationEllipsis />
+                    </PaginationItem>
+                  ) : (
+                    <PaginationItem key={p}>
+                      <PaginationLink href={buildHref(p)} isActive={p === currentPage}>
+                        {p}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ),
+                )}
+
+                <PaginationItem>
+                  <PaginationNext
+                    href={buildHref(currentPage + 1)}
+                    aria-disabled={currentPage === totalPages}
+                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                    text="Suivant"
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          )}
         </div>
       </div>
     </div>
