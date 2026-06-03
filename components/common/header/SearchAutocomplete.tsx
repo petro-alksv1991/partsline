@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -25,6 +25,7 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function SearchAutocomplete() {
   const router = useRouter();
+  const pathname = usePathname();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<AutocompleteProduct[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -38,6 +39,13 @@ export default function SearchAutocomplete() {
     setIsOpen(false);
     setActiveIndex(-1);
   }, []);
+
+  useEffect(() => {
+    if (pathname.startsWith("/search")) return;
+    setQuery("");
+    setResults([]);
+    setIsOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     const q = debouncedQuery.trim();
