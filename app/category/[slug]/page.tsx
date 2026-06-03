@@ -8,6 +8,7 @@ import { getUserRoleFromSession } from "@/actions/user.action";
 import { getDiscountPercent } from "@/actions/discount.action";
 import InStock from "@/components/category/InStock";
 import BreadCrumbs from "@/components/common/BreadCrumbs";
+import CategorySidebar from "@/components/category/CategorySidebar";
 import {
   Pagination,
   PaginationContent,
@@ -153,47 +154,13 @@ export default async function CategoryPage(
 
       <div className="mt-8 grid gap-6 md:grid-cols-12">
         {/* LEFT: sidebar with categories & subcategories */}
-        <aside className="hidden md:block md:col-span-3 h-fit rounded-2xl border p-4 md:sticky md:top-24">
+        <aside className="hidden md:block md:col-span-3 h-fit rounded-2xl border p-4 md:sticky md:top-4">
           <h3 className="text-base font-semibold">Catégories</h3>
-          <div className="mt-3 divide-y">
-            {roots.map((c) => {
-              const active = c.slug === selectedCat;
-              return (
-                <div key={c.slug} className="py-3">
-                  <Link
-                    href={`/category/${c.slug}`}
-                    className={`block text-sm font-medium ${active ? "text-black" : "text-gray-700 hover:text-black"
-                      }`}
-                  >
-                    {c.name}
-                  </Link>
-                  {!!c.children.length && (
-                    <ul className="mt-2 space-y-1">
-                      {c.children.map((sub) => {
-                        const isSubActive = active && selectedSub === sub.slug;
-                        return (
-                          <li
-                            key={sub.slug}
-                            className="flex items-center justify-between gap-2"
-                          >
-                            <Link
-                              href={`/category/${c.slug}?sub=${sub.slug}`}
-                              className={`text-sm ${isSubActive
-                                ? "text-black"
-                                : "text-gray-600 hover:text-black"
-                                }`}
-                            >
-                              {sub.name}
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <CategorySidebar
+            roots={roots}
+            selectedCat={selectedCat}
+            selectedSub={selectedSub}
+          />
         </aside>
 
         <div className="md:col-span-9">
