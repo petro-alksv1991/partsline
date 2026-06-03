@@ -1,39 +1,45 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { applyGoogleTranslateFix } from '@/utils/common/apply-google-translate';
+import { loginSchema, type LoginInput } from '@/validators/login.schema';
 applyGoogleTranslateFix();
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [fields, setFields] = useState<LoginInput>({ email: '', password: '' });
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof LoginInput, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleChange(e: ChangeEvent<HTMLInputElement>) {
+    const { name, value } = e.target;
+    setFields((prev) => ({ ...prev, [name]: value }));
+    setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
+  }
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setLoading(true);
     setError(null);
 
-    const res = await signIn('credentials', { redirect: false, email, password });
+    const result = loginSchema.safeParse(fields);
+    if (!result.success) {
+      const errors: Partial<Record<keyof LoginInput, string>> = {};
+      for (const issue of result.error.issues) {
+        const key = issue.path[0] as keyof LoginInput;
+        if (!errors[key]) errors[key] = issue.message;
+      }
+      setFieldErrors(errors);
+      return;
+    }
 
+    setLoading(true);
+    const res = await signIn('credentials', { redirect: false, ...result.data });
     setLoading(false);
+
     if (res?.ok) {
-      try {
-        const raw = localStorage.getItem('cart') || '[]';
-        const items = JSON.parse(raw);
-        if (Array.isArray(items) && items.length) {
-          await fetch('/api/cart/attach', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ items }),
-          });
-        }
-        localStorage.removeItem('cart');
-      } catch {}
       router.push('/account');
     } else {
       setError('E-mail ou mot de passe incorrect');
@@ -45,23 +51,38 @@ export default function LoginPage() {
       <h1 className="text-2xl font-bold mb-4">Connexion</h1>
 
       <form onSubmit={onSubmit} className="space-y-4">
-        <input
-          className="w-full border rounded px-3 py-2"
-          type="email"
-          placeholder="email@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <input
-          className="w-full border rounded px-3 py-2"
-          type="password"
-          placeholder="Mot de passe"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            E-mail <span className="text-red-500">*</span>
+          </label>
+          <input
+            className={`w-full border rounded px-3 py-2 ${fieldErrors.email ? 'border-red-500' : ''}`}
+            type="email"
+            name="email"
+            placeholder="email@example.com"
+            value={fields.email}
+            onChange={handleChange}
+          />
+          {fieldErrors.email && <p className="text-red-500 text-xs mt-1">{fieldErrors.email}</p>}
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-1">
+            Mot de passe <span className="text-red-500">*</span>
+          </label>
+          <input
+            className={`w-full border rounded px-3 py-2 ${fieldErrors.password ? 'border-red-500' : ''}`}
+            type="password"
+            name="password"
+            placeholder="Mot de passe"
+            value={fields.password}
+            onChange={handleChange}
+          />
+          {fieldErrors.password && <p className="text-red-500 text-xs mt-1">{fieldErrors.password}</p>}
+        </div>
+
         {error && <p className="text-red-600">{error}</p>}
+
         <button className="w-full border rounded px-3 py-2" disabled={loading} type="submit">
           {loading ? 'Connexion...' : 'Se connecter'}
         </button>
@@ -72,7 +93,7 @@ export default function LoginPage() {
       </p>
 
       <p className="mt-4 text-sm">
-        Vous n’avez pas de compte? <a className="text-blue-600" href="/register">S'inscrire</a>
+        Vous n'avez pas de compte? <a className="text-blue-600" href="/register">S'inscrire</a>
       </p>
     </div>
   );
