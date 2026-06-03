@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Car, Wrench, Calendar, Gauge } from 'lucide-react';
+import { Car, Calendar, Gauge, ChevronLeft, ChevronRight } from 'lucide-react';
+import { PAGE_SIZE } from '@/utils/app-constants';
 
 type Work = {
   id: number;
@@ -22,6 +23,7 @@ export default function GaragePage() {
   const [maintenances, setMaintenances] = useState<Maintenance[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     (async () => {
@@ -54,8 +56,11 @@ export default function GaragePage() {
     );
   }
 
+  const totalPages = Math.ceil(maintenances.length / PAGE_SIZE);
+  const paginated = maintenances.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <h2 className="text-xl font-semibold text-gray-900">Mon garage</h2>
 
       {maintenances.length === 0 ? (
@@ -64,69 +69,123 @@ export default function GaragePage() {
           <p className="text-gray-500 text-sm">Aucun entretien enregistré pour le moment.</p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {maintenances.map((m) => (
-            <div
-              key={m.id}
-              className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden"
-            >
-              {/* Header */}
-              <div className="px-5 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-gray-100">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
+        <>
+          <div className="space-y-3">
+            {paginated.map((m) => (
+              <div
+                key={m.id}
+                className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden"
+              >
+                {/* Header */}
+                <div className="px-4 py-3 flex items-center gap-3 border-b border-gray-100">
+                  <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
                     <Car className="w-4 h-4 text-blue-600" />
                   </div>
-                  <div>
-                    <p className="font-semibold text-gray-900 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-gray-900 text-sm truncate">
                       {m.carBrand ? `${m.carBrand} · ` : ''}
-                      <span className="font-bold uppercase tracking-wide">{m.carNumber}</span>
+                      <span className="uppercase tracking-wide">{m.carNumber}</span>
                     </p>
-                    <div className="flex items-center gap-3 mt-0.5 text-xs text-gray-500">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5" />
-                        {new Date(m.performedAt).toLocaleDateString('fr-FR', {
-                          day: 'numeric',
-                          month: 'long',
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
+                      <span className="flex items-center gap-1 text-xs text-gray-500">
+                        <Calendar className="w-3 h-3 shrink-0" />
+                        {new Date(m.performedAt).toLocaleString('uk-UA', {
+                          day: '2-digit',
+                          month: '2-digit',
                           year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
                         })}
                       </span>
-                      <span className="flex items-center gap-1">
-                        <Gauge className="w-3.5 h-3.5" />
+                      <span className="flex items-center gap-1 text-xs text-gray-500">
+                        <Gauge className="w-3 h-3 shrink-0" />
                         {m.mileage.toLocaleString('fr-FR')} km
                       </span>
                     </div>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-50 text-green-700 border border-green-200 text-xs font-medium">
-                  <Wrench className="w-3 h-3" />
-                  {m.works.length} travail{m.works.length !== 1 ? 'x' : ''}
-                </span>
+
+                {/* Works */}
+                <div className="divide-y divide-gray-100">
+                  {m.works.map((w) => (
+                    <div key={w.id} className="px-4 py-3 space-y-2">
+                      <p className="text-sm text-gray-800 leading-relaxed">{w.description}</p>
+
+                      {w.images.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {w.images.map((img, idx) => (
+                            <img
+                              key={idx}
+                              src={img}
+                              alt={`Photo ${idx + 1}`}
+                              className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-lg border border-gray-200"
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
+            ))}
+          </div>
 
-              {/* Works */}
-              <div className="divide-y divide-gray-100">
-                {m.works.map((w) => (
-                  <div key={w.id} className="px-5 py-4 space-y-3">
-                    <p className="text-sm text-gray-800">{w.description}</p>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-1">
+              <p className="text-xs text-gray-500">
+                {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, maintenances.length)}{' '}
+                sur {maintenances.length}
+              </p>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page === 1}
+                  className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 active:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
 
-                    {w.images.length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {w.images.map((img, idx) => (
-                          <img
-                            key={idx}
-                            src={img}
-                            alt={`Photo ${idx + 1}`}
-                            className="w-24 h-24 object-cover rounded-lg border border-gray-200 hover:opacity-90 transition-opacity"
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                  .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+                  .reduce<(number | '…')[]>((acc, p, idx, arr) => {
+                    if (idx > 0 && p - (arr[idx - 1] as number) > 1) acc.push('…');
+                    acc.push(p);
+                    return acc;
+                  }, [])
+                  .map((p, idx) =>
+                    p === '…' ? (
+                      <span key={`ellipsis-${idx}`} className="px-1 text-gray-400 text-sm">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setPage(p)}
+                        className={`min-w-[32px] h-8 rounded-lg text-xs font-medium border transition-colors ${
+                          page === p
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'border-gray-200 text-gray-700 hover:bg-gray-100 active:bg-gray-200'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    )
+                  )}
+
+                <button
+                  type="button"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages}
+                  className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 active:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
               </div>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   );
