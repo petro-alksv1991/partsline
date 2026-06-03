@@ -80,19 +80,20 @@ export default async function AddressPage(props: { searchParams?: Promise<{ ok?:
   });
 
   return (
-    <div className="max-w-lg mx-auto p-6">
-      <h1 className="text-2xl font-bold mb-4">Adresse</h1>
-      <a href="/account" className="btn btn-neutral mb-4">← Retour</a>
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 max-w-lg">
+      <h2 className="text-xl font-semibold text-gray-900 mb-5">Adresse de livraison</h2>
       {searchParams?.ok && (
-        <div className="mb-3 text-green-600">Adresse enregistrée.</div>
+        <div className="mb-4 px-4 py-2.5 rounded-lg bg-green-50 border border-green-200 text-green-700 text-sm">
+          Adresse enregistrée avec succès.
+        </div>
       )}
 
       <form action={saveAddress} className="space-y-4">
         <div>
-          <label className="block text-sm mb-1">Pays</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Pays</label>
           <input
             name="country"
-            className="w-full border rounded px-3 py-2"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             defaultValue={addr?.country}
             placeholder="France"
             required
@@ -100,10 +101,10 @@ export default async function AddressPage(props: { searchParams?: Promise<{ ok?:
         </div>
 
         <div>
-          <label className="block text-sm mb-1">Rue</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Rue</label>
           <input
             name="street"
-            className="w-full border rounded px-3 py-2"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             defaultValue={addr?.street}
             placeholder="Rue Gay-Lussac"
             required
@@ -111,11 +112,11 @@ export default async function AddressPage(props: { searchParams?: Promise<{ ok?:
         </div>
 
         <div>
-          <label className="block text-sm mb-1">Numéro de maison</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Numéro de maison</label>
           <input
-            type='number'
+            type="number"
             name="house"
-            className="w-full border rounded px-3 py-2"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             defaultValue={addr?.house}
             placeholder="17"
             required
@@ -123,10 +124,10 @@ export default async function AddressPage(props: { searchParams?: Promise<{ ok?:
         </div>
 
         <div>
-          <label className="block text-sm mb-1">Code postal</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Code postal</label>
           <input
             name="zip"
-            className="w-full border rounded px-3 py-2"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             defaultValue={addr?.zip}
             placeholder="95500"
             required
@@ -134,17 +135,19 @@ export default async function AddressPage(props: { searchParams?: Promise<{ ok?:
         </div>
 
         <div>
-          <label className="block text-sm mb-1">Ville</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Ville</label>
           <input
             name="city"
-            className="w-full border rounded px-3 py-2"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             defaultValue={addr?.city}
             placeholder="Gonesse"
             required
           />
         </div>
 
-        <button type="submit" className="btn btn-primary justify-center min-w-[8rem]">Enregistrer</button>
+        <button type="submit" className="btn btn-primary justify-center min-w-[8rem]">
+          Enregistrer
+        </button>
       </form>
     </div>
   );

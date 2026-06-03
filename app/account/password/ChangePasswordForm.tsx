@@ -10,52 +10,57 @@ export default function ChangePasswordForm({ handleAction }) {
   const [isPending, startTransition] = useTransition();
   const [message, setMessage] = useState(null);
 
- function onSubmit(formData: FormData) {
-    setMessage(null)
+  function onSubmit(formData: FormData) {
+    setMessage(null);
     startTransition(async () => {
-      const result = await handleAction(formData)
-        setMessage(result)
-    })
+      const result = await handleAction(formData);
+      setMessage(result);
+    });
   }
-  return (
-    <div className="max-w-lg mx-auto p-6">
-      <h1 className="text-2xl font-bold mb-4">Feroarje wachtwurd</h1>
-      <a href="/account" className="btn btn-neutral mb-4">
-        ← Retour
-      </a>
 
-        {message && (
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 max-w-lg">
+      <h2 className="text-xl font-semibold text-gray-900 mb-5">
+        Changer le mot de passe
+      </h2>
+
+      {message && (
+        <div className="mb-4">
           <Message message={message?.message} severity={message?.status} />
-        
+        </div>
       )}
 
       <form action={onSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm mb-1">Nouveau mot de passe</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Nouveau mot de passe
+          </label>
           <input
             type="password"
             name="account-new-password"
-            className="w-full border rounded px-3 py-2"
-          
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
         </div>
         <div>
-          <label className="block text-sm mb-1">Confirmez le mot de passe</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Confirmer le mot de passe
+          </label>
           <input
             type="password"
             name="account-confirm-new-password"
-            className="w-full border rounded px-3 py-2"
-           
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
         </div>
 
-        <button type="submit" className="btn btn-primary min-w-[8rem] justify-center">
-          {isPending && 
-             <div className="w-5 h-5 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
-          }
-          {!isPending && 
-            <span>Rêde</span>
-          }
+        <button
+          type="submit"
+          className="btn btn-primary min-w-32 justify-center"
+        >
+          {isPending ? (
+            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+          ) : (
+            <span>Enregistrer</span>
+          )}
         </button>
       </form>
     </div>

@@ -55,20 +55,21 @@ export default async function ProfilePage(props: { searchParams?: Promise<{ ok?:
   const user = await prisma.user.findUnique({ where: { id: userId } });
 
   return (
-    <div className="max-w-lg mx-auto p-6">
-      <h1 className="text-2xl font-bold mb-2">Mes informations</h1>
-      <a href="/account" className="btn btn-neutral mb-4">← Retour</a>
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 max-w-lg">
+      <h2 className="text-xl font-semibold text-gray-900 mb-5">Mes informations</h2>
 
       {searchParams?.ok && (
-        <div className="mb-3 text-green-600">Données enregistrées.</div>
+        <div className="mb-4 px-4 py-2.5 rounded-lg bg-green-50 border border-green-200 text-green-700 text-sm">
+          Données enregistrées avec succès.
+        </div>
       )}
       <form action={saveProfile} className="space-y-4">
         <div>
-          <label className="block text-sm mb-1">Adresse(еmail)</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
           <input
             name="customer_email"
             type="email"
-            className="w-full border rounded px-3 py-2"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             defaultValue={user?.email || ''}
             placeholder="Email"
             required
@@ -76,10 +77,10 @@ export default async function ProfilePage(props: { searchParams?: Promise<{ ok?:
           />
         </div>
         <div>
-          <label className="block text-sm mb-1">Contacts (tél.)</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
           <input
             name="customer_phone"
-            className="w-full border rounded px-3 py-2"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             defaultValue={user?.phone || ''}
             placeholder="+380 XX XXX XX XX"
             autoComplete="off"
@@ -87,44 +88,44 @@ export default async function ProfilePage(props: { searchParams?: Promise<{ ok?:
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm mb-1">Prénom</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Prénom</label>
             <input
               name="customer_first_name"
-              className="w-full border rounded px-3 py-2"
+              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               defaultValue={user?.firstName || ''}
               autoComplete="new-password"
             />
           </div>
           <div>
-            <label className="block text-sm mb-1">Nom de famille</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Nom de famille</label>
             <input
               name="customet_last_name"
-              className="w-full border rounded px-3 py-2"
+              className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               defaultValue={user?.lastName || ''}
               autoComplete="off"
             />
           </div>
         </div>
         <div>
-          <label className="block text-sm mb-1">Nom de la compagnie</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">Nom de la compagnie</label>
           <input
             name="companyName"
-            className="w-full border rounded px-3 py-2"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             defaultValue={user?.companyName || ''}
             placeholder="AUTO CLUB FR"
           />
         </div>
         <div>
-          <label className="block text-sm mb-1">N° TVA intracommunautaire</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">N° TVA intracommunautaire</label>
           <input
             name="vatNumber"
-            className="w-full border rounded px-3 py-2"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             defaultValue={user?.vatNumber || ''}
             placeholder="FR75928902188"
           />
         </div>
 
-        <button type="submit" className="btn btn-primary">Enregistrer</button>
+        <button type="submit" className="btn btn-primary min-w-[8rem] justify-center">Enregistrer</button>
       </form>
     </div>
   );
