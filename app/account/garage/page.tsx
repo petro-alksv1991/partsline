@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Car, Calendar, Gauge, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Car, Calendar, Gauge, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { PAGE_SIZE } from '@/utils/app-constants';
 
 type Work = {
@@ -19,11 +19,18 @@ type Maintenance = {
   works: Work[];
 };
 
+type CarGroup = {
+  carNumber: string;
+  carBrand: string | null;
+  maintenances: Maintenance[];
+};
+
 export default function GaragePage() {
   const [maintenances, setMaintenances] = useState<Maintenance[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [openCars, setOpenCars] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     (async () => {
@@ -56,14 +63,37 @@ export default function GaragePage() {
     );
   }
 
-  const totalPages = Math.ceil(maintenances.length / PAGE_SIZE);
-  const paginated = maintenances.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Group by carNumber
+  const carGroupMap = new Map<string, CarGroup>();
+  for (const m of maintenances) {
+    const key = m.carNumber.toUpperCase();
+    if (!carGroupMap.has(key)) {
+      carGroupMap.set(key, { carNumber: m.carNumber, carBrand: m.carBrand, maintenances: [] });
+    }
+    carGroupMap.get(key)!.maintenances.push(m);
+  }
+  const carGroups = Array.from(carGroupMap.values());
+
+  const totalPages = Math.ceil(carGroups.length / PAGE_SIZE);
+  const paginated = carGroups.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const toggleCar = (carNumber: string) => {
+    setOpenCars((prev) => {
+      const next = new Set(prev);
+      if (next.has(carNumber)) {
+        next.delete(carNumber);
+      } else {
+        next.add(carNumber);
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="space-y-3">
       <h2 className="text-xl font-semibold text-gray-900">Mon garage</h2>
 
-      {maintenances.length === 0 ? (
+      {carGroups.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-10 flex flex-col items-center gap-3 text-center">
           <Car className="w-10 h-10 text-gray-300" />
           <p className="text-gray-500 text-sm">Aucun entretien enregistré pour le moment.</p>
@@ -71,70 +101,98 @@ export default function GaragePage() {
       ) : (
         <>
           <div className="space-y-3">
-            {paginated.map((m) => (
-              <div
-                key={m.id}
-                className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden"
-              >
-                {/* Header */}
-                <div className="px-4 py-3 flex items-center gap-3 border-b border-gray-100">
-                  <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
-                    <Car className="w-4 h-4 text-blue-600" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-gray-900 text-sm truncate">
-                      {m.carBrand ? `${m.carBrand} · ` : ''}
-                      <span className="uppercase tracking-wide">{m.carNumber}</span>
-                    </p>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5">
-                      <span className="flex items-center gap-1 text-xs text-gray-500">
-                        <Calendar className="w-3 h-3 shrink-0" />
-                        {new Date(m.performedAt).toLocaleString('uk-UA', {
-                          day: '2-digit',
-                          month: '2-digit',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </span>
-                      <span className="flex items-center gap-1 text-xs text-gray-500">
-                        <Gauge className="w-3 h-3 shrink-0" />
-                        {m.mileage.toLocaleString('fr-FR')} km
-                      </span>
+            {paginated.map((group) => {
+              const key = group.carNumber.toUpperCase();
+              const isOpen = openCars.has(key);
+              return (
+                <div
+                  key={key}
+                  className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden"
+                >
+                  {/* Accordion header */}
+                  <button
+                    type="button"
+                    onClick={() => toggleCar(key)}
+                    className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-gray-50 active:bg-gray-100 transition-colors"
+                  >
+                    <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
+                      <Car className="w-4 h-4 text-blue-600" />
                     </div>
-                  </div>
-                </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-gray-900 text-sm truncate">
+                        {group.carBrand ? `${group.carBrand} · ` : ''}
+                        <span className="uppercase tracking-wide">{group.carNumber}</span>
+                      </p>
+                    </div>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
 
-                {/* Works */}
-                <div className="divide-y divide-gray-100">
-                  {m.works.map((w) => (
-                    <div key={w.id} className="px-4 py-3 space-y-2">
-                      <p className="text-sm text-gray-800 leading-relaxed">{w.description}</p>
+                  {/* Accordion body */}
+                  {isOpen && (
+                    <div className="border-t border-gray-100">
+                      {group.maintenances.map((m, idx) => (
+                        <div
+                          key={m.id}
+                          className={idx > 0 ? 'border-t border-gray-100' : ''}
+                        >
+                          {/* Maintenance meta */}
+                          <div className="px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 bg-gray-50">
+                            <span className="flex items-center gap-1 text-xs text-gray-500">
+                              <Calendar className="w-3 h-3 shrink-0" />
+                              {new Date(m.performedAt).toLocaleString('uk-UA', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                            <span className="flex items-center gap-1 text-xs text-gray-500">
+                              <Gauge className="w-3 h-3 shrink-0" />
+                              {m.mileage.toLocaleString('fr-FR')} km
+                            </span>
+                          </div>
 
-                      {w.images.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {w.images.map((img, idx) => (
-                            <img
-                              key={idx}
-                              src={img}
-                              alt={`Photo ${idx + 1}`}
-                              className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-lg border border-gray-200"
-                            />
-                          ))}
+                          {/* Works */}
+                          <div className="divide-y divide-gray-100">
+                            {m.works.map((w) => (
+                              <div key={w.id} className="px-4 py-3 space-y-2">
+                                <p className="text-sm text-gray-800 leading-relaxed">
+                                  {w.description}
+                                </p>
+                                {w.images.length > 0 && (
+                                  <div className="flex flex-wrap gap-2">
+                                    {w.images.map((img, i) => (
+                                      <img
+                                        key={i}
+                                        src={img}
+                                        alt={`Photo ${i + 1}`}
+                                        className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-lg border border-gray-200"
+                                      />
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                      )}
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {totalPages > 1 && (
             <div className="flex items-center justify-between pt-1">
               <p className="text-xs text-gray-500">
-                {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, maintenances.length)}{' '}
-                sur {maintenances.length}
+                {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, carGroups.length)}{' '}
+                sur {carGroups.length}
               </p>
               <div className="flex items-center gap-1">
                 <button
