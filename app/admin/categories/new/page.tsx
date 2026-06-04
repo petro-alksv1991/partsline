@@ -4,7 +4,7 @@ import {
   createCategory,
   getAllCategories,
 } from "@/actions/admin/categories.action";
-import { CategoryForm } from "../CategoryForm";
+import { CategoryForm } from "../../../../components/admin/categories/CategoryForm";
 import { Status } from "@/utils/common/status-action.utils";
 import Link from "next/link";
 
