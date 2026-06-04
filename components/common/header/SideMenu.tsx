@@ -49,21 +49,21 @@ export default function SideMenu({ open, onClose, categories }: SideMenuProps) {
         } flex flex-col`}
       >
         {/* header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+        <div className="flex items-center bg-black justify-between px-4 py-3 border-b border-gray-200">
           <Link href="/" aria-label="PartsLine" onClick={onClose}>
             <Image
               src="/logo.png"
               alt="PARTSLINE"
               width={130}
               height={32}
-              className="w-28 object-contain select-none"
+              className="w-36 object-contain select-none"
             />
           </Link>
           <button
             type="button"
             aria-label="Fermer"
             onClick={onClose}
-            className="inline-flex items-center justify-center rounded-md p-1.5 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="inline-flex items-center justify-center rounded-md p-1.5 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"

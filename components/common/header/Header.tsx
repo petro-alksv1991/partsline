@@ -14,7 +14,7 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
   const accountHref = status === "authenticated" ? "/account" : "/login";
 
   return (
-    <header className="px-4 py-3 border-b border-blue-100 bg-blue-50 header-dark">
+    <header className="px-4 py-3 border-b border-gray-800 bg-black header-dark">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
@@ -22,7 +22,7 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
               type="button"
               aria-label="Menu"
               onClick={() => setMenuOpen(true)}
-              className="md:hidden inline-flex items-center justify-center rounded-md p-1.5 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="md:hidden inline-flex items-center justify-center rounded-md p-1.5 text-white hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-500"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -47,7 +47,7 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
               alt="PARTSLINE"
               width={170}
               height={40}
-              className="w-28 sm:w-36 lg:w-48 object-contain select-none"
+              className="w-48 object-contain select-none"
               priority
             />
           </Link>
@@ -59,7 +59,7 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
           </div>
 
           <nav className="flex shrink-0 items-center gap-4">
-            <Link href={accountHref} aria-label="Compte" className="relative">
+            <Link href={accountHref} aria-label="Compte" className="relative text-white">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 512 512"

@@ -13,7 +13,7 @@ export default function CartButton() {
 
   return (
     <>
-      <Link href="/cart" aria-label="Panier" className="relative">
+      <Link href="/cart" aria-label="Panier" className="relative text-white">
         <span className="absolute -top-[8px] -right-[8px] h-4 w-4 text-white rounded-full text-[0.7rem] bg-green-500 align-middle text-center font-bold leading-[1.5]">
           {count}
         </span>

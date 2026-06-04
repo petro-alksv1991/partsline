@@ -122,7 +122,7 @@ export default function SearchAutocomplete() {
       aria-label="Rechercher"
       title="Rechercher"
       onClick={navigateToSearch}
-      className="ml-2 inline-flex shrink-0 items-center justify-center rounded-full p-2 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+      className="ml-2 inline-flex shrink-0 items-center justify-center rounded-full p-2 text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
