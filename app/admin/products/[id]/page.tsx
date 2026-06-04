@@ -7,10 +7,8 @@ import {
   getProductById,
   getCategoriesForProduct,
   updateProduct,
-  removeProduct,
 } from "@/actions/admin/product.action";
-import { Status } from "@/utils/common/status-action.utils";
-import { StatusAction } from "@/utils/common/status-action.utils";
+import { Status, StatusAction } from "@/utils/common/status-action.utils";
 
 export default async function EditProductPage(
   props: {
@@ -68,24 +66,6 @@ export default async function EditProductPage(
     return result;
   }
 
-  async function remove() {
-    "use server";
-
-    const result = await removeProduct(id);
-
-    if (result?.status === Status.UNAUTHORIZED) {
-      return result;
-    }
-
-    if (result?.status != Status.ERROR) {
-      revalidatePath("/products");
-      revalidatePath("/admin/products");
-      return StatusAction.success("Товар видалено");
-    }
-
-    return result;
-  }
-
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -100,7 +80,6 @@ export default async function EditProductPage(
       <ProductsForm
         normalizedCategories={normalizedCategories}
         handleAction={update}
-        handleRemove={remove}
         initialCategoryId={Number(initialCategoryId)}
         initialParentId={Number(initialParentId)}
         product={product}

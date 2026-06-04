@@ -1,17 +1,15 @@
 // app/admin/products/page.tsx
 import Link from 'next/link';
-import NewProductPage from './new/page';
 import { prisma } from '@/lib/prisma';
 import { buildProductSearchWhere } from '@/actions/admin/product.action';
 import { PAGE_SIZE } from '@/utils/app-constants';
 
 export default async function ProductsPage(
-  props: { searchParams?: Promise<{ q?: string; modal?: string; page?: string }> }
+  props: { searchParams?: Promise<{ q?: string; page?: string }> }
 ) {
   const searchParams = await props.searchParams;
   const rawQ = typeof searchParams?.q === 'string' ? searchParams.q : '';
   const qTrim = rawQ.trim();
-  const showAddModal = (searchParams?.modal || '') === 'add';
   const page = Math.max(1, parseInt(searchParams?.page ?? '1', 10) || 1);
 
   const where = await buildProductSearchWhere(qTrim);
@@ -73,7 +71,7 @@ export default async function ProductsPage(
           </form>
 
           <Link
-            href="/admin/products?modal=add"
+            href="/admin/products/new"
             className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
           >
             Додати товар
@@ -164,21 +162,6 @@ export default async function ProductsPage(
         </div>
       )}
 
-    {showAddModal ? (
-      <div role="dialog" aria-modal="true" className="fixed inset-0 z-50">
-        <div className="absolute inset-0 bg-black/50"></div>
-        <div className="relative mx-auto mt-10 w-[95vw] max-w-5xl rounded-xl bg-white shadow-lg">
-          <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 className="text-lg font-semibold">Додати товар</h2>
-            <Link href="/admin/products" className="rounded-md p-2 hover:bg-gray-100" aria-label="Закрити">✕</Link>
-          </div>
-          <div className="h-[80vh] overflow-y-auto p-4">
-            {/* Рендеримо лише форму додавання товару без хедера/футера */}
-            <NewProductPage />
-          </div>
-        </div>
-      </div>
-    ) : null}
     </div>
   );
 }
