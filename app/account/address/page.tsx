@@ -16,7 +16,7 @@ async function saveAddress(data: AddressFormValues): Promise<AddressActionResult
   }
   const userId: string = session.user.id;
 
-  logger.info({ userId, city: data.city }, 'saveAddress: saving address');
+  logger.info({ userId, city: data.livr_ville }, 'saveAddress: saving address');
 
   const existing = await prisma.address.findFirst({
     where: { userId },
