@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import dynamic from "next/dynamic";
@@ -69,10 +69,17 @@ export default function ProductsForm({
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
 
+  type ProductSuggestion = { id: number; title: string; slug: string };
+  const [suggestions, setSuggestions] = useState<ProductSuggestion[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  const autocompleteRef = useRef<HTMLDivElement>(null);
+
   const {
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<ProductFormInput, unknown, ProductFormValues>({
     resolver: zodResolver(productSchema),
@@ -89,6 +96,69 @@ export default function ProductsForm({
       categoryId: initialCategoryId ?? undefined,
     },
   });
+
+  const titleValue = watch("title");
+
+  useEffect(() => {
+    const trimmed = titleValue?.trim() ?? "";
+    if (trimmed.length < 2) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/admin/products?q=${encodeURIComponent(trimmed)}`,
+        );
+        if (!res.ok) return;
+        const data: ProductSuggestion[] = await res.json();
+        const filtered = product
+          ? data.filter((p) => p.id !== Number(product.id))
+          : data;
+        setSuggestions(filtered);
+        setShowSuggestions(filtered.length > 0);
+        setActiveSuggestion(-1);
+      } catch {
+        // ignore
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [titleValue, product]);
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (
+        autocompleteRef.current &&
+        !autocompleteRef.current.contains(e.target as Node)
+      ) {
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, []);
+
+  function handleSuggestionSelect(s: ProductSuggestion) {
+    setShowSuggestions(false);
+    router.push(`/admin/products/${s.id}`);
+  }
+
+  function handleTitleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!showSuggestions) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveSuggestion((prev) => Math.min(prev + 1, suggestions.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveSuggestion((prev) => Math.max(prev - 1, 0));
+    } else if (e.key === "Enter" && activeSuggestion >= 0) {
+      e.preventDefault();
+      handleSuggestionSelect(suggestions[activeSuggestion]);
+    } else if (e.key === "Escape") {
+      setShowSuggestions(false);
+    }
+  }
 
   function onSubmit(data: ProductFormValues) {
     const formData = new FormData();
@@ -137,10 +207,33 @@ export default function ProductsForm({
         <FieldGroup>
           <Field data-invalid={errors.title ? true : undefined}>
             <FieldLabel>Назва *</FieldLabel>
-            <Input
-              {...register("title")}
-              aria-invalid={!!errors.title}
-            />
+            <div ref={autocompleteRef} className="relative">
+              <Input
+                {...register("title")}
+                aria-invalid={!!errors.title}
+                autoComplete="off"
+                onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
+                onKeyDown={handleTitleKeyDown}
+              />
+              {showSuggestions && (
+                <ul className="absolute z-50 mt-1 w-full rounded-md border border-gray-200 bg-white py-1 shadow-lg">
+                  {suggestions.map((s, i) => (
+                    <li
+                      key={s.id}
+                      onMouseDown={() => handleSuggestionSelect(s)}
+                      className={`flex cursor-pointer items-center justify-between px-3 py-2 text-sm hover:bg-blue-50 ${
+                        i === activeSuggestion ? "bg-blue-50" : ""
+                      }`}
+                    >
+                      <span>{s.title}</span>
+                      <span className="ml-3 text-xs text-blue-600">
+                        Перейти до редагування →
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <FieldError>{errors.title?.message}</FieldError>
           </Field>
 
