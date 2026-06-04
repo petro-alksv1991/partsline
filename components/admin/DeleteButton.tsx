@@ -18,7 +18,6 @@ export default function DeleteButton({ onDelete }: Props) {
     if (!result) return;
 
     if (result && result.status === Status.ERROR) {
-     // console.error('Remove error', (result as { message?: string }).message);
      toast.error(result.message);
      return;
     }
