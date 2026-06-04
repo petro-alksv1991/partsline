@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { registerSchema, type RegisterInput } from "@/validators/register.schema";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
+import { PhoneInput } from "@/components/ui/phone-input";
 applyGoogleTranslateFix();
 
 type FieldErrors = Partial<Record<keyof RegisterInput, string>>;
@@ -68,23 +69,23 @@ export default function RegisterPage() {
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
 
         <div className="space-y-1">
-          <label className="block text-sm font-medium">
+          <label className="block text-sm font-medium mb-1">
             E-mail <span className="text-red-500">*</span>
           </label>
           <input
-            className="w-full border rounded px-3 py-2"
+            className={`w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${fieldErrors.email ? 'border-red-500' : ''}`}
             type="email"
             placeholder="email@example.com"
             value={email}
             autoComplete="email"
             onChange={(e) => setEmail(e.target.value)}
           />
-          {fieldErrors.email && <p className="text-red-600 text-sm">{fieldErrors.email}</p>}
+          {fieldErrors.email && <p className="text-red-500 text-xs mt-1">{fieldErrors.email}</p>}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <input
-            className="w-full border rounded px-3 py-2"
+            className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
             type="text"
             placeholder="Prénom (optionnel)"
             value={firstName}
@@ -92,7 +93,7 @@ export default function RegisterPage() {
             onChange={(e) => setFirstName(e.target.value)}
           />
           <input
-            className="w-full border rounded px-3 py-2"
+            className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
             type="text"
             placeholder="Nom (optionnel)"
             value={lastName}
@@ -102,36 +103,34 @@ export default function RegisterPage() {
         </div>
 
         <div className="space-y-1">
-          <label className="block text-sm font-medium">
+          <label className="block text-sm font-medium mb-1">
             Numéro de téléphone <span className="text-red-500">*</span>
           </label>
-          <input
-            className="w-full border rounded px-3 py-2"
-            type="tel"
-            placeholder="+33 6 12 34 56 78"
+          <PhoneInput
+            placeholder="xxxxxxxxx"
             value={phone}
             autoComplete="off"
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(v) => setPhone(v)}
           />
-          {fieldErrors.phone && <p className="text-red-600 text-sm">{fieldErrors.phone}</p>}
+          {fieldErrors.phone && <p className="text-red-500 text-xs mt-1">{fieldErrors.phone}</p>}
         </div>
 
         <div className="space-y-1">
-          <label className="block text-sm font-medium">
+          <label className="block text-sm font-medium mb-1">
             Mot de passe <span className="text-red-500">*</span>
           </label>
           <input
-            className="w-full border rounded px-3 py-2"
+            className={`w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${fieldErrors.password ? 'border-red-500' : ''}`}
             type="password"
             placeholder="Mot de passe"
             value={password}
             autoComplete="new-password"
             onChange={(e) => setPassword(e.target.value)}
           />
-          {fieldErrors.password && <p className="text-red-600 text-sm">{fieldErrors.password}</p>}
+          {fieldErrors.password && <p className="text-red-500 text-xs mt-1">{fieldErrors.password}</p>}
         </div>
 
-        {error && <p className="text-red-600">{error}</p>}
+        {error && <p className="text-red-500 text-sm">{error}</p>}
 
         <button className="w-full border rounded px-3 py-2" disabled={loading} type="submit">
           {loading ? "Inscription…" : "S'inscrire"}

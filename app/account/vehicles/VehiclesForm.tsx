@@ -1,12 +1,13 @@
 "use client"
 
 import { useTransition, useEffect } from "react"
-import { useForm } from "react-hook-form"
+import { useForm, Controller } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PhoneInput } from "@/components/ui/phone-input"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
@@ -92,12 +93,19 @@ export function VehiclesForm({ action, user }: Props) {
               <FieldLabel htmlFor="customer_phone">
                 Numéro de contact <span className="text-destructive">*</span>
               </FieldLabel>
-              <Input
-                id="customer_phone"
-                placeholder="+380 XX XXX XX XX"
-                autoComplete="off"
-                aria-invalid={!!errors.customer_phone || undefined}
-                {...form.register("customer_phone")}
+              <Controller
+                control={form.control}
+                name="customer_phone"
+                render={({ field }) => (
+                  <PhoneInput
+                    id="customer_phone"
+                    placeholder="xxxxxxxxx"
+                    autoComplete="off"
+                    aria-invalid={!!errors.customer_phone || undefined}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
               />
               <FieldError errors={errors.customer_phone ? [{ message: errors.customer_phone.message }] : undefined} />
             </Field>

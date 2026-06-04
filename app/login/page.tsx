@@ -56,7 +56,7 @@ export default function LoginPage() {
             E-mail <span className="text-red-500">*</span>
           </label>
           <input
-            className={`w-full border rounded px-3 py-2 ${fieldErrors.email ? 'border-red-500' : ''}`}
+            className={`w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${fieldErrors.email ? 'border-red-500' : ''}`}
             type="email"
             name="email"
             placeholder="email@example.com"
@@ -71,7 +71,7 @@ export default function LoginPage() {
             Mot de passe <span className="text-red-500">*</span>
           </label>
           <input
-            className={`w-full border rounded px-3 py-2 ${fieldErrors.password ? 'border-red-500' : ''}`}
+            className={`w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${fieldErrors.password ? 'border-red-500' : ''}`}
             type="password"
             name="password"
             placeholder="Mot de passe"
@@ -81,7 +81,7 @@ export default function LoginPage() {
           {fieldErrors.password && <p className="text-red-500 text-xs mt-1">{fieldErrors.password}</p>}
         </div>
 
-        {error && <p className="text-red-600">{error}</p>}
+        {error && <p className="text-red-500 text-sm">{error}</p>}
 
         <button className="w-full border rounded px-3 py-2" disabled={loading} type="submit">
           {loading ? 'Connexion...' : 'Se connecter'}

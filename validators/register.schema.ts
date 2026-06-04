@@ -12,8 +12,8 @@ export const registerSchema = z.object({
     .string()
     .min(1, "Le numéro de téléphone est requis")
     .regex(
-      /^\+?[0-9\s\-().]{7,20}$/,
-      "Format de numéro de téléphone invalide"
+      /^\+330[0-9]{7,12}$/,
+      "Format de numéro de téléphone invalide (ex: +330977843605)"
     ),
   firstName: z.string().optional(),
   lastName: z.string().optional(),
