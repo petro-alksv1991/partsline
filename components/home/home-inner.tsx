@@ -200,32 +200,111 @@ export function HomeInner({ cats, contact }: Props) {
 }
 
 function PlateSearch() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedCountry, setSelectedCountry] = useState("FR");
+
+  // Plate format examples per country
+  const plateFormats: Record<string, string> = {
+    FR: "AA-123-AA",
+    PL: "AB 12345",
+    UA: "AA 1234 BB",
+    DE: "B-AB 1234",
+    ES: "1234 ABC",
+    IT: "AB 123 CD",
+  };
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    const form = new FormData(e.currentTarget);
+    const plate = String(form.get("plate") ?? "").trim();
+    const country = String(form.get("country") ?? "FR");
+
+    if (!plate) {
+      setError("Veuillez entrer une plaque d'immatriculation");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      console.log('[PlateSearch] Sending request:', { plate, country });
+      const response = await fetch("/api/search/plate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plate, country }),
+      });
+
+      console.log('[PlateSearch] Response status:', response.status);
+      const data = await response.json();
+      console.log('[PlateSearch] Response data:', data);
+
+      if (!response.ok || !data.ok) {
+        setError(data.error || "Erreur lors de la recherche");
+        setLoading(false);
+        return;
+      }
+
+      // Store results with a unique key and timestamp to prevent stale data
+      const storageKey = `plateSearch_${plate}_${Date.now()}`;
+      sessionStorage.setItem(storageKey, JSON.stringify(data));
+      console.log('[PlateSearch] Stored in sessionStorage with key:', storageKey);
+
+      // Small delay to ensure sessionStorage write completes
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      // Navigate with storage key in URL
+      router.push(`/search/plate?plate=${encodeURIComponent(plate)}&key=${encodeURIComponent(storageKey)}`);
+    } catch (err) {
+      console.error('[PlateSearch] Error:', err);
+      setError("Erreur de connexion au serveur");
+      setLoading(false);
+    }
+  }
+
   return (
-    <form
-      className="grid grid-cols-1 md:grid-cols-4 gap-3"
-      onSubmit={(e) => e.preventDefault()}
-    >
-      <select
-        name="country"
-        className="border rounded-xl px-3 py-2"
-        defaultValue="FR"
+    <div>
+      <form
+        className="grid grid-cols-1 md:grid-cols-4 gap-3"
+        onSubmit={onSubmit}
       >
-        {["FR", "PL", "UA", "DE", "ES", "IT"].map((c) => (
-          <option key={c} value={c}>
-            {c}
-          </option>
-        ))}
-      </select>
-      <input
-        name="plate"
-        className="border rounded-xl px-3 py-2 md:col-span-2"
-        placeholder="AA-123-AA"
-        required
-      />
-      <button className="rounded-xl px-4 py-2 bg-black text-white">
-        Rechercher
-      </button>
-    </form>
+        <select
+          name="country"
+          className="border rounded-xl px-3 py-2"
+          value={selectedCountry}
+          onChange={(e) => setSelectedCountry(e.target.value)}
+          disabled={loading}
+        >
+          {["FR", "PL", "UA", "DE", "ES", "IT"].map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        <input
+          name="plate"
+          className="border rounded-xl px-3 py-2 md:col-span-2"
+          placeholder={plateFormats[selectedCountry] || "AA-123-AA"}
+          required
+          disabled={loading}
+        />
+        <button
+          type="submit"
+          className="rounded-xl px-4 py-2 bg-black text-white disabled:opacity-50"
+          disabled={loading}
+        >
+          {loading ? "Recherche..." : "Rechercher"}
+        </button>
+      </form>
+      {error && (
+        <div className="mt-3 p-3 rounded-lg bg-red-50 text-red-700 text-sm">
+          {error}
+        </div>
+      )}
+    </div>
   );
 }
 

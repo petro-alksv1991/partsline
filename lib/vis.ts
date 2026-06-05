@@ -79,6 +79,36 @@ interface VISRawResponse {
   status?: number;
 }
 
+// ─── Mock data ────────────────────────────────────────────────────────────────
+
+const MOCK_DATA: Record<string, VISVehicle> = {
+  'AA229TQ': {
+    kTypeNumber: 23486,
+    carName: 'RENAULT TWINGO II',
+    mfrName: 'RENAULT',
+    firstCountry: 'FR',
+  },
+  'DR860EY': {
+    kTypeNumber: 108006,
+    carName: 'MERCEDES-BENZ C S205',
+    mfrName: 'MERCEDES-BENZ',
+    firstCountry: 'FR',
+  },
+  'DB925NC': {
+    kTypeNumber: 32161,
+    carName: 'MERCEDES-BENZ E W212',
+    mfrName: 'MERCEDES-BENZ',
+    firstCountry: 'FR',
+  },
+};
+
+const DEFAULT_MOCK: VISVehicle = {
+  kTypeNumber: 108006,
+  carName: 'MERCEDES-BENZ C S205',
+  mfrName: 'MERCEDES-BENZ',
+  firstCountry: 'FR',
+};
+
 // ─── Main function ────────────────────────────────────────────────────────────
 
 /**
@@ -92,14 +122,21 @@ export async function resolvePlate(
   plate: string,
   lang = 'fr',
 ): Promise<VISVehicle[]> {
-  const { baseUrl, apiKey } = getConfig();
-
   // Normalise: remove separators, uppercase — VIS expects clean alphanumeric
   const normalisedPlate = plate.replace(/[\s\-_.]/g, '').toUpperCase();
 
   if (!normalisedPlate) {
     throw new VISError('Plate is empty after normalisation', 400);
   }
+
+  // Check if VIS_MOCK mode is enabled
+  if (process.env.VIS_MOCK === 'true') {
+    console.log('[VIS] Mock mode enabled, using hardcoded data for plate:', normalisedPlate);
+    const mockVehicle = MOCK_DATA[normalisedPlate] ?? DEFAULT_MOCK;
+    return [mockVehicle];
+  }
+
+  const { baseUrl, apiKey } = getConfig();
 
   // Auth via headers only — api_key in URL param is NOT supported by VIS
   const url = `${baseUrl}/api/v1/vrm/fr/${encodeURIComponent(normalisedPlate)}?lang=${lang}`;

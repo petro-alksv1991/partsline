@@ -47,12 +47,23 @@ interface PostSearchRequest {
   perPage?: number;
 }
 
+interface StockProduct {
+  id: number;
+  sku: string | null;
+  title: string;
+  price: number;
+  slug: string;
+  quantityStore: number;
+  quantityStock: number;
+  imageUrl?: string;
+}
+
 interface TecDocSearchResult {
   ok: true;
   kTypeNumber: number;
   vehicle: { carName: string; mfrName: string };
   totalFromTecDoc: number;
-  results: Array<{
+  catalogResults: Array<{
     dataSupplierId: number;
     articleNumber: string;
     mfrId: number;
@@ -61,9 +72,8 @@ interface TecDocSearchResult {
     genericArticleId: number;
     legacyArticleId: number;
     imageUrl?: string;
-    inStock: boolean;
-    stockQty?: number;
   }>;
+  stockResults: StockProduct[];
 }
 
 // ─── GET — local product search (unchanged) ───────────────────────────────────
@@ -194,54 +204,150 @@ export async function POST(req: Request) {
     );
   }
 
-  // 4. Prisma: cross-filter against local stock
-  const articleNumbers = tecDocArticles.map((a) => a.articleNumber);
-  let stockMap = new Map<string, number>();
+  // 4. TWO-SOURCE APPROACH: Collect ALL OEM numbers from TecDoc AND find compatible DB products
 
-  if (articleNumbers.length > 0) {
-    try {
-      const stockItems = await prisma.product.findMany({
-        where: {
-          sku: { in: articleNumbers },
-          OR: [
-            { quantityStore: { gt: 0 } },
-            { quantityStock: { gt: 0 } },
-          ],
-          isActive: true,
-        },
-        select: { sku: true, quantityStore: true, quantityStock: true },
-      });
-      // Map SKU to total available quantity (store + stock)
-      stockMap = new Map(
-        stockItems
-          .filter((s) => s.sku !== null)
-          .map((s) => [s.sku!, s.quantityStore + s.quantityStock])
-      );
-      log.info({ inStockCount: stockMap.size }, 'Stock lookup done');
-    } catch (err) {
-      // Non-fatal: degrade gracefully — return TecDoc results without stock data
-      log.error({ error: err }, 'Prisma stock lookup error (non-fatal)');
+  // Helper: normalize reference by removing spaces, dashes, converting to uppercase
+  const normalize = (ref: string) => ref.replace(/[\s\-]/g, '').toUpperCase();
+
+  // STEP 1: Collect all OEM numbers from TecDoc articles
+  log.info({
+    totalArticles: tecDocArticles.length,
+    articlesWithOemNumbers: tecDocArticles.filter(a => a.oemNumbers.length > 0).length,
+    sampleOemNumbers: tecDocArticles.slice(0, 3).map(a => ({
+      articleNumber: a.articleNumber,
+      mfrName: a.mfrName,
+      oemNumbers: a.oemNumbers.slice(0, 3),
+    })),
+  }, 'OEM numbers from TecDoc articles');
+
+  const allOemNumbers = new Set<string>();
+  tecDocArticles.forEach(article => {
+    allOemNumbers.add(normalize(article.articleNumber));
+    article.oemNumbers.forEach(oe => {
+      if (oe.articleNumber) {
+        allOemNumbers.add(normalize(oe.articleNumber));
+      }
+    });
+  });
+
+  log.info({
+    totalOemSet: allOemNumbers.size,
+    sampleOemSet: Array.from(allOemNumbers).slice(0, 10),
+  }, 'OEM set built');
+
+  // STEP 2: Query DB for ALL products with stock (independently of TecDoc)
+  let stockResults: StockProduct[] = [];
+
+  try {
+    const compatibleProducts = await prisma.product.findMany({
+      where: {
+        isActive: true,
+        OR: [
+          { quantityStore: { gt: 0 } },
+          { quantityStock: { gt: 0 } },
+        ],
+      },
+      select: {
+        id: true,
+        sku: true,
+        title: true,
+        price: true,
+        slug: true,
+        quantityStore: true,
+        quantityStock: true,
+        crossCode: true,
+        code: true,
+        images: { select: { url: true }, take: 1 },
+      },
+    });
+
+    log.info({
+      totalProductsWithStock: compatibleProducts.length,
+    }, 'Products with stock retrieved');
+
+    // STEP 3: Filter products - keep only those matching TecDoc OEM numbers
+    stockResults = compatibleProducts
+      .filter(product => {
+        const refs: string[] = [];
+
+        if (product.sku)  refs.push(product.sku);
+        if (product.code) refs.push(product.code);
+        if (product.crossCode) {
+          const crossRefs = product.crossCode
+            .split(/[,\r\n]+/)
+            .map(ref => ref.trim())
+            .filter(ref => ref.length > 0)
+            .map(ref => ref.replace(/^[A-Z][A-Z\s\.\+\-]*:\s*/, ''));
+          refs.push(...crossRefs);
+        }
+
+        for (const ref of refs) {
+          const normalized = normalize(ref);
+          if (allOemNumbers.has(normalized)) {
+            log.info({
+              productSku: product.sku,
+              matchedRef: ref,
+              normalizedRef: normalized,
+            }, 'STOCK MATCH FOUND');
+            return true;
+          }
+        }
+        return false;
+      })
+      .map(product => ({
+        id: product.id,
+        sku: product.sku,
+        title: product.title,
+        price: typeof product.price === 'number' ? product.price : parseFloat(product.price.toString()),
+        slug: product.slug,
+        quantityStore: product.quantityStore,
+        quantityStock: product.quantityStock,
+        imageUrl: product.images[0]?.url,
+      }));
+
+    log.info({ compatibleStockCount: stockResults.length }, 'Compatible stock products found');
+
+    // STEP 4: Fallback - if no OEM matches, show ALL stock products
+    if (stockResults.length === 0) {
+      stockResults = compatibleProducts.map(product => ({
+        id: product.id,
+        sku: product.sku,
+        title: product.title,
+        price: typeof product.price === 'number' ? product.price : parseFloat(product.price.toString()),
+        slug: product.slug,
+        quantityStore: product.quantityStore,
+        quantityStock: product.quantityStock,
+        imageUrl: product.images[0]?.url,
+      }));
+      log.info({ fallbackCount: stockResults.length }, 'No OEM match — showing all stock as fallback');
     }
+  } catch (err) {
+    // Non-fatal: continue without stock results
+    log.error({ error: err }, 'Prisma stock lookup error (non-fatal)');
+    stockResults = [];
   }
 
-  // 5. Merge and respond
+  // 5. Build response with TWO separate result arrays
   const response: TecDocSearchResult = {
     ok: true,
     kTypeNumber,
     vehicle: { carName, mfrName },
     totalFromTecDoc,
-    results: tecDocArticles.map((article) => {
-      const stockQty = stockMap.get(article.articleNumber);
-      return {
-        ...article,
-        inStock: stockQty !== undefined && stockQty > 0,
-        ...(stockQty !== undefined && { stockQty }),
-      };
-    }),
+    catalogResults: tecDocArticles.map(article => ({
+      dataSupplierId: article.dataSupplierId,
+      articleNumber: article.articleNumber,
+      mfrId: article.mfrId,
+      mfrName: article.mfrName,
+      genericArticleDescription: article.genericArticleDescription ?? '',
+      genericArticleId: article.genericArticleId ?? 0,
+      legacyArticleId: article.legacyArticleId || 0,
+      imageUrl: article.imageUrl,
+    })),
+    stockResults,
   };
 
   log.info(
-    { kTypeNumber, total: totalFromTecDoc, inStock: stockMap.size },
+    { kTypeNumber, totalFromTecDoc, stockResults: stockResults.length },
     'TecDoc search done'
   );
 

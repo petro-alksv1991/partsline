@@ -22,6 +22,8 @@ export interface TecDocArticle {
   legacyArticleId: number;
   /** Direct image URL when includeAll = true */
   imageUrl?: string;
+  /** OEM cross-reference numbers — populated when includeAll = true */
+  oemNumbers: Array<{ articleNumber: string; brandName?: string }>;
 }
 
 export interface TecDocArticlesResult {
@@ -69,6 +71,12 @@ interface RawArticleDoc {
   docURL?: string;
 }
 
+interface RawOemNumber {
+  articleNumber: string;
+  brandName?: string;
+  mfrName?: string;
+}
+
 interface RawArticle {
   dataSupplierId: number;
   articleNumber: string;
@@ -76,6 +84,7 @@ interface RawArticle {
   mfrName: string;
   genericArticles?: RawGenericArticle[];
   images?: RawArticleDoc[];
+  oemNumbers?: RawOemNumber[];
 }
 
 interface RawGetArticlesResponse {
@@ -209,6 +218,10 @@ export async function getArticlesByVehicle(
       genericArticleId: generic?.genericArticleId ?? 0,
       legacyArticleId: generic?.legacyArticleId ?? 0,
       ...(image && { imageUrl: image }),
+      oemNumbers: (a.oemNumbers ?? []).map(o => ({
+        articleNumber: o.articleNumber,
+        brandName: o.brandName ?? o.mfrName,
+      })),
     };
   });
 
