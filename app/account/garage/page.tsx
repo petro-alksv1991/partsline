@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import { Car, Calendar, Gauge, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
 import { PAGE_SIZE } from '@/utils/app-constants';
 
@@ -91,7 +92,30 @@ export default function GaragePage() {
 
   return (
     <div className="space-y-3">
-      <h2 className="text-xl font-semibold text-gray-900">Mon garage</h2>
+      <div className="text-center space-y-4 mb-2">
+        <div className="flex justify-center">
+          <Image
+            src="/images/garage/AUTO_CLUB_FR_logo.png"
+            alt="Auto Club FR"
+            width={360}
+            height={108}
+            className="h-20 sm:h-28 w-auto max-w-[min(100%,360px)] object-contain"
+          />
+        </div>
+        <div className="space-y-2 text-sm text-gray-700 leading-relaxed">
+          <p>
+            Nos partenaires pour la réparation et l&apos;entretien automobile AUTO CLUB FR
+          </p>
+          <p>Pour prendre rendez-vous, veuillez nous contacter :</p>
+          <div className="space-y-1">
+            <p>+33 7 80 40 06 12</p>
+            <p>+33 6 66 04 95 53</p>
+          </div>
+          <p className="pt-1 font-medium text-gray-900">
+            Historique d&apos;entretien de votre véhicule :
+          </p>
+        </div>
+      </div>
 
       {carGroups.length === 0 ? (
         <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-10 flex flex-col items-center gap-3 text-center">

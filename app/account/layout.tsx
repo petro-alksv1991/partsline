@@ -33,13 +33,6 @@ export default function AccountLayout({
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 py-6 md:py-10">
         {/* Page heading */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">Mon compte</h1>
-          {status !== "loading" && session?.user?.email && (
-            <p className="text-sm text-gray-500 mt-0.5">{session.user.email}</p>
-          )}
-        </div>
-
         <div className="flex flex-col md:flex-row gap-6 relative">
           {/* ── Sidebar (desktop) ── */}
           <aside className="hidden md:flex flex-col w-60 shrink-0 self-start">
