@@ -191,12 +191,19 @@ export default function GaragePage() {
                                 {w.images.length > 0 && (
                                   <div className="flex flex-wrap gap-2">
                                     {w.images.map((img, i) => (
-                                      <img
+                                      <a
                                         key={i}
-                                        src={img}
-                                        alt={`Photo ${i + 1}`}
-                                        className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-lg border border-gray-200"
-                                      />
+                                        href={img}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="block shrink-0 rounded-lg overflow-hidden hover:opacity-90 transition-opacity"
+                                      >
+                                        <img
+                                          src={img}
+                                          alt={`Photo ${i + 1}`}
+                                          className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-lg border border-gray-200"
+                                        />
+                                      </a>
                                     ))}
                                   </div>
                                 )}
