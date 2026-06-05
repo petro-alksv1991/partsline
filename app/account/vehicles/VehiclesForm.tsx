@@ -14,7 +14,10 @@ import { Spinner } from "@/components/ui/spinner"
 
 export const profileSchema = z.object({
   customer_email: z.string().min(1, "L'email est requis").email("Email invalide"),
-  customer_phone: z.string().min(1, "Le numéro de contact est requis"),
+  customer_phone: z
+    .string()
+    .min(1, "Le numéro de contact est requis")
+    .regex(/^\+33[0-9]{9}$/, "Format invalide (ex: +33xxxxxxxxx)"),
   customer_first_name: z.string().optional(),
   customer_last_name: z.string().optional(),
   companyName: z.string().optional(),

@@ -3,15 +3,12 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-const PHONE_PREFIX = "+330"
+const PHONE_PREFIX = "+33"
 
 function extractLocalPart(value: string): string {
   let v = value.trim()
   if (v.startsWith(PHONE_PREFIX)) {
     v = v.slice(PHONE_PREFIX.length)
-  } else if (v.startsWith("+33")) {
-    v = v.slice(3)
-    if (v.startsWith("0")) v = v.slice(1)
   } else if (v.startsWith("0")) {
     v = v.slice(1)
   }
@@ -38,12 +35,13 @@ const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
           className="inline-flex items-center rounded-l-lg border border-r-0 border-input bg-input/30 px-2.5 text-sm text-muted-foreground select-none shrink-0 dark:bg-input/50"
           aria-hidden
         >
-          +330
+          +33
         </span>
         <input
           ref={ref}
           type="tel"
           inputMode="numeric"
+          maxLength={9}
           value={localPart}
           onChange={handleChange}
           data-slot="input"
