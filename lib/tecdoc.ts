@@ -10,6 +10,24 @@
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
+export interface VehicleDetails {
+  mfrName: string;
+  vehicleModelSeriesName: string;
+  description: string;
+  constructionIntervalFrom: string;
+  constructionIntervalTo: string;
+  powerKw: number;
+  powerHp: number;
+  cylinderCapacityCcm: number;
+  cylinderCapacityLiter: number;
+  cylinders: number;
+  valves: number | null;
+  engineType: string;
+  bodyStyle: string;
+  driveType: string;
+  engineCode: string;
+}
+
 export interface TecDocArticle {
   dataSupplierId: number;
   articleNumber: string;
@@ -271,4 +289,58 @@ export async function getAssemblyGroupFacets(
   });
 
   return raw.assemblyGroupFacets?.counts ?? [];
+}
+
+/**
+ * Fetch rich vehicle details (power, displacement, engine code, etc.)
+ * via getLinkageTargets. Returns null on any error — always non-fatal.
+ */
+export async function getVehicleDetails(
+  kTypeNumber: number,
+): Promise<VehicleDetails | null> {
+  const { providerId } = getConfig();
+
+  try {
+    const raw = await tecDocPost<{ linkageTargets?: Record<string, unknown>[] }>(
+      '/services/TecdocToCatDLB.jsonEndpoint',
+      {
+        getLinkageTargets: {
+          articleCountry: 'FR',
+          provider: providerId,
+          lang: 'fr',
+          linkageTargetType: 'P',
+          // linkageTargetIds requires objects — plain integers are rejected by Pegasus 3.0
+          linkageTargetIds: [{ linkageTargetId: kTypeNumber, linkageTargetType: 'P' }],
+          includeAll: true,
+        },
+      },
+    );
+
+    const t = raw.linkageTargets?.[0];
+    if (!t) return null;
+
+    const str = (v: unknown) => (v != null ? String(v) : '');
+    const num = (v: unknown) => (v != null ? Number(v) : 0);
+
+    return {
+      mfrName:                  str(t.mfrName),
+      vehicleModelSeriesName:   str(t.vehicleModelSeriesName),
+      description:              str(t.description),
+      constructionIntervalFrom: str(t.constructionIntervalFrom),
+      constructionIntervalTo:   str(t.constructionIntervalTo),
+      powerKw:                  num(t.powerKw),
+      powerHp:                  num(t.powerHp),
+      cylinderCapacityCcm:      num(t.cylinderCapacityCcm),
+      cylinderCapacityLiter:    num(t.cylinderCapacityLiter),
+      cylinders:                num(t.cylinders),
+      valves:                   t.valves != null ? num(t.valves) : null,
+      engineType:               str(t.engineType),
+      bodyStyle:                str(t.bodyStyle),
+      driveType:                str(t.driveType),
+      engineCode:               str(t.engineCode),
+    };
+  } catch (err) {
+    console.warn('[TecDoc] getVehicleDetails failed (test account limitation?):', err instanceof Error ? err.message : err);
+    return null;
+  }
 }

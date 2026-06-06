@@ -1,7 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "Bash(docker-compose up:*)"
+      "Bash(docker-compose up:*)",
+      "Bash(curl -s -X POST https://webservice.tecalliance.services/pegasus-3-0/services/TecdocToCatDLB.jsonEndpoint -H 'Content-Type: application/json' -H 'X-Api-Key: __CMDSUB_OUTPUT__')",
+      "Bash(curl -s -X POST http://localhost:3000/api/search/results -H 'Content-Type: application/json' -d '{\"type\":\"plate\",\"q\":\"DR-860-EY\"}')",
+      "Bash(python3 -m json.tool)"
     ],
     "deny": [],
     "ask": []

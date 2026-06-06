@@ -1,5 +1,5 @@
 /**
- * VIS TecAlliance client
+ * VIS TecAlliance client — plate + VIN resolution
  * Decodes a French license plate to a TecDoc kTypeNumber (CATIP).
  *
  * Endpoint: GET {VIS_BASE_URL}/api/v1/vrm/fr/{plate}?lang=fr&api_key={key}
@@ -184,6 +184,81 @@ export async function resolvePlate(
         kTypeNumber: ktype,                          // mapped from "ktype"
         carName:     [info?.make, info?.model].filter(Boolean).join(' '),
         mfrName:     info?.make ?? '',
+        firstCountry: info?.firstCountry ?? 'FR',
+      };
+    })
+    .filter((v): v is VISVehicle => v !== null);
+}
+
+// ─── resolveVin ───────────────────────────────────────────────────────────────
+
+/**
+ * Resolve a 17-character VIN to one or more TecDoc vehicle identifiers.
+ *
+ * Endpoint: GET {VIS_BASE_URL}/api/v1/vin/{VIN}?lang=fr
+ * Same auth and response shape as resolvePlate.
+ */
+export async function resolveVin(
+  vin: string,
+  lang = 'fr',
+): Promise<VISVehicle[]> {
+  const normalised = vin.replace(/\s/g, '').toUpperCase();
+
+  if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(normalised)) {
+    throw new VISError(
+      'VIN invalide — 17 caractères alphanumériques requis (I, O, Q exclus)',
+      400,
+    );
+  }
+
+  if (process.env.VIS_MOCK === 'true') {
+    console.log('[VIS] Mock mode, resolveVin:', normalised);
+    return [DEFAULT_MOCK];
+  }
+
+  const { baseUrl, apiKey } = getConfig();
+  const url = `${baseUrl}/api/v1/vin/${encodeURIComponent(normalised)}?lang=${lang}`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'X-Api-Key': apiKey,
+        'X-Provider': process.env.TECDOC_PROVIDER_ID ?? '25902',
+        'Accept': 'application/json',
+      },
+    });
+  } catch (networkErr) {
+    throw new VISError(
+      `VIS network error: ${networkErr instanceof Error ? networkErr.message : String(networkErr)}`,
+    );
+  }
+
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    throw new VISError(
+      `VIS API ${response.status}: ${body || response.statusText}`,
+      response.status,
+    );
+  }
+
+  const raw = (await response.json()) as VISRawResponse;
+  const entries = raw?.vehicles ?? [];
+
+  if (entries.length === 0) {
+    throw new VISError(`Aucun véhicule trouvé pour le VIN: ${normalised}`, 404);
+  }
+
+  return entries
+    .map((entry) => {
+      const info = entry.vehicleInformation;
+      const ktype = info?.ktype ?? 0;
+      if (ktype === 0) return null;
+      return {
+        kTypeNumber: ktype,
+        carName: [info?.make, info?.model].filter(Boolean).join(' '),
+        mfrName: info?.make ?? '',
         firstCountry: info?.firstCountry ?? 'FR',
       };
     })

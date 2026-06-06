@@ -222,7 +222,6 @@ function PlateSearch() {
 
     const form = new FormData(e.currentTarget);
     const plate = String(form.get("plate") ?? "").trim();
-    const country = String(form.get("country") ?? "FR");
 
     if (!plate) {
       setError("Veuillez entrer une plaque d'immatriculation");
@@ -231,16 +230,13 @@ function PlateSearch() {
     }
 
     try {
-      console.log('[PlateSearch] Sending request:', { plate, country });
-      const response = await fetch("/api/search/plate", {
+      const response = await fetch("/api/search/results", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plate, country }),
+        body: JSON.stringify({ type: "plate", q: plate }),
       });
 
-      console.log('[PlateSearch] Response status:', response.status);
       const data = await response.json();
-      console.log('[PlateSearch] Response data:', data);
 
       if (!response.ok || !data.ok) {
         setError(data.error || "Erreur lors de la recherche");
@@ -248,18 +244,13 @@ function PlateSearch() {
         return;
       }
 
-      // Store results with a unique key and timestamp to prevent stale data
-      const storageKey = `plateSearch_${plate}_${Date.now()}`;
+      const storageKey = `search_${Date.now()}`;
       sessionStorage.setItem(storageKey, JSON.stringify(data));
-      console.log('[PlateSearch] Stored in sessionStorage with key:', storageKey);
 
-      // Small delay to ensure sessionStorage write completes
-      await new Promise(resolve => setTimeout(resolve, 100));
-
-      // Navigate with storage key in URL
-      router.push(`/search/plate?plate=${encodeURIComponent(plate)}&key=${encodeURIComponent(storageKey)}`);
-    } catch (err) {
-      console.error('[PlateSearch] Error:', err);
+      router.push(
+        `/search/results?type=plate&q=${encodeURIComponent(plate)}&key=${encodeURIComponent(storageKey)}`
+      );
+    } catch {
       setError("Erreur de connexion au serveur");
       setLoading(false);
     }
@@ -335,20 +326,88 @@ function VehicleSearch() {
 }
 
 function VinSearch() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [error,   setError]   = useState<string | null>(null);
+  const [vinValue, setVinValue] = useState("");
+
+  const vinValid = /^[A-HJ-NPR-Z0-9]{17}$/i.test(vinValue.replace(/\s/g, ""));
+  const vinTooShort = vinValue.replace(/\s/g, "").length > 0 && vinValue.replace(/\s/g, "").length < 17;
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+
+    const vin = vinValue.replace(/\s/g, "").toUpperCase();
+    if (!vinValid) {
+      setError("VIN invalide — 17 caractères alphanumériques requis (I, O, Q exclus)");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch("/api/search/results", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "vin", q: vin }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        setError(data.error || "Véhicule non trouvé");
+        setLoading(false);
+        return;
+      }
+
+      const storageKey = `search_${Date.now()}`;
+      sessionStorage.setItem(storageKey, JSON.stringify(data));
+
+      router.push(
+        `/search/results?type=vin&q=${encodeURIComponent(vin)}&key=${encodeURIComponent(storageKey)}`
+      );
+    } catch {
+      setError("Erreur de connexion au serveur");
+      setLoading(false);
+    }
+  }
+
   return (
-    <div className="w-full md:max-w-xl md:mx-auto">
-      <form
-        className="flex gap-3 flex-col md:flex-row"
-        onSubmit={(e) => e.preventDefault()}
-      >
-        <input
-          className="border rounded-xl px-3 py-2 w-full"
-          placeholder="Напр., WDB12345678901234"
-        />
-        <button className="rounded-xl px-4 py-2 bg-black text-white">
-          Reconnaître
+    <div className="w-full md:max-w-xl">
+      <form className="flex gap-3 flex-col md:flex-row" onSubmit={onSubmit}>
+        <div className="flex-1">
+          <input
+            className={`border rounded-xl px-3 py-2 w-full font-mono ${
+              vinTooShort ? "border-amber-400" : ""
+            }`}
+            placeholder="Ex: WDD2050421F123456"
+            value={vinValue}
+            onChange={e => { setVinValue(e.target.value); setError(null); }}
+            disabled={loading}
+            maxLength={20}
+          />
+          {vinTooShort && (
+            <p className="mt-1 text-xs text-amber-600">
+              {vinValue.replace(/\s/g, "").length} / 17 caractères
+            </p>
+          )}
+        </div>
+        <button
+          type="submit"
+          className="rounded-xl px-4 py-2 bg-black text-white disabled:opacity-50 shrink-0"
+          disabled={loading || !vinValid}
+        >
+          {loading ? "Recherche..." : "Rechercher"}
         </button>
       </form>
+      <p className="mt-2 text-xs text-gray-400">
+        17 caractères — visible sur la carte grise (rubrique E)
+      </p>
+      {error && (
+        <div className="mt-3 p-3 rounded-lg bg-red-50 text-red-700 text-sm">
+          {error}
+        </div>
+      )}
     </div>
   );
 }
