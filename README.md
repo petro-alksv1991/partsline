@@ -920,3 +920,548 @@ placeholder={plateFormats[selectedCountry] || "AA-123-AA"}
 - Prevents undefined placeholder values
 
 ---
+
+## Major Refactor: Unified Search Architecture (June 2026)
+
+This update replaces the plate-only search with a shared backend + shared frontend supporting
+**plate / VIN / kType** in one unified flow.
+
+---
+
+### 12. New Files Overview
+
+| File | Role |
+|------|------|
+| `app/api/search/results/route.ts` | Unified POST endpoint — plate, VIN, kType |
+| `app/search/results/page.tsx` | Unified results page — stock + catalog dual view |
+| `app/search/plate/page.tsx` | Thin redirect → `/search/results?type=plate&...` |
+| `lib/vis.ts` | Added `resolveVin()` alongside existing `resolvePlate()` |
+| `lib/tecdoc.ts` | Added `getVehicleDetails()`, `oemNumbers` mapping, `VehicleDetails` type |
+| `lib/tecdoc-category-map.ts` | TecDoc assemblyGroupName → DB categoryId mapping |
+
+---
+
+### 13. Unified API Endpoint — `POST /api/search/results`
+
+**File:** `app/api/search/results/route.ts`
+
+Single endpoint that handles all three search types.
+
+#### Request
+
+```typescript
+{
+  type: "plate" | "vin" | "ktype";
+  q: string;               // plate number, VIN, or kTypeNumber
+  page?: number;           // default: 1
+  perPage?: number;        // default: 50
+  assemblyGroupNodeId?: number;  // optional TecDoc category filter
+}
+```
+
+#### Response
+
+```typescript
+{
+  ok: true;
+  kTypeNumber: number;
+  allVehicles: VISVehicle[];      // all matches from VIS (may be > 1)
+  vehicle: {
+    carName: string;
+    mfrName: string;
+    details: VehicleDetails | null;  // power, displacement, engine code, etc.
+  };
+  assemblyGroups: AssemblyGroup[];   // full TecDoc category tree (413 entries)
+  totalFromTecDoc: number;
+  catalogResults: TecDocArticle[];   // articles for the current page/filter
+  stockResults: StockProduct[];      // in-stock products with categoryId
+}
+```
+
+#### Internal flow
+
+```
+POST body
+  │
+  ├─ type=plate  → lib/vis.ts resolvePlate()  → kTypeNumber
+  ├─ type=vin    → lib/vis.ts resolveVin()    → kTypeNumber
+  └─ type=ktype  → parseInt(q)               → kTypeNumber
+        │
+        ├── Promise.all([
+        │     getArticlesByVehicle({ kTypeNumber, assemblyGroupNodeId })
+        │     getAssemblyGroupFacets(kTypeNumber, 'P')
+        │     getVehicleDetails(kTypeNumber)             ← non-fatal, returns null on error
+        │   ])
+        │
+        └── Prisma.product.findMany({ isActive, qty > 0, categoryId })
+              │
+              └── OEM cross-match  →  stockResults
+```
+
+#### OEM Cross-Reference Matching
+
+Stock matching uses a two-step approach:
+
+1. **Build OEM set** from all TecDoc article numbers + `oemNumbers` fields:
+   ```typescript
+   const normalize = (ref: string) => ref.replace(/[\s\-]/g, '').toUpperCase();
+   for (const article of tecDocArticles) {
+     oemSet.add(normalize(article.articleNumber));
+     for (const oe of article.oemNumbers) {
+       oemSet.add(normalize(oe.articleNumber));
+     }
+   }
+   ```
+
+2. **Match against DB products** on `sku`, `code`, and `crossCode`:
+   ```typescript
+   // crossCode entries can have prefixes like "BOSCH: 0261210170"
+   const crossRefs = product.crossCode
+     .split(/[,\r\n]+/)
+     .map(r => r.replace(/^[A-Z][A-Z\s\.\+\-]*:\s*/, ''));  // strip "BRAND: " prefix
+
+   return refs.some(r => oemSet.has(normalize(r)));
+   ```
+
+3. **Fallback**: if 0 OEM matches → return all stocked products (covers test accounts
+   where TecDoc returns no OEM numbers).
+
+---
+
+### 14. VIS Updates — `lib/vis.ts`
+
+#### Added: `resolveVin(vin, lang)`
+
+Resolves a 17-character VIN to a list of `VISVehicle` objects.
+
+```typescript
+export async function resolveVin(vin: string, lang = 'fr'): Promise<VISVehicle[]>
+```
+
+- Validates format: `/^[A-HJ-NPR-Z0-9]{17}$/` (I, O, Q excluded per ISO 3779)
+- Mock mode: `VIS_MOCK=true` returns the default test vehicle (kType 108006, MERCEDES-BENZ C S205)
+- Real call: `GET {VIS_BASE_URL}/api/v1/vin/{VIN}?lang=fr`
+- Same headers and response parsing as `resolvePlate()`
+
+#### VISVehicle shape
+
+```typescript
+interface VISVehicle {
+  kTypeNumber: number;
+  carName: string;
+  mfrName: string;
+  firstCountry: string;
+}
+```
+
+> **Note:** The `ktype` field from the raw VIS response is mapped to `kTypeNumber`.
+> The raw field is called `ktype` (lowercase), not `kTypeNumber`.
+
+---
+
+### 15. TecDoc Client Updates — `lib/tecdoc.ts`
+
+#### Added: `getVehicleDetails(kTypeNumber)`
+
+Fetches rich vehicle technical data via `getLinkageTargets`.
+
+```typescript
+export async function getVehicleDetails(kTypeNumber: number): Promise<VehicleDetails | null>
+```
+
+Always wrapped in `try/catch` — returns `null` on any error (test account limitation:
+`getLinkageTargets` requires `country` which is not supported on sandbox keys).
+
+```typescript
+interface VehicleDetails {
+  mfrName: string;
+  vehicleModelSeriesName: string;
+  description: string;            // e.g. "C 200 CDI (204.001)"
+  constructionIntervalFrom: string;
+  constructionIntervalTo: string;
+  powerKw: number;
+  powerHp: number;
+  cylinderCapacityCcm: number;
+  cylinderCapacityLiter: number;
+  cylinders: number;
+  valves: number | null;
+  engineType: string;
+  bodyStyle: string;
+  driveType: string;
+  engineCode: string;
+}
+```
+
+#### Fixed: `oemNumbers` mapping
+
+Previously `oemNumbers` was never extracted from the raw API response.
+Now fully mapped in `getArticlesByVehicle()`:
+
+```typescript
+interface RawOemNumber {
+  articleNumber: string;
+  brandName?: string;
+  mfrName?: string;
+}
+
+// In the .map() transform:
+oemNumbers: (a.oemNumbers ?? []).map(o => ({
+  articleNumber: o.articleNumber,
+  brandName: o.brandName ?? o.mfrName,
+})),
+```
+
+#### Fixed: `getLinkageTargets` request format
+
+Pegasus 3.0 requires `linkageTargetIds` as an array of objects, not plain integers:
+
+```typescript
+// Wrong (causes "Expected JsonToken.START_OBJECT"):
+linkageTargetIds: [108006]
+
+// Correct:
+linkageTargetIds: [{ linkageTargetId: 108006, linkageTargetType: 'P' }]
+```
+
+---
+
+### 16. Homepage Search — `components/home/home-inner.tsx`
+
+#### PlateSearch
+
+Calls `POST /api/search/results` with `{ type: "plate", q: plate }`.
+Stores response in `sessionStorage` under a timestamped key, then navigates:
+
+```
+/search/results?type=plate&q=DR-860-EY&key=search_1717000000000
+```
+
+The results page reads the key on mount, hydrates immediately without a second API call,
+then removes the key from storage.
+
+#### VinSearch
+
+Fully functional VIN search component:
+
+- Input validation: `/^[A-HJ-NPR-Z0-9]{17}$/i`
+- Character counter shown when input is 1–16 characters
+- Amber border highlight when length is incomplete
+- Submit button disabled until VIN is valid
+- Same sessionStorage + redirect pattern as plate search
+
+---
+
+### 17. Unified Results Page — `app/search/results/page.tsx`
+
+#### URL parameters
+
+| Param | Values | Description |
+|-------|--------|-------------|
+| `type` | `plate` \| `vin` \| `ktype` | Search method |
+| `q` | string | The search value |
+| `key` | string | Optional sessionStorage key for instant hydration |
+
+#### Routing: plate redirect
+
+`app/search/plate/page.tsx` is now a server-side redirect component:
+
+```typescript
+export default async function PlateRedirectPage({ searchParams }) {
+  const params = await searchParams;
+  redirect(`/search/results?type=plate&q=${params.plate ?? ""}&key=${params.key ?? ""}`);
+}
+```
+
+Old bookmarks and external links to `/search/plate?plate=XX-XXX-XX` are automatically forwarded.
+
+#### Multiple vehicles selector
+
+When VIS returns more than one vehicle match (same plate registered to multiple body styles),
+the page shows a selector strip. Each button navigates to `/search/results?type=ktype&q={kTypeNumber}`.
+
+#### Vehicle info card
+
+Collapsible card showing all available `VehicleDetails` fields:
+Années · Puissance · Cylindrée · Cylindres · Soupapes · Motorisation · Carrosserie · Transmission · Code moteur · kType TecDoc.
+
+On mobile the detail rows are hidden behind a "Voir détails" button to save space.
+
+---
+
+### 18. Dual-System Category Filtering
+
+This is the most significant UX feature. The sidebar and stock filtering use two completely
+different data sources depending on the active tab.
+
+#### System 1 — "En stock" tab: DB categoryId filtering
+
+Every `Product` in the database has a `categoryId` (FK to the `Category` table).
+When a DB category is selected in the sidebar, stock results are filtered client-side:
+
+```typescript
+displayedStock = baseStockResults.filter(p => activeDbCategoryIds.includes(p.categoryId));
+```
+
+**No API call is made.** The full stock result set (`baseStockResults`) is loaded once on
+initial page load and never overwritten.
+
+`activeDbCategoryIds` is derived from the selected parent + all its children:
+
+```typescript
+// Selecting "Filtration" (id: 35, children: [36,37,38,39,103,67,68])
+// shows all products with categoryId in [35, 36, 37, 38, 39, 103, 67, 68]
+
+// Selecting child "Filtres à huiles" (id: 39)
+// shows only products with categoryId === 39
+```
+
+#### System 2 — "À commander" tab: TecDoc assemblyGroupNodeId filtering
+
+When a TecDoc category is selected, a new `POST /api/search/results` call is made
+with `assemblyGroupNodeId`. The catalog results update; the stock results are preserved
+from `baseStockResults`.
+
+#### Linking the two systems — green stock badges
+
+In the "À commander" sidebar, each TecDoc assembly group child that maps to a DB category
+shows a green badge with the live stock count:
+
+```
+Filtre à huile  [39]  [4 en stock]
+                       ↑ clicking this switches to "En stock" tab
+                         filtered to categoryId=39 (Filtres à huiles)
+```
+
+The mapping is resolved via `TECDOC_TO_DB_CATEGORY[assemblyGroupName]`, then
+`baseStockResults.filter(p => p.categoryId === dbCatId).length`.
+
+#### State architecture
+
+```typescript
+// TecDoc (catalog) sidebar
+activeTecDocNodeId: number | null      // selected TecDoc node
+expandedTecDocGroups: Set<string>      // expanded group names
+
+// DB (stock) sidebar
+activeDbParentId: number | null        // selected DB parent category
+activeDbChildId: number | null         // selected DB child category (null = all children)
+expandedDbGroups: Set<number>          // expanded DB parent IDs
+
+// Derived
+activeDbCategoryIds: number[]          // parent + children IDs for filter
+displayedStock: StockProduct[]         // baseStockResults filtered by activeDbCategoryIds
+dbStockCounts: Record<number, number>  // count per DB category ID
+```
+
+---
+
+### 19. TecDoc Category Map — `lib/tecdoc-category-map.ts`
+
+Three exports used throughout the frontend:
+
+#### `TECDOC_TO_DB_CATEGORY`
+
+Maps ~230 TecDoc `assemblyGroupName` strings to Andrij's DB `categoryId`:
+
+```typescript
+export const TECDOC_TO_DB_CATEGORY: Record<string, number> = {
+  "Filtre à air":                 36,   // DB: Filtres à air
+  "Disque de frein":              50,   // DB: Disques de frein
+  "Plaquette de frein":           49,   // DB: Plaquettes de frein
+  "Étrier de frein":              51,   // DB: Etrier de frein
+  "Amortisseurs":                116,   // DB: Amortisseur
+  "Boîte de vitesses":            62,   // DB: Embrayage & BV
+  "Turbocompresseur":            112,   // DB: Composants admission
+  // ... ~220 more entries
+};
+```
+
+#### `DB_CATEGORY_NAMES`
+
+Human-readable French label for every DB `categoryId` (92 entries):
+
+```typescript
+export const DB_CATEGORY_NAMES: Record<number, string> = {
+  35:  "Filtration",
+  36:  "Filtres à air",
+  48:  "Freinage",
+  // ...
+};
+```
+
+#### `DB_PARENT_CATEGORIES`
+
+14 parent categories with their child IDs — drives the stock sidebar tree:
+
+```typescript
+export const DB_PARENT_CATEGORIES = [
+  { id: 35,  name: "Filtration",            childIds: [36, 37, 38, 39, 103, 67, 68] },
+  { id: 48,  name: "Freinage",              childIds: [49, 50, 51, 52, 53, 97] },
+  { id: 56,  name: "Courroie & Refroid.",   childIds: [57, 58, 59, 60, 61, 85, 96] },
+  { id: 62,  name: "Embrayage & BV",        childIds: [63, 64, 65, 66] },
+  { id: 70,  name: "Essieu / Transmission", childIds: [71, 78, 79, 94, 114] },
+  { id: 72,  name: "Suspension",            childIds: [73, 74, 75, 76, 77, 91] },
+  { id: 115, name: "Amortissement",         childIds: [116, 117, 118, 119] },
+  { id: 80,  name: "Climatisation",         childIds: [81, 83, 84] },
+  { id: 86,  name: "Électricité",           childIds: [87, 88, 89, 92] },
+  { id: 90,  name: "Moteur",                childIds: [93, 95, 102, 110, 111, 112, 120, 121, 124, 125, 126] },
+  { id: 40,  name: "Lubrifiants",           childIds: [41, 42, 43, 44, 45, 46, 47, 127, 128, 129] },
+  { id: 98,  name: "Essuie-glaces",         childIds: [99, 100, 101] },
+  { id: 104, name: "Carrosserie",           childIds: [105, 106, 107] },
+  { id: 122, name: "Pneus & Jantes",        childIds: [123] },
+];
+```
+
+The catalog sidebar uses the same structure to group the 316 unique TecDoc assembly groups
+into these 14 parent buckets (+ "Autres" for unmapped groups).
+
+---
+
+### 20. Sidebar Components
+
+#### `StockSidebar` (stock tab)
+
+- Source: `DB_PARENT_CATEGORIES`
+- Shows only parents with `dbStockCounts[parent.id] > 0`
+- Click parent → filter all products in parent + children
+- Click child → filter only that child's products
+- Expand/collapse arrow per parent row
+- Child items hidden when count = 0
+
+#### `CatalogSidebar` (catalog tab)
+
+- Source: TecDoc `assemblyGroups` from API, deduplicated and grouped via `buildTecDocGrouped()`
+- 10 groups shown by default, "Voir N catégories supplémentaires" button
+- Click child → `POST /api/search/results` with `assemblyGroupNodeId`, auto-switches to catalog tab
+- Green `X en stock` badge on any child that maps to a DB category with stock > 0
+- Clicking the badge switches to stock tab filtered to that DB category
+
+#### `DualSidebar` wrapper
+
+```typescript
+function DualSidebar(props: SidebarProps) {
+  if (props.activeTab === "stock") return <StockSidebar ... />;
+  return <CatalogSidebar ... />;
+}
+```
+
+Same `DualSidebar` is used for both the desktop `<aside>` and the mobile bottom sheet.
+
+#### Mobile bottom sheet
+
+- Trigger: "Filtrer par catégorie" button (only on `md:hidden`)
+- Overlay: `fixed inset-0 bg-black/40` — click outside to dismiss
+- Panel: `absolute bottom-0 ... rounded-t-2xl max-h-[78vh]`
+- Header changes label: "Filtrer par catégorie" (stock) vs "Filtrer par pièce" (catalog)
+
+---
+
+### 21. Environment Variables — Full Reference
+
+```env
+# TecDoc Pegasus 3.0
+TECDOC_API_KEY=your_key
+TECDOC_PROVIDER_ID=your_numeric_provider_id
+TECDOC_BASE_URL=https://webservice.tecalliance.services/pegasus-3-0
+
+# VIS (Vehicle Identification Service)
+VIS_BASE_URL=https://vehicle-identification.tecalliance.services
+VIS_API_KEY=your_vis_key
+VIS_PROVIDER_ID=your_vis_provider_id
+
+# Set to "true" to use mock data (kType 108006, Mercedes C S205) without calling VIS
+VIS_MOCK=true
+
+# Database
+DATABASE_URL=postgresql://partsline:partsline@localhost:5432/partsline
+
+# S3 / MinIO
+S3_BUCKET=partsline
+S3_ENDPOINT=http://localhost:9000
+S3_ACCESS_KEY=minioadmin
+S3_SECRET_KEY=minioadmin
+S3_REGION=us-east-1
+```
+
+---
+
+### 22. Known Limitations (Test / Sandbox Accounts)
+
+| Limitation | Cause | Workaround |
+|------------|-------|------------|
+| `getVehicleDetails()` always returns `null` | `getLinkageTargets` requires `country` field not supported on sandbox | Handled gracefully — vehicle info card still shows VIS data |
+| `oemNumbers` empty for some vehicles | TecDoc sandbox returns limited OEM data | Stock fallback: if 0 OEM matches, all stocked products are shown |
+| VIS returns kType 108006 (Mercedes) for any plate in mock mode | `VIS_MOCK=true` | Set `VIS_MOCK=false` and use real VIS credentials |
+| `getAssemblyGroupFacets` may return 400 on some kTypes | Provider account scope | `getAssemblyGroupFacets` is wrapped in `.catch(() => [])` — sidebar simply hides |
+
+---
+
+### 23. Complete User Flow (Current State)
+
+```
+Homepage
+  ├── Tab "Par immatriculation"
+  │     └── Enter plate (e.g. DR-860-EY) + country (FR)
+  │           └── POST /api/search/results { type:"plate", q:"DR-860-EY" }
+  │                 ├── VIS → kType 108006 (MERCEDES-BENZ C S205)
+  │                 ├── TecDoc → 1095 articles, 413 assembly groups
+  │                 ├── Prisma → 14 matched stock products with categoryId
+  │                 └── sessionStorage + redirect
+  │                       └── /search/results?type=plate&q=DR-860-EY&key=search_...
+  │
+  ├── Tab "Par VIN"
+  │     └── Enter 17-char VIN
+  │           └── Same flow with type:"vin"
+  │
+  └── Tab "Par référence/nom"
+        └── /search?q=... (existing full-text search)
+
+
+Results Page /search/results
+  │
+  ├── Vehicle info card (make, model, power, displacement, engine code)
+  │
+  ├── [En stock tab] ←─── active by default
+  │     ├── Sidebar: DB parent categories with stock counts
+  │     │     Filtration [8]
+  │     │       ├ Filtres à huiles [4]
+  │     │       ├ Filtre d'habitacle [2]
+  │     │       ├ Filtres à air [1]
+  │     │       └ Filtres à carburant [1]
+  │     │     Freinage [3]
+  │     │       ├ Kit réparation étrier [2]
+  │     │       └ Plaquettes de frein [1]
+  │     │     Électricité [3]
+  │     │       └ Capteurs & relais [3]
+  │     │
+  │     └── Product grid (green cards, stock badge, price, "Voir le produit")
+  │
+  └── [À commander tab]
+        ├── Sidebar: TecDoc groups (aligned to DB parents)
+        │     Freinage → Disque de frein [17], Plaquette de frein [21] [1 en stock] ←── badge
+        │     Filtration → Filtre à huile [39] [4 en stock], Filtre à air [10]
+        │     ...
+        │
+        └── Catalog grid (blue cards, article ref, manufacturer, "Commander")
+```
+
+---
+
+### 24. Adding New TecDoc → DB Category Mappings
+
+When a TecDoc assembly group name is not matched and falls into "Autres":
+
+1. Find the TecDoc name in the API response (check `assemblyGroups` in the JSON)
+2. Find the matching DB category via:
+   ```sql
+   SELECT id, name, slug FROM "Category" WHERE name ILIKE '%keyword%';
+   ```
+3. Add the entry to `lib/tecdoc-category-map.ts`:
+   ```typescript
+   "Exact TecDoc assemblyGroupName": dbCategoryId,
+   ```
+4. If the DB category is a child of a new parent not in `DB_PARENT_CATEGORIES`, add the parent.
+
+No API changes are needed — the mapping is purely client-side in `buildTecDocGrouped()`.
+
+---
