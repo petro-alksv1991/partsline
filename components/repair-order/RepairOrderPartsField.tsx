@@ -171,6 +171,8 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
     setParts((prev) => prev.filter((p) => p.uid !== uid))
   }
 
+  const totalAmount = parts.reduce((sum, part) => sum + (part.price ?? 0) * part.qty, 0)
+
   return (
     <div className="mt-6 space-y-3">
       <p className="text-sm font-medium text-foreground">Запчастини</p>
@@ -314,6 +316,11 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
               })}
             </TableBody>
           </Table>
+
+          <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3">
+            <span className="text-sm text-muted-foreground">Загальна сума:</span>
+            <span className="text-sm font-semibold tabular-nums">{PriceUtils.formatPrice(totalAmount)}</span>
+          </div>
         </div>
       ) : (
         <div className="flex items-center justify-center rounded-lg border border-dashed py-8 text-sm text-muted-foreground">
