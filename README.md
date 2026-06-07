@@ -1465,3 +1465,230 @@ When a TecDoc assembly group name is not matched and falls into "Autres":
 No API changes are needed — the mapping is purely client-side in `buildTecDocGrouped()`.
 
 ---
+
+### 25. VIS Mock Mode
+
+Set `VIS_MOCK=true` in `.env` to bypass the real VIS API entirely during development.
+This avoids consuming the 100-click sandbox quota on every hot-reload or test run.
+
+```env
+VIS_MOCK=true
+```
+
+When mock mode is active, **any** plate or VIN submitted returns the same hardcoded vehicle.
+Three test plates were validated against the real VIS API and are used as reference:
+
+| Plate | kTypeNumber | Vehicle |
+|-------|-------------|---------|
+| `AA-229-TQ` | 23486 | RENAULT TWINGO II (CN0_) |
+| `DR-860-EY` | 108006 | MERCEDES-BENZ C (S205) |
+| `DB-925-NC` | 32161 | PEUGEOT 308 II (L3_, L8_) |
+
+The mock always returns kType **108006** (Mercedes C S205) because that vehicle returns
+full OEM numbers from TecDoc, making it the most useful for end-to-end testing of
+stock matching logic.
+
+Switch to `VIS_MOCK=false` (or remove the variable) when using real credentials or
+testing plate resolution accuracy.
+
+---
+
+### 26. TecDoc Test Account Limitations
+
+The current TecDoc account is a **sandbox / evaluation account** provided by TecAlliance.
+The following constraints apply until full production access is granted.
+
+#### Brands available in sandbox
+
+Only 7 brands return article data. Any vehicle outside these brands returns 0 articles:
+
+| Brand | Notes |
+|-------|-------|
+| FAST | Original sandbox brand |
+| FEBI BILSTEIN | Original sandbox brand |
+| METZGER | Original sandbox brand |
+| JP GROUP | Original sandbox brand |
+| VIKA | Original sandbox brand |
+| OREX | Original sandbox brand |
+| HERTH+BUSS ELPARTS | Original sandbox brand |
+| BOSCH | Added June 2026 — confirmed by Youcef Bensid — returns OEM numbers, used for stock matching tests |
+| SKF | Added June 2026 — confirmed by Youcef Bensid — bearings, suspension parts |
+
+Any other manufacturer (MANN-FILTER, BREMBO, VALEO, NGK, CONTINENTAL, etc.) will not appear in results
+even if TecDoc lists them for the vehicle.
+
+#### VIS API quota
+
+- **100 clicks** total on the sandbox key
+- **Expiry: end of June 2026** — credentials become invalid after this date
+- Use `VIS_MOCK=true` during development to preserve the quota for integration testing
+
+#### `getLinkageTargets` blocked
+
+`getVehicleDetails()` calls `getLinkageTargets` internally. This method requires a `country`
+field that the sandbox account does not support:
+
+```
+400 Bad Request — Field 'country' must be not null
+```
+
+This means `vehicle.details` will always be `null` in development.
+The results page handles this gracefully — the vehicle info card still shows
+make/model from the VIS response. Full vehicle technical data (power, engine code, etc.)
+will work automatically once the production key is activated.
+
+#### `assemblyGroupFacets` on some kTypes
+
+Certain kType numbers return 0 assembly groups on the sandbox. This is a data access
+restriction, not a code bug. The sidebar simply does not render when `assemblyGroups` is empty.
+
+---
+
+### 27. Local DB Sync from DigitalOcean
+
+To sync production data (products, categories, stock) to the local Docker PostgreSQL
+for realistic testing:
+
+#### 1. Export from DigitalOcean
+
+```bash
+# On DigitalOcean managed database (via their dashboard → Connection string)
+psql "postgresql://user:pass@host:port/partsline?sslmode=require" \
+  -c "\COPY \"Product\" TO '/tmp/products.csv' WITH (FORMAT CSV, HEADER)"
+
+psql "postgresql://user:pass@host:port/partsline?sslmode=require" \
+  -c "\COPY \"Category\" TO '/tmp/categories.csv' WITH (FORMAT CSV, HEADER)"
+
+psql "postgresql://user:pass@host:port/partsline?sslmode=require" \
+  -c "\COPY \"ProductImage\" TO '/tmp/images.csv' WITH (FORMAT CSV, HEADER)"
+```
+
+#### 2. Import to local Docker
+
+```bash
+# Truncate in FK-safe order first
+psql "postgresql://partsline:partsline@localhost:5432/partsline" \
+  -c "TRUNCATE \"ProductImage\", \"Product\", \"Category\" RESTART IDENTITY CASCADE;"
+
+# Import
+psql "postgresql://partsline:partsline@localhost:5432/partsline" \
+  -c "\COPY \"Category\" FROM '/tmp/categories.csv' WITH (FORMAT CSV, HEADER)"
+
+psql "postgresql://partsline:partsline@localhost:5432/partsline" \
+  -c "\COPY \"Product\" FROM '/tmp/products.csv' WITH (FORMAT CSV, HEADER)"
+
+psql "postgresql://partsline:partsline@localhost:5432/partsline" \
+  -c "\COPY \"ProductImage\" FROM '/tmp/images.csv' WITH (FORMAT CSV, HEADER)"
+```
+
+#### 3. Verify
+
+```bash
+psql "postgresql://partsline:partsline@localhost:5432/partsline" \
+  -c "SELECT COUNT(*) FROM \"Product\"; SELECT COUNT(*) FROM \"Category\";"
+```
+
+> **Note:** Product images point to S3/MinIO URLs. If running fully offline, images
+> will show "Photo indisponible" — this does not affect search or stock matching.
+
+---
+
+### 28. Stock Fallback Logic
+
+When the OEM cross-reference matching returns **0 matched products**, the API falls back
+to returning **all stocked products** instead of an empty list:
+
+```typescript
+// app/api/search/results/route.ts
+stockResults = allStocked.filter(p => matchesOemSet(p, oemSet)).map(toStockProduct);
+
+if (stockResults.length === 0) {
+  // Fallback: show entire stock when no OEM match found
+  stockResults = allStocked.map(toStockProduct);
+}
+```
+
+**Why this happens:**
+
+- The sandbox TecDoc account returns no `oemNumbers` for many vehicles/brands
+- Without OEM numbers, the set-intersection matching finds nothing
+- Showing all stock is better UX than an empty "En stock" tab
+
+**When this will be removed:**
+
+Once full TecDoc production access is active, `oemNumbers` will be populated for all
+brands. Stock matching will return precise results and the fallback will no longer
+trigger in normal usage.
+
+**How to detect it in logs:**
+
+```
+[POST /api/search/results] No OEM match — fallback to all stock { fallbackCount: 47 }
+```
+
+If you see this log in production after the production key is activated, it means
+the product's `sku`, `code`, or `crossCode` does not match any TecDoc article number
+for that vehicle — it is not a bug but a genuine data gap.
+
+---
+
+### 29. Planned Features
+
+The following features are scoped but not yet implemented, pending either TecAlliance
+production access or internal prioritisation.
+
+#### Recherche par marque / modèle / moteur
+
+**Status:** Blocked on TecAlliance `getMakes` / `getModels` / `getEngines` endpoints.
+These are separate licensed endpoints not included in the current sandbox contract.
+
+The homepage tab "Par véhicule" already has the UI shell (`VehicleSearch` component in
+`components/home/home-inner.tsx`) with placeholder selects — wiring them to the API
+is straightforward once access is granted.
+
+#### Fiche technique véhicule complète
+
+**Status:** Blocked on `getLinkageTargets` full access (see §26).
+
+`lib/tecdoc.ts → getVehicleDetails()` and `VehicleDetails` interface are fully
+implemented. The vehicle info card in the results page already renders all fields —
+it will populate automatically once the production key removes the `country` restriction.
+
+#### Badge "TecAlliance TecDoc Inside"
+
+**Status:** TODO — contractual obligation.
+
+Per the TecAlliance terms, the **TecDoc Inside** signet must be displayed in the
+application wherever TecDoc data is shown. The badge assets and placement rules are
+provided by TecAlliance upon contract finalisation.
+
+Suggested placement: footer of `app/search/results/page.tsx`, below the catalog grid.
+
+#### Déploiement DigitalOcean
+
+**Status:** Ready to deploy — see §30 for required env vars.
+
+---
+
+### 30. DigitalOcean Deployment
+
+When deploying to DigitalOcean App Platform, add the following environment variables
+in the App Platform dashboard (Settings → App-Level Environment Variables):
+
+| Variable | Value | Notes |
+|----------|-------|-------|
+| `TECDOC_API_KEY` | `<from TecAlliance>` | Production key — different from sandbox |
+| `TECDOC_PROVIDER_ID` | `<numeric ID>` | Provided by TecAlliance at contract signature |
+| `TECDOC_BASE_URL` | `https://webservice.tecalliance.services/pegasus-3-0` | Same for prod |
+| `VIS_BASE_URL` | `https://vehicle-identification.tecalliance.services` | Same for prod |
+| `VIS_API_KEY` | `<from TecAlliance>` | Production VIS key |
+| `VIS_PROVIDER_ID` | `<numeric ID>` | VIS provider ID |
+| `VIS_MOCK` | `false` | **Must be `false` in production** |
+
+> **Important:** Do not set `VIS_MOCK=true` in production. It will cause every search
+> to return the same Mercedes C S205 regardless of the plate entered.
+
+All other app variables (`DATABASE_URL`, `S3_*`, `NEXTAUTH_*`, etc.) follow the existing
+DigitalOcean deployment configuration and are not affected by the TecDoc integration.
+
+---
