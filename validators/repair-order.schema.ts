@@ -4,6 +4,7 @@ export const repairOrderPartSchema = z.object({
   productId: z.number().int().positive().nullable(),
   title: z.string().min(1),
   qty: z.number().int().min(1),
+  price: z.number().min(0),
 })
 
 export const repairOrderSchema = z.object({

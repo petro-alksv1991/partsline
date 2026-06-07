@@ -88,10 +88,11 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
 
   useEffect(() => {
     onChange(
-      parts.map(({ productId, title, qty }) => ({
+      parts.map(({ productId, title, qty, price }) => ({
         productId: productId ?? null,
         title,
         qty,
+        price: price ?? 0,
       })),
     )
     onValidChange?.(!parts.some(isPartInvalid))

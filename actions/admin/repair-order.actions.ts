@@ -15,7 +15,9 @@ import { PAGE_SIZE } from "@/utils/app-constants"
 import type { Prisma } from "@prisma/client"
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth"
 
-function countPartsByProductId(parts: RepairOrderPartInput[]) {
+type RepairOrderPartStockInput = Pick<RepairOrderPartInput, "productId" | "qty">
+
+function countPartsByProductId(parts: RepairOrderPartStockInput[]) {
   const counts = new Map<number, number>()
 
   for (const part of parts) {
@@ -28,7 +30,7 @@ function countPartsByProductId(parts: RepairOrderPartInput[]) {
 
 async function adjustPartsStock(
   tx: Prisma.TransactionClient,
-  parts: RepairOrderPartInput[],
+  parts: RepairOrderPartStockInput[],
   direction: "deduct" | "restore",
 ) {
   const counts = countPartsByProductId(parts)
@@ -59,6 +61,7 @@ function buildPartsCreateInput(parts: RepairOrderPartInput[]) {
     productId: part.productId ?? null,
     title: part.title,
     qty: part.qty,
+    price: part.price,
   }))
 }
 

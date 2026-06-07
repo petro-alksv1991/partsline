@@ -66,6 +66,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
           productId: part.productId ?? null,
           title: part.title,
           qty: part.qty,
+          price: PriceUtils.convertDecimalToNumber(part.price),
         })) ?? [],
     },
   })
@@ -179,7 +180,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
               title: part.title,
               qty: part.qty,
               quantityStore: part.product?.quantityStore,
-              price: PriceUtils.convertDecimalToNumber(part.product?.price),
+              price: PriceUtils.convertDecimalToNumber(part.price),
             })) ?? []
           }
           onChange={handlePartsChange}
