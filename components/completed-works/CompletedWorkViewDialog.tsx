@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Printer } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { getRepairOrderById } from '@/actions/admin/repair-order.actions';
 import type { RepairOrderWithParts } from '@/types/repair-order.type';
 import { useModal } from '@/context/ModalContext';
@@ -14,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { PriceUtils } from '@/utils/common/price.utils';
+import { printCompletedWork } from '@/utils/completed-works/completed-work-print.utils';
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
@@ -110,6 +112,17 @@ export function CompletedWorkViewContent({ orderId }: { orderId: number }) {
             </div>
           </div>
         )}
+      </div>
+
+      <div className="flex justify-end">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => printCompletedWork(order, totalAmount)}
+        >
+          <Printer />
+          Друк
+        </Button>
       </div>
     </div>
   );
