@@ -1,9 +1,9 @@
 // app/admin/categories/[id]/page.tsx
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { CategoryForm } from "../CategoryForm";
+import { CategoryForm } from "../../../../components/admin/categories/CategoryForm";
 import {
-  getAllCategories,
+  getAllCategoriesExceptId,
   getCategoryById,
   updateCategory,
 } from "@/actions/admin/categories.action";
@@ -21,7 +21,7 @@ export default async function EditCategoryPage(
 
   if (!category) return notFound();
 
-  const allCats = await getAllCategories();
+  const allCats = await getAllCategoriesExceptId(id);
 
   async function save(formData: FormData) {
     "use server";
@@ -48,7 +48,7 @@ export default async function EditCategoryPage(
       <CategoryForm
         handleAction={save}
         category={category}
-        parentCategory={allCats as any}
+        parentCategory={allCats}
       />
     </div>
   );

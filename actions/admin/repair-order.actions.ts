@@ -2,7 +2,8 @@
 
 import { prisma } from "@/lib/prisma"
 import { buildProductSearchWhere } from "@/actions/admin/product.action"
-import { OrdersData } from "@/types/repair-order.type"
+import { OrdersData, type RepairOrderWithParts } from "@/types/repair-order.type"
+import { PriceUtils } from "@/utils/common/price.utils"
 import { HandleError } from "@/utils/common/handle-error.utils"
 import { StatusAction } from "@/utils/common/status-action.utils"
 import {
@@ -13,8 +14,11 @@ import {
 import { PAGE_SIZE } from "@/utils/app-constants"
 import type { Prisma } from "@prisma/client"
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth"
+import logger from "@/lib/logger"
 
-function countPartsByProductId(parts: RepairOrderPartInput[]) {
+type RepairOrderPartStockInput = Pick<RepairOrderPartInput, "productId" | "qty">
+
+function countPartsByProductId(parts: RepairOrderPartStockInput[]) {
   const counts = new Map<number, number>()
 
   for (const part of parts) {
@@ -27,7 +31,7 @@ function countPartsByProductId(parts: RepairOrderPartInput[]) {
 
 async function adjustPartsStock(
   tx: Prisma.TransactionClient,
-  parts: RepairOrderPartInput[],
+  parts: RepairOrderPartStockInput[],
   direction: "deduct" | "restore",
 ) {
   const counts = countPartsByProductId(parts)
@@ -58,18 +62,27 @@ function buildPartsCreateInput(parts: RepairOrderPartInput[]) {
     productId: part.productId ?? null,
     title: part.title,
     qty: part.qty,
+    price: part.price,
   }))
 }
 
 export async function searchProductsForRepairOrder(query: string) {
+  const log = logger.child({ action: "searchProductsForRepairOrder" })
+
   if (!query || query.trim().length < 1) return []
+
+  log.info({ params: { query } }, "Search products for repair order")
 
   const where = await buildProductSearchWhere(query)
 
-  return prisma.product.findMany({
+  const products = await prisma.product.findMany({
     where,
-    select: { id: true, title: true, quantityStore: true },
+    select: { id: true, title: true, quantityStore: true, price: true },
   })
+
+  log.info({ result: { count: products.length } }, "Products found")
+
+  return PriceUtils.transformDecimal(products)
 }
 
 function buildRepairOrderWhere(isCompleted: boolean, search?: string) {
@@ -92,6 +105,9 @@ export async function getRepairOrders(
   page: number,
   search?: string,
 ): Promise<OrdersData> {
+  const log = logger.child({ action: "getRepairOrders" })
+  log.info({ params: { page, search } }, "Fetch repair orders")
+
   const where = buildRepairOrderWhere(false, search)
 
   const [orders, total] = await Promise.all([
@@ -104,6 +120,8 @@ export async function getRepairOrders(
     prisma.repairOrder.count({ where }),
   ])
 
+  log.info({ result: { total, page } }, "Repair orders fetched")
+
   return { orders, total, totalPages: Math.ceil(total / PAGE_SIZE), pageSize: PAGE_SIZE }
 }
 
@@ -111,6 +129,9 @@ export async function getCompletedRepairOrders(
   page: number,
   search?: string,
 ): Promise<OrdersData> {
+  const log = logger.child({ action: "getCompletedRepairOrders" })
+  log.info({ params: { page, search } }, "Fetch completed repair orders")
+
   const where = buildRepairOrderWhere(true, search)
 
   const [orders, total] = await Promise.all([
@@ -123,32 +144,54 @@ export async function getCompletedRepairOrders(
     prisma.repairOrder.count({ where }),
   ])
 
+  log.info({ result: { total, page } }, "Completed repair orders fetched")
+
   return { orders, total, totalPages: Math.ceil(total / PAGE_SIZE), pageSize: PAGE_SIZE }
 }
 
-export async function getRepairOrderById(id: number) {
-  return prisma.repairOrder.findUnique({
+export async function getRepairOrderById(id: number): Promise<RepairOrderWithParts | null> {
+  const log = logger.child({ action: "getRepairOrderById" })
+  log.info({ params: { id } }, "Fetch repair order by id")
+  const order = await prisma.repairOrder.findUnique({
     where: { id },
     include: {
       parts: {
         orderBy: { id: "asc" },
         include: {
           product: {
-            select: { quantityStore: true },
+            select: { quantityStore: true, price: true },
           },
         },
       },
     },
   })
+
+  log.info({ result: { id, found: !!order } }, "Repair order fetched")
+
+  return order ? PriceUtils.transformDecimal(order) : null
 }
 
 export async function createRepairOrder(data: RepairOrderFormValues) {
   const auth = await guardAdminMutation()
   if (isAdminUnauthorized(auth)) return auth
 
+  const log = logger.child({ action: "createRepairOrder" })
+  log.info(
+    {
+      params: {
+        carNumber: data.carNumber,
+        name: data.name,
+        isCompleted: data.isCompleted,
+        partsCount: data.parts.length,
+      },
+    },
+    "Create repair order",
+  )
+
   try {
     const parsed = repairOrderSchema.safeParse(data)
     if (!parsed.success) {
+      log.error({ error: parsed.error.flatten() }, "Validation failed")
       return StatusAction.error("Невірні дані форми")
     }
 
@@ -171,9 +214,21 @@ export async function createRepairOrder(data: RepairOrderFormValues) {
       }
     })
 
+    log.info(
+      {
+        result: {
+          carNumber: parsed.data.carNumber,
+          isCompleted: parsed.data.isCompleted,
+          partsCount: parsed.data.parts.length,
+        },
+      },
+      "Repair order created",
+    )
+
     return StatusAction.success("Кошторис успішно створено")
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message
+    log.error({ error: message, params: { carNumber: data.carNumber } }, "Create repair order failed")
     return StatusAction.error(message)
   }
 }
@@ -182,9 +237,23 @@ export async function updateRepairOrder(id: number, data: RepairOrderFormValues)
   const auth = await guardAdminMutation()
   if (isAdminUnauthorized(auth)) return auth
 
+  const log = logger.child({ action: "updateRepairOrder" })
+  log.info(
+    {
+      params: {
+        id,
+        carNumber: data.carNumber,
+        isCompleted: data.isCompleted,
+        partsCount: data.parts.length,
+      },
+    },
+    "Update repair order",
+  )
+
   try {
     const parsed = repairOrderSchema.safeParse(data)
     if (!parsed.success) {
+      log.error({ error: parsed.error.flatten(), params: { id } }, "Validation failed")
       return StatusAction.error("Невірні дані форми")
     }
 
@@ -194,6 +263,7 @@ export async function updateRepairOrder(id: number, data: RepairOrderFormValues)
     })
 
     if (!existing) {
+      log.error({ error: "Not found", params: { id } }, "Repair order not found")
       return StatusAction.error("Кошторис не знайдено")
     }
 
@@ -229,9 +299,22 @@ export async function updateRepairOrder(id: number, data: RepairOrderFormValues)
       })
     })
 
+    log.info(
+      {
+        result: {
+          id,
+          wasCompleted,
+          nowCompleted,
+          partsCount: parsed.data.parts.length,
+        },
+      },
+      "Repair order updated",
+    )
+
     return StatusAction.success("Кошторис успішно оновлено")
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message
+    log.error({ error: message, params: { id } }, "Update repair order failed")
     return StatusAction.error(message)
   }
 }
@@ -240,11 +323,16 @@ export async function deleteRepairOrder(id: number) {
   const auth = await guardAdminMutation()
   if (isAdminUnauthorized(auth)) return auth
 
+  const log = logger.child({ action: "deleteRepairOrder" })
+  log.info({ params: { id } }, "Delete repair order")
+
   try {
     await prisma.repairOrder.delete({ where: { id } })
+    log.info({ result: { id } }, "Repair order deleted")
     return StatusAction.success("Кошторис успішно видалено")
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message
+    log.error({ error: message, params: { id } }, "Delete repair order failed")
     return StatusAction.error(message)
   }
 }
@@ -253,6 +341,9 @@ export async function restoreRepairOrder(id: number) {
   const auth = await guardAdminMutation()
   if (isAdminUnauthorized(auth)) return auth
 
+  const log = logger.child({ action: "restoreRepairOrder" })
+  log.info({ params: { id } }, "Restore repair order")
+
   try {
     const existing = await prisma.repairOrder.findUnique({
       where: { id },
@@ -260,6 +351,7 @@ export async function restoreRepairOrder(id: number) {
     })
 
     if (!existing) {
+      log.error({ error: "Not found", params: { id } }, "Repair order not found")
       return StatusAction.error("Кошторис не знайдено")
     }
 
@@ -280,9 +372,15 @@ export async function restoreRepairOrder(id: number) {
       })
     })
 
+    log.info(
+      { result: { id, wasCompleted: existing.isCompleted } },
+      "Repair order restored",
+    )
+
     return StatusAction.success("Кошторис успішно відновлено")
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message
+    log.error({ error: message, params: { id } }, "Restore repair order failed")
     return StatusAction.error(message)
   }
 }

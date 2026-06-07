@@ -50,6 +50,7 @@ export default function MaintenanceWorkForm({
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<MaintenanceWorkFormValues>({
     resolver: zodResolver(maintenanceWorkSchema),
@@ -62,6 +63,9 @@ export default function MaintenanceWorkForm({
         })) ?? [],
     },
   })
+
+  const worksValue = watch("works")
+  const hasNoWorks = !worksValue || worksValue.length === 0
 
   const handleWorksChange = useCallback(
     (works: MaintenanceWorkItemInput[]) =>
@@ -127,11 +131,8 @@ export default function MaintenanceWorkForm({
               })) ?? []
             }
             onChange={handleWorksChange}
+            error={errors.works?.message}
           />
-
-          {errors.works?.message && (
-            <p className="text-sm text-destructive">{errors.works.message}</p>
-          )}
         </FieldGroup>
 
         <div className="mt-6 flex justify-end gap-3">
@@ -143,7 +144,7 @@ export default function MaintenanceWorkForm({
           >
             Скасувати
           </Button>
-          <Button type="submit" disabled={isPending}>
+          <Button type="submit" disabled={isPending || hasNoWorks}>
             {isPending && <Loader2 className="animate-spin" />}
             {isPending ? "Збереження..." : "Зберегти"}
           </Button>

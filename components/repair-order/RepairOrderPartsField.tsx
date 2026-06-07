@@ -26,11 +26,13 @@ import {
   ComboboxList,
 } from "@/components/ui/combobox"
 import { generateUUID } from "@/utils/common/uuid.utils"
+import { PriceUtils } from "@/utils/common/price.utils"
 
 type SearchProduct = {
   id: number
   title: string
   quantityStore: number
+  price: number
 }
 
 type DefaultPartItem = {
@@ -38,6 +40,7 @@ type DefaultPartItem = {
   title: string
   qty: number
   quantityStore?: number
+  price?: number | null
 }
 
 type PartItem = {
@@ -47,6 +50,7 @@ type PartItem = {
   qty: number
   quantityStore: number
   productDeleted: boolean
+  price: number | null
 }
 
 type RepairOrderPartsFieldProps = {
@@ -75,6 +79,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
         qty: part.qty,
         quantityStore: part.quantityStore ?? 9999,
         productDeleted,
+        price: part.price,
       }
     }),
   )
@@ -83,10 +88,11 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
 
   useEffect(() => {
     onChange(
-      parts.map(({ productId, title, qty }) => ({
+      parts.map(({ productId, title, qty, price }) => ({
         productId: productId ?? null,
         title,
         qty,
+        price: price ?? 0,
       })),
     )
     onValidChange?.(!parts.some(isPartInvalid))
@@ -117,6 +123,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
           id: r.id,
           title: r.title,
           quantityStore: r.quantityStore,
+          price: r.price,
         })),
       )
     }, 300)
@@ -143,6 +150,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
           qty: 1,
           quantityStore: product.quantityStore,
           productDeleted: false,
+          price: product.price,
         },
       ]
     })
@@ -162,6 +170,8 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
   function removePart(uid: string) {
     setParts((prev) => prev.filter((p) => p.uid !== uid))
   }
+
+  const totalAmount = parts.reduce((sum, part) => sum + (part.price ?? 0) * part.qty, 0)
 
   return (
     <div className="mt-6 space-y-3">
@@ -226,6 +236,7 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
             <TableHeader>
               <TableRow>
                 <TableHead className="text-muted-foreground">Назва запчастини</TableHead>
+                <TableHead className="w-24 text-muted-foreground">Ціна</TableHead>
                 <TableHead className="w-36 text-muted-foreground">Кількість</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
@@ -249,6 +260,9 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
                           </span>
                         )}
                       </div>
+                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">
+                      {PriceUtils.formatPrice(part.price)}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
@@ -302,6 +316,11 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
               })}
             </TableBody>
           </Table>
+
+          <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3">
+            <span className="text-sm text-muted-foreground">Загальна сума:</span>
+            <span className="text-sm font-semibold tabular-nums">{PriceUtils.formatPrice(totalAmount)}</span>
+          </div>
         </div>
       ) : (
         <div className="flex items-center justify-center rounded-lg border border-dashed py-8 text-sm text-muted-foreground">

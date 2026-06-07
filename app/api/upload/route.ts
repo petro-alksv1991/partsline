@@ -49,7 +49,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Дозволені лише зображення' }, { status: 400 });
   }
 
-  const maxSize = 5 * 1024 * 1024; // 5MB
+  const maxSize = 15 * 1024 * 1024; // 15MB
   if (file.size > maxSize) {
     log.error({ error: 'File too large', params: { fileSize: file.size } }, 'Upload failed');
     return NextResponse.json({ error: 'Файл завеликий (макс. 5MB)' }, { status: 400 });

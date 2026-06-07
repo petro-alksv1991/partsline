@@ -1,3 +1,5 @@
+'use server';
+
 import { slugForProduct } from "@/utils/common/slug.utils";
 import { StatusAction } from "@/utils/common/status-action.utils";
 import * as z from "zod";

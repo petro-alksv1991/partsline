@@ -59,7 +59,6 @@ export async function POST(req: Request) {
   if (i >= 0) lines[i].qty += qty;
   else lines.push({ productId, qty });
 
-  log.info({ result: { productId, newQty: lines.find(l => l.productId === productId)?.qty } }, 'Cart updated');
   return responseWithCart(lines);
 }
 
@@ -84,7 +83,6 @@ export async function PATCH(req: Request) {
   if (qty <= 0) lines.splice(i, 1);
   else lines[i].qty = Math.min(qty, 99);
 
-  log.info({ result: { productId, qty: qty <= 0 ? 0 : lines[i]?.qty } }, 'Cart item updated');
   return responseWithCart(lines);
 }
 
@@ -99,11 +97,9 @@ export async function DELETE(req: Request) {
   log.info({ params: { productId: productId || 'ALL' } }, 'Remove from cart');
 
   if (!productId) {
-    log.info({ result: { cleared: true } }, 'Cart cleared');
     return responseWithCart([]);
   }
 
   const lines = (await readCart()).filter((l) => l.productId !== productId);
-  log.info({ result: { productId, remaining: lines.length } }, 'Cart item removed');
   return responseWithCart(lines);
 }

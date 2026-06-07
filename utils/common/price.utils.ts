@@ -36,4 +36,9 @@ export class PriceUtils {
     }
     return obj;
   }
+
+  static formatPrice(price: number | null): string {
+    if (price == null) return "—"
+    return `${price.toFixed(2)} €`
+  }
 }

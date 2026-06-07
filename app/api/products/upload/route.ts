@@ -10,7 +10,7 @@ export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
   const log = logger.child({ handler: 'POST /api/products/upload' });
-  const maxSize = 10 * 1024 * 1024; // 10MB
+  const maxSize = 15 * 1024 * 1024; // 15MB
   const form = await req.formData();
   const file = form.get('file');
 
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
 
   if (file.size > maxSize) {
     log.error({ error: 'File too large', params: { fileSize: file.size } }, 'Upload failed');
-    return NextResponse.json({ message: 'Файл завеликий (макс. 10MB)' }, { status: 400 });
+    return NextResponse.json({ message: 'Файл завеликий (макс. 15MB)' }, { status: 400 });
   }
 
   try {

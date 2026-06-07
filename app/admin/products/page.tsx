@@ -1,17 +1,16 @@
 // app/admin/products/page.tsx
 import Link from 'next/link';
-import NewProductPage from './new/page';
 import { prisma } from '@/lib/prisma';
-import { buildProductSearchWhere } from '@/actions/admin/product.action';
+import { buildProductSearchWhere, removeProduct } from '@/actions/admin/product.action';
 import { PAGE_SIZE } from '@/utils/app-constants';
+import DeleteButton from '@/components/admin/DeleteButton';
 
-export default async function ProductsPage(
-  props: { searchParams?: Promise<{ q?: string; modal?: string; page?: string }> }
-) {
+export default async function ProductsPage(props: {
+  searchParams?: Promise<{ q?: string; page?: string }>;
+}) {
   const searchParams = await props.searchParams;
   const rawQ = typeof searchParams?.q === 'string' ? searchParams.q : '';
   const qTrim = rawQ.trim();
-  const showAddModal = (searchParams?.modal || '') === 'add';
   const page = Math.max(1, parseInt(searchParams?.page ?? '1', 10) || 1);
 
   const where = await buildProductSearchWhere(qTrim);
@@ -73,7 +72,7 @@ export default async function ProductsPage(
           </form>
 
           <Link
-            href="/admin/products?modal=add"
+            href="/admin/products/new"
             className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
           >
             Додати товар
@@ -83,12 +82,12 @@ export default async function ProductsPage(
 
       <div className="rounded-md border bg-white">
         <table className="w-full text-sm">
-          <thead className="bg-gray-50">  
+          <thead className="bg-gray-50">
             <tr>
               <th className="px-3 py-2"></th>
               <th className="px-3 py-2 text-left">Назва</th>
               <th className="px-3 py-2">Код</th>
-              <th className="px-3 py-2 text-right">Ціна</th>  
+              <th className="px-3 py-2 text-right">Ціна</th>
               <th className="px-3 py-2 text-center">К-сть магазин</th>
               <th className="px-3 py-2 text-center">К-сть склад</th>
               <th className="px-3 py-2 text-left">Категорія</th>
@@ -100,23 +99,31 @@ export default async function ProductsPage(
               <tr key={p.id} className="border-t">
                 <td className="px-3 py-2 flex justify-center">
                   {p.images.length ? (
-                      <img src={p.images[0]?.url} alt={p.title} className=" h-8 object-cover" />
-                    ): (
-                      <div className="h-8 flex items-center justify-center text-gray-400">нема фото</div>
+                    <img src={p.images[0]?.url} alt={p.title} className=" h-8 object-cover" />
+                  ) : (
+                    <div className="h-8 flex items-center justify-center text-gray-400">
+                      нема фото
+                    </div>
                   )}
                 </td>
                 <td className="px-3 py-2">{p.title}</td>
                 <td className="px-3 py-2 text-center">{p.code ?? '—'}</td>
                 <td className="px-3 py-2 text-right">{p.price.toString()} €</td>
-                
+
                 <td className="px-3 py-2 text-center">{p.quantityStore}</td>
                 <td className="px-3 py-2 text-center">{p.quantityStock}</td>
-                
+
                 <td className="px-3 py-2">{p.category?.name ?? '—'}</td>
                 <td className="px-3 py-2 text-right">
-                  <Link href={`/admin/products/${p.id}`} className="text-blue-600 hover:underline">
-                    Редагувати
-                  </Link>
+                  <div className="flex gap-8 justify-end">
+                    <Link
+                      href={`/admin/products/${p.id}`}
+                      className="text-blue-600 hover:underline"
+                    >
+                      Редагувати
+                    </Link>
+                    <DeleteButton onDelete={removeProduct.bind(null, p.id)} />
+                  </div>
                 </td>
               </tr>
             ))}
@@ -134,7 +141,8 @@ export default async function ProductsPage(
       {totalPages > 1 && (
         <div className="flex items-center justify-between text-sm text-gray-600">
           <span>
-            Показано {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} з {total} товарів
+            Показано {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} з {total}{' '}
+            товарів
           </span>
           <div className="flex items-center gap-2">
             {page > 1 ? (
@@ -145,7 +153,9 @@ export default async function ProductsPage(
                 ← Попередня
               </Link>
             ) : (
-              <span className="rounded-md border px-3 py-1.5 text-gray-300 cursor-not-allowed">← Попередня</span>
+              <span className="rounded-md border px-3 py-1.5 text-gray-300 cursor-not-allowed">
+                ← Попередня
+              </span>
             )}
             <span className="px-2">
               Стор. {page} / {totalPages}
@@ -158,27 +168,13 @@ export default async function ProductsPage(
                 Наступна →
               </Link>
             ) : (
-              <span className="rounded-md border px-3 py-1.5 text-gray-300 cursor-not-allowed">Наступна →</span>
+              <span className="rounded-md border px-3 py-1.5 text-gray-300 cursor-not-allowed">
+                Наступна →
+              </span>
             )}
           </div>
         </div>
       )}
-
-    {showAddModal ? (
-      <div role="dialog" aria-modal="true" className="fixed inset-0 z-50">
-        <div className="absolute inset-0 bg-black/50"></div>
-        <div className="relative mx-auto mt-10 w-[95vw] max-w-5xl rounded-xl bg-white shadow-lg">
-          <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 className="text-lg font-semibold">Додати товар</h2>
-            <Link href="/admin/products" className="rounded-md p-2 hover:bg-gray-100" aria-label="Закрити">✕</Link>
-          </div>
-          <div className="h-[80vh] overflow-y-auto p-4">
-            {/* Рендеримо лише форму додавання товару без хедера/футера */}
-            <NewProductPage />
-          </div>
-        </div>
-      </div>
-    ) : null}
     </div>
   );
 }

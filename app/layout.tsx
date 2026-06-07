@@ -77,61 +77,63 @@ export default async function RootLayout({
             </div>
 
             {/* основна сітка */}
-            <div className="mx-auto max-w-7xl px-4 py-8 grid gap-8 md:grid-cols-4">
-              {/* логотип */}
-              <div className="col-span-1">
-                <Link href="/" aria-label="PartsLine">
-                  <Image
-                    src="/logo.png"
-                    alt="PartsLine"
-                    width={180}
-                    height={48}
-                    className="w-auto"
-                    sizes="15rem"
-                  />
-                </Link>
-              </div>
+            <div className="bg-black text-white">
+              <div className="mx-auto max-w-7xl px-4 py-8 grid gap-8 md:grid-cols-4">
+                {/* логотип */}
+                <div className="col-span-1">
+                  <Link href="/" aria-label="PartsLine">
+                    <Image
+                      src="/logo.png"
+                      alt="PartsLine"
+                      width={180}
+                      height={48}
+                      className="w-auto"
+                      sizes="15rem"
+                    />
+                  </Link>
+                </div>
 
-              {/* колонки посилань */}
-              <div>
-                <h3 className="text-sm font-semibold mb-3">A PROPOS DE NOUS</h3>
-                <ul className="space-y-2 text-sm">
-                  <li>
-                    <Link href="/about" className="hover:text-blue-700">
-                      Qui Sommes Nous
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/careers" className="hover:text-blue-700">
-                      Carrière
-                    </Link>
-                  </li>
-                </ul>
-              </div>
+                {/* колонки посилань */}
+                <div>
+                  <h3 className="text-sm font-semibold mb-3 text-white">A PROPOS DE NOUS</h3>
+                  <ul className="space-y-2 text-sm">
+                    <li>
+                      <Link href="/about" className="text-white hover:text-blue-400">
+                        Qui Sommes Nous
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/careers" className="text-white hover:text-blue-400">
+                        Carrière
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
 
-              <div>
-                <h3 className="text-sm font-semibold mb-3">SERVICE CLIENTS</h3>
-                <ul className="space-y-2 text-sm">
-                  <li>
-                    <Link href="/livraison" className="hover:text-blue-700">
-                      Informations Livraison
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/retours" className="hover:text-blue-700">
-                      Retours et Garantie
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/contact" className="hover:text-blue-700">
-                      Contact
-                    </Link>
-                  </li>
-                </ul>
-              </div>
+                <div>
+                  <h3 className="text-sm font-semibold mb-3 text-white">SERVICE CLIENTS</h3>
+                  <ul className="space-y-2 text-sm">
+                    <li>
+                      <Link href="/livraison" className="text-white hover:text-blue-400">
+                        Informations Livraison
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/retours" className="text-white hover:text-blue-400">
+                        Retours et Garantie
+                      </Link>
+                    </li>
+                    <li>
+                      <Link href="/contact" className="text-white hover:text-blue-400">
+                        Contact
+                      </Link>
+                    </li>
+                  </ul>
+                </div>
 
-              {/* розсилка */}
-              <div></div>
+                {/* розсилка */}
+                <div></div>
+              </div>
             </div>
 
             {/* нижня смуга з посиланнями */}
