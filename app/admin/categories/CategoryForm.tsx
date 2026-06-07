@@ -2,9 +2,12 @@
 import { Category } from "@prisma/client";
 import CategoryImageField from "@/components/admin/CategoryImageField";
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import Message from "@/components/common/message/Message";
 import { SelectCategory } from "@/components/admin/categories/SelectCategory";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
+import { Status } from "@/utils/common/status-action.utils";
+import { runAdminAction } from "@/utils/admin/admin-action.client";
 
 applyGoogleTranslateFix();
 
@@ -24,11 +27,19 @@ export function CategoryForm({
 }) {
   const [message, setMessage] = useState(null);
   const [isPending, startTransition] = useTransition();
+  const router = useRouter();
 
   function submit(formData: FormData) {
     setMessage(null);
     startTransition(async () => {
-      const result = await handleAction(formData);
+      const result = await runAdminAction(() => handleAction(formData));
+      if (!result) return;
+
+      if (result?.status === Status.SUCCESS) {
+        router.push("/admin/categories");
+        return;
+      }
+
       setMessage(result);
     });
   }

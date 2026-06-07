@@ -1,5 +1,5 @@
 // app/admin/categories/[id]/page.tsx
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { CategoryForm } from "../CategoryForm";
 import {
@@ -27,10 +27,9 @@ export default async function EditCategoryPage(
     "use server";
     const result = await updateCategory(formData, category.image, id);
 
-    if (result?.status !== Status.ERROR) {
+    if (result?.status === Status.SUCCESS) {
       revalidatePath("/category");
       revalidatePath("/admin/categories");
-      redirect("/admin/categories");
     }
     return result;
   }

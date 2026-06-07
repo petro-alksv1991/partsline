@@ -7,11 +7,37 @@ type Props = {
   value?: string | null;
   onChange: (url: string | null) => void;
   accept?: string; // за замовч. "image/*"
+  folder?: string;
 };
 
-export default function ImageUploader({ label = 'Зображення', value, onChange, accept = 'image/*' }: Props) {
+async function deleteImageFromServer(url: string) {
+  const res = await fetch('/api/upload', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: url }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error || 'Не вдалося видалити файл');
+}
+
+export default function ImageUploader({ label = 'Зображення', value, onChange, accept = 'image/*', folder }: Props) {
   const [loading, setLoading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  async function handleRemove() {
+    if (!value) return;
+    setErr(null);
+    setDeleting(true);
+    try {
+      await deleteImageFromServer(value);
+      onChange(null);
+    } catch (e: any) {
+      setErr(e?.message || 'Не вдалося видалити файл');
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -21,6 +47,7 @@ export default function ImageUploader({ label = 'Зображення', value, o
     try {
       const fd = new FormData();
       fd.append('file', f);
+      if (folder) fd.append('folder', folder);
       const res = await fetch('/api/upload', { method: 'POST', body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Помилка завантаження');
@@ -43,10 +70,11 @@ export default function ImageUploader({ label = 'Зображення', value, o
           <img src={value} alt="preview" className="h-20 w-20 rounded object-cover border" />
           <button
             type="button"
-            className="rounded border px-3 py-1.5 text-sm hover:bg-gray-50"
-            onClick={() => onChange(null)}
+            className="rounded border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
+            onClick={handleRemove}
+            disabled={deleting}
           >
-            Видалити
+            {deleting ? 'Видалення…' : 'Видалити'}
           </button>
         </div>
       ) : (

@@ -5,6 +5,7 @@ import { StatusAction } from "@/utils/common/status-action.utils";
 import { z } from 'zod'
 import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
+import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 
 const eventSchema = z.object({
   carNumber: z.string().min(1, 'Введіть номер машини'),
@@ -26,6 +27,9 @@ export async function getSchedules() {
 }
 
 export async function createSchedule(data: Omit<Schedule, "id">) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
   const log = logger.child({ action: 'createSchedule' });
   log.info({ params: { carNumber: data.carNumber, name: data.name } }, 'Create schedule');
 
@@ -58,6 +62,9 @@ export async function createSchedule(data: Omit<Schedule, "id">) {
 }
 
 export async function updateSchedule(id: number, data: Omit<Schedule, "id">) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
   const log = logger.child({ action: 'updateSchedule' });
   log.info({ params: { scheduleId: id, carNumber: data.carNumber, name: data.name } }, 'Update schedule');
 
@@ -88,6 +95,9 @@ export async function updateSchedule(id: number, data: Omit<Schedule, "id">) {
 }
 
 export async function deleteSchedule(id: number) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
   const log = logger.child({ action: 'deleteSchedule' });
   log.info({ params: { scheduleId: id } }, 'Delete schedule');
 

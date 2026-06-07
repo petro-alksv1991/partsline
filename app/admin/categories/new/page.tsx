@@ -1,5 +1,4 @@
 // app/admin/categories/new/page.tsx
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
   createCategory,
@@ -17,10 +16,9 @@ export default async function NewCategoryPage() {
 
     const result = await createCategory(formData);
 
-    if (result?.status !== Status.ERROR) {
+    if (result?.status === Status.SUCCESS) {
       revalidatePath("/category");
       revalidatePath("/admin/categories");
-      redirect("/admin/categories");
     }
 
     return result;

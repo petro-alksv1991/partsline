@@ -15,6 +15,7 @@ import {
 import type { RepairOrderWithParts } from "@/types/repair-order.type"
 import { createRepairOrder, updateRepairOrder } from "@/actions/admin/repair-order.actions"
 import { Status } from "@/utils/common/status-action.utils"
+import { runAdminAction } from "@/utils/admin/admin-action.client"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -82,9 +83,10 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
 
   function onSubmit(data: RepairOrderFormValues) {
     startTransition(async () => {
-      const result = isEditing
-        ? await updateRepairOrder(order.id, data)
-        : await createRepairOrder(data)
+      const result = await runAdminAction(() =>
+        isEditing ? updateRepairOrder(order.id, data) : createRepairOrder(data),
+      )
+      if (!result) return
 
       if (result.status === Status.ERROR) {
         toast.error(result.message)

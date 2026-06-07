@@ -1,6 +1,6 @@
 // app/admin/products/[id]/page.tsx
 import Link from "next/link";
-import { redirect, notFound } from "next/navigation";
+import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import ProductsForm from "@/components/admin/ProductsForm";
 import {
@@ -10,6 +10,7 @@ import {
   removeProduct,
 } from "@/actions/admin/product.action";
 import { Status } from "@/utils/common/status-action.utils";
+import { StatusAction } from "@/utils/common/status-action.utils";
 
 export default async function EditProductPage(
   props: {
@@ -54,10 +55,14 @@ export default async function EditProductPage(
       formData,
     );
 
+    if (result?.status === Status.UNAUTHORIZED) {
+      return result;
+    }
+
     if (result?.status != Status.ERROR) {
       revalidatePath("/products");
       revalidatePath("/admin/products");
-      redirect("/admin/products");
+      return StatusAction.success("Товар оновлено");
     }
 
     return result;
@@ -68,10 +73,14 @@ export default async function EditProductPage(
 
     const result = await removeProduct(id);
 
+    if (result?.status === Status.UNAUTHORIZED) {
+      return result;
+    }
+
     if (result?.status != Status.ERROR) {
       revalidatePath("/products");
       revalidatePath("/admin/products");
-      redirect("/admin/products");
+      return StatusAction.success("Товар видалено");
     }
 
     return result;

@@ -1,20 +1,27 @@
-import { NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
-import { Role } from "@prisma/client";
+import { NextRequest, NextResponse } from 'next/server';
+import { getToken } from 'next-auth/jwt';
+import { Role } from '@prisma/client';
 
 function getUserRoles(): Role[] {
-  return  Object.values(Role)
+  return Object.values(Role);
 }
 
-export async function proxy(req) {
+function isServerAction(req: NextRequest) {
+  return req.headers.has('next-action');
+}
+
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  const isAdminRoute =
-    pathname.startsWith("/admin") && pathname !== "/admin/login";
-  const isUserRoute = pathname.startsWith("/account") && pathname !== "/login";
+  const isAdminRoute = pathname.startsWith('/admin') && pathname !== '/admin/login';
+  const isUserRoute = pathname.startsWith('/account') && pathname !== '/login';
 
-  // PUBLIC ROUTES
-  if (pathname === "/login" || pathname === "/admin/login") {
+  if (pathname === '/login' || pathname === '/admin/login') {
+    return NextResponse.next();
+  }
+
+  // Server Actions must return an action payload, not an HTML redirect.
+  if (isServerAction(req)) {
     return NextResponse.next();
   }
 
@@ -23,40 +30,29 @@ export async function proxy(req) {
   try {
     token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
   } catch (e) {
-    console.error("JWT ERROR", e);
+    console.error('JWT ERROR', e);
     return NextResponse.redirect(
-      new URL(
-        pathname.startsWith("/admin") ? "/admin/login" : "/login",
-        req.url,
-      ),
+      new URL(pathname.startsWith('/admin') ? '/admin/login' : '/login', req.url),
     );
   }
 
-  // Not logged in
   if (!token) {
     return NextResponse.redirect(
-      new URL(
-        pathname.startsWith("/admin") ? "/admin/login" : "/login",
-        req.url,
-      ),
+      new URL(pathname.startsWith('/admin') ? '/admin/login' : '/login', req.url),
     );
   }
 
-  // Admin area
   if (isAdminRoute && token.role !== Role.ADMIN) {
-    return NextResponse.redirect(new URL("/admin/login", req.url));
+    return NextResponse.redirect(new URL('/admin/login', req.url));
   }
 
-  // User area
-  if (
-    isUserRoute && !getUserRoles().includes(token.role)
-  ) {
-    return NextResponse.redirect(new URL("/login", req.url));
+  if (isUserRoute && !getUserRoles().includes(token.role as Role)) {
+    return NextResponse.redirect(new URL('/login', req.url));
   }
 
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/account/:path*", "/login", "/admin/login"],
+  matcher: ['/admin/:path*', '/account/:path*', '/login', '/admin/login'],
 };

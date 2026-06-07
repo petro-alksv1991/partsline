@@ -260,6 +260,46 @@ model RepairOrderPart {
   @@index([productId])
 }
 
+model Dossier {
+  id           Int                 @id @default(autoincrement())
+  carBrand     String?
+  carNumber    String
+  phone        String
+  email        String?
+  maintenances DossierMaintenance[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@index([carNumber])
+}
+
+model DossierMaintenance {
+  id          Int           @id @default(autoincrement())
+  dossier     Dossier       @relation(fields: [dossierId], references: [id], onDelete: Cascade)
+  dossierId   Int
+  performedAt DateTime
+  mileage     Int
+  works       DossierWork[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([dossierId])
+  @@index([performedAt])
+}
+
+model DossierWork {
+  id                   Int                @id @default(autoincrement())
+  maintenance          DossierMaintenance @relation(fields: [dossierMaintenanceId], references: [id], onDelete: Cascade)
+  dossierMaintenanceId Int
+  description          String
+  images               String[]           @default([])
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([dossierMaintenanceId])
+}
+
+
 enum PaymentMethod {
   COD
   CARD

@@ -39,6 +39,9 @@ type DataTableProps<T> = {
   data: T[]
   emptyMessage?: string
   pagination?: DataTablePagination
+  getRowKey?: (row: T, index: number) => string | number
+  onRowClick?: (row: T) => void
+  rowClassName?: string | ((row: T) => string | undefined)
 }
 
 export function DataTable<T>({
@@ -46,6 +49,9 @@ export function DataTable<T>({
   data,
   emptyMessage = "Немає даних",
   pagination,
+  getRowKey,
+  onRowClick,
+  rowClassName,
 }: DataTableProps<T>) {
   const showPagination = !!pagination && pagination.totalPages > 1
 
@@ -86,15 +92,31 @@ export function DataTable<T>({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {data.map((row, idx) => (
-              <TableRow key={`row-${idx}`}>
-                {columns.map((col, colIdx) => (
-                  <TableCell key={colIdx} className={col.cellClassName}>
-                    {col.cell(row)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
+            {data.map((row, idx) => {
+              const extraRowClassName =
+                typeof rowClassName === "function"
+                  ? rowClassName(row)
+                  : rowClassName
+
+              return (
+                <TableRow
+                  key={getRowKey?.(row, idx) ?? idx}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  className={[
+                    onRowClick ? "cursor-pointer hover:bg-muted/50" : undefined,
+                    extraRowClassName,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {columns.map((col, colIdx) => (
+                    <TableCell key={colIdx} className={col.cellClassName}>
+                      {col.cell(row)}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              )
+            })}
             {data.length === 0 && (
               <TableRow className="border-t-0 hover:bg-transparent">
                 <TableCell

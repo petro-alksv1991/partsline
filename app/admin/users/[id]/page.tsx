@@ -2,13 +2,15 @@
 import Link from "next/link";
 import UserForm from "../UserForm";
 import { PasswordUtils } from "@/utils/common/password.utils";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import * as z from "zod";
 import bcrypt from "bcryptjs";
 import { Role, User } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { HandleError } from "@/utils/common/handle-error.utils";
+import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
+import { StatusAction } from "@/utils/common/status-action.utils";
 import logger from "@/lib/logger";
 
 const schema = z.object({
@@ -41,6 +43,9 @@ export default async function EditUserPage(
 
   async function updateUser(formData: FormData) {
     "use server";
+
+    const auth = await guardAdminMutation();
+    if (isAdminUnauthorized(auth)) return auth;
 
     const lastName = String(formData.get("userLastName"));
     const firstName = String(formData.get("userFirstName"));
@@ -95,7 +100,7 @@ export default async function EditUserPage(
     }
 
     revalidatePath("/admin/users");
-    redirect("/admin/users");
+    return StatusAction.success("Користувача оновлено");
   }
 
   return (

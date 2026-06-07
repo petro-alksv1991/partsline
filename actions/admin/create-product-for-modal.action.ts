@@ -19,7 +19,7 @@ export async function createProductForModal(
 
   const result = await createProduct(urls, longDescription, formData);
 
-  if (result?.status === Status.ERROR) {
+  if (result?.status === Status.ERROR || result?.status === Status.UNAUTHORIZED) {
     log.error({ error: result?.message, params: { title } }, 'Create product for modal failed');
     return result;
   }

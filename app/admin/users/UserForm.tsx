@@ -4,6 +4,9 @@ import Message from "@/components/common/message/Message";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import { Role, User } from "@prisma/client";
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Status } from "@/utils/common/status-action.utils";
+import { runAdminAction } from "@/utils/admin/admin-action.client";
 applyGoogleTranslateFix();
 
 export default function UserForm({
@@ -18,11 +21,19 @@ export default function UserForm({
   const [message, setMessage] = useState(null);
   const [isPending, startTransition] = useTransition();
   const [passwordVisible, setVisible] = useState(!!user);
+  const router = useRouter();
 
   function submit(formData: FormData) {
     setMessage(null);
     startTransition(async () => {
-      const result = await handleAction(formData);
+      const result = await runAdminAction(() => handleAction(formData));
+      if (!result) return;
+
+      if (result?.status === Status.SUCCESS) {
+        router.push("/admin/users");
+        return;
+      }
+
       setMessage(result);
     });
   }

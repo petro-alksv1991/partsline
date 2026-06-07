@@ -15,6 +15,9 @@ import InvoiceLineItems, {
   type LineItem,
 } from "@/components/admin/InvoiceLineItems";
 import AddProductModal from "@/components/admin/AddProductModal";
+import { runAdminAction } from "@/utils/admin/admin-action.client";
+import { Status } from "@/utils/common/status-action.utils";
+import { useRouter } from "next/navigation";
 
 type InitialData = {
   id: number;
@@ -26,6 +29,7 @@ type InitialData = {
 
 export default function InvoiceForm({ initialData }: { initialData?: InitialData }) {
   const isEdit = !!initialData;
+  const router = useRouter();
 
   const [items, setItems] = useState<LineItem[]>(initialData?.items ?? []);
   const [query, setQuery] = useState("");
@@ -148,10 +152,14 @@ export default function InvoiceForm({ initialData }: { initialData?: InitialData
     const fd = new FormData(e.currentTarget);
     fd.set("items", JSON.stringify(items));
     startTransition(async () => {
-      const result = isEdit
-        ? await updateInvoice(initialData!.id, fd)
-        : await createInvoice(fd);
+      const result = await runAdminAction(() =>
+        isEdit ? updateInvoice(initialData!.id, fd) : createInvoice(fd),
+      );
+      if (!result) return;
       setMessage(result);
+      if (result.status === Status.SUCCESS) {
+        router.push("/admin/invoice");
+      }
     });
   }
 

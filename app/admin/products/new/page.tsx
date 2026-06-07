@@ -1,10 +1,11 @@
 // app/admin/products/new/page.tsx
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import ProductsForm from "../../../../components/admin/ProductsForm";
 import { Status } from "@/utils/common/status-action.utils";
+import { StatusAction } from "@/utils/common/status-action.utils";
 import { createProduct, getCategoriesForProduct } from "@/actions/admin/product.action";
+import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 import logger from "@/lib/logger";
 
 export default async function NewProductPage() {
@@ -33,6 +34,9 @@ export default async function NewProductPage() {
   ) {
     "use server";
 
+    const auth = await guardAdminMutation();
+    if (isAdminUnauthorized(auth)) return auth;
+
     const name = formData.get("name") ?? "(невідомо)";
     logger.info({ name, urlsCount: urls.length }, "create [new product]: creating product");
 
@@ -46,7 +50,7 @@ export default async function NewProductPage() {
     logger.info({ name }, "create [new product]: product created successfully");
     revalidatePath("/products");
     revalidatePath("/admin/products");
-    redirect("/admin/products");
+    return StatusAction.success("Товар створено");
   }
 
 

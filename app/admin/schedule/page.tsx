@@ -16,7 +16,7 @@ import {
 import { type CalendarEvent } from '@/types/schedule.type'
 import { toast } from 'sonner'
 import { Status } from '@/utils/common/status-action.utils'
-
+import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
 
 const today = new Date();
 const localizer = momentLocalizer(moment);
@@ -96,6 +96,8 @@ export default function SchedulePage() {
                 endDate: end,
               })
 
+              if (await handleAdminActionResult(result)) return
+
               if (result.status === Status.ERROR) {
                 toast.error(result.message)
                 return
@@ -126,6 +128,8 @@ export default function SchedulePage() {
                 startDate: event.start,
                 endDate: event.end,
               })
+              if (await handleAdminActionResult(result)) return
+
               if (result.status === Status.ERROR) {
                 toast.error(result.message)
                 return
@@ -135,7 +139,8 @@ export default function SchedulePage() {
           }}
           onDelete={() => {
             startTransition(async () => {
-              await deleteSchedule(event.id)
+              const result = await deleteSchedule(event.id)
+              if (await handleAdminActionResult(result)) return
               fetchEvents()
             })
           }}

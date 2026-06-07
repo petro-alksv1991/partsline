@@ -12,6 +12,7 @@ import {
 } from "@/validators/repair-order.schema"
 import { PAGE_SIZE } from "@/utils/app-constants"
 import type { Prisma } from "@prisma/client"
+import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth"
 
 function countPartsByProductId(parts: RepairOrderPartInput[]) {
   const counts = new Map<number, number>()
@@ -142,6 +143,9 @@ export async function getRepairOrderById(id: number) {
 }
 
 export async function createRepairOrder(data: RepairOrderFormValues) {
+  const auth = await guardAdminMutation()
+  if (isAdminUnauthorized(auth)) return auth
+
   try {
     const parsed = repairOrderSchema.safeParse(data)
     if (!parsed.success) {
@@ -175,6 +179,9 @@ export async function createRepairOrder(data: RepairOrderFormValues) {
 }
 
 export async function updateRepairOrder(id: number, data: RepairOrderFormValues) {
+  const auth = await guardAdminMutation()
+  if (isAdminUnauthorized(auth)) return auth
+
   try {
     const parsed = repairOrderSchema.safeParse(data)
     if (!parsed.success) {
@@ -230,6 +237,9 @@ export async function updateRepairOrder(id: number, data: RepairOrderFormValues)
 }
 
 export async function deleteRepairOrder(id: number) {
+  const auth = await guardAdminMutation()
+  if (isAdminUnauthorized(auth)) return auth
+
   try {
     await prisma.repairOrder.delete({ where: { id } })
     return StatusAction.success("Кошторис успішно видалено")
@@ -240,6 +250,9 @@ export async function deleteRepairOrder(id: number) {
 }
 
 export async function restoreRepairOrder(id: number) {
+  const auth = await guardAdminMutation()
+  if (isAdminUnauthorized(auth)) return auth
+
   try {
     const existing = await prisma.repairOrder.findUnique({
       where: { id },

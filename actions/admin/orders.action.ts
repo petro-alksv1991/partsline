@@ -4,6 +4,7 @@ import { PriceUtils } from "@/utils/common/price.utils";
 import { StatusAction } from "@/utils/common/status-action.utils";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
 import logger from "@/lib/logger";
+import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 import * as z from "zod";
 
 const schema = z.object({
@@ -41,6 +42,9 @@ export async function getOrderById(id: number) {
 }
 
 export async function updateOrder(order, formatDate: FormData) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
   const log = logger.child({ action: 'updateOrder' });
   const customerName = String(formatDate.get("customer-name")) || null;
   const customerPhone = String(formatDate.get("customer_phone")) || null;
@@ -129,6 +133,7 @@ export async function updateOrder(order, formatDate: FormData) {
       });
     });
     log.info({ result: { orderId: order.id, status, paymentStatus, stockDeducted: shouldDeductStock } }, 'Order updated');
+    return StatusAction.success('Замовлення оновлено');
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
     log.error({ error: message, params: { orderId: order.id } }, 'Update order failed');

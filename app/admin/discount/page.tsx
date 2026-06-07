@@ -4,9 +4,7 @@ import DiscountForm from "./DiscountForm";
 import * as z from "zod";
 import { HandleError } from "@/utils/common/handle-error.utils";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 import { StatusAction } from "@/utils/common/status-action.utils";
 import logger from "@/lib/logger";
 
@@ -21,11 +19,12 @@ export default async function DiscountPage() {
 
   async function handleAction(formData: FormData) {
     "use server";
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.id) {
+    const auth = await guardAdminMutation();
+    if (isAdminUnauthorized(auth)) {
       logger.warn("handleAction [discount]: unauthenticated access attempt");
-      redirect("/admin/login");
+      return auth;
     }
+    const session = auth;
 
     const discountNumber = Number(formData.get("discount")) || 0;
 
@@ -66,7 +65,7 @@ export default async function DiscountPage() {
     }
 
     revalidatePath("/admin/discount");
-    redirect("/admin/discount");
+    return StatusAction.success("Знижку збережено");
   }
 
   return (

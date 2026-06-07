@@ -1,6 +1,7 @@
 export enum Status {
   ERROR = "ERROR",
   SUCCESS = "SUCCESS",
+  UNAUTHORIZED = "UNAUTHORIZED",
 }
 
 export class StatusAction {
@@ -16,6 +17,13 @@ export class StatusAction {
     return {
       status: Status.ERROR,
       message: message,
+    };
+  }
+
+  static unauthorized() {  
+    return {
+      status: Status.UNAUTHORIZED,
+      message: 'Сесія не валідна. Потрібно авторизуватися.',
     };
   }
 }

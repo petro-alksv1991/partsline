@@ -13,6 +13,7 @@ import {
   deleteRepairOrder,
   restoreRepairOrder,
 } from '@/actions/admin/repair-order.actions';
+import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { OrdersData } from '@/types/repair-order.type';
 import PageLayout from '@/components/common/layout/PageLayout';
 import { CompletedWorkViewDialog } from '@/components/completed-works/CompletedWorkViewDialog';
@@ -41,15 +42,17 @@ export default function CompletedWorksPage() {
 
   const handleDelete = async (id: number) => {
     setDeletingId(id);
-    await deleteRepairOrder(id);
+    const result = await deleteRepairOrder(id);
     setDeletingId(null);
+    if (await handleAdminActionResult(result)) return;
     loadData();
   };
 
   const handleRestore = async (id: number) => {
     setRestoringId(id);
-    await restoreRepairOrder(id);
+    const result = await restoreRepairOrder(id);
     setRestoringId(null);
+    if (await handleAdminActionResult(result)) return;
     loadData();
   };
 
