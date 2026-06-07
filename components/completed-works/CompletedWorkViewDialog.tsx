@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { PriceUtils } from '@/utils/common/price.utils';
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
@@ -56,6 +57,12 @@ export function CompletedWorkViewContent({ orderId }: { orderId: number }) {
     return <p className="py-4 text-sm text-muted-foreground">Кошторис не знайдено</p>;
   }
 
+  const totalAmount = order.parts.reduce(
+    (sum, part) =>
+      sum + PriceUtils.convertDecimalToNumber(part.price) * part.qty,
+    0,
+  );
+
   return (
     <div className="space-y-5">
       <div className="space-y-2">
@@ -70,23 +77,37 @@ export function CompletedWorkViewContent({ orderId }: { orderId: number }) {
         {order.parts.length === 0 ? (
           <p className="text-sm text-muted-foreground">Запчастин немає</p>
         ) : (
-          <div className="max-h-60 overflow-y-auto rounded-md border">
-            <Table>
-              <TableHeader className="sticky top-0 z-10 bg-gray-50">
-                <TableRow>
-                  <TableHead>Назва</TableHead>
-                  <TableHead className="w-20 text-right">К-сть</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {order.parts.map((part) => (
-                  <TableRow key={part.id}>
-                    <TableCell>{part.title}</TableCell>
-                    <TableCell className="text-right">{part.qty}</TableCell>
+          <div className="overflow-hidden rounded-md border">
+            <div className="max-h-60 overflow-y-auto">
+              <Table>
+                <TableHeader className="sticky top-0 z-10 bg-gray-50">
+                  <TableRow>
+                    <TableHead>Назва</TableHead>
+                    <TableHead className="w-24 text-right">Ціна</TableHead>
+                    <TableHead className="w-20 text-right">К-сть</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {order.parts.map((part) => (
+                    <TableRow key={part.id}>
+                      <TableCell>{part.title}</TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">
+                        {PriceUtils.formatPrice(
+                          PriceUtils.convertDecimalToNumber(part.price),
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{part.qty}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3">
+              <span className="text-sm text-muted-foreground">Загальна сума:</span>
+              <span className="text-sm font-semibold tabular-nums">
+                {PriceUtils.formatPrice(totalAmount)}
+              </span>
+            </div>
           </div>
         )}
       </div>
