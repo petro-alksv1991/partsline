@@ -1637,22 +1637,9 @@ for that vehicle — it is not a bug but a genuine data gap.
 The following features are scoped but not yet implemented, pending either TecAlliance
 production access or internal prioritisation.
 
-#### Recherche par marque / modèle / moteur
+#### ~~Recherche par marque / modèle / moteur~~ ✅ DONE (see §31)
 
-**Status:** Blocked on TecAlliance `getMakes` / `getModels` / `getEngines` endpoints.
-These are separate licensed endpoints not included in the current sandbox contract.
-
-The homepage tab "Par véhicule" already has the UI shell (`VehicleSearch` component in
-`components/home/home-inner.tsx`) with placeholder selects — wiring them to the API
-is straightforward once access is granted.
-
-#### Fiche technique véhicule complète
-
-**Status:** Blocked on `getLinkageTargets` full access (see §26).
-
-`lib/tecdoc.ts → getVehicleDetails()` and `VehicleDetails` interface are fully
-implemented. The vehicle info card in the results page already renders all fields —
-it will populate automatically once the production key removes the `country` restriction.
+#### ~~Fiche technique véhicule complète~~ ✅ DONE (see §32)
 
 #### Badge "TecAlliance TecDoc Inside"
 
@@ -1690,5 +1677,354 @@ in the App Platform dashboard (Settings → App-Level Environment Variables):
 
 All other app variables (`DATABASE_URL`, `S3_*`, `NEXTAUTH_*`, etc.) follow the existing
 DigitalOcean deployment configuration and are not affected by the TecDoc integration.
+
+---
+
+## Update: Cascade Vehicle Search, Vehicle Details Fix, Category Mapping & Design (June 2026)
+
+---
+
+### 31. Cascade Vehicle Search — "Par véhicule" Tab
+
+The `VehicleSearch` component in `components/home/home-inner.tsx` is now fully wired
+to three new TecDoc API routes. Users can drill from make → model series → engine variant
+and submit to the unified results page.
+
+#### New API Routes
+
+| Route | Method | Description |
+|-------|--------|-------------|
+| `/api/vehicles/makes` | GET | Returns all makes (~1171) from TecDoc mfrFacets |
+| `/api/vehicles/models?mfrId=X` | GET | Returns all model series for a make (auto-paginated) |
+| `/api/vehicles/engines?mfrId=X&modelSeriesId=Y` | GET | Returns engine variants for a model |
+
+#### `getMakes()` — `lib/tecdoc.ts`
+
+Calls `getLinkageTargets` with `includeMfrFacets: true` and `perPage: 0` to retrieve
+the manufacturers facet without fetching any vehicle records.
+
+```typescript
+getLinkageTargets: {
+  linkageTargetCountry: 'fr',
+  lang: 'fr',
+  provider: providerId,
+  perPage: 0,
+  includeMfrFacets: true,
+}
+```
+
+**Important:** `mfrFacets` in the response is an object `{ total: N, counts: [...] }`,
+**not** a bare array. The makes list is at `mfrFacets.counts`.
+
+```typescript
+const counts = Array.isArray(raw.mfrFacets)
+  ? raw.mfrFacets
+  : (raw.mfrFacets as { counts?: Array<...> })?.counts ?? [];
+```
+
+Returns ~1171 makes sorted A–Z.
+
+#### `getModelSeries(mfrId)` — `lib/tecdoc.ts`
+
+Fetches `linkageTargetType: 'S'` (model series) for the given `mfrId`. TecDoc caps
+`perPage` at **100**, so the function auto-paginates using `Promise.all`:
+
+```typescript
+getLinkageTargets: {
+  linkageTargetCountry: 'fr',
+  lang: 'fr',
+  provider: providerId,
+  linkageTargetType: 'S',
+  mfrIds: mfrId,
+  perPage: 100,
+  page,      // fetches page 1 first, then remaining pages in parallel
+}
+```
+
+**Field mapping corrections** (TecDoc returns different names than documented):
+
+| Expected (wrong) | Actual field in TecDoc response |
+|------------------|---------------------------------|
+| `vehicleModelSeriesId` | `linkageTargetId` |
+| `vehicleModelSeriesName` | `description` |
+
+Using `vehicleModelSeriesId` causes `NaN` IDs — model selection appeared to work
+visually but set `selectedModelSeriesId = NaN` (falsy), keeping Motorisation disabled.
+
+Example: MERCEDES-BENZ returns **306** model series across 4 pages.
+
+#### `getEngines(mfrId, vehicleModelSeriesId)` — `lib/tecdoc.ts`
+
+Fetches `linkageTargetType: 'P'` (passenger cars) filtered by make + model series.
+The `vehicleModelSeriesId` passed here is the `linkageTargetId` from the "S" response.
+
+```typescript
+getLinkageTargets: {
+  linkageTargetCountry: 'fr',
+  lang: 'fr',
+  provider: providerId,
+  linkageTargetType: 'P',
+  mfrIds: mfrId,
+  vehicleModelSeriesIds: vehicleModelSeriesId,
+  perPage: 100,
+}
+```
+
+**Field mapping corrections:**
+
+| Expected (wrong) | Actual field in TecDoc response |
+|------------------|---------------------------------|
+| `constructionIntervalFrom` | `beginYearMonth` |
+| `constructionIntervalTo` | `endYearMonth` |
+| `powerKw` | `kiloWattsFrom` |
+| `powerHp` | `horsePowerFrom` |
+| `cylinderCapacityCcm` | `capacityCC` |
+
+Results are sorted: **Diesel → Essence → Hybride → Électrique → Autre**, then by `powerKw`
+ascending within each fuel group.
+
+#### Motorisation Dropdown — `<optgroup>` by Fuel Type
+
+The Motorisation `<select>` groups options by fuel using HTML `<optgroup>`:
+
+```tsx
+{['Diesel', 'Essence', 'Hybride', 'Électrique', 'Autre'].map(fuelGroup => {
+  const group = engines.filter(e => { /* fuel type matching */ });
+  if (group.length === 0) return null;
+  return (
+    <optgroup key={fuelGroup} label={`── ${fuelGroup} ──`}>
+      {group.map(e => (
+        <option key={e.kTypeNumber} value={e.kTypeNumber}>
+          {e.description} {e.powerKw}kW {e.cylinderCapacityCcm}cm³
+          ({e.constructionIntervalFrom} → {e.constructionIntervalTo})
+        </option>
+      ))}
+    </optgroup>
+  );
+})}
+```
+
+Empty groups are not rendered. Only groups with at least one engine appear.
+
+#### Submit Flow
+
+On form submit, `VehicleSearch` POSTs to `/api/search/results` with
+`{ type: 'ktype', q: String(selectedKType) }` — the same unified endpoint used by
+plate and VIN search. The user lands on the same results page with full catalog and
+stock filtering.
+
+---
+
+### 32. Vehicle Details Fix — `getVehicleDetails()`
+
+`getVehicleDetails()` in `lib/tecdoc.ts` was rewritten to use the correct
+TecAlliance Pegasus 3.0 request format (confirmed with TecAlliance support).
+
+#### Old format (broken)
+
+```typescript
+getLinkageTargets: {
+  articleCountry: 'FR',       // wrong field name
+  linkageTargetIds: [         // wrong: array of typed objects
+    { linkageTargetId: kTypeNumber, linkageTargetType: 'P' }
+  ],
+  includeAll: true,           // wrong flag name
+}
+```
+
+This caused `400 Bad Request: Field 'country' must be not null`.
+
+#### Correct format
+
+```typescript
+getLinkageTargets: {
+  linkageTargetCountry: 'fr',   // correct field name
+  lang: 'fr',
+  provider: providerId,
+  linkageTargetIds: {            // object, not array
+    type: 'P',
+    id: kTypeNumber,
+  },
+  includeAllFacets: true,        // correct flag name
+}
+```
+
+#### Field mapping (all corrected)
+
+| Interface field | TecDoc response field |
+|----------------|-----------------------|
+| `constructionIntervalFrom` | `beginYearMonth` |
+| `constructionIntervalTo` | `endYearMonth` |
+| `powerKw` | `kiloWattsFrom` |
+| `powerHp` | `horsePowerFrom` |
+| `cylinderCapacityCcm` | `capacityCC` |
+| `cylinderCapacityLiter` | `capacityLiters` |
+| `fuelType` | `fuelType` (direct) |
+| `engineCode` | `engines[0].code` (nested) |
+
+Added `fuelType: string` to the `VehicleDetails` interface.
+
+#### Body style normalization
+
+`bodyStyle` raw values from TecDoc are English/German technical terms. A
+`normalizeBodyStyle()` function maps them to French user-friendly labels:
+
+```typescript
+const BODY_STYLE_MAP: Record<string, string> = {
+  'T-Model':    'Break',
+  'Combi':      'Break',
+  'Estate':     'Break',
+  'Saloon':     'Berline',
+  'Sedan':      'Berline',
+  'Hatchback':  'Hayon',
+  'Coupe':      'Coupé',
+  'Cabriolet':  'Cabriolet',
+  'Convertible':'Cabriolet',
+  'SUV':        'SUV',
+  'Crossover':  'SUV',
+  'MPV':        'Monospace',
+  'Van':        'Utilitaire',
+  'Pickup':     'Pick-up',
+};
+```
+
+Values not in the map are passed through unchanged.
+
+#### VehicleInfoBlock fields displayed
+
+The results page vehicle info card shows all available fields:
+Années · Puissance (kW/ch) · Cylindrée (cm³/L) · Cylindres/Soupapes ·
+Carburant · Carrosserie · Transmission · Code moteur · kType TecDoc.
+
+---
+
+### 33. Category Mapping Improvements
+
+#### 153 new entries in `TECDOC_TO_DB_CATEGORY`
+
+**Before:** ~207 entries — large "Autres" bucket catching ~1452 unmapped TecDoc groups.
+
+**After:** 360 entries — "Autres" reduced to near zero for the test vehicle.
+
+New mappings added across all parent sections:
+
+| Section | Examples of newly mapped groups |
+|---------|--------------------------------|
+| Mélange air/carburant | Injecteur, Pompe d'injection, Rampe injection HP |
+| Refroidissement | Radiateur de chauffage, Vase expansion, Thermostat |
+| Échappement | Catalyseur, Filtre à particules, Silencieux |
+| Feux / Éclairage | Projecteur, Feu arrière, Ampoule |
+| Carrosserie extérieure | Pare-choc, Aile, Capot, Vitre |
+| Verrouillage | Serrure, Poignée de porte, Barillet |
+| Sécurité passive | Airbag, Ceinture de sécurité |
+| Confort habitacle | Lève-vitre, Rétroviseur, Tapis |
+
+To add new mappings when a group falls into "Autres", see §24.
+
+#### `cachedTotal` — sidebar count fix
+
+**Bug:** The "Toutes catégories" badge in the catalog sidebar was showing **4526**
+(sum of all assembly group facet counts) instead of **1095** (actual articles for the vehicle).
+
+**Root cause:** `totalFromTecDoc` in the results page state was being overwritten every
+time a category filter API call returned a smaller `totalMatchingArticles`.
+
+**Fix:** A `cachedTotal` state is set once on initial page load and never overwritten:
+
+```typescript
+// Set once on first successful load
+if (cachedTotal === null) setCachedTotal(result.totalFromTecDoc);
+
+// Sidebar always reads cachedTotal, not result.totalFromTecDoc
+<CatalogSidebar total={cachedTotal} ... />
+```
+
+#### Active filter tab label
+
+When a category filter is active, the active tab button now shows both the count
+**and** the current category name:
+
+```
+À commander [243] • Filtre d'habitacle
+```
+
+When no filter is active, it shows the total:
+
+```
+À commander [1095]
+```
+
+---
+
+### 34. Design Updates
+
+#### Upstream sync — petro-alksv1991/partsline
+
+Merged 68 files from `upstream/main` (Petro's branch). This introduced the new black
+design system, updated garage/workshop views, `SearchAutocomplete` component,
+`CategorySidebar`, and a `price` field on `RepairOrder`.
+
+Merge was done via:
+
+```bash
+git remote add upstream https://github.com/petro-alksv1991/partsline
+git fetch upstream
+git merge upstream/main
+```
+
+Conflicts resolved: `tsconfig.tsbuildinfo` (kept `--theirs`).
+
+#### Partsline yellow — `#FFE208`
+
+All green accent colors in `app/search/results/page.tsx` replaced with Partsline yellow `#FFE208`:
+
+- Active tab button background
+- Stock badge background
+- "En stock" count badges
+- Green → yellow throughout the results UI
+
+The stock cards use a white background. The `#FFE208` yellow is used for badges and
+call-to-action elements.
+
+#### CatalogArticleCard — SVG car placeholder
+
+The `CatalogArticleCard` component now shows a car SVG icon when no `imageUrl` is
+available from TecDoc, replacing the previous "Photo indisponible" text.
+
+---
+
+### 35. Updated Features Delivered
+
+✅ **License plate search** — Multi-country (FR, PL, UA, DE, ES, IT)
+✅ **VIN search** — 17-char validation, same unified results page
+✅ **TecDoc catalog integration** — 1095+ articles per vehicle
+✅ **Vehicle identification** — VIS plate/VIN → kTypeNumber
+✅ **Local stock cross-matching** — OEM reference matching against Product DB
+✅ **Responsive results page** — Dual tab (En stock / À commander)
+✅ **Dual-system category sidebar** — DB categoryId (stock) + TecDoc nodeId (catalog)
+✅ **360+ TecDoc → DB category mappings** — "Autres" near zero
+✅ **Cascade vehicle search** — Make → Model (all 306 for Mercedes) → Engine with fuel grouping
+✅ **Full vehicle technical sheet** — Years, power (kW/ch), displacement, engine code, fuel, body, drive
+✅ **Catalog count fix** — "Toutes catégories" always shows vehicle total (not inflated sum)
+✅ **Image placeholder** — SVG car icon instead of text
+✅ **Partsline yellow design** — `#FFE208` replaces green throughout results UI
+✅ **Motorisation optgroup** — Grouped by Diesel / Essence / Hybride / Électrique
+
+---
+
+### 36. Known Notes (TecDoc API Field Quirks)
+
+These were discovered via raw response logging and differ from the official documentation.
+
+| Function | Issue | Correct approach |
+|----------|-------|-----------------|
+| `getMakes()` | `mfrFacets` is `{ total, counts: [] }` not a bare array | Read `.counts`, not the root value |
+| `getModelSeries()` | Field is `linkageTargetId`, not `vehicleModelSeriesId` | Map `t.linkageTargetId` |
+| `getModelSeries()` | `perPage` capped at 100 — auto-paginate to get all results | Fetch page 1, read `total`, `Promise.all` remaining pages |
+| `getEngines()` | Power fields are `kiloWattsFrom` / `horsePowerFrom`, not `powerKw` / `powerHp` | Use TecDoc's actual field names |
+| `getEngines()` | Displacement is `capacityCC`, not `cylinderCapacityCcm` | Use `t.capacityCC` |
+| `getEngines()` | Dates are `beginYearMonth` / `endYearMonth`, not `constructionIntervalFrom/To` | Use `t.beginYearMonth` |
+| `getVehicleDetails()` | Old format with `articleCountry` + array `linkageTargetIds` → `400 "Field 'country' must be not null"` | Use `linkageTargetCountry` + object `{ type, id }` |
+| `getModelSeries()` | Using `lgeTargetCountry` (typo from spec) → same `400` error | Correct field is `linkageTargetCountry` |
 
 ---
