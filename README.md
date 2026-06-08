@@ -1,3 +1,94 @@
+# Partsline — Documentation technique
+
+> **Dernière mise à jour :** juin 2026 — intégration TecDoc complète
+
+---
+
+## État actuel du projet
+
+### Ce qui fonctionne en production
+
+| Fonctionnalité | Fichier principal | Statut |
+|---|---|---|
+| Recherche par plaque (FR/PL/UA/DE/ES/IT) | `app/api/search/results/route.ts` | ✅ |
+| Recherche par VIN (17 caractères) | `lib/vis.ts → resolveVin()` | ✅ |
+| Recherche par véhicule (Marque → Modèle → Moteur) | `components/home/home-inner.tsx → VehicleSearch` | ✅ |
+| Catalogue TecDoc (1095+ pièces/véhicule) | `lib/tecdoc.ts → getArticlesByVehicle()` | ✅ |
+| Fiche technique véhicule (puissance, cylindrée, code moteur) | `lib/tecdoc.ts → getVehicleDetails()` | ✅ |
+| Filtrage dual sidebar (stock DB + catalogue TecDoc) | `app/search/results/page.tsx` | ✅ |
+| 360+ mappings TecDoc → catégories DB | `lib/tecdoc-category-map.ts` | ✅ |
+| Cross-matching OEM références stock | `app/api/search/results/route.ts` | ✅ |
+
+### Ce qui reste à faire
+
+| Tâche | Priorité |
+|---|---|
+| Badge "TecAlliance TecDoc Inside" (obligation contractuelle) | Haute |
+| Déploiement DigitalOcean (vars d'env à configurer) | Haute |
+| Clés production TecAlliance (sandbox expire fin juin 2026) | Critique |
+
+### Credentials TecDoc — état sandbox
+
+- **TecDoc API** : sandbox — 7 marques disponibles (FAST, FEBI, METZGER, JP GROUP, VIKA, OREX, BOSCH, SKF)
+- **VIS API** : sandbox — quota 100 clicks, expire fin juin 2026. Utiliser `VIS_MOCK=true` en dev.
+- **`getLinkageTargets`** : fonctionnel avec `linkageTargetCountry` (correctif appliqué — voir §32)
+
+### Démarrage rapide
+
+```bash
+docker-compose up -d          # PostgreSQL + MinIO
+npm install
+npx prisma migrate dev
+npm run dev                   # http://localhost:3000
+```
+
+`.env` minimum :
+```env
+TECDOC_API_KEY=...
+TECDOC_PROVIDER_ID=25902
+TECDOC_BASE_URL=https://webservice.tecalliance.services/pegasus-3-0
+VIS_BASE_URL=https://vehicle-identification.tecalliance.services
+VIS_MOCK=true
+DATABASE_URL=postgresql://partsline:partsline@localhost:5432/partsline
+```
+
+---
+
+## Table des matières
+
+- [Setup Windows (ukrainien)](#setup)
+- [Architecture TecDoc/VIS](#vehicle-parts-search-tecdoc-integration)
+- [§1–11 — Implémentation initiale PlateSearch](#1-frontend-changes)
+- [§12 — Refactor : architecture unifiée (plate/VIN/ktype)](#12-new-files-overview)
+- [§13 — Endpoint unifié POST /api/search/results](#13-unified-api-endpoint--post-apisearchresults)
+- [§14 — VIS : resolveVin()](#14-vis-updates--libvists)
+- [§15 — TecDoc client : getVehicleDetails, oemNumbers](#15-tecdoc-client-updates--libtecdocts)
+- [§16 — Homepage : PlateSearch, VinSearch](#16-homepage-search--componentshomehome-innertsx)
+- [§17 — Page résultats unifiée](#17-unified-results-page--appsearchresultspagetsx)
+- [§18 — Dual-system category filtering](#18-dual-system-category-filtering)
+- [§19 — TecDoc category map](#19-tecdoc-category-map--libtecdoc-category-mapts)
+- [§20 — Sidebar components](#20-sidebar-components)
+- [§21 — Variables d'environnement](#21-environment-variables--full-reference)
+- [§22 — Limitations sandbox](#22-known-limitations-test--sandbox-accounts)
+- [§23 — User flow complet](#23-complete-user-flow-current-state)
+- [§24 — Ajouter des mappings catégorie](#24-adding-new-tecdoc--db-category-mappings)
+- [§25 — VIS Mock mode](#25-vis-mock-mode)
+- [§26 — Limitations compte test TecDoc](#26-tecdoc-test-account-limitations)
+- [§27 — Sync DB locale depuis DigitalOcean](#27-local-db-sync-from-digitalocean)
+- [§28 — Stock fallback logic](#28-stock-fallback-logic)
+- [§29 — Planned features](#29-planned-features)
+- [§30 — Déploiement DigitalOcean](#30-digitalocean-deployment)
+- **[§31 — Cascade vehicle search ← nouveau](#31-cascade-vehicle-search--par-véhicule-tab)**
+- **[§32 — Vehicle details fix ← nouveau](#32-vehicle-details-fix--getvehicledetails)**
+- **[§33 — Category mapping improvements ← nouveau](#33-category-mapping-improvements)**
+- **[§34 — Design updates ← nouveau](#34-design-updates)**
+- **[§35 — Features delivered ← à jour](#35-updated-features-delivered)**
+- **[§36 — Known notes (API quirks) ← à lire en priorité](#36-known-notes-tecdoc-api-field-quirks)**
+
+---
+
+## Setup
+
 Запуск проекту для windows.
 1. Ставим dokcer
 2. Ставим Node js 
@@ -1069,8 +1160,10 @@ Fetches rich vehicle technical data via `getLinkageTargets`.
 export async function getVehicleDetails(kTypeNumber: number): Promise<VehicleDetails | null>
 ```
 
-Always wrapped in `try/catch` — returns `null` on any error (test account limitation:
-`getLinkageTargets` requires `country` which is not supported on sandbox keys).
+Always wrapped in `try/catch` — returns `null` on any error (non-fatal).
+
+> **Note :** le format de requête initial était cassé (`articleCountry`, `linkageTargetIds` en tableau).
+> Corrigé en juin 2026 — voir §32 pour le format exact et les corrections de noms de champs.
 
 ```typescript
 interface VehicleDetails {
@@ -1085,8 +1178,9 @@ interface VehicleDetails {
   cylinderCapacityLiter: number;
   cylinders: number;
   valves: number | null;
+  fuelType: string;               // ajouté juin 2026
   engineType: string;
-  bodyStyle: string;
+  bodyStyle: string;              // normalisé via normalizeBodyStyle() → labels français
   driveType: string;
   engineCode: string;
 }
@@ -1113,14 +1207,18 @@ oemNumbers: (a.oemNumbers ?? []).map(o => ({
 
 #### Fixed: `getLinkageTargets` request format
 
-Pegasus 3.0 requires `linkageTargetIds` as an array of objects, not plain integers:
+> **Obsolète — voir §32 pour le format définitif.** Le format ci-dessous était une
+> correction intermédiaire ; il causait encore `400 "Field 'country' must be not null"`.
+> La correction finale utilise `linkageTargetCountry` + `linkageTargetIds: { type, id }`.
 
 ```typescript
-// Wrong (causes "Expected JsonToken.START_OBJECT"):
-linkageTargetIds: [108006]
-
-// Correct:
+// Format intermédiaire (toujours cassé) :
 linkageTargetIds: [{ linkageTargetId: 108006, linkageTargetType: 'P' }]
+
+// Format final fonctionnel (§32) :
+linkageTargetCountry: 'fr',
+linkageTargetIds: { type: 'P', id: kTypeNumber },
+includeAllFacets: true,
 ```
 
 ---
@@ -1389,10 +1487,11 @@ S3_REGION=us-east-1
 
 | Limitation | Cause | Workaround |
 |------------|-------|------------|
-| `getVehicleDetails()` always returns `null` | `getLinkageTargets` requires `country` field not supported on sandbox | Handled gracefully — vehicle info card still shows VIS data |
-| `oemNumbers` empty for some vehicles | TecDoc sandbox returns limited OEM data | Stock fallback: if 0 OEM matches, all stocked products are shown |
-| VIS returns kType 108006 (Mercedes) for any plate in mock mode | `VIS_MOCK=true` | Set `VIS_MOCK=false` and use real VIS credentials |
-| `getAssemblyGroupFacets` may return 400 on some kTypes | Provider account scope | `getAssemblyGroupFacets` is wrapped in `.catch(() => [])` — sidebar simply hides |
+| `getVehicleDetails()` peut retourner `null` sur certains kTypes | Données sandbox incomplètes — retourne `null` gracieusement | La fiche véhicule affiche quand même les données VIS (make, model) |
+| `oemNumbers` vide pour certains véhicules | Sandbox TecDoc retourne des OEM limités | Stock fallback : si 0 OEM match → tous les produits en stock sont affichés (§28) |
+| VIS retourne kType 108006 (Mercedes) pour toute plaque | `VIS_MOCK=true` actif | Passer `VIS_MOCK=false` avec de vraies credentials VIS |
+| `getAssemblyGroupFacets` peut retourner 400 sur certains kTypes | Restriction du scope du compte provider | Wrappé en `.catch(() => [])` — sidebar masquée si vide |
+| 7–9 marques seulement dans le sandbox TecDoc | Compte d'évaluation TecAlliance | Commande complète nécessaire pour accès à toutes les marques (§26) |
 
 ---
 
