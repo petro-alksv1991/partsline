@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BRANDS } from "@/components/common/Brands";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
@@ -299,27 +299,169 @@ function PlateSearch() {
   );
 }
 
+type Make        = { mfrId: number; mfrName: string };
+type ModelSeries = { vehicleModelSeriesId: number; vehicleModelSeriesName: string };
+type Engine      = {
+  kTypeNumber: number;
+  description: string;
+  constructionIntervalFrom: string;
+  constructionIntervalTo: string;
+  powerKw: number;
+  powerHp: number;
+  engineType: string;
+  cylinderCapacityCcm: number;
+};
+
 function VehicleSearch() {
+  const router = useRouter();
+
+  const [makes,        setMakes]        = useState<Make[]>([]);
+  const [modelSeries,  setModelSeries]  = useState<ModelSeries[]>([]);
+  const [engines,      setEngines]      = useState<Engine[]>([]);
+
+  const [selectedMfrId,        setSelectedMfrId]        = useState<number | null>(null);
+  const [selectedModelSeriesId, setSelectedModelSeriesId] = useState<number | null>(null);
+  const [selectedKType,        setSelectedKType]        = useState<number | null>(null);
+
+  const [loadingMakes,   setLoadingMakes]   = useState(false);
+  const [loadingModels,  setLoadingModels]  = useState(false);
+  const [loadingEngines, setLoadingEngines] = useState(false);
+  const [loading,        setLoading]        = useState(false);
+  const [error,          setError]          = useState<string | null>(null);
+
+  // Load makes on mount
+  useEffect(() => {
+    setLoadingMakes(true);
+    fetch('/api/vehicles/makes')
+      .then(r => r.json())
+      .then(d => { if (d.ok) setMakes(d.makes); })
+      .catch(() => {})
+      .finally(() => setLoadingMakes(false));
+  }, []);
+
+  // Load model series when make selected
+  useEffect(() => {
+    if (selectedMfrId === null) { setModelSeries([]); setSelectedModelSeriesId(null); return; }
+    setLoadingModels(true);
+    setModelSeries([]);
+    setSelectedModelSeriesId(null);
+    setEngines([]);
+    setSelectedKType(null);
+    fetch(`/api/vehicles/models?mfrId=${selectedMfrId}`)
+      .then(r => r.json())
+      .then(d => { if (d.ok) setModelSeries(d.models); })
+      .catch(() => {})
+      .finally(() => setLoadingModels(false));
+  }, [selectedMfrId]);
+
+  // Load engines when model selected
+  useEffect(() => {
+    if (selectedMfrId === null || selectedModelSeriesId === null) { setEngines([]); setSelectedKType(null); return; }
+    setLoadingEngines(true);
+    setEngines([]);
+    setSelectedKType(null);
+    fetch(`/api/vehicles/engines?mfrId=${selectedMfrId}&modelSeriesId=${selectedModelSeriesId}`)
+      .then(r => r.json())
+      .then(d => { if (d.ok) setEngines(d.engines); })
+      .catch(() => {})
+      .finally(() => setLoadingEngines(false));
+  }, [selectedMfrId, selectedModelSeriesId]);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedKType) { setError("Sélectionnez une motorisation"); return; }
+    setError(null);
+    setLoading(true);
+    try {
+      const res  = await fetch('/api/search/results', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'ktype', q: String(selectedKType) }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) { setError(data.error || 'Véhicule non trouvé'); return; }
+      const storageKey = `search_${Date.now()}`;
+      sessionStorage.setItem(storageKey, JSON.stringify(data));
+      router.push(`/search/results?type=ktype&q=${selectedKType}&key=${encodeURIComponent(storageKey)}`);
+    } catch {
+      setError("Erreur de connexion au serveur");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const selectClass = "border rounded-xl px-3 py-2 bg-white text-sm disabled:opacity-40 disabled:cursor-not-allowed";
+
   return (
-    <form
-      className="grid grid-cols-1 md:grid-cols-5 gap-3"
-      onSubmit={(e) => e.preventDefault()}
-    >
-      <select className="border rounded-xl px-3 py-2">
-        <option>Marque</option>
-      </select>
-      <select className="border rounded-xl px-3 py-2">
-        <option>Modèle</option>
-      </select>
-      <select className="border rounded-xl px-3 py-2">
-        <option>Moteur</option>
-      </select>
-      <input
-        className="border rounded-xl px-3 py-2"
-        placeholder="Année de fabrication (optionnel)"
-      />
-      <button className="rounded-xl px-4 py-2 bg-black text-white">
-        Rechercher
+    <form className="flex flex-col gap-3" onSubmit={onSubmit}>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {/* Marque */}
+        <select
+          className={selectClass}
+          disabled={loadingMakes || makes.length === 0}
+          value={selectedMfrId ?? ""}
+          onChange={e => setSelectedMfrId(e.target.value ? Number(e.target.value) : null)}
+        >
+          <option value="">{loadingMakes ? "Chargement…" : "Marque"}</option>
+          {makes.map(m => (
+            <option key={m.mfrId} value={m.mfrId}>{m.mfrName}</option>
+          ))}
+        </select>
+
+        {/* Modèle */}
+        <select
+          className={selectClass}
+          disabled={!selectedMfrId || loadingModels}
+          value={selectedModelSeriesId ?? ""}
+          onChange={e => setSelectedModelSeriesId(e.target.value ? Number(e.target.value) : null)}
+        >
+          <option value="">{loadingModels ? "Chargement…" : "Modèle"}</option>
+          {modelSeries.map(m => (
+            <option key={m.vehicleModelSeriesId} value={m.vehicleModelSeriesId}>
+              {m.vehicleModelSeriesName}
+            </option>
+          ))}
+        </select>
+
+        {/* Motorisation */}
+        <select
+          className={selectClass}
+          disabled={!selectedModelSeriesId || loadingEngines}
+          value={selectedKType ?? ""}
+          onChange={e => setSelectedKType(e.target.value ? Number(e.target.value) : null)}
+        >
+          <option value="">{loadingEngines ? "Chargement…" : "Motorisation"}</option>
+          {['Diesel', 'Essence', 'Hybride', 'Électrique', 'Autre'].map(fuelGroup => {
+            const group = engines.filter(e => {
+              const ft = e.engineType?.toLowerCase() ?? '';
+              if (fuelGroup === 'Diesel')     return ft.includes('diesel');
+              if (fuelGroup === 'Essence')    return ft.includes('essence') || ft.includes('petrol') || ft.includes('benzi');
+              if (fuelGroup === 'Hybride')    return ft.includes('hybrid');
+              if (fuelGroup === 'Électrique') return ft.includes('electr') || ft.includes('électr');
+              return !['diesel', 'essence', 'petrol', 'hybrid', 'electr', 'électr', 'benzi'].some(k => ft.includes(k));
+            });
+            if (group.length === 0) return null;
+            return (
+              <optgroup key={fuelGroup} label={`── ${fuelGroup} ──`}>
+                {group.map(e => (
+                  <option key={e.kTypeNumber} value={e.kTypeNumber}>
+                    {e.description} {e.powerKw}kW {e.cylinderCapacityCcm}cm³ ({e.constructionIntervalFrom} → {e.constructionIntervalTo})
+                  </option>
+                ))}
+              </optgroup>
+            );
+          })}
+        </select>
+      </div>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      <button
+        type="submit"
+        disabled={!selectedKType || loading}
+        className="rounded-xl px-4 py-2 bg-black text-white font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-800 transition-colors"
+      >
+        {loading ? "Recherche en cours…" : "Rechercher les pièces"}
       </button>
     </form>
   );

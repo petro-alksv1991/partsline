@@ -25,6 +25,7 @@ interface VehicleDetails {
   cylinderCapacityLiter: number;
   cylinders: number;
   valves: number | null;
+  fuelType: string;
   engineType: string;
   bodyStyle: string;
   driveType: string;
@@ -983,16 +984,23 @@ function VehicleInfoBlock({
 }) {
   const d = vehicle.details;
   const rows: Array<[string, string]> = [];
+
   if (d) {
-    if (d.constructionIntervalFrom)
-      rows.push(["Années", [d.constructionIntervalFrom, d.constructionIntervalTo].filter(Boolean).join(" → ")]);
+    if (d.constructionIntervalFrom) {
+      const years = d.constructionIntervalTo
+        ? `${d.constructionIntervalFrom} → ${d.constructionIntervalTo}`
+        : `${d.constructionIntervalFrom} →`;
+      rows.push(["Années", years]);
+    }
     if (d.powerKw)
       rows.push(["Puissance", `${d.powerKw} kW / ${d.powerHp} ch`]);
     if (d.cylinderCapacityCcm)
-      rows.push(["Cylindrée", `${d.cylinderCapacityLiter} L (${d.cylinderCapacityCcm} cc)`]);
-    if (d.cylinders)  rows.push(["Cylindres",    String(d.cylinders)]);
-    if (d.valves)     rows.push(["Soupapes",     String(d.valves)]);
-    if (d.engineType) rows.push(["Motorisation", d.engineType]);
+      rows.push(["Cylindrée", `${d.cylinderCapacityCcm} cm³ / ${d.cylinderCapacityLiter} L`]);
+    if (d.cylinders) {
+      const cylVal = d.valves ? `${d.cylinders} cyl. / ${d.valves} soupapes` : `${d.cylinders} cyl.`;
+      rows.push(["Cylindres", cylVal]);
+    }
+    if (d.fuelType)   rows.push(["Carburant",    d.fuelType]);
     if (d.bodyStyle)  rows.push(["Carrosserie",  d.bodyStyle]);
     if (d.driveType)  rows.push(["Transmission", d.driveType]);
     if (d.engineCode) rows.push(["Code moteur",  d.engineCode]);
@@ -1010,24 +1018,20 @@ function VehicleInfoBlock({
           <p className="font-semibold text-base">{heading}</p>
           {d?.description && <p className="text-sm text-gray-500 mt-0.5">{d.description}</p>}
         </div>
-        {rows.length > 1 && (
-          <button onClick={onToggle} className="md:hidden text-sm text-blue-600 underline shrink-0">
-            {expanded ? "Masquer" : "Voir détails"}
-          </button>
-        )}
+        <button onClick={onToggle} className="md:hidden text-sm text-blue-600 underline shrink-0">
+          {expanded ? "Masquer" : "Voir détails"}
+        </button>
       </div>
-      {rows.length > 0 && (
-        <div className={`border-t border-gray-100 ${expanded ? "block" : "hidden md:block"}`}>
-          <dl className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-gray-100">
-            {rows.map(([label, value]) => (
-              <div key={label} className="px-4 py-3">
-                <dt className="text-xs text-gray-400 uppercase tracking-wide">{label}</dt>
-                <dd className="mt-0.5 text-sm font-medium text-gray-900">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
+      <div className={`border-t border-gray-100 ${expanded ? "block" : "hidden md:block"}`}>
+        <dl className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 divide-y divide-gray-100 md:divide-y-0">
+          {rows.map(([label, value]) => (
+            <div key={label} className="px-4 py-3 border-b border-gray-100 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0">
+              <dt className="text-xs text-gray-400 uppercase tracking-wide">{label}</dt>
+              <dd className="mt-0.5 text-sm font-medium text-gray-900">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </div>
   );
 }

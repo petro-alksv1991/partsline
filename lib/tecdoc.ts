@@ -22,6 +22,7 @@ export interface VehicleDetails {
   cylinderCapacityLiter: number;
   cylinders: number;
   valves: number | null;
+  fuelType: string;
   engineType: string;
   bodyStyle: string;
   driveType: string;
@@ -293,8 +294,33 @@ export async function getAssemblyGroupFacets(
 
 /**
  * Fetch rich vehicle details (power, displacement, engine code, etc.)
- * via getLinkageTargets. Returns null on any error — always non-fatal.
+ * via getLinkageTargets with the official TecAlliance format.
+ * Returns null on any error — always non-fatal.
  */
+const BODY_STYLE_MAP: Record<string, string> = {
+  'T-Model':    'Break',
+  'Combi':      'Break',
+  'Estate':     'Break',
+  'Wagon':      'Break',
+  'Saloon':     'Berline',
+  'Berline':    'Berline',
+  'Sedan':      'Berline',
+  'Hatchback':  'Hayon',
+  'Coupe':      'Coupé',
+  'Coupé':      'Coupé',
+  'Cabriolet':  'Cabriolet',
+  'Convertible':'Cabriolet',
+  'SUV':        'SUV',
+  'Crossover':  'SUV',
+  'MPV':        'Monospace',
+  'Van':        'Utilitaire',
+  'Pickup':     'Pick-up',
+};
+
+function normalizeBodyStyle(raw: string): string {
+  return BODY_STYLE_MAP[raw] ?? raw;
+}
+
 export async function getVehicleDetails(
   kTypeNumber: number,
 ): Promise<VehicleDetails | null> {
@@ -305,13 +331,14 @@ export async function getVehicleDetails(
       '/services/TecdocToCatDLB.jsonEndpoint',
       {
         getLinkageTargets: {
-          articleCountry: 'FR',
-          provider: providerId,
+          linkageTargetCountry: 'fr',
           lang: 'fr',
-          linkageTargetType: 'P',
-          // linkageTargetIds requires objects — plain integers are rejected by Pegasus 3.0
-          linkageTargetIds: [{ linkageTargetId: kTypeNumber, linkageTargetType: 'P' }],
-          includeAll: true,
+          provider: providerId,
+          linkageTargetIds: {
+            type: 'P',
+            id: kTypeNumber,
+          },
+          includeAllFacets: true,
         },
       },
     );
@@ -322,25 +349,164 @@ export async function getVehicleDetails(
     const str = (v: unknown) => (v != null ? String(v) : '');
     const num = (v: unknown) => (v != null ? Number(v) : 0);
 
+    const engines = t.engines as Array<{ id?: number; code?: string }> | undefined;
+
     return {
       mfrName:                  str(t.mfrName),
       vehicleModelSeriesName:   str(t.vehicleModelSeriesName),
       description:              str(t.description),
-      constructionIntervalFrom: str(t.constructionIntervalFrom),
-      constructionIntervalTo:   str(t.constructionIntervalTo),
-      powerKw:                  num(t.powerKw),
-      powerHp:                  num(t.powerHp),
-      cylinderCapacityCcm:      num(t.cylinderCapacityCcm),
-      cylinderCapacityLiter:    num(t.cylinderCapacityLiter),
+      constructionIntervalFrom: str(t.beginYearMonth),
+      constructionIntervalTo:   str(t.endYearMonth),
+      powerKw:                  num(t.kiloWattsFrom),
+      powerHp:                  num(t.horsePowerFrom),
+      cylinderCapacityCcm:      num(t.capacityCC),
+      cylinderCapacityLiter:    num(t.capacityLiters),
       cylinders:                num(t.cylinders),
       valves:                   t.valves != null ? num(t.valves) : null,
+      fuelType:                 str(t.fuelType),
       engineType:               str(t.engineType),
-      bodyStyle:                str(t.bodyStyle),
+      bodyStyle:                normalizeBodyStyle(str(t.bodyStyle)),
       driveType:                str(t.driveType),
-      engineCode:               str(t.engineCode),
+      engineCode:               str(engines?.[0]?.code),
     };
   } catch (err) {
-    console.warn('[TecDoc] getVehicleDetails failed (test account limitation?):', err instanceof Error ? err.message : err);
+    console.warn('[TecDoc] getVehicleDetails failed:', err instanceof Error ? err.message : err);
     return null;
   }
+}
+
+// ─── Cascade vehicle search ───────────────────────────────────────────────────
+
+export interface TecDocMake {
+  mfrId: number;
+  mfrName: string;
+}
+
+export interface TecDocModelSeries {
+  vehicleModelSeriesId: number;
+  vehicleModelSeriesName: string;
+}
+
+export interface TecDocEngine {
+  kTypeNumber: number;
+  description: string;
+  constructionIntervalFrom: string;
+  constructionIntervalTo: string;
+  powerKw: number;
+  powerHp: number;
+  engineType: string;
+  cylinderCapacityCcm: number;
+}
+
+/** Fetch all passenger car makes available in the TecDoc catalogue. */
+export async function getMakes(): Promise<TecDocMake[]> {
+  const { providerId } = getConfig();
+
+  const raw = await tecDocPost<{
+    mfrFacets?: { counts?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
+  }>(
+    '/services/TecdocToCatDLB.jsonEndpoint',
+    {
+      getLinkageTargets: {
+        linkageTargetCountry: 'fr',
+        lang: 'fr',
+        provider: providerId,
+        perPage: 0,
+        includeMfrFacets: true,
+      },
+    },
+  );
+
+  // mfrFacets is { total, counts: [...] } not a bare array
+  const counts = Array.isArray(raw.mfrFacets)
+    ? raw.mfrFacets
+    : (raw.mfrFacets as { counts?: Array<Record<string, unknown>> } | undefined)?.counts ?? [];
+
+  return counts.map(m => ({
+    mfrId:   Number(m.mfrId   ?? m.id),
+    mfrName: String(m.mfrName ?? m.name ?? ''),
+  })).filter(m => m.mfrName).sort((a, b) => a.mfrName.localeCompare(b.mfrName));
+}
+
+/** Fetch model series for a given make — paginates to return all results (max 100/page). */
+export async function getModelSeries(mfrId: number): Promise<TecDocModelSeries[]> {
+  const { providerId } = getConfig();
+
+  const fetchPage = (page: number) =>
+    tecDocPost<{ total?: number; linkageTargets?: Array<Record<string, unknown>> }>(
+      '/services/TecdocToCatDLB.jsonEndpoint',
+      {
+        getLinkageTargets: {
+          linkageTargetCountry: 'fr',
+          lang: 'fr',
+          provider: providerId,
+          linkageTargetType: 'S',
+          mfrIds: mfrId,
+          perPage: 100,
+          page,
+        },
+      },
+    );
+
+  const first = await fetchPage(1);
+  const total = first.total ?? 0;
+  const allItems = [...(first.linkageTargets ?? [])];
+
+  if (total > 100) {
+    const pages = Math.ceil(total / 100);
+    const rest = await Promise.all(
+      Array.from({ length: pages - 1 }, (_, i) => fetchPage(i + 2)),
+    );
+    for (const p of rest) allItems.push(...(p.linkageTargets ?? []));
+  }
+
+  return allItems.map(t => ({
+    vehicleModelSeriesId:   Number(t.linkageTargetId),
+    vehicleModelSeriesName: String(t.description ?? ''),
+  })).filter(t => t.vehicleModelSeriesName && t.vehicleModelSeriesId > 0)
+    .sort((a, b) => a.vehicleModelSeriesName.localeCompare(b.vehicleModelSeriesName));
+}
+
+/** Fetch individual engine/trim variants for a given make + model series. */
+export async function getEngines(
+  mfrId: number,
+  vehicleModelSeriesId: number,
+): Promise<TecDocEngine[]> {
+  const { providerId } = getConfig();
+
+  const raw = await tecDocPost<{ linkageTargets?: Array<Record<string, unknown>> }>(
+    '/services/TecdocToCatDLB.jsonEndpoint',
+    {
+      getLinkageTargets: {
+        linkageTargetCountry: 'fr',
+        lang: 'fr',
+        provider: providerId,
+        linkageTargetType: 'P',
+        mfrIds: mfrId,
+        vehicleModelSeriesIds: vehicleModelSeriesId,
+        perPage: 100,
+      },
+    },
+  );
+
+  const str = (v: unknown) => (v != null ? String(v) : '');
+  const num = (v: unknown) => (v != null ? Number(v) : 0);
+
+  const FUEL_ORDER: Record<string, number> = { 'Diesel': 0, 'Essence': 1, 'Hybride': 2 };
+
+  return (raw.linkageTargets ?? []).map(t => ({
+    kTypeNumber:              num(t.linkageTargetId),
+    description:              str(t.description),
+    constructionIntervalFrom: str(t.beginYearMonth),
+    constructionIntervalTo:   str(t.endYearMonth),
+    powerKw:                  num(t.kiloWattsFrom),
+    powerHp:                  num(t.horsePowerFrom),
+    engineType:               str(t.engineType),
+    cylinderCapacityCcm:      num(t.capacityCC),
+  })).filter(t => t.kTypeNumber > 0)
+    .sort((a, b) => {
+      const fa = FUEL_ORDER[a.engineType] ?? 3;
+      const fb = FUEL_ORDER[b.engineType] ?? 3;
+      return fa !== fb ? fa - fb : a.powerKw - b.powerKw;
+    });
 }
