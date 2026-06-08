@@ -162,8 +162,9 @@ export default function SearchResultsPage() {
   const [detailsOpen,  setDetailsOpen]  = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  // ── Base stock — never overwritten after initial load ─────────────────────
+  // ── Base stock + total — never overwritten after initial load ────────────
   const [baseStockResults, setBaseStockResults] = useState<StockProduct[]>([]);
+  const [cachedTotal,      setCachedTotal]      = useState<number>(0);
 
   // ── TecDoc (catalog) sidebar state ────────────────────────────────────────
   const [activeTecDocNodeId,    setActiveTecDocNodeId]    = useState<number | null>(null);
@@ -220,6 +221,7 @@ export default function SearchResultsPage() {
             setResult(data);
             setCachedGroups(data.assemblyGroups ?? []);
             setBaseStockResults(data.stockResults ?? []);
+            setCachedTotal(data.totalFromTecDoc);
             setLoading(false);
             return;
           } catch {}
@@ -234,6 +236,7 @@ export default function SearchResultsPage() {
           setResult(sr);
           setCachedGroups(sr.assemblyGroups ?? []);
           setBaseStockResults(sr.stockResults ?? []);
+          setCachedTotal(sr.totalFromTecDoc);
         }
       } catch {
         setError("Erreur de connexion au serveur");
@@ -384,6 +387,12 @@ export default function SearchResultsPage() {
   const facets = cachedGroups.length > 0 ? cachedGroups : (result?.assemblyGroups ?? []);
   const groupedCategories = useMemo(() => buildTecDocGrouped(facets), [facets]);
 
+  const activeTecDocCategoryName = useMemo(() => {
+    if (activeTecDocNodeId === null) return null;
+    const group = cachedGroups.find(g => g.assemblyGroupNodeId === activeTecDocNodeId);
+    return group?.assemblyGroupName ?? null;
+  }, [activeTecDocNodeId, cachedGroups]);
+
   const hasStockSidebar   = DB_PARENT_CATEGORIES.some(p => (dbStockCounts[p.id] ?? 0) > 0);
   const hasCatalogSidebar = groupedCategories.length > 0;
   const hasSidebar        = activeTab === "stock" ? hasStockSidebar : hasCatalogSidebar;
@@ -438,6 +447,7 @@ export default function SearchResultsPage() {
     groupedCategories,
     baseStockResults,
     dbStockCounts,
+    totalFromTecDoc: cachedTotal,
     activeTecDocNodeId,
     activeDbParentId,
     activeDbChildId,
@@ -567,7 +577,7 @@ export default function SearchResultsPage() {
               onClick={() => setActiveTab("stock")}
               className={`px-5 py-2.5 rounded-xl font-semibold text-sm transition-colors ${
                 activeTab === "stock"
-                  ? "bg-green-600 text-white"
+                  ? "bg-[#FFE208] text-black"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
               }`}
             >
@@ -583,7 +593,9 @@ export default function SearchResultsPage() {
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200"
               }`}
             >
-              {`À commander [${result.totalFromTecDoc}]`}
+              {activeTecDocCategoryName
+                ? `À commander [${result.totalFromTecDoc}] • ${activeTecDocCategoryName}`
+                : `À commander [${result.totalFromTecDoc}]`}
             </button>
 
             {/* Clear filter */}
@@ -681,6 +693,7 @@ interface SidebarProps {
   groupedCategories: GroupedCategory[];
   baseStockResults: StockProduct[];
   dbStockCounts: Record<number, number>;
+  totalFromTecDoc: number;
   activeTecDocNodeId: number | null;
   activeDbParentId: number | null;
   activeDbChildId: number | null;
@@ -719,6 +732,7 @@ function DualSidebar(props: SidebarProps) {
     <CatalogSidebar
       groupedCategories={props.groupedCategories}
       baseStockResults={props.baseStockResults}
+      totalFromTecDoc={props.totalFromTecDoc}
       activeTecDocNodeId={props.activeTecDocNodeId}
       expandedGroups={props.expandedTecDocGroups}
       showAll={props.showAllTecDocGroups}
@@ -806,7 +820,7 @@ function StockSidebar({
                         key={childId}
                         onClick={() => onSelectChild(parent.id, childId)}
                         className={`w-full text-left pl-8 pr-4 py-2 text-xs flex items-center gap-1.5 transition-colors ${
-                          isChildActive ? "bg-green-600 text-white" : "hover:bg-gray-100 text-gray-700"
+                          isChildActive ? "bg-[#FFE208] text-black" : "hover:bg-gray-100 text-gray-700"
                         }`}
                       >
                         <span className="shrink-0 opacity-50">•</span>
@@ -828,12 +842,13 @@ function StockSidebar({
 // ─── CatalogSidebar — TecDoc-based, "À commander" tab ────────────────────────
 
 function CatalogSidebar({
-  groupedCategories, baseStockResults,
+  groupedCategories, baseStockResults, totalFromTecDoc,
   activeTecDocNodeId, expandedGroups, showAll,
   onToggleGroup, onSelectChild, onSelectAll, onToggleShowAll, onStockBadgeClick,
 }: {
   groupedCategories: GroupedCategory[];
   baseStockResults: StockProduct[];
+  totalFromTecDoc: number;
   activeTecDocNodeId: number | null;
   expandedGroups: Set<string>;
   showAll: boolean;
@@ -845,7 +860,6 @@ function CatalogSidebar({
 }) {
   const MAX_GROUPS = 10;
   const visible = showAll ? groupedCategories : groupedCategories.slice(0, MAX_GROUPS);
-  const totalCatalog = groupedCategories.reduce((s, g) => s + g.totalCount, 0);
 
   return (
     <div className="rounded-2xl border border-gray-200 overflow-hidden bg-white">
@@ -860,7 +874,7 @@ function CatalogSidebar({
         }`}
       >
         <span className="font-medium">Toutes catégories</span>
-        <CountBadge count={totalCatalog} active={activeTecDocNodeId === null} />
+        <CountBadge count={totalFromTecDoc} active={activeTecDocNodeId === null} />
       </button>
 
       <div className="divide-y divide-gray-100 max-h-[calc(100vh-16rem)] overflow-y-auto">
@@ -915,7 +929,7 @@ function CatalogSidebar({
                           {stockBadge > 0 && dbCatId != null && (
                             <button
                               onClick={e => onStockBadgeClick(dbCatId, e)}
-                              className="shrink-0 text-xs bg-green-100 text-green-700 hover:bg-green-600 hover:text-white px-1.5 py-0.5 rounded-full transition-colors font-medium"
+                              className="shrink-0 text-xs bg-[#FFE208]/20 text-[#5a4800] hover:bg-[#FFE208] hover:text-black px-1.5 py-0.5 rounded-full transition-colors font-medium"
                               title={`Voir en stock — ${DB_CATEGORY_NAMES[dbCatId] ?? ""}`}
                             >
                               {stockBadge} en stock
@@ -1024,11 +1038,11 @@ function StockProductCard({ product }: { product: StockProduct }) {
   const total = product.quantityStore + product.quantityStock;
   return (
     <Link href={`/product/${product.slug}`} className="group">
-      <article className="border-2 border-green-200 rounded-2xl p-4 flex flex-col gap-3 relative hover:shadow-lg transition-shadow bg-white h-full">
-        <div className="absolute top-2 right-2 bg-green-600 text-white text-xs px-2 py-1 rounded-lg font-semibold">
+      <article className="border-2 border-[#FFE208]/30 rounded-2xl p-4 flex flex-col gap-3 relative hover:shadow-lg transition-shadow bg-white h-full">
+        <div className="absolute top-2 right-2 bg-[#FFE208] text-black text-xs px-2 py-1 rounded-lg font-semibold">
           {total} en stock
         </div>
-        <div className="aspect-[4/3] rounded bg-gray-100 overflow-hidden flex items-center justify-center">
+        <div className="aspect-[4/3] rounded bg-white overflow-hidden flex items-center justify-center">
           {product.imageUrl ? (
             <Image src={product.imageUrl} alt={product.title} width={400} height={300}
               className="h-full w-full object-contain" />
@@ -1039,9 +1053,9 @@ function StockProductCard({ product }: { product: StockProduct }) {
         <div className="flex-1">
           <h3 className="text-sm font-semibold line-clamp-2">{product.title}</h3>
           {product.sku && <p className="mt-1 text-xs text-gray-400">SKU: {product.sku}</p>}
-          <p className="mt-2 text-xl font-bold text-green-700">{product.price.toFixed(2)} €</p>
+          <p className="mt-2 text-xl font-bold text-black">{product.price.toFixed(2)} €</p>
         </div>
-        <span className="mt-auto block text-center rounded-xl px-4 py-2 bg-green-600 text-white group-hover:bg-green-700 transition-colors font-semibold text-sm">
+        <span className="mt-auto block text-center rounded-xl px-4 py-2 bg-[#FFE208] text-black group-hover:bg-[#c9b400] transition-colors font-semibold text-sm">
           Voir le produit
         </span>
       </article>
@@ -1054,13 +1068,18 @@ function StockProductCard({ product }: { product: StockProduct }) {
 function CatalogArticleCard({ article }: { article: TecDocArticle }) {
   return (
     <article className="border rounded-2xl p-4 flex flex-col gap-3 bg-white hover:shadow-md transition-shadow h-full">
-      <div className="aspect-[4/3] rounded bg-gray-100 overflow-hidden flex items-center justify-center">
+      <div className="aspect-[4/3] rounded bg-white overflow-hidden flex items-center justify-center">
         {article.imageUrl ? (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img src={article.imageUrl} alt={article.genericArticleDescription}
             className="h-full w-full object-contain" />
         ) : (
-          <span className="text-gray-400 text-sm">Photo indisponible</span>
+          <div className="flex flex-col items-center justify-center gap-1.5 text-gray-300">
+            <svg xmlns="http://www.w3.org/2000/svg" className="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M4 7a2 2 0 00-2 2v7a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2M4 7l2-3h12l2 3M9 14a1 1 0 100-2 1 1 0 000 2zm6 0a1 1 0 100-2 1 1 0 000 2z" />
+            </svg>
+            <span className="text-xs text-gray-400">Image non disponible</span>
+          </div>
         )}
       </div>
       <div className="flex-1">

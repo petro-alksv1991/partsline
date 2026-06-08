@@ -224,6 +224,7 @@ export async function POST(req: Request) {
       { totalFromTecDoc, fetched: tecDocArticles.length, categories: assemblyGroups.length },
       'TecDoc parallel fetch done',
     );
+
   } catch (err) {
     if (err instanceof TecDocError) {
       log.warn({ error: err.message, kTypeNumber }, 'TecDoc fetch failed');
