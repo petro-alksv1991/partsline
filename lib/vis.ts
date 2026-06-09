@@ -209,11 +209,7 @@ export async function resolveVin(
     );
   }
 
-  if (process.env.VIS_MOCK === 'true') {
-    return [DEFAULT_MOCK];
-  }
-
-  // VIS /api/v1/vin/ retourne 403 sur sandbox — on utilise TecDoc getVehiclesByVIN à la place
+  // Pas de mock ici — resolveVin utilise TecDoc (pas VIS), donc VIS_MOCK ne s'applique pas
   const vehicles = await getVehiclesByVIN(normalised);
 
   if (vehicles.length === 0) {
