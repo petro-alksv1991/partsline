@@ -230,6 +230,55 @@ export async function updateProduct(
   }
 }
 
+export async function linkProductImages(
+  items: { code: string; url: string }[],
+) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
+  const log = logger.child({ action: 'linkProductImages' });
+
+  if (!items.length) return StatusAction.error('Немає зображень для імпорту');
+
+  const codes = [...new Set(items.map((i) => i.code.toUpperCase()))];
+
+  const products = await prisma.product.findMany({
+    where: { code: { in: codes } },
+    select: { id: true, code: true },
+  });
+
+  const codeToId = new Map(products.map((p) => [p.code!.toUpperCase(), p.id]));
+
+  const toInsert: { productId: number; url: string }[] = [];
+  const notFound: string[] = [];
+
+  for (const item of items) {
+    const upper = item.code.toUpperCase();
+    const productId = codeToId.get(upper);
+    if (productId) {
+      toInsert.push({ productId, url: item.url });
+    } else if (!notFound.includes(upper)) {
+      notFound.push(upper);
+    }
+  }
+
+  if (toInsert.length) {
+    await prisma.productImage.createMany({ data: toInsert });
+  }
+
+  log.info(
+    { inserted: toInsert.length, notFound: notFound.length },
+    'Product images linked',
+  );
+
+  const parts: string[] = [`Прив'язано зображень: ${toInsert.length}`];
+  if (notFound.length) {
+    parts.push(`Не знайдено кодів (${notFound.length}): ${notFound.slice(0, 5).join(', ')}${notFound.length > 5 ? '…' : ''}`);
+  }
+
+  return StatusAction.success(parts.join('. '));
+}
+
 export async function removeProduct(id: number) {
   const auth = await guardAdminMutation();
   if (isAdminUnauthorized(auth)) return auth;
