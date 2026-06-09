@@ -117,7 +117,7 @@ export default function RepairOrderPage() {
         pagination={pagination}
         rowClassName={(o) =>
           o.isOrdered
-            ? '[&>td]:border-y-2 [&>td]:border-blue-300 [&>td:first-child]:border-l-2 [&>td:last-child]:border-r-2'
+            ? 'bg-blue-50 [&>td]:border-y-2 [&>td]:border-blue-300 [&>td:first-child]:border-l-2 [&>td:last-child]:border-r-2'
             : undefined
         }
       />
