@@ -57,15 +57,30 @@ type RepairOrderPartsFieldProps = {
   defaultParts?: DefaultPartItem[]
   onChange: (parts: RepairOrderPartInput[]) => void
   onValidChange?: (isValid: boolean) => void
+  onOutOfStockChange?: (hasOutOfStock: boolean) => void
+}
+
+function isPartOutOfStock(part: PartItem): boolean {
+  return part.productId !== null && !part.productDeleted && part.quantityStore <= 0
 }
 
 function isPartInvalid(part: PartItem): boolean {
   if (part.productId === null) return false
   if (part.productDeleted) return true
+  if (part.quantityStore <= 0) return false
   return part.qty > part.quantityStore
 }
 
-export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChange }: RepairOrderPartsFieldProps) {
+function isPartHighlighted(part: PartItem): boolean {
+  return isPartInvalid(part) || isPartOutOfStock(part)
+}
+
+export function RepairOrderPartsField({
+  defaultParts = [],
+  onChange,
+  onValidChange,
+  onOutOfStockChange,
+}: RepairOrderPartsFieldProps) {
   const [inputValue, setInputValue] = useState("")
   const [searchResults, setSearchResults] = useState<SearchProduct[]>([])
   const [open, setOpen] = useState(false)
@@ -96,7 +111,8 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
       })),
     )
     onValidChange?.(!parts.some(isPartInvalid))
-  }, [parts, onChange, onValidChange])
+    onOutOfStockChange?.(parts.some(isPartOutOfStock))
+  }, [parts, onChange, onValidChange, onOutOfStockChange])
 
   function handleInputValueChange(value: string, { reason }: { reason: string }) {
     if (reason === "item-press") {
@@ -130,14 +146,20 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
   }
 
   function handleValueChange(product: SearchProduct | null) {
-    if (!product || product.quantityStore <= 0) return
+    if (!product) return
 
     setParts((prev) => {
       const existing = prev.find((p) => p.productId === product.id)
       if (existing) {
         return prev.map((p) =>
           p.uid === existing.uid
-            ? { ...p, qty: Math.min(p.qty + 1, p.quantityStore) }
+            ? {
+                ...p,
+                qty:
+                  p.quantityStore <= 0
+                    ? p.qty + 1
+                    : Math.min(p.qty + 1, p.quantityStore),
+              }
             : p,
         )
       }
@@ -161,9 +183,12 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
 
   function updateQty(uid: string, value: number) {
     setParts((prev) =>
-      prev.map((p) =>
-        p.uid === uid ? { ...p, qty: Math.min(Math.max(1, value), p.quantityStore) } : p,
-      ),
+      prev.map((p) => {
+        if (p.uid !== uid) return p
+        const qty = Math.max(1, value)
+        if (p.quantityStore <= 0) return { ...p, qty }
+        return { ...p, qty: Math.min(qty, p.quantityStore) }
+      }),
     )
   }
 
@@ -208,8 +233,8 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
                 <ComboboxItem
                   key={product.id}
                   value={product}
-                  disabled={outOfStock || atMax}
-                  className={outOfStock || atMax ? "text-muted-foreground" : undefined}
+                  disabled={atMax}
+                  className={atMax ? "text-muted-foreground" : undefined}
                 >
                   <span className="flex w-full items-center justify-between gap-2">
                     <span>{product.title}</span>
@@ -243,18 +268,24 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
             </TableHeader>
             <TableBody>
               {parts.map((part) => {
-                const invalid = isPartInvalid(part)
+                const outOfStock = isPartOutOfStock(part)
+                const highlighted = isPartHighlighted(part)
                 return (
-                  <TableRow key={part.uid} className={invalid ? "bg-destructive/5" : undefined}>
+                  <TableRow key={part.uid} className={highlighted ? "bg-destructive/5" : undefined}>
                     <TableCell className="font-medium">
                       <div className="flex flex-col gap-0.5">
-                        <span className={cn(invalid && "text-destructive")}>{part.title}</span>
+                        <span className={cn(highlighted && "text-destructive")}>{part.title}</span>
                         {part.productDeleted && (
                           <span className="text-xs font-normal text-destructive">
                             Товар було видалено зі складу
                           </span>
                         )}
-                        {!part.productDeleted && part.qty > part.quantityStore && (
+                        {outOfStock && (
+                          <span className="text-xs font-normal text-destructive">
+                            Немає на складі
+                          </span>
+                        )}
+                        {!part.productDeleted && !outOfStock && part.qty > part.quantityStore && (
                           <span className="text-xs font-normal text-destructive">
                             На складі лише {part.quantityStore} шт.
                           </span>
@@ -272,29 +303,32 @@ export function RepairOrderPartsField({ defaultParts = [], onChange, onValidChan
                           size="sm"
                           disabled={part.qty <= 1 || part.productDeleted}
                           onClick={() => updateQty(part.uid, part.qty - 1)}
-                          className={cn("size-7 p-0", invalid && "border-destructive/40")}
+                          className={cn("size-7 p-0", highlighted && "border-destructive/40")}
                         >
                           <Minus data-icon className="size-3" />
                         </Button>
                         <Input
                           type="number"
                           min={1}
-                          max={part.quantityStore}
+                          max={outOfStock ? undefined : part.quantityStore}
                           value={part.qty}
                           disabled={part.productDeleted}
                           onChange={(e) => updateQty(part.uid, parseInt(e.target.value) || 1)}
                           className={cn(
                             "h-7 w-12 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-                            invalid && "border-destructive/60 text-destructive",
+                            highlighted && "border-destructive/60 text-destructive",
                           )}
                         />
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          disabled={part.qty >= part.quantityStore || part.productDeleted}
+                          disabled={
+                            part.productDeleted ||
+                            (!outOfStock && part.qty >= part.quantityStore)
+                          }
                           onClick={() => updateQty(part.uid, part.qty + 1)}
-                          className={cn("size-7 p-0", invalid && "border-destructive/40")}
+                          className={cn("size-7 p-0", highlighted && "border-destructive/40")}
                         >
                           <Plus data-icon className="size-3" />
                         </Button>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useTransition, useCallback, useState } from "react"
+import { useTransition, useCallback, useState, useEffect } from "react"
 import { Loader2, AlertTriangle } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/field"
 import { RepairOrderPartsField } from "@/components/repair-order/RepairOrderPartsField"
 import { PriceUtils } from "@/utils/common/price.utils"
+import { cn } from "@/lib/utils"
 
 type RepairOrderFormProps = {
   order?: RepairOrderWithParts
@@ -43,8 +44,15 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
     if (!order) return false
     return order.parts.some((part) => {
       if (part.product === null) return true
+      if (part.product.quantityStore <= 0) return false
       return part.qty > part.product.quantityStore
     })
+  })
+  const [hasOutOfStockParts, setHasOutOfStockParts] = useState(() => {
+    if (!order) return false
+    return order.parts.some(
+      (part) => part.product !== null && part.product.quantityStore <= 0,
+    )
   })
 
   const {
@@ -82,6 +90,17 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
     (isValid: boolean) => setHasInvalidParts(!isValid),
     [],
   )
+
+  const handleOutOfStockChange = useCallback(
+    (hasOutOfStock: boolean) => setHasOutOfStockParts(hasOutOfStock),
+    [],
+  )
+
+  useEffect(() => {
+    if (hasOutOfStockParts && isCompleted) {
+      setValue("isCompleted", false)
+    }
+  }, [hasOutOfStockParts, isCompleted, setValue])
 
   function onSubmit(data: RepairOrderFormValues) {
     startTransition(async () => {
@@ -161,14 +180,26 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
             <Checkbox
               id="isCompleted"
               checked={isCompleted}
+              disabled={hasOutOfStockParts}
               onCheckedChange={(checked) =>
                 setValue("isCompleted", checked === true, { shouldValidate: true })
               }
             />
             <FieldContent>
-              <FieldLabel htmlFor="isCompleted" className="cursor-pointer">
+              <FieldLabel
+                htmlFor="isCompleted"
+                className={cn(
+                  "cursor-pointer",
+                  hasOutOfStockParts && "cursor-not-allowed text-muted-foreground",
+                )}
+              >
                 Виконано
               </FieldLabel>
+              {hasOutOfStockParts && (
+                <p className="text-xs text-muted-foreground">
+                  Неможливо позначити виконаним — деякі запчастини відсутні на складі
+                </p>
+              )}
             </FieldContent>
           </Field>
         </FieldGroup>
@@ -185,6 +216,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
           }
           onChange={handlePartsChange}
           onValidChange={isEditing ? handlePartsValidChange : undefined}
+          onOutOfStockChange={handleOutOfStockChange}
         />
 
         {isEditing && hasInvalidParts && (
