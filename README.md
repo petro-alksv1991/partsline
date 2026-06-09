@@ -113,7 +113,17 @@ POST /api/search/results  { type, q }
 | `app/search/results/page.tsx` | Сторінка результатів — подвійна бічна панель; VehicleInfoBlock показує всі поля VehicleDetails |
 | `components/home/home-inner.tsx` | PlateSearch + VinSearch + VehicleSearch (каскад) |
 
-**Патерн sessionStorage:** результати API зберігаються під ключем `search_${Date.now()}` перед редиректом. Сторінка результатів читає ключ з URL, гідрується миттєво без другого API-запиту, потім видаляє ключ. Якщо ключ не знайдено (закладка, пряме посилання) — робить повторний API-запит.
+**Патерн sessionStorage:** всі три компоненти пошуку (PlateSearch, VinSearch, VehicleSearch) використовують спільний хелпер `navigateToResults()` з `home-inner.tsx`:
+
+```typescript
+function navigateToResults(router, type, q, data) {
+  const storageKey = `search_${Date.now()}`;
+  sessionStorage.setItem(storageKey, JSON.stringify(data));
+  router.push(`/search/results?type=${type}&q=${encodeURIComponent(q)}&key=${encodeURIComponent(storageKey)}`);
+}
+```
+
+Сторінка результатів читає ключ з URL, гідрується миттєво без другого API-запиту, потім видаляє ключ. Якщо ключ не знайдено (закладка, пряме посилання) — робить повторний API-запит.
 
 **URL-параметри сторінки результатів:**
 
@@ -137,7 +147,7 @@ POST /api/search/results  { type, q }
   },
   assemblyGroups: AssemblyGroup[],    // дерево категорій TecDoc (413 вузлів для Mercedes)
   totalFromTecDoc: number,
-  catalogResults: TecDocArticle[],   // артикули поточної сторінки/фільтра
+  catalogResults: CatalogArticle[],  // артикули поточної сторінки/фільтра (спрощений тип без oemNumbers)
   stockResults: StockProduct[],      // товари на складі з categoryId
 }
 ```
@@ -534,7 +544,8 @@ const res = await fetch('/api/search/results', {
   method: 'POST',
   body: JSON.stringify({ type: 'ktype', q: String(selectedKType) }),
 });
-// далі той самий патерн sessionStorage + router.push як PlateSearch
+if (!res.ok || !data.ok) { setError(data.error); return; }
+navigateToResults(router, 'ktype', String(selectedKType), data);
 ```
 
 ---
