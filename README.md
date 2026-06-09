@@ -113,7 +113,17 @@ POST /api/search/results  { type, q }
 | `app/search/results/page.tsx` | Сторінка результатів — подвійна бічна панель; VehicleInfoBlock показує всі поля VehicleDetails |
 | `components/home/home-inner.tsx` | PlateSearch + VinSearch + VehicleSearch (каскад) |
 
-**Патерн sessionStorage:** результати API зберігаються під ключем `search_${Date.now()}` перед редиректом. Сторінка результатів читає ключ з URL, гідрується миттєво без другого API-запиту, потім видаляє ключ. Якщо ключ не знайдено (закладка, пряме посилання) — робить повторний API-запит.
+**Патерн sessionStorage:** всі три компоненти пошуку (PlateSearch, VinSearch, VehicleSearch) використовують спільний хелпер `navigateToResults()` з `home-inner.tsx`:
+
+```typescript
+function navigateToResults(router, type, q, data) {
+  const storageKey = `search_${Date.now()}`;
+  sessionStorage.setItem(storageKey, JSON.stringify(data));
+  router.push(`/search/results?type=${type}&q=${encodeURIComponent(q)}&key=${encodeURIComponent(storageKey)}`);
+}
+```
+
+Сторінка результатів читає ключ з URL, гідрується миттєво без другого API-запиту, потім видаляє ключ. Якщо ключ не знайдено (закладка, пряме посилання) — робить повторний API-запит.
 
 **URL-параметри сторінки результатів:**
 
@@ -137,7 +147,7 @@ POST /api/search/results  { type, q }
   },
   assemblyGroups: AssemblyGroup[],    // дерево категорій TecDoc (413 вузлів для Mercedes)
   totalFromTecDoc: number,
-  catalogResults: TecDocArticle[],   // артикули поточної сторінки/фільтра
+  catalogResults: CatalogArticle[],  // артикули поточної сторінки/фільтра (спрощений тип без oemNumbers)
   stockResults: StockProduct[],      // товари на складі з categoryId
 }
 ```
@@ -146,38 +156,59 @@ POST /api/search/results  { type, q }
 
 ## 4. VIS — РОЗШИФРОВКА НОМЕРІВ ТА VIN
 
-**Автентифікація:** заголовки `X-Api-Key` + `X-Provider` — НЕ URL-параметри.
+**Автентифікація VIS:** тільки `X-Api-Key` — `X-Provider` не потрібен (підтверджено sandbox).
 
 ```typescript
-// lib/vis.ts — обидві функції мають однаковий патерн автентифікації
-export async function resolvePlate(plate: string, country = 'fr', lang = 'fr'): Promise<VISVehicle[]>
+// lib/vis.ts
+export async function resolvePlate(plate: string, lang = 'fr'): Promise<VISVehicle[]>
 export async function resolveVin(vin: string, lang = 'fr'): Promise<VISVehicle[]>
 ```
 
-**Mock-режим** (`VIS_MOCK=true`) — будь-який номер чи VIN повертає:
+> **`VISVehicle` визначений у `lib/tecdoc.ts`** і ре-експортується з `lib/vis.ts` — щоб уникнути циклічного імпорту між двома файлами.
+
+### resolvePlate — VIS `/api/v1/vrm/fr/{plate}`
+
+Маппінг поля з сирої відповіді:
+```typescript
+// Сире поле VIS: ktype (нижній регістр!)
+// В коді після маппінгу: kTypeNumber
+{ kTypeNumber: entry.vehicleInformation.ktype, carName: `${make} ${model}`, mfrName: make }
+```
+
+### resolveVin — TecDoc `getVehiclesByVIN`
+
+VIS `/api/v1/vin/` повертає **403** на sandbox (endpoint non activé pour ce provider).
+`resolveVin()` appelle donc `getVehiclesByVIN()` de `lib/tecdoc.ts` à la place :
+
+```typescript
+// lib/tecdoc.ts — structure réelle confirmée par appel live
+{
+  getVehiclesByVIN: { provider, vin, lang: 'fr', linkageTargetCountry: 'fr' }
+}
+// Réponse: data.matchingVehicles.array[].carId  → kTypeNumber
+//          data.matchingVehicles.array[].carName → carName
+//          data.matchingManufacturers.array[0].manuName → mfrName
+```
+
+Test live `WDD2052091F179006` → `kType 108006 — MERCEDES-BENZ CLASSE C T-Model (S205)` ✅
+
+**Mock-режим** (`VIS_MOCK=true`) — повертає DEFAULT_MOCK для будь-якого номера чи VIN:
 
 | kType | Автомобіль | Причина вибору |
 |---|---|---|
 | 108006 | MERCEDES-BENZ C (S205) | повертає повні OEM-номери — найкращий для тестів |
 
-Три реальних тестових номери (перевірено проти продакшн VIS API):
+Три реальних тестових номери для `resolvePlate` (перевірено проти VIS API):
 
 | Номер | kType | Автомобіль |
 |---|---|---|
 | `AA-229-TQ` | 23486 | RENAULT TWINGO II (CN0_) |
 | `DR-860-EY` | 108006 | MERCEDES-BENZ C (S205) |
-| `DB-925-NC` | 32161 | PEUGEOT 308 II (L3_, L8_) |
-
-**Маппінг поля з сирої відповіді:**
-```typescript
-// Сире поле VIS: ktype (нижній регістр!)
-// В коді після маппінгу: kTypeNumber
-return { kTypeNumber: raw.ktype, carName: raw.carName, mfrName: raw.mfrName, firstCountry: raw.firstCountry }
-```
+| `DB-925-NC` | 32161 | MERCEDES-BENZ E (W212) |
 
 **Обробка помилок:**
-- HTTP 404 → `VISError` зі `statusCode: 404` → endpoint повертає `{ ok: false }` зі статусом 404
-- Інші помилки HTTP → 502
+- Timeout 8s на всіх VIS і TecDoc викликах → `VISError` / `TecDocError` зі `statusCode: 504`
+- HTTP 404 → `VISError` зі `statusCode: 404`
 - VIN валідація: `/^[A-HJ-NPR-Z0-9]{17}$/` (символи I, O, Q виключені згідно ISO 3779)
 
 ---
@@ -534,7 +565,8 @@ const res = await fetch('/api/search/results', {
   method: 'POST',
   body: JSON.stringify({ type: 'ktype', q: String(selectedKType) }),
 });
-// далі той самий патерн sessionStorage + router.push як PlateSearch
+if (!res.ok || !data.ok) { setError(data.error); return; }
+navigateToResults(router, 'ktype', String(selectedKType), data);
 ```
 
 ---

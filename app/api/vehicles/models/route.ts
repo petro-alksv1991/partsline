@@ -3,6 +3,7 @@ import { getModelSeries } from '@/lib/tecdoc';
 
 export const runtime = 'nodejs';
 
+// TecDoc обмежує perPage до 100 — getModelSeries() автоматично пагінує через Promise.all
 export async function GET(req: NextRequest) {
   const mfrId = Number(req.nextUrl.searchParams.get('mfrId'));
   if (!mfrId) {

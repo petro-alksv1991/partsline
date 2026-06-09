@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BRANDS } from "@/components/common/Brands";
+import type { TecDocMake, TecDocModelSeries, TecDocEngine } from "@/lib/tecdoc";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 applyGoogleTranslateFix();
 
@@ -199,21 +200,34 @@ export function HomeInner({ cats, contact }: Props) {
   );
 }
 
+// Зберігає результат пошуку в sessionStorage і переходить на сторінку результатів.
+// Патерн використовується у PlateSearch, VehicleSearch та VinSearch.
+function navigateToResults(
+  router: ReturnType<typeof useRouter>,
+  type: 'plate' | 'vin' | 'ktype',
+  q: string,
+  data: unknown,
+) {
+  const storageKey = `search_${Date.now()}`;
+  sessionStorage.setItem(storageKey, JSON.stringify(data));
+  router.push(`/search/results?type=${type}&q=${encodeURIComponent(q)}&key=${encodeURIComponent(storageKey)}`);
+}
+
+// Приклади форматів номерних знаків за країною — визначені поза компонентом, бо незмінні
+const plateFormats: Record<string, string> = {
+  FR: "AA-123-AA",
+  PL: "AB 12345",
+  UA: "AA 1234 BB",
+  DE: "B-AB 1234",
+  ES: "1234 ABC",
+  IT: "AB 123 CD",
+};
+
 function PlateSearch() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedCountry, setSelectedCountry] = useState("FR");
-
-  // Plate format examples per country
-  const plateFormats: Record<string, string> = {
-    FR: "AA-123-AA",
-    PL: "AB 12345",
-    UA: "AA 1234 BB",
-    DE: "B-AB 1234",
-    ES: "1234 ABC",
-    IT: "AB 123 CD",
-  };
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -244,12 +258,7 @@ function PlateSearch() {
         return;
       }
 
-      const storageKey = `search_${Date.now()}`;
-      sessionStorage.setItem(storageKey, JSON.stringify(data));
-
-      router.push(
-        `/search/results?type=plate&q=${encodeURIComponent(plate)}&key=${encodeURIComponent(storageKey)}`
-      );
+      navigateToResults(router, 'plate', plate, data);
     } catch {
       setError("Erreur de connexion au serveur");
       setLoading(false);
@@ -299,25 +308,12 @@ function PlateSearch() {
   );
 }
 
-type Make        = { mfrId: number; mfrName: string };
-type ModelSeries = { vehicleModelSeriesId: number; vehicleModelSeriesName: string };
-type Engine      = {
-  kTypeNumber: number;
-  description: string;
-  constructionIntervalFrom: string;
-  constructionIntervalTo: string;
-  powerKw: number;
-  powerHp: number;
-  engineType: string;
-  cylinderCapacityCcm: number;
-};
-
 function VehicleSearch() {
   const router = useRouter();
 
-  const [makes,        setMakes]        = useState<Make[]>([]);
-  const [modelSeries,  setModelSeries]  = useState<ModelSeries[]>([]);
-  const [engines,      setEngines]      = useState<Engine[]>([]);
+  const [makes,        setMakes]        = useState<TecDocMake[]>([]);
+  const [modelSeries,  setModelSeries]  = useState<TecDocModelSeries[]>([]);
+  const [engines,      setEngines]      = useState<TecDocEngine[]>([]);
 
   const [selectedMfrId,        setSelectedMfrId]        = useState<number | null>(null);
   const [selectedModelSeriesId, setSelectedModelSeriesId] = useState<number | null>(null);
@@ -329,7 +325,7 @@ function VehicleSearch() {
   const [loading,        setLoading]        = useState(false);
   const [error,          setError]          = useState<string | null>(null);
 
-  // Load makes on mount
+  // Завантаження марок при монтуванні
   useEffect(() => {
     setLoadingMakes(true);
     fetch('/api/vehicles/makes')
@@ -339,7 +335,7 @@ function VehicleSearch() {
       .finally(() => setLoadingMakes(false));
   }, []);
 
-  // Load model series when make selected
+  // Завантаження серій моделей при виборі марки
   useEffect(() => {
     if (selectedMfrId === null) { setModelSeries([]); setSelectedModelSeriesId(null); return; }
     setLoadingModels(true);
@@ -354,7 +350,7 @@ function VehicleSearch() {
       .finally(() => setLoadingModels(false));
   }, [selectedMfrId]);
 
-  // Load engines when model selected
+  // Завантаження варіантів двигунів при виборі моделі
   useEffect(() => {
     if (selectedMfrId === null || selectedModelSeriesId === null) { setEngines([]); setSelectedKType(null); return; }
     setLoadingEngines(true);
@@ -380,9 +376,7 @@ function VehicleSearch() {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) { setError(data.error || 'Véhicule non trouvé'); return; }
-      const storageKey = `search_${Date.now()}`;
-      sessionStorage.setItem(storageKey, JSON.stringify(data));
-      router.push(`/search/results?type=ktype&q=${selectedKType}&key=${encodeURIComponent(storageKey)}`);
+      navigateToResults(router, 'ktype', String(selectedKType), data);
     } catch {
       setError("Erreur de connexion au serveur");
     } finally {
@@ -435,6 +429,7 @@ function VehicleSearch() {
             const group = engines.filter(e => {
               const ft = e.engineType?.toLowerCase() ?? '';
               if (fuelGroup === 'Diesel')     return ft.includes('diesel');
+              // 'benzi' — польський варіант слова «бензин», зустрічається в даних TecDoc для польських авто
               if (fuelGroup === 'Essence')    return ft.includes('essence') || ft.includes('petrol') || ft.includes('benzi');
               if (fuelGroup === 'Hybride')    return ft.includes('hybrid');
               if (fuelGroup === 'Électrique') return ft.includes('electr') || ft.includes('électr');
@@ -502,12 +497,7 @@ function VinSearch() {
         return;
       }
 
-      const storageKey = `search_${Date.now()}`;
-      sessionStorage.setItem(storageKey, JSON.stringify(data));
-
-      router.push(
-        `/search/results?type=vin&q=${encodeURIComponent(vin)}&key=${encodeURIComponent(storageKey)}`
-      );
+      navigateToResults(router, 'vin', vin, data);
     } catch {
       setError("Erreur de connexion au serveur");
       setLoading(false);
