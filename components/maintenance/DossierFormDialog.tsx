@@ -43,7 +43,7 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
       carBrand: dossier?.carBrand ?? '',
       carNumber: dossier?.carNumber ?? '',
       customer_phone: dossier?.phone ?? '',
-      contact_email: dossier?.email ?? '',
+      vin: dossier?.vin ?? '',
     },
   });
 
@@ -53,7 +53,7 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
         carBrand: data.carBrand,
         carNumber: data.carNumber,
         phone: data.customer_phone,
-        email: data.contact_email,
+        vin: data.vin,
       }
       const result = isEditing
         ? await updateDossier(dossier.id, payload)
@@ -114,16 +114,20 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="contact_email">Електронна пошта</FieldLabel>
+          <FieldLabel htmlFor="vin">VIN код</FieldLabel>
           <Input
-            id="contact_email"
+            id="vin"
             type="text"
-            inputMode="email"
-            placeholder="Email"
-            {...register('contact_email')}
+            inputMode="numeric"
+            placeholder="VIN код"
+            {...register('vin', {
+              onChange: (e) => {
+                e.target.value = e.target.value.replace(/\D/g, '')
+              },
+            })}
             autoComplete="off"
           />
-          <FieldError>{errors.contact_email?.message}</FieldError>
+          <FieldError>{errors.vin?.message}</FieldError>
         </Field>
 
         <Field orientation="horizontal" className="justify-end">

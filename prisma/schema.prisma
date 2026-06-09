@@ -267,7 +267,7 @@ model Dossier {
   carBrand     String?
   carNumber    String
   phone        String
-  email        String?
+  vin          String?
   maintenances DossierMaintenance[]
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
