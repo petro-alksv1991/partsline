@@ -10,6 +10,15 @@
 
 // ─── Типи ────────────────────────────────────────────────────────────────────
 
+// Тип переміщений сюди з lib/vis.ts — getVehiclesByVIN тепер живе в tecdoc.ts,
+// що уникає циклічного імпорту (vis.ts імпортує з tecdoc.ts, не навпаки)
+export interface VISVehicle {
+  kTypeNumber: number;
+  carName: string;
+  mfrName: string;
+  firstCountry: string;
+}
+
 export interface VehicleDetails {
   mfrName: string;
   vehicleModelSeriesName: string;
@@ -536,4 +545,62 @@ export async function getEngines(
       const fb = FUEL_ORDER[b.engineType] ?? 3;
       return fa !== fb ? fa - fb : a.powerKw - b.powerKw;
     });
+}
+
+// ─── getVehiclesByVIN ─────────────────────────────────────────────────────────
+
+/**
+ * Розшифровує VIN через TecDoc Pegasus — альтернатива VIS /api/v1/vin/
+ * (endpoint VIS повертає 403 на sandbox-акаунті без підписки на VIN-розшифровку).
+ *
+ * TecDoc повертає linkageTargets — ті самі поля, що й getLinkageTargets.
+ * Використовується в lib/vis.ts → resolveVin() як основний шлях.
+ */
+// Sира форма відповіді TecDoc getVehiclesByVIN (підтверджено живим API)
+// data.matchingVehicles.array — НЕ linkageTargets
+interface RawVINResponse {
+  data?: {
+    matchingManufacturers?: { array?: Array<{ manuId: number; manuName: string }> };
+    matchingVehicles?: {
+      array?: Array<{
+        carId: number;
+        carName: string;
+        vehicleTypeDescription?: string;
+      }>;
+    };
+    matchingVehiclesCount?: number;
+  };
+  status?: number;
+}
+
+export async function getVehiclesByVIN(vin: string): Promise<VISVehicle[]> {
+  const { providerId } = getConfig();
+
+  const raw = await tecDocPost<RawVINResponse>(
+    TECDOC_ENDPOINT,
+    {
+      getVehiclesByVIN: {
+        provider:             providerId,
+        vin,
+        lang:                 'fr',
+        linkageTargetCountry: 'fr',
+      },
+    },
+  );
+
+  const vehicles = raw.data?.matchingVehicles?.array ?? [];
+  // mfrName : premier fabricant retourné (en général un seul pour un VIN donné)
+  const mfrName = raw.data?.matchingManufacturers?.array?.[0]?.manuName ?? '';
+
+  return vehicles
+    .map(v => {
+      if (!v.carId) return null;
+      return {
+        kTypeNumber:  v.carId,
+        carName:      v.carName,
+        mfrName,
+        firstCountry: 'FR',
+      };
+    })
+    .filter((v): v is VISVehicle => v !== null);
 }

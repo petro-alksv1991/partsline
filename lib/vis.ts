@@ -19,12 +19,10 @@
 
 // ─── Типи ────────────────────────────────────────────────────────────────────
 
-export interface VISVehicle {
-  kTypeNumber: number;
-  carName: string;
-  mfrName: string;
-  firstCountry: string;
-}
+// VISVehicle визначений у lib/tecdoc.ts — ре-експортується тут для зворотної сумісності
+export type { VISVehicle } from '@/lib/tecdoc';
+import type { VISVehicle } from '@/lib/tecdoc';
+import { getVehiclesByVIN } from '@/lib/tecdoc';
 
 export class VISError extends Error {
   constructor(
@@ -38,17 +36,14 @@ export class VISError extends Error {
 
 // ─── Конфігурація ─────────────────────────────────────────────────────────────
 
-function getConfig(): { baseUrl: string; apiKey: string; providerId: string } {
-  const baseUrl    = process.env.VIS_BASE_URL;
-  const apiKey     = process.env.TECDOC_API_KEY;
-  // TECDOC_PROVIDER_ID і VIS_PROVIDER_ID — взаємозамінні: TecAlliance використовує один ID
-  const providerId = process.env.TECDOC_PROVIDER_ID ?? process.env.VIS_PROVIDER_ID;
+function getConfig(): { baseUrl: string; apiKey: string } {
+  const baseUrl = process.env.VIS_BASE_URL;
+  const apiKey  = process.env.TECDOC_API_KEY;
 
-  if (!baseUrl)    throw new VISError('Відсутня змінна середовища: VIS_BASE_URL');
-  if (!apiKey)     throw new VISError('Відсутня змінна середовища: TECDOC_API_KEY');
-  if (!providerId) throw new VISError('Відсутня змінна середовища: TECDOC_PROVIDER_ID або VIS_PROVIDER_ID');
+  if (!baseUrl) throw new VISError('Відсутня змінна середовища: VIS_BASE_URL');
+  if (!apiKey)  throw new VISError('Відсутня змінна середовища: TECDOC_API_KEY');
 
-  return { baseUrl: baseUrl.replace(/\/$/, ''), apiKey, providerId };
+  return { baseUrl: baseUrl.replace(/\/$/, ''), apiKey };
 }
 
 // ─── Сира форма відповіді VIS (підтверджено на живому API) ───────────────────
@@ -104,7 +99,7 @@ const DEFAULT_MOCK: VISVehicle = {
 
 // Витягнутий патерн: resolvePlate і resolveVin мають ідентичний fetch → перевірка статусу
 // → парсинг JSON → map/filter. Різниця тільки в URL.
-async function visGet(url: string, apiKey: string, providerId: string): Promise<VISVehicle[]> {
+async function visGet(url: string, apiKey: string): Promise<VISVehicle[]> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8_000);
 
@@ -114,9 +109,8 @@ async function visGet(url: string, apiKey: string, providerId: string): Promise<
       method: 'GET',
       signal: controller.signal,
       headers: {
-        'X-Api-Key':  apiKey,
-        'X-Provider': providerId,
-        'Accept':     'application/json',
+        'X-Api-Key': apiKey,
+        'Accept':    'application/json',
       },
     });
   } catch (networkErr) {
@@ -180,11 +174,11 @@ export async function resolvePlate(
     return [MOCK_DATA[normalisedPlate] ?? DEFAULT_MOCK];
   }
 
-  const { baseUrl, apiKey, providerId } = getConfig();
-  // Автентифікація тільки через заголовки — параметр ?api_key у URL не підтримується VIS
+  const { baseUrl, apiKey } = getConfig();
+  // Автентифікація тільки через X-Api-Key — X-Provider non requis (confirmé sandbox)
   const url = `${baseUrl}/api/v1/vrm/fr/${encodeURIComponent(normalisedPlate)}?lang=${lang}`;
 
-  const vehicles = await visGet(url, apiKey, providerId);
+  const vehicles = await visGet(url, apiKey);
 
   if (vehicles.length === 0) {
     throw new VISError(`Aucun véhicule trouvé pour la plaque: ${normalisedPlate}`, 404);
@@ -219,10 +213,8 @@ export async function resolveVin(
     return [DEFAULT_MOCK];
   }
 
-  const { baseUrl, apiKey, providerId } = getConfig();
-  const url = `${baseUrl}/api/v1/vin/${encodeURIComponent(normalised)}?lang=${lang}`;
-
-  const vehicles = await visGet(url, apiKey, providerId);
+  // VIS /api/v1/vin/ retourne 403 sur sandbox — on utilise TecDoc getVehiclesByVIN à la place
+  const vehicles = await getVehiclesByVIN(normalised);
 
   if (vehicles.length === 0) {
     throw new VISError(`Aucun véhicule trouvé pour le VIN: ${normalised}`, 404);
