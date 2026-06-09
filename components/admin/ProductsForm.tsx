@@ -37,6 +37,29 @@ const modules = {
 };
 const formats = ["bold", "italic", "underline", "strike", "list", "indent"];
 
+function addCommaToLine(line: string): string {
+  const trimmed = line.trimEnd();
+  if (!trimmed || trimmed.endsWith(",")) return line;
+  return trimmed + ",";
+}
+
+function formatCrossCodeWithCommas(value: string): string {
+  return value
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trimEnd();
+      if (!trimmed) return "";
+      return trimmed.endsWith(",") ? trimmed : `${trimmed},`;
+    })
+    .join("\n");
+}
+
+function formatPastedCrossCode(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => addCommaToLine(line))
+    .join("\n");
+}
 
 export default function ProductsForm({
   normalizedCategories,
@@ -144,6 +167,59 @@ export default function ProductsForm({
     router.push(`/admin/products/${s.id}`);
   }
 
+  const crossCodeRegister = register("crossCode");
+
+  function handleCrossCodeKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key !== "Enter") return;
+
+    const textarea = e.currentTarget;
+    const { value, selectionStart, selectionEnd } = textarea;
+
+    if (selectionStart !== selectionEnd) return;
+
+    const beforeCursor = value.slice(0, selectionStart);
+    const afterCursor = value.slice(selectionStart);
+    const lineStart = beforeCursor.lastIndexOf("\n") + 1;
+    const currentLine = value.slice(lineStart, selectionStart);
+
+    if (!currentLine.trim()) return;
+
+    e.preventDefault();
+
+    const lineWithComma = addCommaToLine(currentLine);
+    const newValue =
+      value.slice(0, lineStart) + lineWithComma + "\n" + afterCursor;
+
+    setValue("crossCode", newValue, { shouldValidate: true });
+
+    const newCursorPos = lineStart + lineWithComma.length + 1;
+    requestAnimationFrame(() => {
+      textarea.setSelectionRange(newCursorPos, newCursorPos);
+    });
+  }
+
+  function handleCrossCodePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const pasted = e.clipboardData.getData("text");
+    if (!pasted.includes("\n")) return;
+
+    e.preventDefault();
+
+    const textarea = e.currentTarget;
+    const { value, selectionStart, selectionEnd } = textarea;
+    const formattedPasted = formatPastedCrossCode(pasted);
+    const newValue =
+      value.slice(0, selectionStart) +
+      formattedPasted +
+      value.slice(selectionEnd);
+
+    setValue("crossCode", newValue, { shouldValidate: true });
+
+    const newCursorPos = selectionStart + formattedPasted.length;
+    requestAnimationFrame(() => {
+      textarea.setSelectionRange(newCursorPos, newCursorPos);
+    });
+  }
+
   function handleTitleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (!showSuggestions) return;
     if (e.key === "ArrowDown") {
@@ -167,7 +243,10 @@ export default function ProductsForm({
     formData.set("sku", data.sku ?? "");
     formData.set("slug", data.slug ?? "");
     formData.set("code", data.code ?? "");
-    formData.set("crossCode", data.crossCode ?? "");
+    formData.set(
+      "crossCode",
+      data.crossCode ? formatCrossCodeWithCommas(data.crossCode) : "",
+    );
     formData.set("description", data.description ?? "");
     formData.set("categoryId", String(data.categoryId));
     formData.set("quantityStore", String(data.quantityStore ?? 0));
@@ -301,7 +380,19 @@ export default function ProductsForm({
 
           <Field data-invalid={errors.crossCode ? true : undefined}>
             <FieldLabel>Крос-код</FieldLabel>
-            <Textarea {...register("crossCode")} rows={3} />
+            <Textarea
+              {...crossCodeRegister}
+              rows={3}
+              onKeyDown={handleCrossCodeKeyDown}
+              onPaste={handleCrossCodePaste}
+              onBlur={(e) => {
+                crossCodeRegister.onBlur(e);
+                const formatted = formatCrossCodeWithCommas(e.target.value);
+                if (formatted !== e.target.value) {
+                  setValue("crossCode", formatted, { shouldValidate: true });
+                }
+              }}
+            />
             <FieldError>{errors.crossCode?.message}</FieldError>
           </Field>
 
