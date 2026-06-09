@@ -1,0 +1,322 @@
+/**
+ * POST /api/search/results
+ *
+ * Unified search backend — handles plate, VIN, and ktype searches.
+ *
+ * Body: { type: 'plate'|'vin'|'ktype', q: string, page?, perPage?, assemblyGroupNodeId? }
+ *
+ * Flow:
+ *  1. Resolve kTypeNumber  — plate → VIS resolvePlate, vin → VIS resolveVin, ktype → parseInt
+ *  2. Parallel fetch       — TecDoc articles + assembly group facets + vehicle details
+ *  3. Stock matching       — Prisma in-memory OEM cross-match
+ *  4. Return unified JSON
+ */
+
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import logger from '@/lib/logger';
+import { resolvePlate, resolveVin, VISError, type VISVehicle } from '@/lib/vis';
+import {
+  getArticlesByVehicle,
+  getAssemblyGroupFacets,
+  getVehicleDetails,
+  TecDocError,
+  type VehicleDetails,
+} from '@/lib/tecdoc';
+
+export const runtime = 'nodejs';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface SearchRequest {
+  type: 'plate' | 'vin' | 'ktype';
+  q: string;
+  page?: number;
+  perPage?: number;
+  assemblyGroupNodeId?: number;
+}
+
+interface StockProduct {
+  id: number;
+  sku: string | null;
+  title: string;
+  price: number;
+  slug: string;
+  quantityStore: number;
+  quantityStock: number;
+  imageUrl?: string;
+  categoryId: number;
+}
+
+export interface UnifiedSearchResponse {
+  ok: true;
+  kTypeNumber: number;
+  allVehicles: VISVehicle[];
+  vehicle: {
+    carName: string;
+    mfrName: string;
+    details: VehicleDetails | null;
+  };
+  assemblyGroups: Array<{
+    assemblyGroupNodeId: number;
+    assemblyGroupName: string;
+    count: number;
+  }>;
+  totalFromTecDoc: number;
+  catalogResults: Array<{
+    dataSupplierId: number;
+    articleNumber: string;
+    mfrId: number;
+    mfrName: string;
+    genericArticleDescription: string;
+    genericArticleId: number;
+    legacyArticleId: number;
+    imageUrl?: string;
+  }>;
+  stockResults: StockProduct[];
+}
+
+// ─── Stock matching helpers ───────────────────────────────────────────────────
+
+const normalize = (ref: string) => ref.replace(/[\s\-]/g, '').toUpperCase();
+
+function buildOemSet(
+  articles: Awaited<ReturnType<typeof getArticlesByVehicle>>['articles'],
+): Set<string> {
+  const set = new Set<string>();
+  for (const article of articles) {
+    set.add(normalize(article.articleNumber));
+    for (const oe of article.oemNumbers) {
+      if (oe.articleNumber) set.add(normalize(oe.articleNumber));
+    }
+  }
+  return set;
+}
+
+function matchesOemSet(
+  product: { sku: string | null; code: string | null; crossCode: string | null },
+  oemSet: Set<string>,
+): boolean {
+  const refs: string[] = [];
+  if (product.sku)  refs.push(product.sku);
+  if (product.code) refs.push(product.code);
+  if (product.crossCode) {
+    const crossRefs = product.crossCode
+      .split(/[,\r\n]+/)
+      .map(r => r.trim())
+      .filter(r => r.length > 0)
+      .map(r => r.replace(/^[A-Z][A-Z\s\.\+\-]*:\s*/, ''));
+    refs.push(...crossRefs);
+  }
+  return refs.some(r => oemSet.has(normalize(r)));
+}
+
+// ─── POST handler ─────────────────────────────────────────────────────────────
+
+export async function POST(req: Request) {
+  const log = logger.child({ handler: 'POST /api/search/results' });
+
+  let body: SearchRequest;
+  try {
+    body = (await req.json()) as SearchRequest;
+  } catch {
+    return NextResponse.json({ ok: false, error: 'Invalid JSON body' }, { status: 400 });
+  }
+
+  const { type, q, page = 1, perPage = 50, assemblyGroupNodeId } = body;
+
+  if (!type || !['plate', 'vin', 'ktype'].includes(type)) {
+    return NextResponse.json(
+      { ok: false, error: 'type must be plate, vin, or ktype' },
+      { status: 400 },
+    );
+  }
+  if (!q || typeof q !== 'string' || q.trim().length === 0) {
+    return NextResponse.json({ ok: false, error: 'q is required' }, { status: 400 });
+  }
+
+  log.info({ type, q: q.trim(), page, assemblyGroupNodeId }, 'Unified search start');
+
+  // ── Step 1: Resolve kTypeNumber ──────────────────────────────────────────
+
+  let kTypeNumber: number;
+  let carName = '';
+  let mfrName = '';
+  let allVehicles: VISVehicle[] = [];
+
+  try {
+    if (type === 'ktype') {
+      kTypeNumber = parseInt(q.trim(), 10);
+      if (isNaN(kTypeNumber)) {
+        return NextResponse.json({ ok: false, error: 'ktype must be a number' }, { status: 400 });
+      }
+      allVehicles = [{ kTypeNumber, carName, mfrName, firstCountry: 'FR' }];
+    } else if (type === 'plate') {
+      allVehicles = await resolvePlate(q.trim());
+      if (allVehicles.length === 0) {
+        return NextResponse.json(
+          { ok: false, error: 'Véhicule non trouvé pour cette plaque' },
+          { status: 404 },
+        );
+      }
+      kTypeNumber = allVehicles[0].kTypeNumber;
+      carName     = allVehicles[0].carName;
+      mfrName     = allVehicles[0].mfrName;
+    } else {
+      allVehicles = await resolveVin(q.trim());
+      if (allVehicles.length === 0) {
+        return NextResponse.json(
+          { ok: false, error: 'Véhicule non trouvé pour ce VIN' },
+          { status: 404 },
+        );
+      }
+      kTypeNumber = allVehicles[0].kTypeNumber;
+      carName     = allVehicles[0].carName;
+      mfrName     = allVehicles[0].mfrName;
+    }
+
+    log.info({ kTypeNumber, carName, mfrName, vehicleCount: allVehicles.length }, 'Vehicle resolved');
+  } catch (err) {
+    if (err instanceof VISError) {
+      const status = err.statusCode === 404 ? 404 : err.statusCode === 400 ? 400 : 502;
+      log.warn({ error: err.message, type, q }, 'VIS resolution failed');
+      return NextResponse.json({ ok: false, error: err.message }, { status });
+    }
+    log.error({ error: err, type, q }, 'Unexpected resolution error');
+    return NextResponse.json(
+      { ok: false, error: 'Erreur lors de la résolution du véhicule' },
+      { status: 500 },
+    );
+  }
+
+  // ── Step 2: Parallel TecDoc fetch ────────────────────────────────────────
+
+  let totalFromTecDoc = 0;
+  let tecDocArticles: Awaited<ReturnType<typeof getArticlesByVehicle>>['articles'] = [];
+  let assemblyGroups: Array<{ assemblyGroupNodeId: number; assemblyGroupName: string; count: number }> = [];
+  let vehicleDetails: VehicleDetails | null = null;
+
+  try {
+    const [articlesResult, facets, details] = await Promise.all([
+      getArticlesByVehicle({
+        kTypeNumber,
+        assemblyGroupNodeIds: assemblyGroupNodeId,
+        articleCountry: 'FR',
+        lang: 'fr',
+        page,
+        perPage,
+      }),
+      getAssemblyGroupFacets(kTypeNumber, 'P', 'FR', 'fr').catch(() => []),
+      getVehicleDetails(kTypeNumber),
+    ]);
+
+    totalFromTecDoc = articlesResult.totalMatchingArticles;
+    tecDocArticles  = articlesResult.articles;
+    assemblyGroups  = facets;
+    vehicleDetails  = details;
+
+    if (details && type === 'ktype') {
+      carName = [details.mfrName, details.vehicleModelSeriesName].filter(Boolean).join(' ');
+      mfrName = details.mfrName;
+    }
+
+    log.info(
+      { totalFromTecDoc, fetched: tecDocArticles.length, categories: assemblyGroups.length },
+      'TecDoc parallel fetch done',
+    );
+
+  } catch (err) {
+    if (err instanceof TecDocError) {
+      log.warn({ error: err.message, kTypeNumber }, 'TecDoc fetch failed');
+      return NextResponse.json({ ok: false, error: err.message }, { status: 502 });
+    }
+    log.error({ error: err, kTypeNumber }, 'TecDoc unexpected error');
+    return NextResponse.json(
+      { ok: false, error: 'Erreur lors de la recherche des pièces' },
+      { status: 500 },
+    );
+  }
+
+  // ── Step 3: Stock matching ───────────────────────────────────────────────
+
+  const oemSet = buildOemSet(tecDocArticles);
+  log.info({ totalOemSet: oemSet.size }, 'OEM set built');
+
+  let stockResults: StockProduct[] = [];
+
+  try {
+    const allStocked = await prisma.product.findMany({
+      where: {
+        isActive: true,
+        OR: [{ quantityStore: { gt: 0 } }, { quantityStock: { gt: 0 } }],
+      },
+      select: {
+        id: true, sku: true, title: true, price: true, slug: true,
+        quantityStore: true, quantityStock: true,
+        crossCode: true, code: true, categoryId: true,
+        images: { select: { url: true }, take: 1 },
+      },
+    });
+
+    log.info({ totalStocked: allStocked.length }, 'Stock products loaded');
+
+    const toStockProduct = (p: typeof allStocked[number]): StockProduct => ({
+      id: p.id,
+      sku: p.sku,
+      title: p.title,
+      price: typeof p.price === 'number' ? p.price : parseFloat(p.price.toString()),
+      slug: p.slug,
+      quantityStore: p.quantityStore,
+      quantityStock: p.quantityStock,
+      imageUrl: p.images[0]?.url,
+      categoryId: p.categoryId,
+    });
+
+    stockResults = allStocked.filter(p => matchesOemSet(p, oemSet)).map(toStockProduct);
+
+    if (stockResults.length === 0) {
+      stockResults = allStocked.map(toStockProduct);
+      log.info({ fallbackCount: stockResults.length }, 'No OEM match — fallback to all stock');
+    } else {
+      log.info({ matchCount: stockResults.length }, 'Stock matching done');
+    }
+  } catch (err) {
+    log.error({ error: err }, 'Prisma stock lookup error (non-fatal)');
+  }
+
+  // ── Step 4: Build response ───────────────────────────────────────────────
+
+  const response: UnifiedSearchResponse = {
+    ok: true,
+    kTypeNumber,
+    allVehicles,
+    vehicle: {
+      carName,
+      mfrName,
+      details: vehicleDetails,
+    },
+    assemblyGroups,
+    totalFromTecDoc,
+    catalogResults: tecDocArticles.map(a => ({
+      dataSupplierId:           a.dataSupplierId,
+      articleNumber:            a.articleNumber,
+      mfrId:                    a.mfrId,
+      mfrName:                  a.mfrName,
+      genericArticleDescription: a.genericArticleDescription ?? '',
+      genericArticleId:         a.genericArticleId ?? 0,
+      legacyArticleId:          a.legacyArticleId || 0,
+      imageUrl:                 a.imageUrl,
+    })),
+    stockResults,
+  };
+
+  log.info(
+    { kTypeNumber, totalFromTecDoc, stock: stockResults.length, categories: assemblyGroups.length },
+    'Unified search done',
+  );
+
+  return NextResponse.json(response, {
+    status: 200,
+    headers: { 'Cache-Control': 'no-store' },
+  });
+}

@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BRANDS } from "@/components/common/Brands";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
@@ -200,76 +200,356 @@ export function HomeInner({ cats, contact }: Props) {
 }
 
 function PlateSearch() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedCountry, setSelectedCountry] = useState("FR");
+
+  // Plate format examples per country
+  const plateFormats: Record<string, string> = {
+    FR: "AA-123-AA",
+    PL: "AB 12345",
+    UA: "AA 1234 BB",
+    DE: "B-AB 1234",
+    ES: "1234 ABC",
+    IT: "AB 123 CD",
+  };
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    const form = new FormData(e.currentTarget);
+    const plate = String(form.get("plate") ?? "").trim();
+
+    if (!plate) {
+      setError("Veuillez entrer une plaque d'immatriculation");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/search/results", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "plate", q: plate }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        setError(data.error || "Erreur lors de la recherche");
+        setLoading(false);
+        return;
+      }
+
+      const storageKey = `search_${Date.now()}`;
+      sessionStorage.setItem(storageKey, JSON.stringify(data));
+
+      router.push(
+        `/search/results?type=plate&q=${encodeURIComponent(plate)}&key=${encodeURIComponent(storageKey)}`
+      );
+    } catch {
+      setError("Erreur de connexion au serveur");
+      setLoading(false);
+    }
+  }
+
   return (
-    <form
-      className="grid grid-cols-1 md:grid-cols-4 gap-3"
-      onSubmit={(e) => e.preventDefault()}
-    >
-      <select
-        name="country"
-        className="border rounded-xl px-3 py-2"
-        defaultValue="FR"
+    <div>
+      <form
+        className="grid grid-cols-1 md:grid-cols-4 gap-3"
+        onSubmit={onSubmit}
       >
-        {["FR", "PL", "UA", "DE", "ES", "IT"].map((c) => (
-          <option key={c} value={c}>
-            {c}
-          </option>
-        ))}
-      </select>
-      <input
-        name="plate"
-        className="border rounded-xl px-3 py-2 md:col-span-2"
-        placeholder="AA-123-AA"
-        required
-      />
-      <button className="rounded-xl px-4 py-2 bg-black text-white">
-        Rechercher
-      </button>
-    </form>
+        <select
+          name="country"
+          className="border rounded-xl px-3 py-2"
+          value={selectedCountry}
+          onChange={(e) => setSelectedCountry(e.target.value)}
+          disabled={loading}
+        >
+          {["FR", "PL", "UA", "DE", "ES", "IT"].map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        <input
+          name="plate"
+          className="border rounded-xl px-3 py-2 md:col-span-2"
+          placeholder={plateFormats[selectedCountry] || "AA-123-AA"}
+          required
+          disabled={loading}
+        />
+        <button
+          type="submit"
+          className="rounded-xl px-4 py-2 bg-black text-white disabled:opacity-50"
+          disabled={loading}
+        >
+          {loading ? "Recherche..." : "Rechercher"}
+        </button>
+      </form>
+      {error && (
+        <div className="mt-3 p-3 rounded-lg bg-red-50 text-red-700 text-sm">
+          {error}
+        </div>
+      )}
+    </div>
   );
 }
 
+type Make        = { mfrId: number; mfrName: string };
+type ModelSeries = { vehicleModelSeriesId: number; vehicleModelSeriesName: string };
+type Engine      = {
+  kTypeNumber: number;
+  description: string;
+  constructionIntervalFrom: string;
+  constructionIntervalTo: string;
+  powerKw: number;
+  powerHp: number;
+  engineType: string;
+  cylinderCapacityCcm: number;
+};
+
 function VehicleSearch() {
+  const router = useRouter();
+
+  const [makes,        setMakes]        = useState<Make[]>([]);
+  const [modelSeries,  setModelSeries]  = useState<ModelSeries[]>([]);
+  const [engines,      setEngines]      = useState<Engine[]>([]);
+
+  const [selectedMfrId,        setSelectedMfrId]        = useState<number | null>(null);
+  const [selectedModelSeriesId, setSelectedModelSeriesId] = useState<number | null>(null);
+  const [selectedKType,        setSelectedKType]        = useState<number | null>(null);
+
+  const [loadingMakes,   setLoadingMakes]   = useState(false);
+  const [loadingModels,  setLoadingModels]  = useState(false);
+  const [loadingEngines, setLoadingEngines] = useState(false);
+  const [loading,        setLoading]        = useState(false);
+  const [error,          setError]          = useState<string | null>(null);
+
+  // Load makes on mount
+  useEffect(() => {
+    setLoadingMakes(true);
+    fetch('/api/vehicles/makes')
+      .then(r => r.json())
+      .then(d => { if (d.ok) setMakes(d.makes); })
+      .catch(() => {})
+      .finally(() => setLoadingMakes(false));
+  }, []);
+
+  // Load model series when make selected
+  useEffect(() => {
+    if (selectedMfrId === null) { setModelSeries([]); setSelectedModelSeriesId(null); return; }
+    setLoadingModels(true);
+    setModelSeries([]);
+    setSelectedModelSeriesId(null);
+    setEngines([]);
+    setSelectedKType(null);
+    fetch(`/api/vehicles/models?mfrId=${selectedMfrId}`)
+      .then(r => r.json())
+      .then(d => { if (d.ok) setModelSeries(d.models); })
+      .catch(() => {})
+      .finally(() => setLoadingModels(false));
+  }, [selectedMfrId]);
+
+  // Load engines when model selected
+  useEffect(() => {
+    if (selectedMfrId === null || selectedModelSeriesId === null) { setEngines([]); setSelectedKType(null); return; }
+    setLoadingEngines(true);
+    setEngines([]);
+    setSelectedKType(null);
+    fetch(`/api/vehicles/engines?mfrId=${selectedMfrId}&modelSeriesId=${selectedModelSeriesId}`)
+      .then(r => r.json())
+      .then(d => { if (d.ok) setEngines(d.engines); })
+      .catch(() => {})
+      .finally(() => setLoadingEngines(false));
+  }, [selectedMfrId, selectedModelSeriesId]);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedKType) { setError("Sélectionnez une motorisation"); return; }
+    setError(null);
+    setLoading(true);
+    try {
+      const res  = await fetch('/api/search/results', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'ktype', q: String(selectedKType) }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) { setError(data.error || 'Véhicule non trouvé'); return; }
+      const storageKey = `search_${Date.now()}`;
+      sessionStorage.setItem(storageKey, JSON.stringify(data));
+      router.push(`/search/results?type=ktype&q=${selectedKType}&key=${encodeURIComponent(storageKey)}`);
+    } catch {
+      setError("Erreur de connexion au serveur");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const selectClass = "border rounded-xl px-3 py-2 bg-white text-sm disabled:opacity-40 disabled:cursor-not-allowed";
+
   return (
-    <form
-      className="grid grid-cols-1 md:grid-cols-5 gap-3"
-      onSubmit={(e) => e.preventDefault()}
-    >
-      <select className="border rounded-xl px-3 py-2">
-        <option>Marque</option>
-      </select>
-      <select className="border rounded-xl px-3 py-2">
-        <option>Modèle</option>
-      </select>
-      <select className="border rounded-xl px-3 py-2">
-        <option>Moteur</option>
-      </select>
-      <input
-        className="border rounded-xl px-3 py-2"
-        placeholder="Année de fabrication (optionnel)"
-      />
-      <button className="rounded-xl px-4 py-2 bg-black text-white">
-        Rechercher
+    <form className="flex flex-col gap-3" onSubmit={onSubmit}>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {/* Marque */}
+        <select
+          className={selectClass}
+          disabled={loadingMakes || makes.length === 0}
+          value={selectedMfrId ?? ""}
+          onChange={e => setSelectedMfrId(e.target.value ? Number(e.target.value) : null)}
+        >
+          <option value="">{loadingMakes ? "Chargement…" : "Marque"}</option>
+          {makes.map(m => (
+            <option key={m.mfrId} value={m.mfrId}>{m.mfrName}</option>
+          ))}
+        </select>
+
+        {/* Modèle */}
+        <select
+          className={selectClass}
+          disabled={!selectedMfrId || loadingModels}
+          value={selectedModelSeriesId ?? ""}
+          onChange={e => setSelectedModelSeriesId(e.target.value ? Number(e.target.value) : null)}
+        >
+          <option value="">{loadingModels ? "Chargement…" : "Modèle"}</option>
+          {modelSeries.map(m => (
+            <option key={m.vehicleModelSeriesId} value={m.vehicleModelSeriesId}>
+              {m.vehicleModelSeriesName}
+            </option>
+          ))}
+        </select>
+
+        {/* Motorisation */}
+        <select
+          className={selectClass}
+          disabled={!selectedModelSeriesId || loadingEngines}
+          value={selectedKType ?? ""}
+          onChange={e => setSelectedKType(e.target.value ? Number(e.target.value) : null)}
+        >
+          <option value="">{loadingEngines ? "Chargement…" : "Motorisation"}</option>
+          {['Diesel', 'Essence', 'Hybride', 'Électrique', 'Autre'].map(fuelGroup => {
+            const group = engines.filter(e => {
+              const ft = e.engineType?.toLowerCase() ?? '';
+              if (fuelGroup === 'Diesel')     return ft.includes('diesel');
+              if (fuelGroup === 'Essence')    return ft.includes('essence') || ft.includes('petrol') || ft.includes('benzi');
+              if (fuelGroup === 'Hybride')    return ft.includes('hybrid');
+              if (fuelGroup === 'Électrique') return ft.includes('electr') || ft.includes('électr');
+              return !['diesel', 'essence', 'petrol', 'hybrid', 'electr', 'électr', 'benzi'].some(k => ft.includes(k));
+            });
+            if (group.length === 0) return null;
+            return (
+              <optgroup key={fuelGroup} label={`── ${fuelGroup} ──`}>
+                {group.map(e => (
+                  <option key={e.kTypeNumber} value={e.kTypeNumber}>
+                    {e.description} {e.powerKw}kW {e.cylinderCapacityCcm}cm³ ({e.constructionIntervalFrom} → {e.constructionIntervalTo})
+                  </option>
+                ))}
+              </optgroup>
+            );
+          })}
+        </select>
+      </div>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      <button
+        type="submit"
+        disabled={!selectedKType || loading}
+        className="rounded-xl px-4 py-2 bg-black text-white font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-800 transition-colors"
+      >
+        {loading ? "Recherche en cours…" : "Rechercher les pièces"}
       </button>
     </form>
   );
 }
 
 function VinSearch() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [error,   setError]   = useState<string | null>(null);
+  const [vinValue, setVinValue] = useState("");
+
+  const vinValid = /^[A-HJ-NPR-Z0-9]{17}$/i.test(vinValue.replace(/\s/g, ""));
+  const vinTooShort = vinValue.replace(/\s/g, "").length > 0 && vinValue.replace(/\s/g, "").length < 17;
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+
+    const vin = vinValue.replace(/\s/g, "").toUpperCase();
+    if (!vinValid) {
+      setError("VIN invalide — 17 caractères alphanumériques requis (I, O, Q exclus)");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch("/api/search/results", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "vin", q: vin }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        setError(data.error || "Véhicule non trouvé");
+        setLoading(false);
+        return;
+      }
+
+      const storageKey = `search_${Date.now()}`;
+      sessionStorage.setItem(storageKey, JSON.stringify(data));
+
+      router.push(
+        `/search/results?type=vin&q=${encodeURIComponent(vin)}&key=${encodeURIComponent(storageKey)}`
+      );
+    } catch {
+      setError("Erreur de connexion au serveur");
+      setLoading(false);
+    }
+  }
+
   return (
-    <div className="w-full md:max-w-xl md:mx-auto">
-      <form
-        className="flex gap-3 flex-col md:flex-row"
-        onSubmit={(e) => e.preventDefault()}
-      >
-        <input
-          className="border rounded-xl px-3 py-2 w-full"
-          placeholder="Напр., WDB12345678901234"
-        />
-        <button className="rounded-xl px-4 py-2 bg-black text-white">
-          Reconnaître
+    <div className="w-full md:max-w-xl">
+      <form className="flex gap-3 flex-col md:flex-row" onSubmit={onSubmit}>
+        <div className="flex-1">
+          <input
+            className={`border rounded-xl px-3 py-2 w-full font-mono ${
+              vinTooShort ? "border-amber-400" : ""
+            }`}
+            placeholder="Ex: WDD2050421F123456"
+            value={vinValue}
+            onChange={e => { setVinValue(e.target.value); setError(null); }}
+            disabled={loading}
+            maxLength={20}
+          />
+          {vinTooShort && (
+            <p className="mt-1 text-xs text-amber-600">
+              {vinValue.replace(/\s/g, "").length} / 17 caractères
+            </p>
+          )}
+        </div>
+        <button
+          type="submit"
+          className="rounded-xl px-4 py-2 bg-black text-white disabled:opacity-50 shrink-0"
+          disabled={loading || !vinValid}
+        >
+          {loading ? "Recherche..." : "Rechercher"}
         </button>
       </form>
+      <p className="mt-2 text-xs text-gray-400">
+        17 caractères — visible sur la carte grise (rubrique E)
+      </p>
+      {error && (
+        <div className="mt-3 p-3 rounded-lg bg-red-50 text-red-700 text-sm">
+          {error}
+        </div>
+      )}
     </div>
   );
 }
