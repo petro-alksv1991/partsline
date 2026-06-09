@@ -62,6 +62,21 @@ export default function RepairOrderPage() {
       cell: (o) => o.carNumber,
     },
     {
+      header: 'Замовлено',
+      headerClassName: 'w-28',
+      cell: (o) => (
+        <span
+          className={
+            o.isOrdered
+              ? 'inline-flex rounded-md bg-blue-100 px-2 py-0.5 font-medium text-blue-700'
+              : 'text-muted-foreground'
+          }
+        >
+          {o.isOrdered ? 'Так' : '—'}
+        </span>
+      ),
+    },
+    {
       header: '',
       headerClassName: 'w-32',
       cell: (o) => (

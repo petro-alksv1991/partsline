@@ -69,6 +69,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
       customer_phone: order?.phone ?? "",
       comment: order?.comment ?? "",
       isCompleted: order?.isCompleted ?? false,
+      isOrdered: order?.isOrdered ?? false,
       parts:
         order?.parts.map((part) => ({
           productId: part.productId ?? null,
@@ -80,6 +81,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
   })
 
   const isCompleted = watch("isCompleted")
+  const isOrdered = watch("isOrdered")
 
   const handlePartsChange = useCallback(
     (parts: RepairOrderPartInput[]) => setValue("parts", parts),
@@ -176,32 +178,49 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
             />
           </Field>
 
-          <Field orientation="horizontal" className="items-center gap-3">
-            <Checkbox
-              id="isCompleted"
-              checked={isCompleted}
-              disabled={hasOutOfStockParts}
-              onCheckedChange={(checked) =>
-                setValue("isCompleted", checked === true, { shouldValidate: true })
-              }
-            />
-            <FieldContent>
-              <FieldLabel
-                htmlFor="isCompleted"
-                className={cn(
-                  "cursor-pointer",
-                  hasOutOfStockParts && "cursor-not-allowed text-muted-foreground",
+          <div className="flex flex-wrap items-start gap-6">
+            <Field orientation="horizontal" className="items-center gap-3">
+              <Checkbox
+                id="isCompleted"
+                checked={isCompleted}
+                disabled={hasOutOfStockParts}
+                onCheckedChange={(checked) =>
+                  setValue("isCompleted", checked === true, { shouldValidate: true })
+                }
+              />
+              <FieldContent>
+                <FieldLabel
+                  htmlFor="isCompleted"
+                  className={cn(
+                    "cursor-pointer",
+                    hasOutOfStockParts && "cursor-not-allowed text-muted-foreground",
+                  )}
+                >
+                  Виконано
+                </FieldLabel>
+                {hasOutOfStockParts && (
+                  <p className="text-xs text-muted-foreground">
+                    Неможливо позначити виконаним — деякі запчастини відсутні на складі
+                  </p>
                 )}
-              >
-                Виконано
-              </FieldLabel>
-              {hasOutOfStockParts && (
-                <p className="text-xs text-muted-foreground">
-                  Неможливо позначити виконаним — деякі запчастини відсутні на складі
-                </p>
-              )}
-            </FieldContent>
-          </Field>
+              </FieldContent>
+            </Field>
+
+            <Field orientation="horizontal" className="items-center gap-3">
+              <Checkbox
+                id="isOrdered"
+                checked={isOrdered}
+                onCheckedChange={(checked) =>
+                  setValue("isOrdered", checked === true, { shouldValidate: true })
+                }
+              />
+              <FieldContent>
+                <FieldLabel htmlFor="isOrdered" className="cursor-pointer">
+                  Замовлено
+                </FieldLabel>
+              </FieldContent>
+            </Field>
+          </div>
         </FieldGroup>
 
         <RepairOrderPartsField

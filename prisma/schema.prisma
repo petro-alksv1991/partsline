@@ -245,6 +245,7 @@ model RepairOrder {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
   isCompleted Boolean           @default(false)
+  isOrdered   Boolean           @default(false)
 }
 
 model RepairOrderPart {

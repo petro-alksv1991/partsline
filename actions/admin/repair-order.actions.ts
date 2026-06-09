@@ -182,6 +182,7 @@ export async function createRepairOrder(data: RepairOrderFormValues) {
         carNumber: data.carNumber,
         name: data.name,
         isCompleted: data.isCompleted,
+        isOrdered: data.isOrdered,
         partsCount: data.parts.length,
       },
     },
@@ -203,6 +204,7 @@ export async function createRepairOrder(data: RepairOrderFormValues) {
           phone: parsed.data.customer_phone,
           comment: parsed.data.comment ?? null,
           isCompleted: parsed.data.isCompleted,
+          isOrdered: parsed.data.isOrdered,
           parts: {
             create: buildPartsCreateInput(parsed.data.parts),
           },
@@ -244,6 +246,7 @@ export async function updateRepairOrder(id: number, data: RepairOrderFormValues)
         id,
         carNumber: data.carNumber,
         isCompleted: data.isCompleted,
+        isOrdered: data.isOrdered,
         partsCount: data.parts.length,
       },
     },
@@ -292,6 +295,7 @@ export async function updateRepairOrder(id: number, data: RepairOrderFormValues)
           phone: parsed.data.customer_phone,
           comment: parsed.data.comment ?? null,
           isCompleted: parsed.data.isCompleted,
+          isOrdered: parsed.data.isOrdered,
           parts: {
             create: buildPartsCreateInput(parsed.data.parts),
           },
