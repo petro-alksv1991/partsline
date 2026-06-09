@@ -105,10 +105,14 @@ const DEFAULT_MOCK: VISVehicle = {
 // Витягнутий патерн: resolvePlate і resolveVin мають ідентичний fetch → перевірка статусу
 // → парсинг JSON → map/filter. Різниця тільки в URL.
 async function visGet(url: string, apiKey: string, providerId: string): Promise<VISVehicle[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8_000);
+
   let response: Response;
   try {
     response = await fetch(url, {
       method: 'GET',
+      signal: controller.signal,
       headers: {
         'X-Api-Key':  apiKey,
         'X-Provider': providerId,
@@ -116,9 +120,14 @@ async function visGet(url: string, apiKey: string, providerId: string): Promise<
       },
     });
   } catch (networkErr) {
+    if (networkErr instanceof Error && networkErr.name === 'AbortError') {
+      throw new VISError('VIS API timeout (8s)', 504);
+    }
     throw new VISError(
-      `Мережева помилка VIS: ${networkErr instanceof Error ? networkErr.message : String(networkErr)}`,
+      `Erreur réseau VIS: ${networkErr instanceof Error ? networkErr.message : String(networkErr)}`,
     );
+  } finally {
+    clearTimeout(timer);
   }
 
   if (!response.ok) {
@@ -164,7 +173,7 @@ export async function resolvePlate(
   const normalisedPlate = plate.replace(/[\s\-_.]/g, '').toUpperCase();
 
   if (!normalisedPlate) {
-    throw new VISError('Плата порожня після нормалізації', 400);
+    throw new VISError('Plaque vide après normalisation', 400);
   }
 
   if (process.env.VIS_MOCK === 'true') {

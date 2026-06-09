@@ -141,14 +141,30 @@ async function tecDocPost<T>(
 ): Promise<T> {
   const { baseUrl, apiKey } = getConfig();
 
-  const response = await fetch(`${baseUrl}${path}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Api-Key':    apiKey,
-    },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8_000);
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}${path}`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Api-Key':    apiKey,
+      },
+      body: JSON.stringify(body),
+    });
+  } catch (networkErr) {
+    if (networkErr instanceof Error && networkErr.name === 'AbortError') {
+      throw new TecDocError('TecDoc API timeout (8s)', 504);
+    }
+    throw new TecDocError(
+      `Erreur réseau TecDoc: ${networkErr instanceof Error ? networkErr.message : String(networkErr)}`,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!response.ok) {
     const text = await response.text().catch(() => '');
