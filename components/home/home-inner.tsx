@@ -283,7 +283,7 @@ function RefSearch() {
     const raw = String(form.get("q") ?? form.get("plate") ?? "").trim();
     if (!raw) return;
     const q = raw.replace(/\s+/g, " ");
-    router.push(`/search?q=${encodeURIComponent(q)}`);
+    router.push(`/search?plate=${encodeURIComponent(q)}`);
   }
 
   return (

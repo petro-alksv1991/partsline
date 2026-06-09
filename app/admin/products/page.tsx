@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { buildProductSearchWhere, removeProduct } from '@/actions/admin/product.action';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import DeleteButton from '@/components/admin/DeleteButton';
+import ImportXlsxButton from '@/components/admin/ImportXlsxButton';
 
 export default async function ProductsPage(props: {
   searchParams?: Promise<{ q?: string; page?: string }>;
@@ -71,6 +72,7 @@ export default async function ProductsPage(props: {
             </button>
           </form>
 
+          <ImportXlsxButton />
           <Link
             href="/admin/products/new"
             className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
