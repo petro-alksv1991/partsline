@@ -118,11 +118,11 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
           <Input
             id="vin"
             type="text"
-            inputMode="numeric"
             placeholder="VIN код"
+            maxLength={17}
             {...register('vin', {
               onChange: (e) => {
-                e.target.value = e.target.value.replace(/\D/g, '')
+                e.target.value = e.target.value.replace(/[^A-Za-z0-9]/g, '')
               },
             })}
             autoComplete="off"

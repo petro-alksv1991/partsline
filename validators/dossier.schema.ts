@@ -8,10 +8,10 @@ const phoneField = z
     'Невірний формат номера телефону',
   )
 
-const vinField = z.union([
-  z.literal(''),
-  z.string().regex(/^\d+$/, 'VIN код може містити лише цифри'),
-])
+const vinField = z
+  .string()
+  .max(17, 'VIN код може містити до 17 символів')
+  .regex(/^[A-Za-z0-9]*$/, 'VIN код може містити лише букви і цифри')
 
 export const dossierSchema = z.object({
   carBrand: z.string(),
