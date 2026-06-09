@@ -3,6 +3,7 @@ import { getMakes } from '@/lib/tecdoc';
 
 export const runtime = 'nodejs';
 
+// Пагінація повністю прихована в getMakes() — повертає всі марки за один виклик
 export async function GET() {
   try {
     const makes = await getMakes();

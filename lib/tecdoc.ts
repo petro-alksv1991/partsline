@@ -1,14 +1,14 @@
 /**
- * TecDoc Pegasus 3.0 API client
+ * TecDoc Pegasus 3.0 API клієнт
  * JSON endpoint — Document Literal Bare (DLB)
  *
- * Env vars required:
- *   TECDOC_API_KEY      — static API key delivered by TecAlliance
- *   TECDOC_PROVIDER_ID  — your numeric ProviderId (e.g. 25902)
- *   TECDOC_BASE_URL     — defaults to https://webservice.tecalliance.services/pegasus-3-0
+ * Обов'язкові змінні середовища:
+ *   TECDOC_API_KEY      — статичний ключ від TecAlliance
+ *   TECDOC_PROVIDER_ID  — числовий ProviderId
+ *   TECDOC_BASE_URL     — за замовчуванням https://webservice.tecalliance.services/pegasus-3-0
  */
 
-// ─── Types ───────────────────────────────────────────────────────────────────
+// ─── Типи ────────────────────────────────────────────────────────────────────
 
 export interface VehicleDetails {
   mfrName: string;
@@ -34,14 +34,14 @@ export interface TecDocArticle {
   articleNumber: string;
   mfrId: number;
   mfrName: string;
-  /** Human-readable assembly group label */
+  /** Назва групи збірки — людиночитана мітка */
   genericArticleDescription: string;
   genericArticleId: number;
-  /** Internal TecDoc legacy article id — used for cross-ref calls */
+  /** Внутрішній legacyArticleId TecDoc — використовується для cross-ref запитів */
   legacyArticleId: number;
-  /** Direct image URL when includeAll = true */
+  /** Пряме посилання на зображення (доступне при includeAll = true) */
   imageUrl?: string;
-  /** OEM cross-reference numbers — populated when includeAll = true */
+  /** OEM cross-reference номери — наповнюються при includeAll = true */
   oemNumbers: Array<{ articleNumber: string; brandName?: string }>;
 }
 
@@ -51,17 +51,17 @@ export interface TecDocArticlesResult {
 }
 
 export interface GetArticlesParams {
-  /** TecDoc kTypeNumber (linkageTargetId) from VIS */
+  /** TecDoc kTypeNumber (linkageTargetId) з VIS */
   kTypeNumber: number;
-  /** Passenger car linkage type.
-   * 'P' = Passenger Car + Motorcycle + LCV (broadest — recommended default)
-   * 'V' = Passenger Car only
-   * Use 'P' unless you need strict filtering.
+  /**
+   * Тип linkage target.
+   * 'P' = Passenger Car + Motorcycle + LCV (найширше — рекомендований default)
+   * 'V' = тільки Passenger Car
    */
   linkageTargetType?: 'P' | 'V' | 'L' | 'B' | 'O' | 'C' | 'T' | 'M' | 'A' | 'K';
-  /** Assembly group node ids — filter by specific part category */
+  /** ID вузлів груп збірки — фільтр по категорії запчастин */
   assemblyGroupNodeIds?: number | number[];
-  /** ISO country code for article data */
+  /** ISO-код країни для даних артикулів */
   articleCountry?: string;
   lang?: string;
   page?: number;
@@ -74,11 +74,11 @@ export class TecDocError extends Error {
     public readonly statusCode?: number,
   ) {
     super(message);
-    this.name = "TecDocError";
+    this.name = 'TecDocError';
   }
 }
 
-// ─── Raw API response shapes (partial) ───────────────────────────────────────
+// ─── Сира форма відповіді API (часткова) ─────────────────────────────────────
 
 interface RawGenericArticle {
   genericArticleId: number;
@@ -112,31 +112,28 @@ interface RawGetArticlesResponse {
   status?: number;
 }
 
-// ─── Config ──────────────────────────────────────────────────────────────────
+// ─── Конфігурація ─────────────────────────────────────────────────────────────
 
-function getConfig(): {
-  baseUrl: string;
-  apiKey: string;
-  providerId: number;
-} {
-  const apiKey = process.env.TECDOC_API_KEY;
+function getConfig(): { baseUrl: string; apiKey: string; providerId: number } {
+  const apiKey       = process.env.TECDOC_API_KEY;
   const providerIdRaw = process.env.TECDOC_PROVIDER_ID;
-  const baseUrl =
+  const baseUrl      =
     process.env.TECDOC_BASE_URL ??
-    "https://webservice.tecalliance.services/pegasus-3-0";
+    'https://webservice.tecalliance.services/pegasus-3-0';
 
-  if (!apiKey) throw new TecDocError("Missing env var: TECDOC_API_KEY");
-  if (!providerIdRaw)
-    throw new TecDocError("Missing env var: TECDOC_PROVIDER_ID");
+  if (!apiKey)        throw new TecDocError('Відсутня змінна середовища: TECDOC_API_KEY');
+  if (!providerIdRaw) throw new TecDocError('Відсутня змінна середовища: TECDOC_PROVIDER_ID');
 
   const providerId = parseInt(providerIdRaw, 10);
-  if (isNaN(providerId))
-    throw new TecDocError("TECDOC_PROVIDER_ID must be a number");
+  if (isNaN(providerId)) throw new TecDocError('TECDOC_PROVIDER_ID має бути числом');
 
-  return { baseUrl: baseUrl.replace(/\/$/, ""), apiKey, providerId };
+  return { baseUrl: baseUrl.replace(/\/$/, ''), apiKey, providerId };
 }
 
-// ─── Core fetch helper ───────────────────────────────────────────────────────
+// ─── Базовий fetch-хелпер ─────────────────────────────────────────────────────
+
+// Єдиний endpoint для всіх TecDoc DLB запитів
+const TECDOC_ENDPOINT = '/services/TecdocToCatDLB.jsonEndpoint';
 
 async function tecDocPost<T>(
   path: string,
@@ -144,39 +141,40 @@ async function tecDocPost<T>(
 ): Promise<T> {
   const { baseUrl, apiKey } = getConfig();
 
-  const url = `${baseUrl}${path}`;
-
-  const response = await fetch(url, {
-    method: "POST",
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: 'POST',
     headers: {
-      "Content-Type": "application/json",
-      "X-Api-Key": apiKey,
+      'Content-Type': 'application/json',
+      'X-Api-Key':    apiKey,
     },
     body: JSON.stringify(body),
   });
 
   if (!response.ok) {
-    const text = await response.text().catch(() => "");
-    throw new TecDocError(
-      `TecDoc API error ${response.status}: ${text}`,
-      response.status,
-    );
+    const text = await response.text().catch(() => '');
+    throw new TecDocError(`TecDoc API error ${response.status}: ${text}`, response.status);
   }
 
   return response.json() as Promise<T>;
 }
 
-// ─── Public API ──────────────────────────────────────────────────────────────
+// ─── Хелпери для безпечного приведення типів сирих полів TecDoc ──────────────
+
+// Визначені на рівні модуля — використовуються в getVehicleDetails та getEngines
+const str = (v: unknown): string => (v != null ? String(v) : '');
+const num = (v: unknown): number => (v != null ? Number(v) : 0);
+
+// ─── Публічний API ────────────────────────────────────────────────────────────
 
 /**
- * Fetch articles (spare parts) for a given vehicle identified by kTypeNumber.
+ * Отримати артикули (запчастини) для автомобіля за kTypeNumber.
  *
- * Steps performed internally:
- *  1. getArticles with linkageTargetId → assemblyGroupFacets (when no nodeId provided)
- *  2. getArticles with assemblyGroupNodeIds → full article list
+ * Внутрішній флоу:
+ *  1. getArticles з linkageTargetId → assemblyGroupFacets (якщо nodeId не вказано)
+ *  2. getArticles з assemblyGroupNodeIds → повний список артикулів
  *
- * For the Partsline flow, call with a specific assemblyGroupNodeIds to get
- * directly actionable results to cross-match against PostgreSQL stock.
+ * Для флоу Partsline — викликати з конкретним assemblyGroupNodeIds для
+ * безпосереднього cross-match зі складом PostgreSQL.
  */
 export async function getArticlesByVehicle(
   params: GetArticlesParams,
@@ -185,7 +183,7 @@ export async function getArticlesByVehicle(
 
   const {
     kTypeNumber,
-    linkageTargetType = 'P',   // 'P' covers Passenger + Moto + LCV per TecDoc spec
+    linkageTargetType = 'P', // 'P' покриває Passenger + Moto + LCV згідно специфікації TecDoc
     assemblyGroupNodeIds,
     articleCountry = 'FR',
     lang = 'fr',
@@ -207,39 +205,31 @@ export async function getArticlesByVehicle(
     },
   };
 
-  const raw = await tecDocPost<RawGetArticlesResponse>(
-    '/services/TecdocToCatDLB.jsonEndpoint',
-    requestBody,
-  );
-
-  // Debug log — remove once TecDoc articles confirmed working
-  if (!raw.articles || raw.articles.length === 0) {
-    console.warn('[TecDoc] getArticlesByVehicle — no articles returned. Raw response:', JSON.stringify(raw));
-  }
+  const raw = await tecDocPost<RawGetArticlesResponse>(TECDOC_ENDPOINT, requestBody);
 
   if (!raw.articles) {
     throw new TecDocError(
-      `TecDoc returned no articles for kType ${kTypeNumber} (linkageTargetType=${linkageTargetType}). ` +
-      `Check that the ktype from VIS is a valid TecDoc linkageTargetId.`
+      `TecDoc не повернув артикули для kType ${kTypeNumber} (linkageTargetType=${linkageTargetType}). ` +
+      `Перевірте, що ktype з VIS є валідним TecDoc linkageTargetId.`,
     );
   }
 
   const articles: TecDocArticle[] = raw.articles.map((a) => {
     const generic = a.genericArticles?.[0];
-    const image = a.images?.[0]?.docURL;
+    const image   = a.images?.[0]?.docURL;
 
     return {
-      dataSupplierId: a.dataSupplierId,
-      articleNumber: a.articleNumber,
-      mfrId: a.mfrId,
-      mfrName: a.mfrName,
-      genericArticleDescription: generic?.genericArticleDescription ?? "",
-      genericArticleId: generic?.genericArticleId ?? 0,
-      legacyArticleId: generic?.legacyArticleId ?? 0,
+      dataSupplierId:            a.dataSupplierId,
+      articleNumber:             a.articleNumber,
+      mfrId:                     a.mfrId,
+      mfrName:                   a.mfrName,
+      genericArticleDescription: generic?.genericArticleDescription ?? '',
+      genericArticleId:          generic?.genericArticleId ?? 0,
+      legacyArticleId:           generic?.legacyArticleId ?? 0,
       ...(image && { imageUrl: image }),
       oemNumbers: (a.oemNumbers ?? []).map(o => ({
         articleNumber: o.articleNumber,
-        brandName: o.brandName ?? o.mfrName,
+        brandName:     o.brandName ?? o.mfrName,
       })),
     };
   });
@@ -251,16 +241,15 @@ export async function getArticlesByVehicle(
 }
 
 /**
- * Fetch assembly group facets for a vehicle — useful to build a category tree
- * before fetching articles.
- *
- * Returns a flat list of { assemblyGroupNodeId, assemblyGroupName, count }.
+ * Отримати дерево категорій (assembly group facets) для автомобіля.
+ * Використовується для побудови бічної панелі до виклику getArticlesByVehicle.
+ * Повертає плаский список { assemblyGroupNodeId, assemblyGroupName, count }.
  */
 export async function getAssemblyGroupFacets(
   kTypeNumber: number,
-  linkageTargetType: GetArticlesParams["linkageTargetType"] = "V",
-  articleCountry = "FR",
-  lang = "fr",
+  linkageTargetType: GetArticlesParams['linkageTargetType'] = 'V',
+  articleCountry = 'FR',
+  lang = 'fr',
 ): Promise<Array<{ assemblyGroupNodeId: number; assemblyGroupName: string; count: number }>> {
   const { providerId } = getConfig();
 
@@ -272,7 +261,7 @@ export async function getAssemblyGroupFacets(
         count: number;
       }>;
     };
-  }>("/services/TecdocToCatDLB.jsonEndpoint", {
+  }>(TECDOC_ENDPOINT, {
     getArticles: {
       articleCountry,
       provider: providerId,
@@ -283,7 +272,7 @@ export async function getAssemblyGroupFacets(
       linkageTargetType,
       assemblyGroupFacetOptions: {
         enabled: true,
-        assemblyGroupType: "P",
+        assemblyGroupType: 'P',
         includeCompleteTree: true,
       },
     },
@@ -292,35 +281,44 @@ export async function getAssemblyGroupFacets(
   return raw.assemblyGroupFacets?.counts ?? [];
 }
 
-/**
- * Fetch rich vehicle details (power, displacement, engine code, etc.)
- * via getLinkageTargets with the official TecAlliance format.
- * Returns null on any error — always non-fatal.
- */
+// ─── normalizeBodyStyle ───────────────────────────────────────────────────────
+
+// TecDoc повертає назви кузовів англійською/німецькою — маппінг на французькі мітки
+// для відображення в картці автомобіля
 const BODY_STYLE_MAP: Record<string, string> = {
-  'T-Model':    'Break',
-  'Combi':      'Break',
-  'Estate':     'Break',
-  'Wagon':      'Break',
-  'Saloon':     'Berline',
-  'Berline':    'Berline',
-  'Sedan':      'Berline',
-  'Hatchback':  'Hayon',
-  'Coupe':      'Coupé',
-  'Coupé':      'Coupé',
-  'Cabriolet':  'Cabriolet',
-  'Convertible':'Cabriolet',
-  'SUV':        'SUV',
-  'Crossover':  'SUV',
-  'MPV':        'Monospace',
-  'Van':        'Utilitaire',
-  'Pickup':     'Pick-up',
+  'T-Model':     'Break',
+  'Combi':       'Break',
+  'Estate':      'Break',
+  'Wagon':       'Break',
+  'Saloon':      'Berline',
+  'Berline':     'Berline',
+  'Sedan':       'Berline',
+  'Hatchback':   'Hayon',
+  'Coupe':       'Coupé',
+  'Coupé':       'Coupé',
+  'Cabriolet':   'Cabriolet',
+  'Convertible': 'Cabriolet',
+  'SUV':         'SUV',
+  'Crossover':   'SUV',
+  'MPV':         'Monospace',
+  'Van':         'Utilitaire',
+  'Pickup':      'Pick-up',
 };
 
 function normalizeBodyStyle(raw: string): string {
   return BODY_STYLE_MAP[raw] ?? raw;
 }
 
+/**
+ * Отримати розширені технічні дані автомобіля (потужність, об'єм, код двигуна тощо)
+ * через getLinkageTargets з офіційним форматом TecAlliance.
+ *
+ * ВАЖЛИВО: формат linkageTargetIds відрізняється від getArticlesByVehicle:
+ *   getArticlesByVehicle → linkageTargetId: kTypeNumber  (число)
+ *   getVehicleDetails    → linkageTargetIds: { type, id } (об'єкт)
+ *
+ * Завжди обгорнуто в try/catch — повертає null при будь-якій помилці (некритично).
+ */
 export async function getVehicleDetails(
   kTypeNumber: number,
 ): Promise<VehicleDetails | null> {
@@ -328,7 +326,7 @@ export async function getVehicleDetails(
 
   try {
     const raw = await tecDocPost<{ linkageTargets?: Record<string, unknown>[] }>(
-      '/services/TecdocToCatDLB.jsonEndpoint',
+      TECDOC_ENDPOINT,
       {
         getLinkageTargets: {
           linkageTargetCountry: 'fr',
@@ -345,9 +343,6 @@ export async function getVehicleDetails(
 
     const t = raw.linkageTargets?.[0];
     if (!t) return null;
-
-    const str = (v: unknown) => (v != null ? String(v) : '');
-    const num = (v: unknown) => (v != null ? Number(v) : 0);
 
     const engines = t.engines as Array<{ id?: number; code?: string }> | undefined;
 
@@ -370,12 +365,12 @@ export async function getVehicleDetails(
       engineCode:               str(engines?.[0]?.code),
     };
   } catch (err) {
-    console.warn('[TecDoc] getVehicleDetails failed:', err instanceof Error ? err.message : err);
+    console.warn('[TecDoc] getVehicleDetails помилка:', err instanceof Error ? err.message : err);
     return null;
   }
 }
 
-// ─── Cascade vehicle search ───────────────────────────────────────────────────
+// ─── Каскадний пошук за автомобілем ──────────────────────────────────────────
 
 export interface TecDocMake {
   mfrId: number;
@@ -398,14 +393,14 @@ export interface TecDocEngine {
   cylinderCapacityCcm: number;
 }
 
-/** Fetch all passenger car makes available in the TecDoc catalogue. */
+/** Отримати всі марки легкових авто з каталогу TecDoc. */
 export async function getMakes(): Promise<TecDocMake[]> {
   const { providerId } = getConfig();
 
   const raw = await tecDocPost<{
     mfrFacets?: { counts?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
   }>(
-    '/services/TecdocToCatDLB.jsonEndpoint',
+    TECDOC_ENDPOINT,
     {
       getLinkageTargets: {
         linkageTargetCountry: 'fr',
@@ -417,24 +412,32 @@ export async function getMakes(): Promise<TecDocMake[]> {
     },
   );
 
-  // mfrFacets is { total, counts: [...] } not a bare array
+  // mfrFacets у відповіді — об'єкт { total, counts: [...] }, НЕ голий масив
+  // (це підтверджено через raw-логування — пряме .map() викличе помилку)
   const counts = Array.isArray(raw.mfrFacets)
     ? raw.mfrFacets
     : (raw.mfrFacets as { counts?: Array<Record<string, unknown>> } | undefined)?.counts ?? [];
 
-  return counts.map(m => ({
-    mfrId:   Number(m.mfrId   ?? m.id),
-    mfrName: String(m.mfrName ?? m.name ?? ''),
-  })).filter(m => m.mfrName).sort((a, b) => a.mfrName.localeCompare(b.mfrName));
+  return counts
+    .map(m => ({
+      mfrId:   Number(m.mfrId   ?? m.id),
+      mfrName: String(m.mfrName ?? m.name ?? ''),
+    }))
+    .filter(m => m.mfrName)
+    .sort((a, b) => a.mfrName.localeCompare(b.mfrName));
 }
 
-/** Fetch model series for a given make — paginates to return all results (max 100/page). */
+/**
+ * Отримати серії моделей для заданої марки.
+ * TecDoc обмежує perPage до 100 — функція автоматично пагінує для повернення всіх результатів.
+ * Наприклад: Mercedes має 306 моделей → 4 сторінки.
+ */
 export async function getModelSeries(mfrId: number): Promise<TecDocModelSeries[]> {
   const { providerId } = getConfig();
 
   const fetchPage = (page: number) =>
     tecDocPost<{ total?: number; linkageTargets?: Array<Record<string, unknown>> }>(
-      '/services/TecdocToCatDLB.jsonEndpoint',
+      TECDOC_ENDPOINT,
       {
         getLinkageTargets: {
           linkageTargetCountry: 'fr',
@@ -448,26 +451,31 @@ export async function getModelSeries(mfrId: number): Promise<TecDocModelSeries[]
       },
     );
 
-  const first = await fetchPage(1);
-  const total = first.total ?? 0;
+  const first    = await fetchPage(1);
+  const total    = first.total ?? 0;
   const allItems = [...(first.linkageTargets ?? [])];
 
+  // Якщо є більше 100 результатів — завантажити решту сторінок паралельно
   if (total > 100) {
     const pages = Math.ceil(total / 100);
-    const rest = await Promise.all(
+    const rest  = await Promise.all(
       Array.from({ length: pages - 1 }, (_, i) => fetchPage(i + 2)),
     );
     for (const p of rest) allItems.push(...(p.linkageTargets ?? []));
   }
 
-  return allItems.map(t => ({
-    vehicleModelSeriesId:   Number(t.linkageTargetId),
-    vehicleModelSeriesName: String(t.description ?? ''),
-  })).filter(t => t.vehicleModelSeriesName && t.vehicleModelSeriesId > 0)
+  // ВАЖЛИВО: реальні поля відповіді TecDoc — linkageTargetId і description
+  // (поля vehicleModelSeriesId та vehicleModelSeriesName у відповіді відсутні)
+  return allItems
+    .map(t => ({
+      vehicleModelSeriesId:   Number(t.linkageTargetId),
+      vehicleModelSeriesName: String(t.description ?? ''),
+    }))
+    .filter(t => t.vehicleModelSeriesName && t.vehicleModelSeriesId > 0)
     .sort((a, b) => a.vehicleModelSeriesName.localeCompare(b.vehicleModelSeriesName));
 }
 
-/** Fetch individual engine/trim variants for a given make + model series. */
+/** Отримати варіанти двигунів/комплектацій для заданої марки + серії моделей. */
 export async function getEngines(
   mfrId: number,
   vehicleModelSeriesId: number,
@@ -475,7 +483,7 @@ export async function getEngines(
   const { providerId } = getConfig();
 
   const raw = await tecDocPost<{ linkageTargets?: Array<Record<string, unknown>> }>(
-    '/services/TecdocToCatDLB.jsonEndpoint',
+    TECDOC_ENDPOINT,
     {
       getLinkageTargets: {
         linkageTargetCountry: 'fr',
@@ -489,21 +497,24 @@ export async function getEngines(
     },
   );
 
-  const str = (v: unknown) => (v != null ? String(v) : '');
-  const num = (v: unknown) => (v != null ? Number(v) : 0);
-
+  // Порядок сортування за типом пального: Diesel → Essence → Hybride → інші
+  // Потім за потужністю (powerKw) за зростанням
   const FUEL_ORDER: Record<string, number> = { 'Diesel': 0, 'Essence': 1, 'Hybride': 2 };
 
-  return (raw.linkageTargets ?? []).map(t => ({
-    kTypeNumber:              num(t.linkageTargetId),
-    description:              str(t.description),
-    constructionIntervalFrom: str(t.beginYearMonth),
-    constructionIntervalTo:   str(t.endYearMonth),
-    powerKw:                  num(t.kiloWattsFrom),
-    powerHp:                  num(t.horsePowerFrom),
-    engineType:               str(t.engineType),
-    cylinderCapacityCcm:      num(t.capacityCC),
-  })).filter(t => t.kTypeNumber > 0)
+  // ВАЖЛИВО: реальні назви полів у відповіді TecDoc відрізняються від очікуваних
+  // beginYearMonth ≠ constructionIntervalFrom, kiloWattsFrom ≠ powerKw, і т.д.
+  return (raw.linkageTargets ?? [])
+    .map(t => ({
+      kTypeNumber:              num(t.linkageTargetId),
+      description:              str(t.description),
+      constructionIntervalFrom: str(t.beginYearMonth),
+      constructionIntervalTo:   str(t.endYearMonth),
+      powerKw:                  num(t.kiloWattsFrom),
+      powerHp:                  num(t.horsePowerFrom),
+      engineType:               str(t.engineType),
+      cylinderCapacityCcm:      num(t.capacityCC),
+    }))
+    .filter(t => t.kTypeNumber > 0)
     .sort((a, b) => {
       const fa = FUEL_ORDER[a.engineType] ?? 3;
       const fb = FUEL_ORDER[b.engineType] ?? 3;

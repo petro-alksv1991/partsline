@@ -10,34 +10,11 @@ import {
   DB_PARENT_CATEGORIES,
   DB_CATEGORY_NAMES,
 } from "@/lib/tecdoc-category-map";
+import type { VehicleDetails } from "@/lib/tecdoc";
+import type { VISVehicle } from "@/lib/vis";
+import type { StockProduct } from "@/app/api/search/results/route";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface VehicleDetails {
-  mfrName: string;
-  vehicleModelSeriesName: string;
-  description: string;
-  constructionIntervalFrom: string;
-  constructionIntervalTo: string;
-  powerKw: number;
-  powerHp: number;
-  cylinderCapacityCcm: number;
-  cylinderCapacityLiter: number;
-  cylinders: number;
-  valves: number | null;
-  fuelType: string;
-  engineType: string;
-  bodyStyle: string;
-  driveType: string;
-  engineCode: string;
-}
-
-interface VISVehicle {
-  kTypeNumber: number;
-  carName: string;
-  mfrName: string;
-  firstCountry: string;
-}
+// ─── Типи ────────────────────────────────────────────────────────────────────
 
 interface AssemblyGroup {
   assemblyGroupNodeId: number;
@@ -52,7 +29,8 @@ interface GroupedCategory {
   children: AssemblyGroup[];
 }
 
-interface TecDocArticle {
+// Спрощена версія TecDocArticle для UI — без oemNumbers (вони вже використані для cross-match на сервері)
+interface CatalogArticle {
   dataSupplierId: number;
   articleNumber: string;
   mfrId: number;
@@ -63,18 +41,6 @@ interface TecDocArticle {
   imageUrl?: string;
 }
 
-interface StockProduct {
-  id: number;
-  sku: string | null;
-  title: string;
-  price: number;
-  slug: string;
-  quantityStore: number;
-  quantityStock: number;
-  imageUrl?: string;
-  categoryId: number;
-}
-
 interface SearchResult {
   ok: true;
   kTypeNumber: number;
@@ -82,11 +48,11 @@ interface SearchResult {
   vehicle: { carName: string; mfrName: string; details: VehicleDetails | null };
   assemblyGroups: AssemblyGroup[];
   totalFromTecDoc: number;
-  catalogResults: TecDocArticle[];
+  catalogResults: CatalogArticle[];
   stockResults: StockProduct[];
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ─── Хелпери ─────────────────────────────────────────────────────────────────
 
 function dedupFacets(facets: AssemblyGroup[]): AssemblyGroup[] {
   const map = new Map<string, AssemblyGroup>();
@@ -97,7 +63,7 @@ function dedupFacets(facets: AssemblyGroup[]): AssemblyGroup[] {
   return Array.from(map.values());
 }
 
-/** Groups TecDoc facets by their mapped DB parent category. */
+/** Групує фасети TecDoc за відповідними батьківськими категоріями БД. */
 function buildTecDocGrouped(facets: AssemblyGroup[]): GroupedCategory[] {
   const unique = dedupFacets(facets);
   const groupMap = new Map<string, GroupedCategory>();
@@ -142,7 +108,7 @@ function buildTecDocGrouped(facets: AssemblyGroup[]): GroupedCategory[] {
     });
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+// ─── Сторінка ─────────────────────────────────────────────────────────────────
 
 export default function SearchResultsPage() {
   const searchParams = useSearchParams();
@@ -152,7 +118,7 @@ export default function SearchResultsPage() {
   const q          = searchParams.get("q") ?? "";
   const storageKey = searchParams.get("key");
 
-  // ── Core state ────────────────────────────────────────────────────────────
+  // ── Основний стан ────────────────────────────────────────────────────────
   const [result,       setResult]       = useState<SearchResult | null>(null);
   const [loading,      setLoading]      = useState(true);
   const [loadingMore,  setLoadingMore]  = useState(false);
@@ -163,21 +129,23 @@ export default function SearchResultsPage() {
   const [detailsOpen,  setDetailsOpen]  = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
-  // ── Base stock + total — never overwritten after initial load ────────────
+  // ── Базовий склад + загальна кількість — встановлюються одноразово при завантаженні, ніколи не перезаписуються ──
+  // cachedTotal зберігає "Toutes catégories" кількість TecDoc для заголовка — кліки по категоріях
+  // оновлюють result.totalFromTecDoc, але cachedTotal залишається незмінним
   const [baseStockResults, setBaseStockResults] = useState<StockProduct[]>([]);
   const [cachedTotal,      setCachedTotal]      = useState<number>(0);
 
-  // ── TecDoc (catalog) sidebar state ────────────────────────────────────────
+  // ── Стан бокової панелі TecDoc (каталог) ─────────────────────────────────
   const [activeTecDocNodeId,    setActiveTecDocNodeId]    = useState<number | null>(null);
   const [expandedTecDocGroups,  setExpandedTecDocGroups]  = useState<Set<string>>(new Set());
   const [showAllTecDocGroups,   setShowAllTecDocGroups]   = useState(false);
 
-  // ── DB (stock) sidebar state ──────────────────────────────────────────────
+  // ── Стан бокової панелі БД (склад) ───────────────────────────────────────
   const [activeDbParentId, setActiveDbParentId] = useState<number | null>(null);
   const [activeDbChildId,  setActiveDbChildId]  = useState<number | null>(null);
   const [expandedDbGroups, setExpandedDbGroups] = useState<Set<number>>(new Set());
 
-  // ── Fetch helper ──────────────────────────────────────────────────────────
+  // ── Fetch-хелпер ─────────────────────────────────────────────────────────
   const doFetch = useCallback(
     async (opts: { assemblyGroupNodeId?: number; page?: number } = {}) => {
       const res = await fetch("/api/search/results", {
@@ -196,7 +164,7 @@ export default function SearchResultsPage() {
     [type, q],
   );
 
-  // ── Initial load ──────────────────────────────────────────────────────────
+  // ── Початкове завантаження ────────────────────────────────────────────────
   useEffect(() => {
     if (!q) { router.push("/"); return; }
 
@@ -213,6 +181,8 @@ export default function SearchResultsPage() {
     setError(null);
 
     async function init() {
+      // Швидкий шлях: home-inner.tsx зберігає повний SearchResult у sessionStorage перед redirect,
+      // що дозволяє уникнути повторного API-запиту при першому рендері сторінки
       if (storageKey) {
         const stored = sessionStorage.getItem(storageKey);
         if (stored) {
@@ -249,7 +219,7 @@ export default function SearchResultsPage() {
     init();
   }, [q, type, storageKey, doFetch, router]);
 
-  // ── DB category click (stock tab) — pure client-side filter, no API call ──
+  // ── Клік по категорії БД (вкладка склад) — чисто клієнтський фільтр, без API-запиту ──
   const handleDbCategoryClick = useCallback(
     (parentId: number | null, childId?: number | null) => {
       setActiveDbParentId(parentId);
@@ -262,7 +232,17 @@ export default function SearchResultsPage() {
     [],
   );
 
-  // ── TecDoc category click (catalog tab) — calls API, auto-switches tab ────
+  // ── Клік по категорії TecDoc (вкладка каталог) — API-запит, автоперемикання вкладки ──
+  // applyCache: зберігає кешовані assemblyGroups і baseStockResults при зміні категорії/сторінки
+  const applyCache = useCallback(
+    (sr: SearchResult): SearchResult => ({
+      ...sr,
+      assemblyGroups: cachedGroups,
+      stockResults:   baseStockResults,
+    }),
+    [cachedGroups, baseStockResults],
+  );
+
   const handleTecDocCategoryClick = useCallback(
     async (nodeId: number | null) => {
       setActiveTecDocNodeId(nodeId);
@@ -275,20 +255,16 @@ export default function SearchResultsPage() {
         const data = await doFetch({ assemblyGroupNodeId: nodeId ?? undefined });
         if (data.ok) {
           const sr = data as SearchResult;
-          setResult(prev =>
-            prev
-              ? { ...sr, assemblyGroups: cachedGroups, stockResults: baseStockResults }
-              : { ...sr, stockResults: baseStockResults },
-          );
+          setResult(prev => prev ? applyCache(sr) : { ...sr, stockResults: baseStockResults });
         }
       } finally {
         setLoadingMore(false);
       }
     },
-    [doFetch, cachedGroups, baseStockResults],
+    [doFetch, applyCache, baseStockResults],
   );
 
-  // ── Stock badge click on catalog sidebar — switches to stock tab ──────────
+  // ── Клік по бейджу складу в боковій панелі каталогу — перемикання на вкладку склад ──
   const handleStockBadgeClick = useCallback(
     (dbCategoryId: number, e: React.MouseEvent) => {
       e.stopPropagation();
@@ -336,23 +312,19 @@ export default function SearchResultsPage() {
         });
         if (data.ok) {
           const sr = data as SearchResult;
-          setResult(prev =>
-            prev
-              ? { ...sr, assemblyGroups: cachedGroups, stockResults: baseStockResults }
-              : { ...sr, stockResults: baseStockResults },
-          );
+          setResult(prev => prev ? applyCache(sr) : { ...sr, stockResults: baseStockResults });
           document.getElementById("catalog-section")?.scrollIntoView({ behavior: "smooth" });
         }
       } finally {
         setLoadingMore(false);
       }
     },
-    [doFetch, activeTecDocNodeId, cachedGroups, baseStockResults],
+    [doFetch, activeTecDocNodeId, applyCache, baseStockResults],
   );
 
-  // ── Computed ──────────────────────────────────────────────────────────────
+  // ── Обчислювані значення ──────────────────────────────────────────────────
 
-  /** Flat list of category IDs that match the current DB filter. */
+  /** Плаский список ID категорій, що відповідають поточному фільтру БД. */
   const activeDbCategoryIds = useMemo<number[]>(() => {
     if (activeDbParentId === null) return [];
     if (activeDbChildId !== null) return [activeDbChildId];
@@ -366,7 +338,7 @@ export default function SearchResultsPage() {
     return baseStockResults.filter(p => activeDbCategoryIds.includes(p.categoryId));
   }, [baseStockResults, activeDbCategoryIds]);
 
-  /** Per-category stock counts keyed by DB categoryId. */
+  /** Кількість товарів на складі за категорією БД (ключ — categoryId). */
   const dbStockCounts = useMemo(() => {
     const counts: Record<number, number> = {};
     for (const parent of DB_PARENT_CATEGORIES) {
@@ -385,6 +357,7 @@ export default function SearchResultsPage() {
     return null;
   }, [activeDbParentId, activeDbChildId]);
 
+  // cachedGroups наповнюються при першому завантаженні і не обнуляються при переключенні категорій
   const facets = cachedGroups.length > 0 ? cachedGroups : (result?.assemblyGroups ?? []);
   const groupedCategories = useMemo(() => buildTecDocGrouped(facets), [facets]);
 
@@ -398,7 +371,7 @@ export default function SearchResultsPage() {
   const hasCatalogSidebar = groupedCategories.length > 0;
   const hasSidebar        = activeTab === "stock" ? hasStockSidebar : hasCatalogSidebar;
 
-  // ── Loading / Error ───────────────────────────────────────────────────────
+  // ── Завантаження / Помилка ────────────────────────────────────────────────
   if (loading) {
     return (
       <main className="max-w-7xl mx-auto px-4 py-8">
@@ -430,7 +403,7 @@ export default function SearchResultsPage() {
     );
   }
 
-  // ── Render ────────────────────────────────────────────────────────────────
+  // ── Рендер ────────────────────────────────────────────────────────────────
   const perPage    = 50;
   const totalPages = Math.ceil(result.totalFromTecDoc / perPage);
 
@@ -1069,7 +1042,7 @@ function StockProductCard({ product }: { product: StockProduct }) {
 
 // ─── Catalog Article Card ─────────────────────────────────────────────────────
 
-function CatalogArticleCard({ article }: { article: TecDocArticle }) {
+function CatalogArticleCard({ article }: { article: CatalogArticle }) {
   return (
     <article className="border rounded-2xl p-4 flex flex-col gap-3 bg-white hover:shadow-md transition-shadow h-full">
       <div className="aspect-[4/3] rounded bg-white overflow-hidden flex items-center justify-center">

@@ -1,15 +1,15 @@
 /**
  * POST /api/search/results
  *
- * Unified search backend — handles plate, VIN, and ktype searches.
+ * Уніфікований пошуковий бекенд — обробляє пошуки за номерним знаком, VIN та ktype.
  *
- * Body: { type: 'plate'|'vin'|'ktype', q: string, page?, perPage?, assemblyGroupNodeId? }
+ * Тіло запиту: { type: 'plate'|'vin'|'ktype', q: string, page?, perPage?, assemblyGroupNodeId? }
  *
- * Flow:
- *  1. Resolve kTypeNumber  — plate → VIS resolvePlate, vin → VIS resolveVin, ktype → parseInt
- *  2. Parallel fetch       — TecDoc articles + assembly group facets + vehicle details
- *  3. Stock matching       — Prisma in-memory OEM cross-match
- *  4. Return unified JSON
+ * Флоу:
+ *  1. Визначення kTypeNumber  — plate → VIS resolvePlate, vin → VIS resolveVin, ktype → parseInt
+ *  2. Паралельний запит       — артикули TecDoc + фасети груп збірки + деталі авто
+ *  3. Зіставлення зі складом  — Prisma in-memory OEM cross-match
+ *  4. Повернення уніфікованого JSON
  */
 
 import { NextResponse } from 'next/server';
@@ -26,7 +26,7 @@ import {
 
 export const runtime = 'nodejs';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─── Типи ────────────────────────────────────────────────────────────────────
 
 interface SearchRequest {
   type: 'plate' | 'vin' | 'ktype';
@@ -36,7 +36,7 @@ interface SearchRequest {
   assemblyGroupNodeId?: number;
 }
 
-interface StockProduct {
+export interface StockProduct {
   id: number;
   sku: string | null;
   title: string;
@@ -76,7 +76,7 @@ export interface UnifiedSearchResponse {
   stockResults: StockProduct[];
 }
 
-// ─── Stock matching helpers ───────────────────────────────────────────────────
+// ─── Хелпери зіставлення зі складом ──────────────────────────────────────────
 
 const normalize = (ref: string) => ref.replace(/[\s\-]/g, '').toUpperCase();
 
@@ -105,13 +105,14 @@ function matchesOemSet(
       .split(/[,\r\n]+/)
       .map(r => r.trim())
       .filter(r => r.length > 0)
+      // Видалення брендових префіксів типу "BOSCH: ", "NGK: " з crossCode перед нормалізацією
       .map(r => r.replace(/^[A-Z][A-Z\s\.\+\-]*:\s*/, ''));
     refs.push(...crossRefs);
   }
   return refs.some(r => oemSet.has(normalize(r)));
 }
 
-// ─── POST handler ─────────────────────────────────────────────────────────────
+// ─── POST обробник ────────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
   const log = logger.child({ handler: 'POST /api/search/results' });
@@ -137,7 +138,7 @@ export async function POST(req: Request) {
 
   log.info({ type, q: q.trim(), page, assemblyGroupNodeId }, 'Unified search start');
 
-  // ── Step 1: Resolve kTypeNumber ──────────────────────────────────────────
+  // ── Крок 1: Визначення kTypeNumber ───────────────────────────────────────
 
   let kTypeNumber: number;
   let carName = '';
@@ -189,7 +190,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // ── Step 2: Parallel TecDoc fetch ────────────────────────────────────────
+  // ── Крок 2: Паралельний запит TecDoc ─────────────────────────────────────
 
   let totalFromTecDoc = 0;
   let tecDocArticles: Awaited<ReturnType<typeof getArticlesByVehicle>>['articles'] = [];
@@ -237,7 +238,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // ── Step 3: Stock matching ───────────────────────────────────────────────
+  // ── Крок 3: Зіставлення зі складом ───────────────────────────────────────
 
   const oemSet = buildOemSet(tecDocArticles);
   log.info({ totalOemSet: oemSet.size }, 'OEM set built');
@@ -275,6 +276,8 @@ export async function POST(req: Request) {
     stockResults = allStocked.filter(p => matchesOemSet(p, oemSet)).map(toStockProduct);
 
     if (stockResults.length === 0) {
+      // Якщо жоден OEM-номер не збігся зі складом — повернути весь склад як fallback
+      // (каскадний фільтр за categoryId відбувається на клієнті в page.tsx)
       stockResults = allStocked.map(toStockProduct);
       log.info({ fallbackCount: stockResults.length }, 'No OEM match — fallback to all stock');
     } else {
@@ -284,7 +287,7 @@ export async function POST(req: Request) {
     log.error({ error: err }, 'Prisma stock lookup error (non-fatal)');
   }
 
-  // ── Step 4: Build response ───────────────────────────────────────────────
+  // ── Крок 4: Формування відповіді ─────────────────────────────────────────
 
   const response: UnifiedSearchResponse = {
     ok: true,
