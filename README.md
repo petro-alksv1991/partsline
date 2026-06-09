@@ -1,39 +1,39 @@
-# Partsline — Documentation technique
+# Partsline — Технічна документація
 
-> **Dernière mise à jour :** juin 2026 — intégration TecDoc complète
+> **Останнє оновлення:** червень 2026 — повна інтеграція TecDoc
 
 ---
 
-## État actuel du projet
+## Поточний стан проєкту
 
-### Ce qui fonctionne en production
+### Що працює в продакшні
 
-| Fonctionnalité | Fichier principal | Statut |
+| Функціональність | Головний файл | Статус |
 |---|---|---|
-| Recherche par plaque (FR/PL/UA/DE/ES/IT) | `app/api/search/results/route.ts` | ✅ |
-| Recherche par VIN (17 caractères) | `lib/vis.ts → resolveVin()` | ✅ |
-| Recherche par véhicule (Marque → Modèle → Moteur) | `components/home/home-inner.tsx → VehicleSearch` | ✅ |
-| Catalogue TecDoc (1095+ pièces/véhicule) | `lib/tecdoc.ts → getArticlesByVehicle()` | ✅ |
-| Fiche technique véhicule (puissance, cylindrée, code moteur) | `lib/tecdoc.ts → getVehicleDetails()` | ✅ |
-| Filtrage dual sidebar (stock DB + catalogue TecDoc) | `app/search/results/page.tsx` | ✅ |
-| 360+ mappings TecDoc → catégories DB | `lib/tecdoc-category-map.ts` | ✅ |
-| Cross-matching OEM références stock | `app/api/search/results/route.ts` | ✅ |
+| Пошук за номерним знаком (FR/PL/UA/DE/ES/IT) | `app/api/search/results/route.ts` | ✅ |
+| Пошук за VIN (17 символів) | `lib/vis.ts → resolveVin()` | ✅ |
+| Пошук за автомобілем (Марка → Модель → Двигун) | `components/home/home-inner.tsx → VehicleSearch` | ✅ |
+| Каталог TecDoc (1095+ запчастин на автомобіль) | `lib/tecdoc.ts → getArticlesByVehicle()` | ✅ |
+| Технічна картка автомобіля (потужність, об'єм, код двигуна) | `lib/tecdoc.ts → getVehicleDetails()` | ✅ |
+| Подвійна бічна панель (склад DB + каталог TecDoc) | `app/search/results/page.tsx` | ✅ |
+| 360+ маппінгів TecDoc → категорії DB | `lib/tecdoc-category-map.ts` | ✅ |
+| Cross-matching OEM-референсів зі складом | `app/api/search/results/route.ts` | ✅ |
 
-### Ce qui reste à faire
+### Що залишилося зробити
 
-| Tâche | Priorité |
+| Завдання | Пріоритет |
 |---|---|
-| Badge "TecAlliance TecDoc Inside" (obligation contractuelle) | Haute |
-| Déploiement DigitalOcean (vars d'env à configurer) | Haute |
-| Clés production TecAlliance (sandbox expire fin juin 2026) | Critique |
+| Бейдж "TecAlliance TecDoc Inside" (договірне зобов'язання) | Високий |
+| Деплой на DigitalOcean (налаштувати змінні середовища) | Високий |
+| Продакшн-ключі TecAlliance (sandbox закінчується наприкінці червня 2026) | Критичний |
 
-### Credentials TecDoc — état sandbox
+### Credentials TecDoc — стан sandbox
 
-- **TecDoc API** : sandbox — 7 marques disponibles (FAST, FEBI, METZGER, JP GROUP, VIKA, OREX, BOSCH, SKF)
-- **VIS API** : sandbox — quota 100 clicks, expire fin juin 2026. Utiliser `VIS_MOCK=true` en dev.
-- **`getLinkageTargets`** : fonctionnel avec `linkageTargetCountry` (correctif appliqué — voir §32)
+- **TecDoc API**: sandbox — 7 марок доступні (FAST, FEBI, METZGER, JP GROUP, VIKA, OREX, BOSCH, SKF)
+- **VIS API**: sandbox — квота 100 кліків, закінчується наприкінці червня 2026. Використовувати `VIS_MOCK=true` під час розробки.
+- **`getLinkageTargets`**: працює з `linkageTargetCountry` (виправлення застосовано — див. §32)
 
-### Démarrage rapide
+### Швидкий старт
 
 ```bash
 docker-compose up -d          # PostgreSQL + MinIO
@@ -42,7 +42,7 @@ npx prisma migrate dev
 npm run dev                   # http://localhost:3000
 ```
 
-`.env` minimum :
+Мінімальний `.env`:
 ```env
 TECDOC_API_KEY=...
 TECDOC_PROVIDER_ID=25902
@@ -54,64 +54,65 @@ DATABASE_URL=postgresql://partsline:partsline@localhost:5432/partsline
 
 ---
 
-## Table des matières
+## Зміст
 
-- [Setup Windows (ukrainien)](#setup)
-- [Architecture TecDoc/VIS](#vehicle-parts-search-tecdoc-integration)
-- [§1–11 — Implémentation initiale PlateSearch](#1-frontend-changes)
-- [§12 — Refactor : architecture unifiée (plate/VIN/ktype)](#12-new-files-overview)
-- [§13 — Endpoint unifié POST /api/search/results](#13-unified-api-endpoint--post-apisearchresults)
-- [§14 — VIS : resolveVin()](#14-vis-updates--libvists)
-- [§15 — TecDoc client : getVehicleDetails, oemNumbers](#15-tecdoc-client-updates--libtecdocts)
-- [§16 — Homepage : PlateSearch, VinSearch](#16-homepage-search--componentshomehome-innertsx)
-- [§17 — Page résultats unifiée](#17-unified-results-page--appsearchresultspagetsx)
-- [§18 — Dual-system category filtering](#18-dual-system-category-filtering)
-- [§19 — TecDoc category map](#19-tecdoc-category-map--libtecdoc-category-mapts)
-- [§20 — Sidebar components](#20-sidebar-components)
-- [§21 — Variables d'environnement](#21-environment-variables--full-reference)
-- [§22 — Limitations sandbox](#22-known-limitations-test--sandbox-accounts)
-- [§23 — User flow complet](#23-complete-user-flow-current-state)
-- [§24 — Ajouter des mappings catégorie](#24-adding-new-tecdoc--db-category-mappings)
-- [§25 — VIS Mock mode](#25-vis-mock-mode)
-- [§26 — Limitations compte test TecDoc](#26-tecdoc-test-account-limitations)
-- [§27 — Sync DB locale depuis DigitalOcean](#27-local-db-sync-from-digitalocean)
-- [§28 — Stock fallback logic](#28-stock-fallback-logic)
-- [§29 — Planned features](#29-planned-features)
-- [§30 — Déploiement DigitalOcean](#30-digitalocean-deployment)
-- **[§31 — Cascade vehicle search ← nouveau](#31-cascade-vehicle-search--par-véhicule-tab)**
-- **[§32 — Vehicle details fix ← nouveau](#32-vehicle-details-fix--getvehicledetails)**
-- **[§33 — Category mapping improvements ← nouveau](#33-category-mapping-improvements)**
-- **[§34 — Design updates ← nouveau](#34-design-updates)**
-- **[§35 — Features delivered ← à jour](#35-updated-features-delivered)**
-- **[§36 — Known notes (API quirks) ← à lire en priorité](#36-known-notes-tecdoc-api-field-quirks)**
+- [Налаштування Windows](#налаштування)
+- [Архітектура TecDoc/VIS](#пошук-запчастин-інтеграція-tecdoc)
+- [§1–11 — Початкова реалізація PlateSearch](#1-зміни-на-фронтенді)
+- [§12 — Рефакторинг: уніфікована архітектура (plate/VIN/ktype)](#12-огляд-нових-файлів)
+- [§13 — Уніфікований endpoint POST /api/search/results](#13-уніфікований-api-endpoint--post-apisearchresults)
+- [§14 — VIS: resolveVin()](#14-оновлення-vis--libvists)
+- [§15 — TecDoc клієнт: getVehicleDetails, oemNumbers](#15-оновлення-tecdoc-клієнта--libtecdocts)
+- [§16 — Головна сторінка: PlateSearch, VinSearch](#16-пошук-на-головній-сторінці--componentshomehome-innertsx)
+- [§17 — Уніфікована сторінка результатів](#17-уніфікована-сторінка-результатів--appsearchresultspagetsx)
+- [§18 — Подвійна фільтрація за категоріями](#18-подвійна-система-фільтрації-за-категоріями)
+- [§19 — Мапа категорій TecDoc](#19-мапа-категорій-tecdoc--libtecdoc-category-mapts)
+- [§20 — Компоненти бічної панелі](#20-компоненти-бічної-панелі)
+- [§21 — Змінні середовища](#21-змінні-середовища--повний-довідник)
+- [§22 — Обмеження sandbox](#22-відомі-обмеження-тестові--sandbox-акаунти)
+- [§23 — Повний користувацький флоу](#23-повний-користувацький-флоу-поточний-стан)
+- [§24 — Додавання нових маппінгів категорій](#24-додавання-нових-маппінгів-tecdoc--db-категорій)
+- [§25 — VIS Mock режим](#25-vis-mock-режим)
+- [§26 — Обмеження тестового акаунта TecDoc](#26-обмеження-тестового-акаунта-tecdoc)
+- [§27 — Синхронізація локальної DB з DigitalOcean](#27-синхронізація-локальної-db-з-digitalocean)
+- [§28 — Логіка fallback для складу](#28-логіка-fallback-для-складу)
+- [§29 — Заплановані функції](#29-заплановані-функції)
+- [§30 — Деплой на DigitalOcean](#30-деплой-на-digitalocean)
+- **[§31 — Каскадний пошук за автомобілем ← нове](#31-каскадний-пошук-за-автомобілем--вкладка-par-véhicule)**
+- **[§32 — Виправлення vehicle details ← нове](#32-виправлення-vehicle-details--getvehicledetails)**
+- **[§33 — Покращення маппінгу категорій ← нове](#33-покращення-маппінгу-категорій)**
+- **[§34 — Оновлення дизайну ← нове](#34-оновлення-дизайну)**
+- **[§35 — Реалізовані функції ← актуально](#35-реалізовані-функції)**
+- **[§36 — Відомі особливості API ← читати в першу чергу](#36-відомі-особливості-api-tecdoc)**
 
 ---
 
-## Setup
+## Налаштування
 
-Запуск проекту для windows.
-1. Ставим dokcer
-2. Ставим Node js 
-3. Запуск docker-compose up -d
-4. Перевірити docker ps
-5. npm install
-6. Прогнати Prisma міграції npx prisma migrate dev   або, якщо схеми вже згенеровані: npx prisma db push
-7. Перевіряєш: npx prisma studio
-8. Запустити Next.js npm run dev
-9. Для збереження файлі використовується S3 сховище. Для дева можна використовувати minio ставиться докері. 
-10. Як що перший раз піднімаєтьсяпроект потрібно зайти на 
-    http://localhost:9001 і створити репозиторій  partsline. Для dev використовується partsline.
-11. .env потрібно прописати доступ до БД.
-12. .env потрібно прописати доступ до S3.
+Запуск проєкту для Windows:
+1. Встановлюємо Docker
+2. Встановлюємо Node.js
+3. Запуск: `docker-compose up -d`
+4. Перевіряємо: `docker ps`
+5. `npm install`
+6. Запускаємо міграції Prisma: `npx prisma migrate dev` або, якщо схеми вже згенеровані: `npx prisma db push`
+7. Перевіряємо: `npx prisma studio`
+8. Запускаємо Next.js: `npm run dev`
+9. Для збереження файлів використовується S3-сховище. Для розробки можна використовувати MinIO, який запускається в Docker.
+10. Якщо проєкт піднімається вперше — зайдіть на http://localhost:9001 і створіть репозиторій `partsline`. Для розробки використовується `partsline`.
+11. У `.env` потрібно прописати доступ до БД.
+12. У `.env` потрібно прописати доступ до S3.
 
-## Vehicle Parts Search (TecDoc Integration)
+---
 
-This project integrates the TecAlliance TecDoc Pegasus 3.0 API for spare parts lookup by license plate.
+## Пошук запчастин (інтеграція TecDoc)
 
-### Setup
+Цей проєкт інтегрує API TecAlliance TecDoc Pegasus 3.0 для пошуку запчастин за номерним знаком.
 
-Access credentials are provided by TecAlliance upon contract signature.
-Add the following to your `.env`:
+### Налаштування
+
+Облікові дані надаються TecAlliance після підписання договору.
+Додайте наступне у `.env`:
 
 ```env
 TECDOC_API_KEY=your_key
@@ -120,83 +121,83 @@ TECDOC_BASE_URL=https://webservice.tecalliance.services/pegasus-3-0
 VIS_BASE_URL=https://vehicle-identification.tecalliance.services
 ```
 
-### Architecture
+### Архітектура
 
-The integration consists of three main components:
+Інтеграція складається з трьох головних компонентів:
 
-#### 1. VIS (Vehicle Identification Service) - `lib/vis.ts`
-- Resolves license plates to vehicle information
-- Supports multiple countries (FR, PL, UA, DE, ES, IT)
-- Returns `kTypeNumber` (TecDoc vehicle identifier), make, model
-- Authentication: X-Api-Key header + X-Provider header
+#### 1. VIS (Vehicle Identification Service) — `lib/vis.ts`
+- Перетворює номерні знаки на інформацію про автомобіль
+- Підтримує кілька країн (FR, PL, UA, DE, ES, IT)
+- Повертає `kTypeNumber` (ідентифікатор автомобіля TecDoc), марку, модель
+- Автентифікація: заголовок X-Api-Key + X-Provider
 
-#### 2. TecDoc API Client - `lib/tecdoc.ts`
-- Fetches spare parts catalog for vehicles by kTypeNumber
-- Two main functions:
-  - `getArticlesByVehicle()` - Get articles/parts for a specific vehicle
-  - `getAssemblyGroupFacets()` - Get category tree for filtering
-- Default `linkageTargetType = 'P'` covers Passenger Cars + Motorcycles + LCV
-- Returns article data: number, manufacturer, description, images
+#### 2. TecDoc API клієнт — `lib/tecdoc.ts`
+- Отримує каталог запчастин для автомобілів за kTypeNumber
+- Дві основні функції:
+  - `getArticlesByVehicle()` — отримати артикули/запчастини для конкретного автомобіля
+  - `getAssemblyGroupFacets()` — отримати дерево категорій для фільтрації
+- За замовчуванням `linkageTargetType = 'P'` охоплює легкові авто + мотоцикли + LCV
+- Повертає дані артикулів: номер, виробник, опис, зображення
 
-#### 3. Plate Search API Endpoint - `app/api/search/plate/route.ts`
-- **POST /api/search/plate** - Full TecDoc flow
-  - Request: `{ plate: string, country?: string, assemblyGroupNodeId?: number }`
-  - Flow: License plate → VIS → kType → TecDoc articles → Stock cross-match
-  - Response: Vehicle info + TecDoc articles with local stock availability
-- **GET /api/search/plate?q=...** - Local product search (existing functionality)
+#### 3. API endpoint пошуку за номером — `app/api/search/plate/route.ts`
+- **POST /api/search/plate** — повний флоу TecDoc
+  - Запит: `{ plate: string, country?: string, assemblyGroupNodeId?: number }`
+  - Флоу: номерний знак → VIS → kType → артикули TecDoc → перевірка складу
+  - Відповідь: інформація про авто + артикули TecDoc з наявністю на складі
+- **GET /api/search/plate?q=...** — локальний пошук товарів (існуюча функціональність)
 
-### Frontend Implementation
+### Реалізація фронтенду
 
-#### Homepage Search Form - `components/home/home-inner.tsx`
-- `PlateSearch` component with country selector
-- Form submits to POST /api/search/plate
-- Handles loading states and error messages
-- Stores results in sessionStorage and redirects to results page
+#### Форма пошуку на головній сторінці — `components/home/home-inner.tsx`
+- Компонент `PlateSearch` з вибором країни
+- Форма надсилає запит на POST /api/search/plate
+- Обробляє стани завантаження та повідомлення про помилки
+- Зберігає результати в sessionStorage і перенаправляє на сторінку результатів
 
-#### Results Page - `app/search/plate/page.tsx`
-- Displays vehicle information (make, model, kType)
-- Shows articles in two sections:
-  - **En stock** - Parts available in local inventory (green badge)
-  - **Autres pièces disponibles** - Parts orderable from TecDoc catalog
-- Each article card shows: image, description, reference, manufacturer, stock quantity
+#### Сторінка результатів — `app/search/plate/page.tsx`
+- Відображає інформацію про автомобіль (марка, модель, kType)
+- Показує артикули у двох секціях:
+  - **В наявності** — запчастини на місцевому складі (зелений бейдж)
+  - **Інші доступні запчастини** — запчастини з каталогу TecDoc
+- Кожна картка артикула показує: зображення, опис, референс, виробник, кількість
 
-### Usage Flow
+### Флоу використання
 
-1. User enters license plate on homepage (e.g., "AB-123-CD")
-2. Frontend calls POST /api/search/plate
-3. Backend:
-   - Calls VIS API to resolve plate → vehicle kType
-   - Calls TecDoc API to fetch articles for that kType
-   - Queries local Product database for stock availability
-   - Merges results: TecDoc catalog + local stock info
-4. User sees results with stock availability badges
+1. Користувач вводить номерний знак на головній сторінці (наприклад, "AB-123-CD")
+2. Фронтенд викликає POST /api/search/plate
+3. Бекенд:
+   - Викликає VIS API для перетворення номера → kType автомобіля
+   - Викликає TecDoc API для отримання артикулів для цього kType
+   - Запитує локальну базу даних Product для перевірки наявності
+   - Об'єднує результати: каталог TecDoc + інформація про місцевий склад
+4. Користувач бачить результати з бейджами наявності
 
-### Database Integration
+### Інтеграція з базою даних
 
-The API cross-matches TecDoc article numbers with the local `Product` table:
-- Matches on `Product.sku` field
-- Checks `quantityStore` + `quantityStock` for availability
-- Only considers active products (`isActive = true`)
+API зіставляє номери артикулів TecDoc з локальною таблицею `Product`:
+- Зіставлення за полем `Product.sku`
+- Перевіряє `quantityStore` + `quantityStock` для наявності
+- Враховує тільки активні товари (`isActive = true`)
 
-### Legal & Compliance
+### Юридичні вимоги та відповідність
 
-> This integration is subject to the TecAlliance Terms & Conditions.
-> TecDoc data must not be redistributed or used outside the scope of the signed agreement.
-> The "TecAlliance TecDoc Inside" signet must be displayed in the application per contractual obligation.
+> Ця інтеграція регулюється Умовами та положеннями TecAlliance.
+> Дані TecDoc не можуть бути перепродані або використані поза межами підписаного договору.
+> Знак "TecAlliance TecDoc Inside" повинен відображатися в додатку згідно з договірними зобов'язаннями.
 
 ---
 
-## Implementation Changes - TecDoc Integration
+## Зміни в реалізації — інтеграція TecDoc
 
-This section documents all code changes made to implement the TecDoc plate search functionality. These modifications connect the existing TecDoc/VIS backend integration (`lib/vis.ts`, `lib/tecdoc.ts`) to the frontend.
+Цей розділ документує всі зміни коду для реалізації пошуку за номерним знаком. Ці зміни підключають існуючу бекенд-інтеграцію TecDoc/VIS (`lib/vis.ts`, `lib/tecdoc.ts`) до фронтенду.
 
-### 1. Frontend Changes
+### 1. Зміни на фронтенді
 
-#### `components/home/home-inner.tsx` (Lines 202-297)
+#### `components/home/home-inner.tsx` (рядки 202-297)
 
-**Modified:** `PlateSearch` component
+**Змінено:** компонент `PlateSearch`
 
-**BEFORE:**
+**ДО:**
 ```typescript
 function PlateSearch() {
   return (
@@ -207,7 +208,7 @@ function PlateSearch() {
 }
 ```
 
-**AFTER:**
+**ПІСЛЯ:**
 ```typescript
 function PlateSearch() {
   const router = useRouter();
@@ -267,22 +268,22 @@ function PlateSearch() {
 }
 ```
 
-**Changes Made:**
-- Added state management (`loading`, `error`)
-- Implemented `onSubmit` handler with API call to `POST /api/search/plate`
-- Added form validation
-- Stores API results in sessionStorage with unique timestamp key
-- Navigates to results page with parameters
-- Added loading states to form inputs
-- Added error message display
+**Що змінилося:**
+- Додано управління станом (`loading`, `error`)
+- Реалізовано обробник `onSubmit` з викликом API на `POST /api/search/plate`
+- Додано валідацію форми
+- Зберігає результати API в sessionStorage з унікальним ключем-мітою часу
+- Перенаправляє на сторінку результатів з параметрами
+- Додано стани завантаження для полів форми
+- Додано відображення повідомлень про помилки
 
 ---
 
-#### `app/search/plate/page.tsx` (NEW FILE - 258 lines)
+#### `app/search/plate/page.tsx` (НОВИЙ ФАЙЛ — 258 рядків)
 
-**Created:** Complete results page component
+**Створено:** повний компонент сторінки результатів
 
-**TypeScript Interfaces:**
+**TypeScript інтерфейси:**
 ```typescript
 interface TecDocArticle {
   dataSupplierId: number;
@@ -306,15 +307,15 @@ interface PlateSearchResult {
 }
 ```
 
-**Main Component Features:**
-- **Client-side component** using Next.js App Router
-- **Dual-strategy data fetching:**
-  1. **Fast path:** Tries sessionStorage first (instant display)
-  2. **Fallback:** Re-fetches from API if sessionStorage empty (reliable)
-- **State management:** `results`, `loading`, `error`
-- **URL parameters:** Reads `plate` and `storageKey` from URL
+**Основні функції компонента:**
+- **Клієнтський компонент** на Next.js App Router
+- **Подвійна стратегія завантаження даних:**
+  1. **Швидкий шлях:** спочатку перевіряє sessionStorage (миттєве відображення)
+  2. **Fallback:** повторно запитує API, якщо sessionStorage порожній (надійність)
+- **Управління станом:** `results`, `loading`, `error`
+- **URL-параметри:** зчитує `plate` та `storageKey` з URL
 
-**Data Fetching Logic (Lines 39-96):**
+**Логіка завантаження даних (рядки 39-96):**
 ```typescript
 useEffect(() => {
   if (!plate) {
@@ -367,18 +368,18 @@ useEffect(() => {
 }, [plate, storageKey, router]);
 ```
 
-**UI Components:**
-1. **Loading state:** "Chargement des résultats..." message
-2. **Error state:** Red error box with "Retour à l'accueil" link
-3. **Results display:**
-   - Vehicle information (manufacturer, model, kType, total articles count)
-   - Two sections:
-     - "En stock" - Parts available locally (green badge with quantity)
-     - "Autres pièces disponibles" - TecDoc catalog parts
-   - Responsive grid layout (1/2/3 columns)
-   - "Nouvelle recherche" button
+**UI-компоненти:**
+1. **Стан завантаження:** повідомлення "Chargement des résultats..."
+2. **Стан помилки:** червоне поле з посиланням "Retour à l'accueil"
+3. **Відображення результатів:**
+   - Інформація про автомобіль (виробник, модель, kType, кількість артикулів)
+   - Дві секції:
+     - "En stock" — запчастини в наявності (зелений бейдж з кількістю)
+     - "Autres pièces disponibles" — запчастини з каталогу TecDoc
+   - Адаптивна сітка (1/2/3 колонки)
+   - Кнопка "Nouvelle recherche"
 
-**ArticleCard Component (Lines 211-257):**
+**Компонент ArticleCard (рядки 211-257):**
 ```typescript
 function ArticleCard({ article }: { article: TecDocArticle }) {
   return (
@@ -415,13 +416,13 @@ function ArticleCard({ article }: { article: TecDocArticle }) {
 
 ---
 
-### 2. Backend Changes
+### 2. Зміни на бекенді
 
-#### `app/api/search/plate/route.ts` (Lines 123-251)
+#### `app/api/search/plate/route.ts` (рядки 123-251)
 
-**Modified:** `POST` endpoint - Full TecDoc integration flow
+**Змінено:** endpoint `POST` — повний флоу інтеграції TecDoc
 
-**Request Format:**
+**Формат запиту:**
 ```typescript
 {
   plate: string;              // e.g., "AA-229-TQ"
@@ -432,9 +433,9 @@ function ArticleCard({ article }: { article: TecDocArticle }) {
 }
 ```
 
-**Implementation Flow:**
+**Флоу реалізації:**
 
-**1. VIS API Integration (Lines 145-167):**
+**1. Інтеграція VIS API (рядки 145-167):**
 ```typescript
 try {
   const [vehicle] = await resolvePlate(plate.trim());
@@ -454,7 +455,7 @@ try {
 }
 ```
 
-**2. TecDoc API Integration (Lines 169-195):**
+**2. Інтеграція TecDoc API (рядки 169-195):**
 ```typescript
 try {
   const result = await getArticlesByVehicle({
@@ -479,7 +480,7 @@ try {
 }
 ```
 
-**3. Database Stock Cross-Matching (Lines 197-225):**
+**3. Перевірка наявності на складі (рядки 197-225):**
 ```typescript
 const articleNumbers = tecDocArticles.map((a) => a.articleNumber);
 let stockMap = new Map<string, number>();
@@ -511,7 +512,7 @@ if (articleNumbers.length > 0) {
 }
 ```
 
-**4. Response Merging (Lines 227-251):**
+**4. Об'єднання відповіді (рядки 227-251):**
 ```typescript
 const response: TecDocSearchResult = {
   ok: true,
@@ -534,7 +535,7 @@ return NextResponse.json(response, {
 });
 ```
 
-**Response Format:**
+**Формат відповіді:**
 ```json
 {
   "ok": true,
@@ -562,112 +563,112 @@ return NextResponse.json(response, {
 
 ---
 
-### 3. Files Modified Summary
+### 3. Зведена таблиця змінених файлів
 
-| File | Type | Lines Modified | Description |
-|------|------|----------------|-------------|
-| `components/home/home-inner.tsx` | Modified | 202-297 | Added API integration to PlateSearch form |
-| `app/search/plate/page.tsx` | Created | 1-258 | New results page with dual-fetch strategy |
-| `app/api/search/plate/route.ts` | Modified | 123-251 | Added POST endpoint with TecDoc flow |
-| `README.md` | Modified | 16-96 | Added TecDoc integration documentation |
-
----
-
-### 4. Key Technical Decisions
-
-**Why sessionStorage with fallback API re-fetch?**
-- **Problem:** React Strict Mode in development causes `useEffect` to run twice, clearing sessionStorage on first mount
-- **Solution:** Dual strategy ensures results always display:
-  1. Try sessionStorage first (fast, no API call)
-  2. Fallback to API re-fetch if cache empty (reliable)
-
-**Why separate "En stock" and "Autres pièces" sections?**
-- **Business requirement:** Clearly distinguish locally available parts from orderable TecDoc catalog
-- **User benefit:** Immediate visibility of parts ready to ship vs. parts requiring order
-
-**Why use SKU matching instead of article numbers?**
-- **Database design:** Local `Product.sku` field stores manufacturer part numbers
-- **Cross-reference:** TecDoc `articleNumber` matches SKU in local inventory
-- **Flexibility:** Allows stock management independent of TecDoc IDs
+| Файл | Тип | Змінені рядки | Опис |
+|------|-----|---------------|------|
+| `components/home/home-inner.tsx` | Змінено | 202-297 | Додано інтеграцію API до форми PlateSearch |
+| `app/search/plate/page.tsx` | Створено | 1-258 | Нова сторінка результатів з подвійною стратегією завантаження |
+| `app/api/search/plate/route.ts` | Змінено | 123-251 | Додано POST endpoint з флоу TecDoc |
+| `README.md` | Змінено | 16-96 | Додано документацію інтеграції TecDoc |
 
 ---
 
-### 5. Testing the Implementation
+### 4. Ключові технічні рішення
 
-**Test Case 1: French License Plate**
+**Чому sessionStorage з fallback на повторний запит до API?**
+- **Проблема:** React Strict Mode в розробці запускає `useEffect` двічі, очищаючи sessionStorage при першому монтуванні
+- **Рішення:** подвійна стратегія гарантує відображення результатів:
+  1. Спочатку перевіряємо sessionStorage (швидко, без API-виклику)
+  2. Fallback на API-запит, якщо кеш порожній (надійність)
+
+**Чому окремі секції "En stock" і "Autres pièces"?**
+- **Бізнес-вимога:** чітко розрізняти локально доступні та замовні запчастини
+- **Користь для користувача:** миттєва видимість запчастин готових до відправки проти замовних
+
+**Чому зіставлення за SKU, а не за номером артикула?**
+- **Дизайн БД:** поле `Product.sku` зберігає номери деталей виробника
+- **Перехресне посилання:** `articleNumber` TecDoc збігається з SKU в локальному складі
+- **Гнучкість:** дозволяє управляти складом незалежно від ID TecDoc
+
+---
+
+### 5. Тестування реалізації
+
+**Тест 1: Французький номерний знак**
 ```
-Input: AA-229-TQ (France)
-Expected: RENAULT TWINGO II, 500 articles, 50 displayed
-Status: ✅ Verified working
+Вхід: AA-229-TQ (Франція)
+Очікується: RENAULT TWINGO II, 500 артикулів, 50 відображено
+Статус: ✅ Перевірено, працює
 ```
 
-**Test Case 2: Invalid Plate**
+**Тест 2: Невірний номер**
 ```
-Input: INVALID123
-Expected: Error message "Aucun véhicule trouvé"
-Status: ✅ Error handling working
+Вхід: INVALID123
+Очікується: повідомлення про помилку "Aucun véhicule trouvé"
+Статус: ✅ Обробка помилок працює
 ```
 
-**Test Case 3: Stock Availability**
+**Тест 3: Наявність на складі**
 ```
-Scenario: TecDoc article matches local Product.sku
-Expected: Green "En stock" badge with quantity
-Status: ✅ Database cross-matching working
+Сценарій: артикул TecDoc збігається з Product.sku
+Очікується: зелений бейдж "En stock" з кількістю
+Статус: ✅ Перехресне зіставлення з БД працює
 ```
 
 ---
 
-### 6. Features Delivered
+### 6. Реалізовані функції
 
-✅ **License plate search from homepage** - Multi-country support (FR, PL, UA, DE, ES, IT)
-✅ **TecDoc catalog integration** - Real-time access to 500+ spare parts per vehicle
-✅ **Vehicle identification** - Automatic VIS resolution (make, model, kType)
-✅ **Local stock availability** - Cross-matching with Product database
-✅ **Responsive results page** - Clean UI with images, references, stock status
-✅ **Two-tier display** - Separates in-stock from orderable parts
-✅ **Fallback reliability** - Results always display (sessionStorage + API)
-✅ **Error handling** - User-friendly messages at all levels
-✅ **Loading states** - Better UX during API calls
-
----
-
-### 7. Maintenance Notes
-
-**Debugging:**
-- Console logs prefixed with `[PlateSearch]` and `[PlateSearchResults]`
-- Server logs use structured logging with `logger` from `lib/logger.ts`
-- Check browser DevTools → Network tab for API response details
-
-**Common Issues:**
-- **"Aucun résultat trouvé"** → Check VIS/TecDoc API credentials in `.env`
-- **Stock not showing** → Verify `Product.sku` matches TecDoc article numbers
-- **Images not loading** → TecDoc images require `includeAll: true` in API request
-
-**Performance:**
-- Default: 50 articles per page (configurable via `perPage` parameter)
-- VIS resolution: ~200-300ms
-- TecDoc fetch: ~100-200ms
-- Database lookup: ~10-50ms
-- Total response time: ~400-500ms
+✅ **Пошук за номерним знаком з головної сторінки** — підтримка кількох країн (FR, PL, UA, DE, ES, IT)
+✅ **Інтеграція каталогу TecDoc** — доступ в реальному часі до 500+ запчастин на автомобіль
+✅ **Ідентифікація автомобіля** — автоматична розшифровка VIS (марка, модель, kType)
+✅ **Наявність на місцевому складі** — зіставлення з базою даних Product
+✅ **Адаптивна сторінка результатів** — зручний UI з зображеннями, референсами, статусом наявності
+✅ **Двошарове відображення** — розділяє наявні та замовні запчастини
+✅ **Надійність fallback** — результати завжди відображаються (sessionStorage + API)
+✅ **Обробка помилок** — зручні для користувача повідомлення на всіх рівнях
+✅ **Стани завантаження** — покращений UX під час API-викликів
 
 ---
 
-## Update: Toggle View & Pagination (June 2026)
+### 7. Нотатки з обслуговування
 
-### 8. Enhanced UX Features
+**Налагодження:**
+- Логи в консолі з префіксами `[PlateSearch]` та `[PlateSearchResults]`
+- Серверні логи використовують структуроване логування через `logger` з `lib/logger.ts`
+- Перевіряти вкладку Network у DevTools браузера для деталей API-відповіді
 
-This update adds a toggle-based filtering system and client-side pagination for better user experience.
+**Поширені проблеми:**
+- **"Aucun résultat trouvé"** → перевірити credentials VIS/TecDoc API в `.env`
+- **Склад не відображається** → переконатися, що `Product.sku` збігається з номерами артикулів TecDoc
+- **Зображення не завантажуються** → зображення TecDoc вимагають `includeAll: true` в API-запиті
 
-#### 8.1 Toggle View Implementation
+**Продуктивність:**
+- За замовчуванням: 50 артикулів на сторінку (налаштовується через параметр `perPage`)
+- Розшифровка VIS: ~200-300ms
+- Запит TecDoc: ~100-200ms
+- Запит до БД: ~10-50ms
+- Загальний час відповіді: ~400-500ms
 
-**File: `app/search/plate/page.tsx` (Lines 37, 165-194)**
+---
 
-**New State Management:**
+## Оновлення: перемикач перегляду та пагінація (червень 2026)
+
+### 8. Покращені UX-функції
+
+Це оновлення додає систему фільтрації на основі перемикача та клієнтську пагінацію для кращого користувацького досвіду.
+
+#### 8.1 Реалізація перемикача перегляду
+
+**Файл: `app/search/plate/page.tsx` (рядки 37, 165-194)**
+
+**Новий стан:**
 ```typescript
 const [viewMode, setViewMode] = useState<"IN_STOCK" | "TO_ORDER">("IN_STOCK");
 ```
 
-**Filtering Logic:**
+**Логіка фільтрації:**
 ```typescript
 // Separate articles by stock availability
 const inStockResults = results.results.filter((r) => r.inStock);
@@ -677,7 +678,7 @@ const toOrderResults = results.results.filter((r) => !r.inStock);
 const displayedResults = viewMode === "IN_STOCK" ? inStockResults : toOrderResults;
 ```
 
-**Toggle UI (Lines 163-194):**
+**UI перемикача (рядки 163-194):**
 ```typescript
 <div className="mt-8 flex gap-3">
   <button
@@ -713,26 +714,26 @@ const displayedResults = viewMode === "IN_STOCK" ? inStockResults : toOrderResul
 </div>
 ```
 
-**Features:**
-- **Two view modes:**
-  - **"En stock"** (green): Shows only parts available in garage (DigitalOcean DB)
-  - **"À commander"** (blue): Shows all other TecDoc catalog parts
-- **Visual feedback:**
-  - Active button has colored background (green/blue) with shadow
-  - Inactive button has white background with border
-  - Smooth transitions on state change
-- **Count badges:** Real-time counters showing number of items in each category
-- **Default state:** Opens with "En stock" view (most relevant for immediate purchase)
+**Функції:**
+- **Два режими перегляду:**
+  - **"En stock"** (зелений): показує тільки запчастини в наявності (БД DigitalOcean)
+  - **"À commander"** (синій): показує всі інші запчастини з каталогу TecDoc
+- **Візуальний зворотний зв'язок:**
+  - Активна кнопка має кольоровий фон (зелений/синій) з тінню
+  - Неактивна кнопка має білий фон з рамкою
+  - Плавні переходи при зміні стану
+- **Лічильники:** лічильники в реальному часі з кількістю елементів у кожній категорії
+- **Початковий стан:** відкривається з виглядом "En stock" (найважливіше для негайної покупки)
 
-#### 8.2 Pagination Implementation
+#### 8.2 Реалізація пагінації
 
-**State Management (Lines 35-36):**
+**Управління станом (рядки 35-36):**
 ```typescript
 const [currentPage, setCurrentPage] = useState(1);
 const [loadingPage, setLoadingPage] = useState(false);
 ```
 
-**Page Loading Function (Lines 100-124):**
+**Функція завантаження сторінки (рядки 100-124):**
 ```typescript
 const loadPage = async (page: number) => {
   if (!plate || loadingPage) return;
@@ -761,7 +762,7 @@ const loadPage = async (page: number) => {
 };
 ```
 
-**Pagination UI (Lines 225-248):**
+**UI пагінації (рядки 225-248):**
 ```typescript
 {results.totalFromTecDoc > perPage && (
   <div className="mt-8 flex items-center justify-center gap-4">
@@ -789,18 +790,18 @@ const loadPage = async (page: number) => {
 )}
 ```
 
-**Features:**
-- **Server-side pagination:** Fetches new page from TecDoc API
-- **Loading states:** Button disabled + loading indicator during fetch
-- **Auto-scroll:** Smooth scroll to top on page change
-- **Page counter:** Shows current page / total pages
-- **Conditional rendering:** Only shows when totalFromTecDoc > 50
+**Функції:**
+- **Серверна пагінація:** завантажує нову сторінку з TecDoc API
+- **Стани завантаження:** кнопка вимкнена + індикатор завантаження під час запиту
+- **Автопрокрутка:** плавна прокрутка вгору при зміні сторінки
+- **Лічильник сторінок:** показує поточну сторінку / загальну кількість
+- **Умовне відображення:** показується тільки якщо totalFromTecDoc > 50
 
-#### 8.3 Updated ArticleCard Component
+#### 8.3 Оновлений компонент ArticleCard
 
-**File: `app/search/plate/page.tsx` (Lines 262-251)**
+**Файл: `app/search/plate/page.tsx` (рядки 262-251)**
 
-**BEFORE:**
+**ДО:**
 ```typescript
 function ArticleCard({ article }: { article: TecDocArticle }) {
   return (
@@ -817,7 +818,7 @@ function ArticleCard({ article }: { article: TecDocArticle }) {
 }
 ```
 
-**AFTER:**
+**ПІСЛЯ:**
 ```typescript
 function ArticleCard({
   article,
@@ -845,15 +846,15 @@ function ArticleCard({
 }
 ```
 
-**Changes:**
-- **Conditional stock badge:** Only shows for `article.inStock === true`
-- **Universal "Ajouter au panier" button:** Same button for both in-stock and to-order items
-- **Consistent styling:** Black button (matches site theme) instead of green
-- **Added `isInStockView` prop:** Allows future customization based on active view mode
+**Що змінилося:**
+- **Умовний бейдж наявності:** відображається тільки для `article.inStock === true`
+- **Універсальна кнопка "Ajouter au panier":** однакова кнопка для наявних і замовних
+- **Єдиний стиль:** чорна кнопка (відповідає темі сайту) замість зеленої
+- **Додано проп `isInStockView`:** дозволяє налаштування залежно від активного режиму
 
-#### 8.4 Empty State Messages
+#### 8.4 Повідомлення для порожнього стану
 
-**File: `app/search/plate/page.tsx` (Lines 210-222)**
+**Файл: `app/search/plate/page.tsx` (рядки 210-222)**
 
 ```typescript
 {displayedResults.length > 0 ? (
@@ -880,62 +881,62 @@ function ArticleCard({
 )}
 ```
 
-**Features:**
-- **Context-aware messaging:** Different messages for each view mode
-- **Helpful suggestions:** Guides users to switch views or navigate pages
-- **Clean design:** Gray background with subtle border (not alarming red)
+**Функції:**
+- **Контекстні повідомлення:** різні повідомлення для кожного режиму
+- **Корисні підказки:** скеровує користувача переключитися або перегорнути сторінки
+- **Чистий дизайн:** сірий фон із ледь помітною рамкою (не тривожний червоний)
 
 ---
 
-### 9. Updated Features Delivered
+### 9. Оновлені реалізовані функції
 
-✅ **License plate search from homepage** - Multi-country support (FR, PL, UA, DE, ES, IT)
-✅ **TecDoc catalog integration** - Real-time access to 500+ spare parts per vehicle
-✅ **Vehicle identification** - Automatic VIS resolution (make, model, kType)
-✅ **Local stock availability** - Cross-matching with Product database
-✅ **Responsive results page** - Clean UI with images, references, stock status
-✅ **Toggle view system** - Switch between "En stock" and "À commander" (**NEW**)
-✅ **Client-side pagination** - Navigate through TecDoc results pages (**NEW**)
-✅ **Universal cart button** - Same "Ajouter au panier" for all items (**NEW**)
-✅ **Fallback reliability** - Results always display (sessionStorage + API)
-✅ **Error handling** - User-friendly messages at all levels
-✅ **Loading states** - Better UX during API calls
-
----
-
-### 10. Business Logic Summary
-
-**Stock Source Mapping:**
-- **"En stock"** → DigitalOcean PostgreSQL database (`Product.sku` matches TecDoc `articleNumber`)
-- **"À commander"** → TecDoc catalog (items not found in local Product database)
-
-**User Flow:**
-1. User searches by license plate on homepage
-2. Results page shows vehicle info + toggle buttons with counts
-3. **Default view:** "En stock" (immediate availability)
-4. User can toggle to "À commander" to see all TecDoc catalog items
-5. Both views show "Ajouter au panier" button (cart logic handles stock vs. order)
-6. Pagination available if total results > 50 items
-
-**Technical Benefits:**
-- **Reduced cognitive load:** Clear separation between available and orderable
-- **Performance:** Only renders filtered items (not all 500 at once)
-- **Flexibility:** Toggle persists during pagination navigation
-- **Scalability:** Can extend with filters (category, price, brand) using same pattern
+✅ **Пошук за номерним знаком з головної сторінки** — підтримка кількох країн (FR, PL, UA, DE, ES, IT)
+✅ **Інтеграція каталогу TecDoc** — доступ в реальному часі до 500+ запчастин
+✅ **Ідентифікація автомобіля** — автоматична розшифровка VIS (марка, модель, kType)
+✅ **Наявність на місцевому складі** — зіставлення з базою даних Product
+✅ **Адаптивна сторінка результатів** — зручний UI з зображеннями, референсами, статусом
+✅ **Система перемикача** — переключення між "En stock" і "À commander" (**НОВЕ**)
+✅ **Клієнтська пагінація** — навігація по сторінках результатів TecDoc (**НОВЕ**)
+✅ **Універсальна кнопка кошика** — однакова "Ajouter au panier" для всіх товарів (**НОВЕ**)
+✅ **Надійність fallback** — результати завжди відображаються (sessionStorage + API)
+✅ **Обробка помилок** — зручні для користувача повідомлення на всіх рівнях
+✅ **Стани завантаження** — покращений UX під час API-викликів
 
 ---
 
-## Update: Dynamic License Plate Format (June 2026)
+### 10. Зведення бізнес-логіки
 
-### 11. Country-Specific Plate Format Enhancement
+**Маппінг джерел складу:**
+- **"En stock"** → PostgreSQL DigitalOcean (`Product.sku` збігається з `articleNumber` TecDoc)
+- **"À commander"** → каталог TecDoc (товари відсутні в локальній БД Product)
 
-The license plate input field now dynamically updates its placeholder to show the correct format based on the selected country.
+**Флоу користувача:**
+1. Користувач шукає за номерним знаком на головній сторінці
+2. Сторінка результатів показує інформацію про авто + кнопки перемикача з лічильниками
+3. **Початковий вигляд:** "En stock" (негайна доступність)
+4. Користувач може переключитися на "À commander" для перегляду всього каталогу TecDoc
+5. Обидва вигляди показують кнопку "Ajouter au panier" (логіка кошика обробляє наявне/замовне)
+6. Пагінація доступна якщо загальна кількість результатів > 50
 
-#### 11.1 Implementation
+**Технічні переваги:**
+- **Зменшення когнітивного навантаження:** чітке розділення доступних і замовних
+- **Продуктивність:** рендерить тільки відфільтровані елементи (не всі 500 одразу)
+- **Гнучкість:** перемикач зберігається під час навігації по сторінках
+- **Масштабованість:** можна розширити фільтрами (категорія, ціна, марка) за тим самим шаблоном
 
-**File: `components/home/home-inner.tsx` (PlateSearch component)**
+---
 
-**Added State Management:**
+## Оновлення: динамічний формат номерного знака (червень 2026)
+
+### 11. Покращення формату номерного знака для кожної країни
+
+Поле вводу номерного знака тепер динамічно оновлює placeholder відповідно до обраної країни.
+
+#### 11.1 Реалізація
+
+**Файл: `components/home/home-inner.tsx` (компонент PlateSearch)**
+
+**Доданий стан:**
 ```typescript
 const [selectedCountry, setSelectedCountry] = useState("FR");
 
@@ -950,7 +951,7 @@ const plateFormats: Record<string, string> = {
 };
 ```
 
-**Updated Select Element:**
+**Оновлений елемент select:**
 ```typescript
 <select
   name="country"
@@ -964,7 +965,7 @@ const plateFormats: Record<string, string> = {
 </select>
 ```
 
-**Dynamic Placeholder:**
+**Динамічний placeholder:**
 ```typescript
 <input
   name="plate"
@@ -974,71 +975,70 @@ const plateFormats: Record<string, string> = {
 />
 ```
 
-#### 11.2 Supported Plate Formats
+#### 11.2 Підтримувані формати номерних знаків
 
-| Country | Code | Placeholder Format | Example |
-|---------|------|-------------------|---------|
-| France | FR | AA-123-AA | AB-123-CD |
-| Poland | PL | AB 12345 | WA 12345 |
-| Ukraine | UA | AA 1234 BB | AB 1234 CD |
-| Germany | DE | B-AB 1234 | B-MW 1234 |
-| Spain | ES | 1234 ABC | 1234 BCD |
-| Italy | IT | AB 123 CD | AB 123 CD |
+| Країна | Код | Формат placeholder | Приклад |
+|--------|-----|-------------------|---------|
+| Франція | FR | AA-123-AA | AB-123-CD |
+| Польща | PL | AB 12345 | WA 12345 |
+| Україна | UA | AA 1234 BB | AB 1234 CD |
+| Германія | DE | B-AB 1234 | B-MW 1234 |
+| Іспанія | ES | 1234 ABC | 1234 BCD |
+| Італія | IT | AB 123 CD | AB 123 CD |
 
-#### 11.3 User Experience
+#### 11.3 Досвід користувача
 
-**Before:**
-- Static placeholder "AA-123-AA" regardless of country selection
-- Users might be confused about correct format for their country
+**До:**
+- Статичний placeholder "AA-123-AA" незалежно від вибору країни
+- Користувачі могли бути збентежені правильним форматом для своєї країни
 
-**After:**
-- Placeholder updates immediately when country is changed
-- Clear visual guidance for correct plate format
-- Better UX for international users (PL, UA, DE, ES, IT)
+**Після:**
+- Placeholder оновлюється миттєво при зміні країни
+- Чітка візуальна підказка правильного формату
+- Кращий UX для міжнародних користувачів (PL, UA, DE, ES, IT)
 
-#### 11.4 Technical Details
+#### 11.4 Технічні деталі
 
-**Controlled Component Pattern:**
-- Country select is now a controlled component using `value={selectedCountry}`
-- State updates trigger immediate re-render with new placeholder
-- No page refresh or API call needed for placeholder change
+**Шаблон контрольованого компонента:**
+- Вибір країни тепер є контрольованим компонентом з `value={selectedCountry}`
+- Оновлення стану викликають негайний перерендеринг з новим placeholder
+- Не потрібно оновлювати сторінку або робити API-виклик для зміни placeholder
 
-**Fallback Handling:**
+**Обробка fallback:**
 ```typescript
 placeholder={plateFormats[selectedCountry] || "AA-123-AA"}
 ```
-- If country code not found in map, defaults to French format
-- Prevents undefined placeholder values
+- Якщо код країни не знайдено в маппінгу, за замовчуванням використовується французький формат
+- Запобігає невизначеним значенням placeholder
 
 ---
 
-## Major Refactor: Unified Search Architecture (June 2026)
+## Великий рефакторинг: уніфікована архітектура пошуку (червень 2026)
 
-This update replaces the plate-only search with a shared backend + shared frontend supporting
-**plate / VIN / kType** in one unified flow.
+Це оновлення замінює пошук тільки за номером на спільний бекенд + спільний фронтенд з підтримкою **номерного знака / VIN / kType** в одному уніфікованому флоу.
 
 ---
 
-### 12. New Files Overview
+### 12. Огляд нових файлів
 
-| File | Role |
+| Файл | Роль |
 |------|------|
-| `app/api/search/results/route.ts` | Unified POST endpoint — plate, VIN, kType |
-| `app/search/results/page.tsx` | Unified results page — stock + catalog dual view |
-| `app/search/plate/page.tsx` | Thin redirect → `/search/results?type=plate&...` |
-| `lib/vis.ts` | Added `resolveVin()` alongside existing `resolvePlate()` |
-| `lib/tecdoc.ts` | Added `getVehicleDetails()`, `oemNumbers` mapping, `VehicleDetails` type |
-| `lib/tecdoc-category-map.ts` | TecDoc assemblyGroupName → DB categoryId mapping |
+| `app/api/search/results/route.ts` | Уніфікований POST endpoint — номер, VIN, kType |
+| `app/search/results/page.tsx` | Уніфікована сторінка результатів — подвійний вигляд склад + каталог |
+| `app/search/plate/page.tsx` | Тонкий редирект → `/search/results?type=plate&...` |
+| `lib/vis.ts` | Додано `resolveVin()` поруч із існуючим `resolvePlate()` |
+| `lib/tecdoc.ts` | Додано `getVehicleDetails()`, маппінг `oemNumbers`, тип `VehicleDetails` |
+| `lib/tecdoc-category-map.ts` | Маппінг assemblyGroupName TecDoc → categoryId в БД |
 
 ---
 
-### 13. Unified API Endpoint — `POST /api/search/results`
+### 13. Уніфікований API endpoint — `POST /api/search/results`
 
-**File:** `app/api/search/results/route.ts`
+**Файл:** `app/api/search/results/route.ts`
 
-Single endpoint that handles all three search types.
+Єдиний endpoint для всіх трьох типів пошуку.
 
-#### Request
+#### Запит
 
 ```typescript
 {
@@ -1050,7 +1050,7 @@ Single endpoint that handles all three search types.
 }
 ```
 
-#### Response
+#### Відповідь
 
 ```typescript
 {
@@ -1069,7 +1069,7 @@ Single endpoint that handles all three search types.
 }
 ```
 
-#### Internal flow
+#### Внутрішній флоу
 
 ```
 POST body
@@ -1089,11 +1089,11 @@ POST body
               └── OEM cross-match  →  stockResults
 ```
 
-#### OEM Cross-Reference Matching
+#### OEM перехресне зіставлення референсів
 
-Stock matching uses a two-step approach:
+Зіставлення зі складом використовує двоетапний підхід:
 
-1. **Build OEM set** from all TecDoc article numbers + `oemNumbers` fields:
+1. **Побудова OEM-набору** з усіх номерів артикулів TecDoc + полів `oemNumbers`:
    ```typescript
    const normalize = (ref: string) => ref.replace(/[\s\-]/g, '').toUpperCase();
    for (const article of tecDocArticles) {
@@ -1104,7 +1104,7 @@ Stock matching uses a two-step approach:
    }
    ```
 
-2. **Match against DB products** on `sku`, `code`, and `crossCode`:
+2. **Зіставлення з товарами БД** за `sku`, `code` і `crossCode`:
    ```typescript
    // crossCode entries can have prefixes like "BOSCH: 0261210170"
    const crossRefs = product.crossCode
@@ -1114,27 +1114,26 @@ Stock matching uses a two-step approach:
    return refs.some(r => oemSet.has(normalize(r)));
    ```
 
-3. **Fallback**: if 0 OEM matches → return all stocked products (covers test accounts
-   where TecDoc returns no OEM numbers).
+3. **Fallback**: якщо 0 OEM-збігів → повернути всі товари на складі (покриває тестові акаунти, де TecDoc не повертає OEM-номери).
 
 ---
 
-### 14. VIS Updates — `lib/vis.ts`
+### 14. Оновлення VIS — `lib/vis.ts`
 
-#### Added: `resolveVin(vin, lang)`
+#### Додано: `resolveVin(vin, lang)`
 
-Resolves a 17-character VIN to a list of `VISVehicle` objects.
+Розшифровує 17-символьний VIN у список об'єктів `VISVehicle`.
 
 ```typescript
 export async function resolveVin(vin: string, lang = 'fr'): Promise<VISVehicle[]>
 ```
 
-- Validates format: `/^[A-HJ-NPR-Z0-9]{17}$/` (I, O, Q excluded per ISO 3779)
-- Mock mode: `VIS_MOCK=true` returns the default test vehicle (kType 108006, MERCEDES-BENZ C S205)
-- Real call: `GET {VIS_BASE_URL}/api/v1/vin/{VIN}?lang=fr`
-- Same headers and response parsing as `resolvePlate()`
+- Валідує формат: `/^[A-HJ-NPR-Z0-9]{17}$/` (I, O, Q виключені згідно ISO 3779)
+- Mock-режим: `VIS_MOCK=true` повертає тестовий автомобіль (kType 108006, MERCEDES-BENZ C S205)
+- Реальний виклик: `GET {VIS_BASE_URL}/api/v1/vin/{VIN}?lang=fr`
+- Ті самі заголовки та парсинг відповіді, що й у `resolvePlate()`
 
-#### VISVehicle shape
+#### Структура VISVehicle
 
 ```typescript
 interface VISVehicle {
@@ -1145,25 +1144,25 @@ interface VISVehicle {
 }
 ```
 
-> **Note:** The `ktype` field from the raw VIS response is mapped to `kTypeNumber`.
-> The raw field is called `ktype` (lowercase), not `kTypeNumber`.
+> **Примітка:** поле `ktype` з сирої відповіді VIS маппується на `kTypeNumber`.
+> Сире поле називається `ktype` (нижній регістр), не `kTypeNumber`.
 
 ---
 
-### 15. TecDoc Client Updates — `lib/tecdoc.ts`
+### 15. Оновлення TecDoc клієнта — `lib/tecdoc.ts`
 
-#### Added: `getVehicleDetails(kTypeNumber)`
+#### Додано: `getVehicleDetails(kTypeNumber)`
 
-Fetches rich vehicle technical data via `getLinkageTargets`.
+Отримує розширені технічні дані автомобіля через `getLinkageTargets`.
 
 ```typescript
 export async function getVehicleDetails(kTypeNumber: number): Promise<VehicleDetails | null>
 ```
 
-Always wrapped in `try/catch` — returns `null` on any error (non-fatal).
+Завжди обгорнуто в `try/catch` — повертає `null` при будь-якій помилці (некритично).
 
-> **Note :** le format de requête initial était cassé (`articleCountry`, `linkageTargetIds` en tableau).
-> Corrigé en juin 2026 — voir §32 pour le format exact et les corrections de noms de champs.
+> **Примітка:** початковий формат запиту був зламаний (`articleCountry`, `linkageTargetIds` як масив).
+> Виправлено в червні 2026 — див. §32 для точного формату та виправлень назв полів.
 
 ```typescript
 interface VehicleDetails {
@@ -1178,18 +1177,18 @@ interface VehicleDetails {
   cylinderCapacityLiter: number;
   cylinders: number;
   valves: number | null;
-  fuelType: string;               // ajouté juin 2026
+  fuelType: string;               // додано червень 2026
   engineType: string;
-  bodyStyle: string;              // normalisé via normalizeBodyStyle() → labels français
+  bodyStyle: string;              // нормалізовано через normalizeBodyStyle() → французькі мітки
   driveType: string;
   engineCode: string;
 }
 ```
 
-#### Fixed: `oemNumbers` mapping
+#### Виправлено: маппінг `oemNumbers`
 
-Previously `oemNumbers` was never extracted from the raw API response.
-Now fully mapped in `getArticlesByVehicle()`:
+Раніше `oemNumbers` ніколи не витягувався з сирої відповіді API.
+Тепер повністю маппується в `getArticlesByVehicle()`:
 
 ```typescript
 interface RawOemNumber {
@@ -1205,17 +1204,17 @@ oemNumbers: (a.oemNumbers ?? []).map(o => ({
 })),
 ```
 
-#### Fixed: `getLinkageTargets` request format
+#### Виправлено: формат запиту `getLinkageTargets`
 
-> **Obsolète — voir §32 pour le format définitif.** Le format ci-dessous était une
-> correction intermédiaire ; il causait encore `400 "Field 'country' must be not null"`.
-> La correction finale utilise `linkageTargetCountry` + `linkageTargetIds: { type, id }`.
+> **Застаріло — див. §32 для остаточного формату.** Формат нижче був проміжним виправленням;
+> він все ще викликав `400 "Field 'country' must be not null"`.
+> Фінальне виправлення використовує `linkageTargetCountry` + `linkageTargetIds: { type, id }`.
 
 ```typescript
-// Format intermédiaire (toujours cassé) :
+// Проміжний формат (все ще зламаний):
 linkageTargetIds: [{ linkageTargetId: 108006, linkageTargetType: 'P' }]
 
-// Format final fonctionnel (§32) :
+// Фінальний робочий формат (§32):
 linkageTargetCountry: 'fr',
 linkageTargetIds: { type: 'P', id: kTypeNumber },
 includeAllFacets: true,
@@ -1223,45 +1222,45 @@ includeAllFacets: true,
 
 ---
 
-### 16. Homepage Search — `components/home/home-inner.tsx`
+### 16. Пошук на головній сторінці — `components/home/home-inner.tsx`
 
 #### PlateSearch
 
-Calls `POST /api/search/results` with `{ type: "plate", q: plate }`.
-Stores response in `sessionStorage` under a timestamped key, then navigates:
+Викликає `POST /api/search/results` з `{ type: "plate", q: plate }`.
+Зберігає відповідь у `sessionStorage` під ключем з міткою часу, потім переходить:
 
 ```
 /search/results?type=plate&q=DR-860-EY&key=search_1717000000000
 ```
 
-The results page reads the key on mount, hydrates immediately without a second API call,
-then removes the key from storage.
+Сторінка результатів зчитує ключ при монтуванні, миттєво гідрується без другого API-виклику,
+потім видаляє ключ зі сховища.
 
 #### VinSearch
 
-Fully functional VIN search component:
+Повністю функціональний компонент пошуку за VIN:
 
-- Input validation: `/^[A-HJ-NPR-Z0-9]{17}$/i`
-- Character counter shown when input is 1–16 characters
-- Amber border highlight when length is incomplete
-- Submit button disabled until VIN is valid
-- Same sessionStorage + redirect pattern as plate search
+- Валідація вводу: `/^[A-HJ-NPR-Z0-9]{17}$/i`
+- Лічильник символів відображається при вводі 1–16 символів
+- Бурштинова рамка при неповній довжині
+- Кнопка відправки вимкнена до введення повного VIN
+- Той самий шаблон sessionStorage + редирект, що й пошук за номером
 
 ---
 
-### 17. Unified Results Page — `app/search/results/page.tsx`
+### 17. Уніфікована сторінка результатів — `app/search/results/page.tsx`
 
-#### URL parameters
+#### URL-параметри
 
-| Param | Values | Description |
-|-------|--------|-------------|
-| `type` | `plate` \| `vin` \| `ktype` | Search method |
-| `q` | string | The search value |
-| `key` | string | Optional sessionStorage key for instant hydration |
+| Параметр | Значення | Опис |
+|----------|----------|------|
+| `type` | `plate` \| `vin` \| `ktype` | Метод пошуку |
+| `q` | string | Значення пошуку |
+| `key` | string | Необов'язковий ключ sessionStorage для миттєвої гідрації |
 
-#### Routing: plate redirect
+#### Маршрутизація: редирект номерного знака
 
-`app/search/plate/page.tsx` is now a server-side redirect component:
+`app/search/plate/page.tsx` тепер є серверним компонентом редиректу:
 
 ```typescript
 export default async function PlateRedirectPage({ searchParams }) {
@@ -1270,40 +1269,38 @@ export default async function PlateRedirectPage({ searchParams }) {
 }
 ```
 
-Old bookmarks and external links to `/search/plate?plate=XX-XXX-XX` are automatically forwarded.
+Старі закладки та зовнішні посилання на `/search/plate?plate=XX-XXX-XX` автоматично перенаправляються.
 
-#### Multiple vehicles selector
+#### Вибір кількох автомобілів
 
-When VIS returns more than one vehicle match (same plate registered to multiple body styles),
-the page shows a selector strip. Each button navigates to `/search/results?type=ktype&q={kTypeNumber}`.
+Коли VIS повертає більше одного збігу (той самий номер зареєстрований на кілька кузовів),
+сторінка показує смугу вибору. Кожна кнопка переходить на `/search/results?type=ktype&q={kTypeNumber}`.
 
-#### Vehicle info card
+#### Картка інформації про автомобіль
 
-Collapsible card showing all available `VehicleDetails` fields:
-Années · Puissance · Cylindrée · Cylindres · Soupapes · Motorisation · Carrosserie · Transmission · Code moteur · kType TecDoc.
+Картка, що згортається, з усіма доступними полями `VehicleDetails`:
+Роки · Потужність · Об'єм · Циліндри · Клапани · Двигун · Кузов · Трансмісія · Код двигуна · kType TecDoc.
 
-On mobile the detail rows are hidden behind a "Voir détails" button to save space.
+На мобільних пристроях рядки деталей приховані за кнопкою "Voir détails" для економії місця.
 
 ---
 
-### 18. Dual-System Category Filtering
+### 18. Подвійна система фільтрації за категоріями
 
-This is the most significant UX feature. The sidebar and stock filtering use two completely
-different data sources depending on the active tab.
+Це найвагоміша UX-функція. Бічна панель і фільтрація складу використовують два абсолютно різних джерела даних залежно від активної вкладки.
 
-#### System 1 — "En stock" tab: DB categoryId filtering
+#### Система 1 — вкладка "En stock": фільтрація за categoryId в БД
 
-Every `Product` in the database has a `categoryId` (FK to the `Category` table).
-When a DB category is selected in the sidebar, stock results are filtered client-side:
+Кожен `Product` у базі даних має `categoryId` (FK до таблиці `Category`).
+При виборі категорії БД у бічній панелі результати складу фільтруються на стороні клієнта:
 
 ```typescript
 displayedStock = baseStockResults.filter(p => activeDbCategoryIds.includes(p.categoryId));
 ```
 
-**No API call is made.** The full stock result set (`baseStockResults`) is loaded once on
-initial page load and never overwritten.
+**API-виклик не робиться.** Повний набір результатів складу (`baseStockResults`) завантажується один раз при початковому завантаженні сторінки і ніколи не перезаписується.
 
-`activeDbCategoryIds` is derived from the selected parent + all its children:
+`activeDbCategoryIds` отримується з вибраного батька + всіх його дочірніх елементів:
 
 ```typescript
 // Selecting "Filtration" (id: 35, children: [36,37,38,39,103,67,68])
@@ -1313,27 +1310,27 @@ initial page load and never overwritten.
 // shows only products with categoryId === 39
 ```
 
-#### System 2 — "À commander" tab: TecDoc assemblyGroupNodeId filtering
+#### Система 2 — вкладка "À commander": фільтрація за assemblyGroupNodeId TecDoc
 
-When a TecDoc category is selected, a new `POST /api/search/results` call is made
-with `assemblyGroupNodeId`. The catalog results update; the stock results are preserved
-from `baseStockResults`.
+При виборі категорії TecDoc робиться новий виклик `POST /api/search/results`
+з `assemblyGroupNodeId`. Результати каталогу оновлюються; результати складу зберігаються
+з `baseStockResults`.
 
-#### Linking the two systems — green stock badges
+#### Зв'язок двох систем — зелені бейджи складу
 
-In the "À commander" sidebar, each TecDoc assembly group child that maps to a DB category
-shows a green badge with the live stock count:
+У бічній панелі "À commander" кожна дочірня група збірки TecDoc, яка маппується на категорію БД,
+показує зелений бейдж з живою кількістю на складі:
 
 ```
 Filtre à huile  [39]  [4 en stock]
-                       ↑ clicking this switches to "En stock" tab
-                         filtered to categoryId=39 (Filtres à huiles)
+                       ↑ клік перемикає на вкладку "En stock"
+                         відфільтровано за categoryId=39 (Filtres à huiles)
 ```
 
-The mapping is resolved via `TECDOC_TO_DB_CATEGORY[assemblyGroupName]`, then
+Маппінг вирішується через `TECDOC_TO_DB_CATEGORY[assemblyGroupName]`, потім
 `baseStockResults.filter(p => p.categoryId === dbCatId).length`.
 
-#### State architecture
+#### Архітектура стану
 
 ```typescript
 // TecDoc (catalog) sidebar
@@ -1353,13 +1350,13 @@ dbStockCounts: Record<number, number>  // count per DB category ID
 
 ---
 
-### 19. TecDoc Category Map — `lib/tecdoc-category-map.ts`
+### 19. Мапа категорій TecDoc — `lib/tecdoc-category-map.ts`
 
-Three exports used throughout the frontend:
+Три експорти, що використовуються по всьому фронтенду:
 
 #### `TECDOC_TO_DB_CATEGORY`
 
-Maps ~230 TecDoc `assemblyGroupName` strings to Andrij's DB `categoryId`:
+Маппінг ~230 рядків `assemblyGroupName` TecDoc на `categoryId` БД:
 
 ```typescript
 export const TECDOC_TO_DB_CATEGORY: Record<string, number> = {
@@ -1376,7 +1373,7 @@ export const TECDOC_TO_DB_CATEGORY: Record<string, number> = {
 
 #### `DB_CATEGORY_NAMES`
 
-Human-readable French label for every DB `categoryId` (92 entries):
+Зрозуміла французька мітка для кожного `categoryId` БД (92 записи):
 
 ```typescript
 export const DB_CATEGORY_NAMES: Record<number, string> = {
@@ -1389,7 +1386,7 @@ export const DB_CATEGORY_NAMES: Record<number, string> = {
 
 #### `DB_PARENT_CATEGORIES`
 
-14 parent categories with their child IDs — drives the stock sidebar tree:
+14 батьківських категорій з ID дочірніх — керує деревом бічної панелі складу:
 
 ```typescript
 export const DB_PARENT_CATEGORIES = [
@@ -1410,31 +1407,31 @@ export const DB_PARENT_CATEGORIES = [
 ];
 ```
 
-The catalog sidebar uses the same structure to group the 316 unique TecDoc assembly groups
-into these 14 parent buckets (+ "Autres" for unmapped groups).
+Бічна панель каталогу використовує ту саму структуру для групування 316 унікальних груп збірки TecDoc
+у ці 14 батьківських кошиків (+ "Autres" для немаппованих груп).
 
 ---
 
-### 20. Sidebar Components
+### 20. Компоненти бічної панелі
 
-#### `StockSidebar` (stock tab)
+#### `StockSidebar` (вкладка складу)
 
-- Source: `DB_PARENT_CATEGORIES`
-- Shows only parents with `dbStockCounts[parent.id] > 0`
-- Click parent → filter all products in parent + children
-- Click child → filter only that child's products
-- Expand/collapse arrow per parent row
-- Child items hidden when count = 0
+- Джерело: `DB_PARENT_CATEGORIES`
+- Показує тільки батьків з `dbStockCounts[parent.id] > 0`
+- Клік на батьківський → фільтрувати всі товари батьківського + дочірніх
+- Клік на дочірній → фільтрувати тільки товари цього дочірнього
+- Стрілка розгорнути/згорнути в кожному рядку батьківського
+- Дочірні елементи приховані, якщо кількість = 0
 
-#### `CatalogSidebar` (catalog tab)
+#### `CatalogSidebar` (вкладка каталогу)
 
-- Source: TecDoc `assemblyGroups` from API, deduplicated and grouped via `buildTecDocGrouped()`
-- 10 groups shown by default, "Voir N catégories supplémentaires" button
-- Click child → `POST /api/search/results` with `assemblyGroupNodeId`, auto-switches to catalog tab
-- Green `X en stock` badge on any child that maps to a DB category with stock > 0
-- Clicking the badge switches to stock tab filtered to that DB category
+- Джерело: `assemblyGroups` TecDoc з API, дедупліковані та згруповані через `buildTecDocGrouped()`
+- За замовчуванням показує 10 груп, кнопка "Voir N catégories supplémentaires"
+- Клік на дочірній → `POST /api/search/results` з `assemblyGroupNodeId`, автоматично перемикається на вкладку каталогу
+- Зелений бейдж `X en stock` на будь-якому дочірньому, що маппується на категорію БД з наявністю > 0
+- Клік на бейдж перемикає на вкладку складу з фільтром за цією категорією БД
 
-#### `DualSidebar` wrapper
+#### Обгортка `DualSidebar`
 
 ```typescript
 function DualSidebar(props: SidebarProps) {
@@ -1443,18 +1440,18 @@ function DualSidebar(props: SidebarProps) {
 }
 ```
 
-Same `DualSidebar` is used for both the desktop `<aside>` and the mobile bottom sheet.
+Той самий `DualSidebar` використовується як для десктопного `<aside>`, так і для мобільного нижнього листа.
 
-#### Mobile bottom sheet
+#### Мобільний нижній лист
 
-- Trigger: "Filtrer par catégorie" button (only on `md:hidden`)
-- Overlay: `fixed inset-0 bg-black/40` — click outside to dismiss
-- Panel: `absolute bottom-0 ... rounded-t-2xl max-h-[78vh]`
-- Header changes label: "Filtrer par catégorie" (stock) vs "Filtrer par pièce" (catalog)
+- Тригер: кнопка "Filtrer par catégorie" (тільки на `md:hidden`)
+- Оверлей: `fixed inset-0 bg-black/40` — клік поза закриває
+- Панель: `absolute bottom-0 ... rounded-t-2xl max-h-[78vh]`
+- Заголовок змінює мітку: "Filtrer par catégorie" (склад) vs "Filtrer par pièce" (каталог)
 
 ---
 
-### 21. Environment Variables — Full Reference
+### 21. Змінні середовища — повний довідник
 
 ```env
 # TecDoc Pegasus 3.0
@@ -1483,45 +1480,45 @@ S3_REGION=us-east-1
 
 ---
 
-### 22. Known Limitations (Test / Sandbox Accounts)
+### 22. Відомі обмеження (тестові / sandbox акаунти)
 
-| Limitation | Cause | Workaround |
-|------------|-------|------------|
-| `getVehicleDetails()` peut retourner `null` sur certains kTypes | Données sandbox incomplètes — retourne `null` gracieusement | La fiche véhicule affiche quand même les données VIS (make, model) |
-| `oemNumbers` vide pour certains véhicules | Sandbox TecDoc retourne des OEM limités | Stock fallback : si 0 OEM match → tous les produits en stock sont affichés (§28) |
-| VIS retourne kType 108006 (Mercedes) pour toute plaque | `VIS_MOCK=true` actif | Passer `VIS_MOCK=false` avec de vraies credentials VIS |
-| `getAssemblyGroupFacets` peut retourner 400 sur certains kTypes | Restriction du scope du compte provider | Wrappé en `.catch(() => [])` — sidebar masquée si vide |
-| 7–9 marques seulement dans le sandbox TecDoc | Compte d'évaluation TecAlliance | Commande complète nécessaire pour accès à toutes les marques (§26) |
+| Обмеження | Причина | Обхідне рішення |
+|-----------|---------|-----------------|
+| `getVehicleDetails()` може повертати `null` для деяких kType | Неповні дані sandbox — повертає `null` коректно | Картка автомобіля все одно показує дані VIS (марка, модель) |
+| `oemNumbers` порожній для деяких автомобілів | TecDoc sandbox повертає обмежені OEM-дані | Fallback складу: якщо 0 OEM-збігів → показати всі товари на складі (§28) |
+| VIS повертає kType 108006 (Mercedes) для будь-якого номера | Активний `VIS_MOCK=true` | Перейти на `VIS_MOCK=false` з реальними credentials VIS |
+| `getAssemblyGroupFacets` може повертати 400 для деяких kType | Обмеження scope акаунта provider | Обгорнуто в `.catch(() => [])` — бічна панель прихована якщо порожня |
+| Тільки 7–9 марок у sandbox TecDoc | Оціночний акаунт TecAlliance | Потрібна повна підписка для доступу до всіх марок (§26) |
 
 ---
 
-### 23. Complete User Flow (Current State)
+### 23. Повний користувацький флоу (поточний стан)
 
 ```
-Homepage
-  ├── Tab "Par immatriculation"
-  │     └── Enter plate (e.g. DR-860-EY) + country (FR)
+Головна сторінка
+  ├── Вкладка "Par immatriculation"
+  │     └── Введіть номер (наприклад DR-860-EY) + країна (FR)
   │           └── POST /api/search/results { type:"plate", q:"DR-860-EY" }
   │                 ├── VIS → kType 108006 (MERCEDES-BENZ C S205)
-  │                 ├── TecDoc → 1095 articles, 413 assembly groups
-  │                 ├── Prisma → 14 matched stock products with categoryId
-  │                 └── sessionStorage + redirect
+  │                 ├── TecDoc → 1095 артикулів, 413 груп збірки
+  │                 ├── Prisma → 14 знайдених товарів на складі з categoryId
+  │                 └── sessionStorage + редирект
   │                       └── /search/results?type=plate&q=DR-860-EY&key=search_...
   │
-  ├── Tab "Par VIN"
-  │     └── Enter 17-char VIN
-  │           └── Same flow with type:"vin"
+  ├── Вкладка "Par VIN"
+  │     └── Введіть 17-символьний VIN
+  │           └── Той самий флоу з type:"vin"
   │
-  └── Tab "Par référence/nom"
-        └── /search?q=... (existing full-text search)
+  └── Вкладка "Par référence/nom"
+        └── /search?q=... (існуючий повнотекстовий пошук)
 
 
-Results Page /search/results
+Сторінка результатів /search/results
   │
-  ├── Vehicle info card (make, model, power, displacement, engine code)
+  ├── Картка інформації про авто (марка, модель, потужність, об'єм, код двигуна)
   │
-  ├── [En stock tab] ←─── active by default
-  │     ├── Sidebar: DB parent categories with stock counts
+  ├── [Вкладка "En stock"] ←─── активна за замовчуванням
+  │     ├── Бічна панель: батьківські категорії БД з кількостями
   │     │     Filtration [8]
   │     │       ├ Filtres à huiles [4]
   │     │       ├ Filtre d'habitacle [2]
@@ -1533,122 +1530,120 @@ Results Page /search/results
   │     │     Électricité [3]
   │     │       └ Capteurs & relais [3]
   │     │
-  │     └── Product grid (green cards, stock badge, price, "Voir le produit")
+  │     └── Сітка товарів (зелені картки, бейдж наявності, ціна, "Voir le produit")
   │
-  └── [À commander tab]
-        ├── Sidebar: TecDoc groups (aligned to DB parents)
-        │     Freinage → Disque de frein [17], Plaquette de frein [21] [1 en stock] ←── badge
+  └── [Вкладка "À commander"]
+        ├── Бічна панель: групи TecDoc (вирівняні з батьками БД)
+        │     Freinage → Disque de frein [17], Plaquette de frein [21] [1 en stock] ←── бейдж
         │     Filtration → Filtre à huile [39] [4 en stock], Filtre à air [10]
         │     ...
         │
-        └── Catalog grid (blue cards, article ref, manufacturer, "Commander")
+        └── Сітка каталогу (сині картки, референс артикула, виробник, "Commander")
 ```
 
 ---
 
-### 24. Adding New TecDoc → DB Category Mappings
+### 24. Додавання нових маппінгів TecDoc → DB категорій
 
-When a TecDoc assembly group name is not matched and falls into "Autres":
+Коли назва групи збірки TecDoc не знайдена та потрапляє в "Autres":
 
-1. Find the TecDoc name in the API response (check `assemblyGroups` in the JSON)
-2. Find the matching DB category via:
+1. Знайдіть назву TecDoc у відповіді API (перевірте `assemblyGroups` у JSON)
+2. Знайдіть відповідну категорію БД через:
    ```sql
    SELECT id, name, slug FROM "Category" WHERE name ILIKE '%keyword%';
    ```
-3. Add the entry to `lib/tecdoc-category-map.ts`:
+3. Додайте запис у `lib/tecdoc-category-map.ts`:
    ```typescript
    "Exact TecDoc assemblyGroupName": dbCategoryId,
    ```
-4. If the DB category is a child of a new parent not in `DB_PARENT_CATEGORIES`, add the parent.
+4. Якщо категорія БД є дочірньою нового батька, якого немає в `DB_PARENT_CATEGORIES`, додайте батька.
 
-No API changes are needed — the mapping is purely client-side in `buildTecDocGrouped()`.
+Зміни API не потрібні — маппінг суто клієнтський у `buildTecDocGrouped()`.
 
 ---
 
-### 25. VIS Mock Mode
+### 25. VIS Mock режим
 
-Set `VIS_MOCK=true` in `.env` to bypass the real VIS API entirely during development.
-This avoids consuming the 100-click sandbox quota on every hot-reload or test run.
+Встановіть `VIS_MOCK=true` у `.env`, щоб повністю обійти реальний VIS API під час розробки.
+Це дозволяє уникнути витрачання квоти sandbox у 100 кліків при кожному перезавантаженні.
 
 ```env
 VIS_MOCK=true
 ```
 
-When mock mode is active, **any** plate or VIN submitted returns the same hardcoded vehicle.
-Three test plates were validated against the real VIS API and are used as reference:
+Коли mock-режим активний, **будь-який** введений номер або VIN повертає той самий жорстко закодований автомобіль.
+Три тестових номери були перевірені проти реального VIS API і використовуються як референс:
 
-| Plate | kTypeNumber | Vehicle |
-|-------|-------------|---------|
+| Номер | kTypeNumber | Автомобіль |
+|-------|-------------|------------|
 | `AA-229-TQ` | 23486 | RENAULT TWINGO II (CN0_) |
 | `DR-860-EY` | 108006 | MERCEDES-BENZ C (S205) |
 | `DB-925-NC` | 32161 | PEUGEOT 308 II (L3_, L8_) |
 
-The mock always returns kType **108006** (Mercedes C S205) because that vehicle returns
-full OEM numbers from TecDoc, making it the most useful for end-to-end testing of
-stock matching logic.
+Mock завжди повертає kType **108006** (Mercedes C S205), тому що цей автомобіль повертає
+повні OEM-номери з TecDoc, що робить його найкориснішим для наскрізного тестування
+логіки зіставлення зі складом.
 
-Switch to `VIS_MOCK=false` (or remove the variable) when using real credentials or
-testing plate resolution accuracy.
+Перейдіть на `VIS_MOCK=false` (або видаліть змінну) при використанні реальних credentials або
+тестуванні точності розшифровки номерів.
 
 ---
 
-### 26. TecDoc Test Account Limitations
+### 26. Обмеження тестового акаунта TecDoc
 
-The current TecDoc account is a **sandbox / evaluation account** provided by TecAlliance.
-The following constraints apply until full production access is granted.
+Поточний акаунт TecDoc є **sandbox / оціночним акаунтом** наданим TecAlliance.
+Наступні обмеження діють до отримання повного продакшн-доступу.
 
-#### Brands available in sandbox
+#### Марки доступні в sandbox
 
-Only 7 brands return article data. Any vehicle outside these brands returns 0 articles:
+Тільки 7 марок повертають дані артикулів. Будь-який автомобіль поза цими марками повертає 0 артикулів:
 
-| Brand | Notes |
-|-------|-------|
-| FAST | Original sandbox brand |
-| FEBI BILSTEIN | Original sandbox brand |
-| METZGER | Original sandbox brand |
-| JP GROUP | Original sandbox brand |
-| VIKA | Original sandbox brand |
-| OREX | Original sandbox brand |
-| HERTH+BUSS ELPARTS | Original sandbox brand |
-| BOSCH | Added June 2026 — confirmed by Youcef Bensid — returns OEM numbers, used for stock matching tests |
-| SKF | Added June 2026 — confirmed by Youcef Bensid — bearings, suspension parts |
+| Марка | Примітки |
+|-------|----------|
+| FAST | Оригінальна марка sandbox |
+| FEBI BILSTEIN | Оригінальна марка sandbox |
+| METZGER | Оригінальна марка sandbox |
+| JP GROUP | Оригінальна марка sandbox |
+| VIKA | Оригінальна марка sandbox |
+| OREX | Оригінальна марка sandbox |
+| HERTH+BUSS ELPARTS | Оригінальна марка sandbox |
+| BOSCH | Додано червень 2026 — підтверджено Youcef Bensid — повертає OEM-номери, використовується для тестів зіставлення |
+| SKF | Додано червень 2026 — підтверджено Youcef Bensid — підшипники, підвіска |
 
-Any other manufacturer (MANN-FILTER, BREMBO, VALEO, NGK, CONTINENTAL, etc.) will not appear in results
-even if TecDoc lists them for the vehicle.
+Будь-який інший виробник (MANN-FILTER, BREMBO, VALEO, NGK, CONTINENTAL тощо) не з'явиться в результатах,
+навіть якщо TecDoc перераховує їх для автомобіля.
 
-#### VIS API quota
+#### Квота VIS API
 
-- **100 clicks** total on the sandbox key
-- **Expiry: end of June 2026** — credentials become invalid after this date
-- Use `VIS_MOCK=true` during development to preserve the quota for integration testing
+- **100 кліків** загалом на sandbox-ключ
+- **Закінчується: наприкінці червня 2026** — credentials стають недійсними після цієї дати
+- Використовуйте `VIS_MOCK=true` під час розробки для збереження квоти
 
-#### `getLinkageTargets` blocked
+#### `getLinkageTargets` — стан
 
-`getVehicleDetails()` calls `getLinkageTargets` internally. This method requires a `country`
-field that the sandbox account does not support:
+`getVehicleDetails()` викликає `getLinkageTargets` всередині. Виклик вимагає поле `country`.
+Проблема: початковий формат запиту використовував неправильні назви полів:
 
 ```
 400 Bad Request — Field 'country' must be not null
 ```
 
-This means `vehicle.details` will always be `null` in development.
-The results page handles this gracefully — the vehicle info card still shows
-make/model from the VIS response. Full vehicle technical data (power, engine code, etc.)
-will work automatically once the production key is activated.
+**Виправлено в червні 2026** — детальніше в §32. `getVehicleDetails()` тепер повністю функціонує
+з правильним форматом `linkageTargetCountry`.
 
-#### `assemblyGroupFacets` on some kTypes
+#### `assemblyGroupFacets` для деяких kType
 
-Certain kType numbers return 0 assembly groups on the sandbox. This is a data access
-restriction, not a code bug. The sidebar simply does not render when `assemblyGroups` is empty.
+Певні kType повертають 0 груп збірки на sandbox. Це обмеження доступу до даних,
+а не баг коду. Бічна панель просто не рендериться, коли `assemblyGroups` порожній.
 
 ---
 
-### 27. Local DB Sync from DigitalOcean
+### 27. Синхронізація локальної DB з DigitalOcean
 
-To sync production data (products, categories, stock) to the local Docker PostgreSQL
-for realistic testing:
+Для синхронізації продакшн-даних (товари, категорії, склад) у локальний Docker PostgreSQL
+для реалістичного тестування:
 
-#### 1. Export from DigitalOcean
+#### 1. Експорт з DigitalOcean
 
 ```bash
 # On DigitalOcean managed database (via their dashboard → Connection string)
@@ -1662,7 +1657,7 @@ psql "postgresql://user:pass@host:port/partsline?sslmode=require" \
   -c "\COPY \"ProductImage\" TO '/tmp/images.csv' WITH (FORMAT CSV, HEADER)"
 ```
 
-#### 2. Import to local Docker
+#### 2. Імпорт у локальний Docker
 
 ```bash
 # Truncate in FK-safe order first
@@ -1680,22 +1675,22 @@ psql "postgresql://partsline:partsline@localhost:5432/partsline" \
   -c "\COPY \"ProductImage\" FROM '/tmp/images.csv' WITH (FORMAT CSV, HEADER)"
 ```
 
-#### 3. Verify
+#### 3. Перевірка
 
 ```bash
 psql "postgresql://partsline:partsline@localhost:5432/partsline" \
   -c "SELECT COUNT(*) FROM \"Product\"; SELECT COUNT(*) FROM \"Category\";"
 ```
 
-> **Note:** Product images point to S3/MinIO URLs. If running fully offline, images
-> will show "Photo indisponible" — this does not affect search or stock matching.
+> **Примітка:** зображення товарів вказують на URL S3/MinIO. При повністю офлайн роботі зображення
+> показуватимуть "Photo indisponible" — це не впливає на пошук або зіставлення зі складом.
 
 ---
 
-### 28. Stock Fallback Logic
+### 28. Логіка fallback для складу
 
-When the OEM cross-reference matching returns **0 matched products**, the API falls back
-to returning **all stocked products** instead of an empty list:
+Коли OEM перехресне зіставлення повертає **0 знайдених товарів**, API повертається до
+відображення **всіх товарів на складі** замість порожнього списку:
 
 ```typescript
 // app/api/search/results/route.ts
@@ -1707,100 +1702,99 @@ if (stockResults.length === 0) {
 }
 ```
 
-**Why this happens:**
+**Чому це відбувається:**
 
-- The sandbox TecDoc account returns no `oemNumbers` for many vehicles/brands
-- Without OEM numbers, the set-intersection matching finds nothing
-- Showing all stock is better UX than an empty "En stock" tab
+- Sandbox-акаунт TecDoc не повертає `oemNumbers` для багатьох автомобілів/марок
+- Без OEM-номерів зіставлення множин нічого не знаходить
+- Показувати весь склад — краще UX ніж порожня вкладка "En stock"
 
-**When this will be removed:**
+**Коли буде видалено:**
 
-Once full TecDoc production access is active, `oemNumbers` will be populated for all
-brands. Stock matching will return precise results and the fallback will no longer
-trigger in normal usage.
+Після активації повного продакшн-доступу TecDoc, `oemNumbers` буде заповнено для всіх марок.
+Зіставлення зі складом повертатиме точні результати і fallback більше не спрацьовуватиме.
 
-**How to detect it in logs:**
+**Як виявити у логах:**
 
 ```
 [POST /api/search/results] No OEM match — fallback to all stock { fallbackCount: 47 }
 ```
 
-If you see this log in production after the production key is activated, it means
-the product's `sku`, `code`, or `crossCode` does not match any TecDoc article number
-for that vehicle — it is not a bug but a genuine data gap.
+Якщо ви бачите цей лог у продакшні після активації продакшн-ключа — це означає,
+що `sku`, `code` або `crossCode` товару не збігаються з жодним номером артикула TecDoc
+для цього автомобіля. Це не баг, а реальна прогалина в даних.
 
 ---
 
-### 29. Planned Features
+### 29. Заплановані функції
 
-The following features are scoped but not yet implemented, pending either TecAlliance
-production access or internal prioritisation.
+Наступні функції сплановані, але ще не реалізовані, очікуючи або продакшн-доступу TecAlliance,
+або внутрішньої пріоритизації.
 
-#### ~~Recherche par marque / modèle / moteur~~ ✅ DONE (see §31)
+#### ~~Пошук за маркою / моделлю / двигуном~~ ✅ ВИКОНАНО (див. §31)
 
-#### ~~Fiche technique véhicule complète~~ ✅ DONE (see §32)
+#### ~~Повна технічна картка автомобіля~~ ✅ ВИКОНАНО (див. §32)
 
-#### Badge "TecAlliance TecDoc Inside"
+#### Бейдж "TecAlliance TecDoc Inside"
 
-**Status:** TODO — contractual obligation.
+**Статус:** TODO — договірне зобов'язання.
 
-Per the TecAlliance terms, the **TecDoc Inside** signet must be displayed in the
-application wherever TecDoc data is shown. The badge assets and placement rules are
-provided by TecAlliance upon contract finalisation.
+Згідно з умовами TecAlliance, знак **TecDoc Inside** повинен відображатися в додатку
+скрізь, де показуються дані TecDoc. Ресурси бейджа та правила розміщення
+надаються TecAlliance після завершення укладення договору.
 
-Suggested placement: footer of `app/search/results/page.tsx`, below the catalog grid.
+Рекомендоване місце: футер `app/search/results/page.tsx`, нижче сітки каталогу.
 
-#### Déploiement DigitalOcean
+#### Деплой на DigitalOcean
 
-**Status:** Ready to deploy — see §30 for required env vars.
-
----
-
-### 30. DigitalOcean Deployment
-
-When deploying to DigitalOcean App Platform, add the following environment variables
-in the App Platform dashboard (Settings → App-Level Environment Variables):
-
-| Variable | Value | Notes |
-|----------|-------|-------|
-| `TECDOC_API_KEY` | `<from TecAlliance>` | Production key — different from sandbox |
-| `TECDOC_PROVIDER_ID` | `<numeric ID>` | Provided by TecAlliance at contract signature |
-| `TECDOC_BASE_URL` | `https://webservice.tecalliance.services/pegasus-3-0` | Same for prod |
-| `VIS_BASE_URL` | `https://vehicle-identification.tecalliance.services` | Same for prod |
-| `VIS_API_KEY` | `<from TecAlliance>` | Production VIS key |
-| `VIS_PROVIDER_ID` | `<numeric ID>` | VIS provider ID |
-| `VIS_MOCK` | `false` | **Must be `false` in production** |
-
-> **Important:** Do not set `VIS_MOCK=true` in production. It will cause every search
-> to return the same Mercedes C S205 regardless of the plate entered.
-
-All other app variables (`DATABASE_URL`, `S3_*`, `NEXTAUTH_*`, etc.) follow the existing
-DigitalOcean deployment configuration and are not affected by the TecDoc integration.
+**Статус:** готово до деплою — див. §30 для необхідних змінних середовища.
 
 ---
 
-## Update: Cascade Vehicle Search, Vehicle Details Fix, Category Mapping & Design (June 2026)
+### 30. Деплой на DigitalOcean
+
+При деплої на DigitalOcean App Platform додайте наступні змінні середовища
+на панелі (Settings → App-Level Environment Variables):
+
+| Змінна | Значення | Примітки |
+|--------|----------|----------|
+| `TECDOC_API_KEY` | `<від TecAlliance>` | Продакшн-ключ — відрізняється від sandbox |
+| `TECDOC_PROVIDER_ID` | `<числовий ID>` | Надається TecAlliance при підписанні договору |
+| `TECDOC_BASE_URL` | `https://webservice.tecalliance.services/pegasus-3-0` | Однаково для продакшну |
+| `VIS_BASE_URL` | `https://vehicle-identification.tecalliance.services` | Однаково для продакшну |
+| `VIS_API_KEY` | `<від TecAlliance>` | Продакшн-ключ VIS |
+| `VIS_PROVIDER_ID` | `<числовий ID>` | ID провайдера VIS |
+| `VIS_MOCK` | `false` | **Обов'язково `false` в продакшні** |
+
+> **Важливо:** не встановлюйте `VIS_MOCK=true` в продакшні. Це призведе до того, що кожен пошук
+> повертатиме той самий Mercedes C S205 незалежно від введеного номера.
+
+Всі інші змінні (`DATABASE_URL`, `S3_*`, `NEXTAUTH_*` тощо) відповідають існуючій
+конфігурації деплою DigitalOcean і не зачіпаються інтеграцією TecDoc.
 
 ---
 
-### 31. Cascade Vehicle Search — "Par véhicule" Tab
+## Оновлення: каскадний пошук, виправлення деталей авто, маппінг категорій та дизайн (червень 2026)
 
-The `VehicleSearch` component in `components/home/home-inner.tsx` is now fully wired
-to three new TecDoc API routes. Users can drill from make → model series → engine variant
-and submit to the unified results page.
+---
 
-#### New API Routes
+### 31. Каскадний пошук за автомобілем — вкладка "Par véhicule"
 
-| Route | Method | Description |
-|-------|--------|-------------|
-| `/api/vehicles/makes` | GET | Returns all makes (~1171) from TecDoc mfrFacets |
-| `/api/vehicles/models?mfrId=X` | GET | Returns all model series for a make (auto-paginated) |
-| `/api/vehicles/engines?mfrId=X&modelSeriesId=Y` | GET | Returns engine variants for a model |
+Компонент `VehicleSearch` у `components/home/home-inner.tsx` тепер повністю підключений
+до трьох нових API-маршрутів TecDoc. Користувачі можуть вибирати марку → серію моделей → варіант двигуна
+і переходити на уніфіковану сторінку результатів.
+
+#### Нові API-маршрути
+
+| Маршрут | Метод | Опис |
+|---------|-------|------|
+| `/api/vehicles/makes` | GET | Повертає всі марки (~1171) з mfrFacets TecDoc |
+| `/api/vehicles/models?mfrId=X` | GET | Повертає всі серії моделей для марки (авто-пагінація) |
+| `/api/vehicles/engines?mfrId=X&modelSeriesId=Y` | GET | Повертає варіанти двигунів для моделі |
 
 #### `getMakes()` — `lib/tecdoc.ts`
 
-Calls `getLinkageTargets` with `includeMfrFacets: true` and `perPage: 0` to retrieve
-the manufacturers facet without fetching any vehicle records.
+Викликає `getLinkageTargets` з `includeMfrFacets: true` і `perPage: 0` для отримання
+фасети виробників без завантаження записів автомобілів.
 
 ```typescript
 getLinkageTargets: {
@@ -1812,8 +1806,8 @@ getLinkageTargets: {
 }
 ```
 
-**Important:** `mfrFacets` in the response is an object `{ total: N, counts: [...] }`,
-**not** a bare array. The makes list is at `mfrFacets.counts`.
+**Важливо:** `mfrFacets` у відповіді — це об'єкт `{ total: N, counts: [...] }`,
+**а не** простий масив. Список марок знаходиться в `mfrFacets.counts`.
 
 ```typescript
 const counts = Array.isArray(raw.mfrFacets)
@@ -1821,12 +1815,12 @@ const counts = Array.isArray(raw.mfrFacets)
   : (raw.mfrFacets as { counts?: Array<...> })?.counts ?? [];
 ```
 
-Returns ~1171 makes sorted A–Z.
+Повертає ~1171 марку, відсортовану від А до Я.
 
 #### `getModelSeries(mfrId)` — `lib/tecdoc.ts`
 
-Fetches `linkageTargetType: 'S'` (model series) for the given `mfrId`. TecDoc caps
-`perPage` at **100**, so the function auto-paginates using `Promise.all`:
+Отримує `linkageTargetType: 'S'` (серії моделей) для вказаного `mfrId`. TecDoc обмежує
+`perPage` до **100**, тому функція автоматично пагінує через `Promise.all`:
 
 ```typescript
 getLinkageTargets: {
@@ -1840,22 +1834,22 @@ getLinkageTargets: {
 }
 ```
 
-**Field mapping corrections** (TecDoc returns different names than documented):
+**Виправлення маппінгу полів** (TecDoc повертає інші назви, ніж задокументовано):
 
-| Expected (wrong) | Actual field in TecDoc response |
-|------------------|---------------------------------|
+| Очікувалось (неправильно) | Реальне поле у відповіді TecDoc |
+|--------------------------|----------------------------------|
 | `vehicleModelSeriesId` | `linkageTargetId` |
 | `vehicleModelSeriesName` | `description` |
 
-Using `vehicleModelSeriesId` causes `NaN` IDs — model selection appeared to work
-visually but set `selectedModelSeriesId = NaN` (falsy), keeping Motorisation disabled.
+Використання `vehicleModelSeriesId` призводить до `NaN` ID — вибір моделі начебто працював
+візуально, але встановлював `selectedModelSeriesId = NaN` (falsy), тримаючи Motorisation вимкненою.
 
-Example: MERCEDES-BENZ returns **306** model series across 4 pages.
+Приклад: MERCEDES-BENZ повертає **306** серій моделей на 4 сторінках.
 
 #### `getEngines(mfrId, vehicleModelSeriesId)` — `lib/tecdoc.ts`
 
-Fetches `linkageTargetType: 'P'` (passenger cars) filtered by make + model series.
-The `vehicleModelSeriesId` passed here is the `linkageTargetId` from the "S" response.
+Отримує `linkageTargetType: 'P'` (легкові авто), відфільтровані за маркою + серією моделей.
+`vehicleModelSeriesId`, що передається тут, — це `linkageTargetId` з відповіді типу "S".
 
 ```typescript
 getLinkageTargets: {
@@ -1869,22 +1863,22 @@ getLinkageTargets: {
 }
 ```
 
-**Field mapping corrections:**
+**Виправлення маппінгу полів:**
 
-| Expected (wrong) | Actual field in TecDoc response |
-|------------------|---------------------------------|
+| Очікувалось (неправильно) | Реальне поле у відповіді TecDoc |
+|--------------------------|----------------------------------|
 | `constructionIntervalFrom` | `beginYearMonth` |
 | `constructionIntervalTo` | `endYearMonth` |
 | `powerKw` | `kiloWattsFrom` |
 | `powerHp` | `horsePowerFrom` |
 | `cylinderCapacityCcm` | `capacityCC` |
 
-Results are sorted: **Diesel → Essence → Hybride → Électrique → Autre**, then by `powerKw`
-ascending within each fuel group.
+Результати відсортовані: **Diesel → Essence → Hybride → Électrique → Autre**, потім за `powerKw`
+за зростанням у кожній групі пального.
 
-#### Motorisation Dropdown — `<optgroup>` by Fuel Type
+#### Випадаючий список Motorisation — `<optgroup>` за типом пального
 
-The Motorisation `<select>` groups options by fuel using HTML `<optgroup>`:
+`<select>` Motorisation групує варіанти за пальним через HTML `<optgroup>`:
 
 ```tsx
 {['Diesel', 'Essence', 'Hybride', 'Électrique', 'Autre'].map(fuelGroup => {
@@ -1903,23 +1897,23 @@ The Motorisation `<select>` groups options by fuel using HTML `<optgroup>`:
 })}
 ```
 
-Empty groups are not rendered. Only groups with at least one engine appear.
+Порожні групи не рендеряться. Відображаються тільки групи з хоча б одним двигуном.
 
-#### Submit Flow
+#### Флоу відправки форми
 
-On form submit, `VehicleSearch` POSTs to `/api/search/results` with
-`{ type: 'ktype', q: String(selectedKType) }` — the same unified endpoint used by
-plate and VIN search. The user lands on the same results page with full catalog and
-stock filtering.
+При відправці форми `VehicleSearch` робить POST на `/api/search/results` з
+`{ type: 'ktype', q: String(selectedKType) }` — той самий уніфікований endpoint, що й
+пошук за номером та VIN. Користувач потрапляє на ту саму сторінку результатів з повною
+фільтрацією каталогу та складу.
 
 ---
 
-### 32. Vehicle Details Fix — `getVehicleDetails()`
+### 32. Виправлення Vehicle Details — `getVehicleDetails()`
 
-`getVehicleDetails()` in `lib/tecdoc.ts` was rewritten to use the correct
-TecAlliance Pegasus 3.0 request format (confirmed with TecAlliance support).
+`getVehicleDetails()` у `lib/tecdoc.ts` була переписана для використання правильного
+формату запиту TecAlliance Pegasus 3.0 (підтверджено підтримкою TecAlliance).
 
-#### Old format (broken)
+#### Старий формат (зламаний)
 
 ```typescript
 getLinkageTargets: {
@@ -1931,9 +1925,9 @@ getLinkageTargets: {
 }
 ```
 
-This caused `400 Bad Request: Field 'country' must be not null`.
+Це викликало `400 Bad Request: Field 'country' must be not null`.
 
-#### Correct format
+#### Правильний формат
 
 ```typescript
 getLinkageTargets: {
@@ -1948,25 +1942,25 @@ getLinkageTargets: {
 }
 ```
 
-#### Field mapping (all corrected)
+#### Маппінг полів (всі виправлено)
 
-| Interface field | TecDoc response field |
-|----------------|-----------------------|
+| Поле інтерфейсу | Поле у відповіді TecDoc |
+|-----------------|-------------------------|
 | `constructionIntervalFrom` | `beginYearMonth` |
 | `constructionIntervalTo` | `endYearMonth` |
 | `powerKw` | `kiloWattsFrom` |
 | `powerHp` | `horsePowerFrom` |
 | `cylinderCapacityCcm` | `capacityCC` |
 | `cylinderCapacityLiter` | `capacityLiters` |
-| `fuelType` | `fuelType` (direct) |
-| `engineCode` | `engines[0].code` (nested) |
+| `fuelType` | `fuelType` (прямо) |
+| `engineCode` | `engines[0].code` (вкладено) |
 
-Added `fuelType: string` to the `VehicleDetails` interface.
+Додано `fuelType: string` до інтерфейсу `VehicleDetails`.
 
-#### Body style normalization
+#### Нормалізація типу кузова
 
-`bodyStyle` raw values from TecDoc are English/German technical terms. A
-`normalizeBodyStyle()` function maps them to French user-friendly labels:
+Сирі значення `bodyStyle` від TecDoc — це англійські/німецькі технічні терміни. Функція
+`normalizeBodyStyle()` маппує їх на зрозумілі французькі мітки:
 
 ```typescript
 const BODY_STYLE_MAP: Record<string, string> = {
@@ -1987,48 +1981,48 @@ const BODY_STYLE_MAP: Record<string, string> = {
 };
 ```
 
-Values not in the map are passed through unchanged.
+Значення, яких немає в маппінгу, передаються без змін.
 
-#### VehicleInfoBlock fields displayed
+#### Поля, що відображаються у VehicleInfoBlock
 
-The results page vehicle info card shows all available fields:
-Années · Puissance (kW/ch) · Cylindrée (cm³/L) · Cylindres/Soupapes ·
-Carburant · Carrosserie · Transmission · Code moteur · kType TecDoc.
+Картка інформації про автомобіль на сторінці результатів показує всі доступні поля:
+Роки · Потужність (кВт/к.с.) · Об'єм (см³/л) · Циліндри/Клапани ·
+Пальне · Кузов · Трансмісія · Код двигуна · kType TecDoc.
 
 ---
 
-### 33. Category Mapping Improvements
+### 33. Покращення маппінгу категорій
 
-#### 153 new entries in `TECDOC_TO_DB_CATEGORY`
+#### 153 нові записи в `TECDOC_TO_DB_CATEGORY`
 
-**Before:** ~207 entries — large "Autres" bucket catching ~1452 unmapped TecDoc groups.
+**До:** ~207 записів — великий кошик "Autres" що захоплює ~1452 немаппованих груп TecDoc.
 
-**After:** 360 entries — "Autres" reduced to near zero for the test vehicle.
+**Після:** 360 записів — "Autres" зведено практично до нуля для тестового автомобіля.
 
-New mappings added across all parent sections:
+Нові маппінги додано по всіх батьківських секціях:
 
-| Section | Examples of newly mapped groups |
-|---------|--------------------------------|
-| Mélange air/carburant | Injecteur, Pompe d'injection, Rampe injection HP |
-| Refroidissement | Radiateur de chauffage, Vase expansion, Thermostat |
-| Échappement | Catalyseur, Filtre à particules, Silencieux |
-| Feux / Éclairage | Projecteur, Feu arrière, Ampoule |
-| Carrosserie extérieure | Pare-choc, Aile, Capot, Vitre |
-| Verrouillage | Serrure, Poignée de porte, Barillet |
-| Sécurité passive | Airbag, Ceinture de sécurité |
-| Confort habitacle | Lève-vitre, Rétroviseur, Tapis |
+| Секція | Приклади нових маппінгів |
+|--------|--------------------------|
+| Суміш повітря/палива | Інжектор, Паливний насос, Рампа форсунок HP |
+| Охолодження | Радіатор опалення, Розширювальний бачок, Термостат |
+| Вихлоп | Каталізатор, Фільтр сажі, Глушник |
+| Фари / Освітлення | Фара, Задній ліхтар, Лампа |
+| Зовнішній кузов | Бампер, Крило, Капот, Скло |
+| Замки | Замок, Ручка дверей, Личинка |
+| Пасивна безпека | Подушка безпеки, Ремінь безпеки |
+| Комфорт салону | Склопідіймач, Дзеркало, Килимок |
 
-To add new mappings when a group falls into "Autres", see §24.
+Для додавання нових маппінгів, коли група потрапляє в "Autres", див. §24.
 
-#### `cachedTotal` — sidebar count fix
+#### `cachedTotal` — виправлення лічильника бічної панелі
 
-**Bug:** The "Toutes catégories" badge in the catalog sidebar was showing **4526**
-(sum of all assembly group facet counts) instead of **1095** (actual articles for the vehicle).
+**Баг:** бейдж "Toutes catégories" в бічній панелі каталогу показував **4526**
+(сума всіх кількостей фасет груп збірки) замість **1095** (реальних артикулів для автомобіля).
 
-**Root cause:** `totalFromTecDoc` in the results page state was being overwritten every
-time a category filter API call returned a smaller `totalMatchingArticles`.
+**Причина:** `totalFromTecDoc` в стані сторінки результатів перезаписувався кожного разу,
+коли API-виклик з фільтром категорії повертав менше `totalMatchingArticles`.
 
-**Fix:** A `cachedTotal` state is set once on initial page load and never overwritten:
+**Виправлення:** стан `cachedTotal` встановлюється один раз при початковому завантаженні і ніколи не перезаписується:
 
 ```typescript
 // Set once on first successful load
@@ -2038,16 +2032,16 @@ if (cachedTotal === null) setCachedTotal(result.totalFromTecDoc);
 <CatalogSidebar total={cachedTotal} ... />
 ```
 
-#### Active filter tab label
+#### Мітка вкладки з активним фільтром
 
-When a category filter is active, the active tab button now shows both the count
-**and** the current category name:
+Коли фільтр категорії активний, кнопка активної вкладки показує і кількість,
+**і** поточну назву категорії:
 
 ```
 À commander [243] • Filtre d'habitacle
 ```
 
-When no filter is active, it shows the total:
+Коли фільтр неактивний, показує загальну кількість:
 
 ```
 À commander [1095]
@@ -2055,15 +2049,15 @@ When no filter is active, it shows the total:
 
 ---
 
-### 34. Design Updates
+### 34. Оновлення дизайну
 
-#### Upstream sync — petro-alksv1991/partsline
+#### Синхронізація з upstream — petro-alksv1991/partsline
 
-Merged 68 files from `upstream/main` (Petro's branch). This introduced the new black
-design system, updated garage/workshop views, `SearchAutocomplete` component,
-`CategorySidebar`, and a `price` field on `RepairOrder`.
+Злито 68 файлів з `upstream/main` (гілка Петра). Це додало нову чорну дизайн-систему,
+оновлені вигляди гаража/майстерні, компонент `SearchAutocomplete`,
+`CategorySidebar` та поле `price` у `RepairOrder`.
 
-Merge was done via:
+Злиття виконано через:
 
 ```bash
 git remote add upstream https://github.com/petro-alksv1991/partsline
@@ -2071,59 +2065,59 @@ git fetch upstream
 git merge upstream/main
 ```
 
-Conflicts resolved: `tsconfig.tsbuildinfo` (kept `--theirs`).
+Конфлікти вирішено: `tsconfig.tsbuildinfo` (залишено `--theirs`).
 
-#### Partsline yellow — `#FFE208`
+#### Жовтий Partsline — `#FFE208`
 
-All green accent colors in `app/search/results/page.tsx` replaced with Partsline yellow `#FFE208`:
+Всі зелені акцентні кольори в `app/search/results/page.tsx` замінено на жовтий Partsline `#FFE208`:
 
-- Active tab button background
-- Stock badge background
-- "En stock" count badges
-- Green → yellow throughout the results UI
+- Фон активної кнопки вкладки
+- Фон бейджа наявності
+- Лічильники "En stock"
+- Зелений → жовтий по всьому UI результатів
 
-The stock cards use a white background. The `#FFE208` yellow is used for badges and
-call-to-action elements.
+Картки складу використовують білий фон. Жовтий `#FFE208` використовується для бейджів та
+елементів заклику до дії.
 
-#### CatalogArticleCard — SVG car placeholder
+#### CatalogArticleCard — SVG-заглушка автомобіля
 
-The `CatalogArticleCard` component now shows a car SVG icon when no `imageUrl` is
-available from TecDoc, replacing the previous "Photo indisponible" text.
-
----
-
-### 35. Updated Features Delivered
-
-✅ **License plate search** — Multi-country (FR, PL, UA, DE, ES, IT)
-✅ **VIN search** — 17-char validation, same unified results page
-✅ **TecDoc catalog integration** — 1095+ articles per vehicle
-✅ **Vehicle identification** — VIS plate/VIN → kTypeNumber
-✅ **Local stock cross-matching** — OEM reference matching against Product DB
-✅ **Responsive results page** — Dual tab (En stock / À commander)
-✅ **Dual-system category sidebar** — DB categoryId (stock) + TecDoc nodeId (catalog)
-✅ **360+ TecDoc → DB category mappings** — "Autres" near zero
-✅ **Cascade vehicle search** — Make → Model (all 306 for Mercedes) → Engine with fuel grouping
-✅ **Full vehicle technical sheet** — Years, power (kW/ch), displacement, engine code, fuel, body, drive
-✅ **Catalog count fix** — "Toutes catégories" always shows vehicle total (not inflated sum)
-✅ **Image placeholder** — SVG car icon instead of text
-✅ **Partsline yellow design** — `#FFE208` replaces green throughout results UI
-✅ **Motorisation optgroup** — Grouped by Diesel / Essence / Hybride / Électrique
+Компонент `CatalogArticleCard` тепер показує іконку SVG-автомобіля, коли `imageUrl`
+від TecDoc відсутній, замінюючи попередній текст "Photo indisponible".
 
 ---
 
-### 36. Known Notes (TecDoc API Field Quirks)
+### 35. Реалізовані функції
 
-These were discovered via raw response logging and differ from the official documentation.
+✅ **Пошук за номерним знаком** — підтримка кількох країн (FR, PL, UA, DE, ES, IT)
+✅ **Пошук за VIN** — валідація 17 символів, та сама уніфікована сторінка результатів
+✅ **Інтеграція каталогу TecDoc** — 1095+ артикулів на автомобіль
+✅ **Ідентифікація автомобіля** — VIS номер/VIN → kTypeNumber
+✅ **Перехресне зіставлення OEM зі складом** — зіставлення OEM-референсів з Product DB
+✅ **Адаптивна сторінка результатів** — подвійна вкладка (В наявності / На замовлення)
+✅ **Подвійна бічна панель категорій** — categoryId БД (склад) + nodeId TecDoc (каталог)
+✅ **360+ маппінгів TecDoc → DB категорій** — "Autres" практично нуль
+✅ **Каскадний пошук за автомобілем** — Марка → Модель (всі 306 для Mercedes) → Двигун з групуванням за пальним
+✅ **Повна технічна картка автомобіля** — роки, потужність (кВт/к.с.), об'єм, код двигуна, пальне, кузов, привод
+✅ **Виправлення лічильника каталогу** — "Toutes catégories" завжди показує загальну кількість для авто (не роздуту суму)
+✅ **Заглушка зображення** — іконка SVG-автомобіля замість тексту
+✅ **Жовтий дизайн Partsline** — `#FFE208` замінює зелений по всьому UI результатів
+✅ **Optgroup для Motorisation** — згруповано за Diesel / Essence / Hybride / Électrique
 
-| Function | Issue | Correct approach |
-|----------|-------|-----------------|
-| `getMakes()` | `mfrFacets` is `{ total, counts: [] }` not a bare array | Read `.counts`, not the root value |
-| `getModelSeries()` | Field is `linkageTargetId`, not `vehicleModelSeriesId` | Map `t.linkageTargetId` |
-| `getModelSeries()` | `perPage` capped at 100 — auto-paginate to get all results | Fetch page 1, read `total`, `Promise.all` remaining pages |
-| `getEngines()` | Power fields are `kiloWattsFrom` / `horsePowerFrom`, not `powerKw` / `powerHp` | Use TecDoc's actual field names |
-| `getEngines()` | Displacement is `capacityCC`, not `cylinderCapacityCcm` | Use `t.capacityCC` |
-| `getEngines()` | Dates are `beginYearMonth` / `endYearMonth`, not `constructionIntervalFrom/To` | Use `t.beginYearMonth` |
-| `getVehicleDetails()` | Old format with `articleCountry` + array `linkageTargetIds` → `400 "Field 'country' must be not null"` | Use `linkageTargetCountry` + object `{ type, id }` |
-| `getModelSeries()` | Using `lgeTargetCountry` (typo from spec) → same `400` error | Correct field is `linkageTargetCountry` |
+---
+
+### 36. Відомі особливості API TecDoc
+
+Виявлено через логування сирих відповідей — відрізняються від офіційної документації.
+
+| Функція | Проблема | Правильний підхід |
+|---------|----------|-------------------|
+| `getMakes()` | `mfrFacets` — це `{ total, counts: [] }`, а не простий масив | Читати `.counts`, а не кореневе значення |
+| `getModelSeries()` | Поле — `linkageTargetId`, а не `vehicleModelSeriesId` | Маппувати `t.linkageTargetId` |
+| `getModelSeries()` | `perPage` обмежено 100 — авто-пагінувати для отримання всіх результатів | Завантажити сторінку 1, прочитати `total`, `Promise.all` для решти сторінок |
+| `getEngines()` | Поля потужності — `kiloWattsFrom` / `horsePowerFrom`, а не `powerKw` / `powerHp` | Використовувати реальні назви полів TecDoc |
+| `getEngines()` | Об'єм — `capacityCC`, а не `cylinderCapacityCcm` | Використовувати `t.capacityCC` |
+| `getEngines()` | Дати — `beginYearMonth` / `endYearMonth`, а не `constructionIntervalFrom/To` | Використовувати `t.beginYearMonth` |
+| `getVehicleDetails()` | Старий формат з `articleCountry` + масив `linkageTargetIds` → `400 "Field 'country' must be not null"` | Використовувати `linkageTargetCountry` + об'єкт `{ type, id }` |
+| `getModelSeries()` | Використання `lgeTargetCountry` (друкарська помилка зі специфікації) → та сама помилка `400` | Правильне поле — `linkageTargetCountry` |
 
 ---
