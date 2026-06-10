@@ -686,12 +686,12 @@ psql "$LOCAL" -c "SELECT COUNT(*) FROM \"Product\" WHERE \"isActive\" = true"
 | Змінна | Продакшн значення | Примітка |
 |---|---|---|
 | `VIS_MOCK` | **`false`** | Обов'язково! В продакшні завжди false |
-| `VIS_API_KEY` | продакшн-ключ VIS | Отримати від TecAlliance |
-| `VIS_PROVIDER_ID` | продакшн ID | Отримати від TecAlliance |
 | `TECDOC_API_KEY` | продакшн-ключ | Після підписання повного договору |
 | `TECDOC_PROVIDER_ID` | продакшн ID | Після підписання повного договору |
 | `S3_ENDPOINT` | `https://...` (DO Spaces або AWS S3) | Замінити `localhost:9000` |
 | `DATABASE_URL` | `postgres://...?sslmode=require` | SSL рядок підключення DigitalOcean |
+
+> VIS та TecDoc Pegasus використовують один і той самий ключ API (`TECDOC_API_KEY`) та Provider ID (`TECDOC_PROVIDER_ID`) — окремих змінних для VIS не потрібно.
 
 Всі інші (`NEXTAUTH_*`, `S3_BUCKET`, `S3_REGION`) — без змін у структурі, тільки значення.
 
