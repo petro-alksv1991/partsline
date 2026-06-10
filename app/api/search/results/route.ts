@@ -26,6 +26,16 @@ import {
 
 export const runtime = 'nodejs';
 
+// Категорії універсальних товарів — не фільтруються по авто
+const UNIVERSAL_CATEGORY_IDS = new Set([
+  40,  // Lubrifiants
+  41, 42, 43, 44, 45, 46, 47, 127, 128, 129,  // Lubrifiants children
+  98,  // Essuie-glaces
+  99, 100, 101,  // Essuie-glaces children
+  104, // Carrosserie (nettoyants/absorbants)
+  105, 106, 107, // Carrosserie children
+]);
+
 // ─── Типи ────────────────────────────────────────────────────────────────────
 
 interface SearchRequest {
@@ -276,16 +286,27 @@ export async function POST(req: Request) {
       categoryId: p.categoryId,
     });
 
-    stockResults = allStocked.filter(p => matchesOemSet(p, oemSet)).map(toStockProduct);
+    // Universal categories — always full stock regardless of vehicle
+    const universalStock = allStocked
+      .filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
+      .map(toStockProduct);
 
-    if (stockResults.length === 0) {
-      // Якщо жоден OEM-номер не збігся зі складом — повернути весь склад як fallback
-      // (каскадний фільтр за categoryId відбувається на клієнті в page.tsx)
-      stockResults = allStocked.map(toStockProduct);
-      log.info({ fallbackCount: stockResults.length }, 'No OEM match — fallback to all stock');
-    } else {
-      log.info({ matchCount: stockResults.length }, 'Stock matching done');
-    }
+    // Vehicle-specific categories — OEM filtered
+    const specificFiltered = allStocked
+      .filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
+      .filter(p => matchesOemSet(p, oemSet))
+      .map(toStockProduct);
+
+    // Fallback: no OEM match → return all non-universal stock
+    const matchedSpecific = specificFiltered.length > 0
+      ? specificFiltered
+      : allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(toStockProduct);
+
+    stockResults = [...universalStock, ...matchedSpecific];
+    log.info(
+      { universalCount: universalStock.length, specificCount: matchedSpecific.length },
+      'Stock split done',
+    );
   } catch (err) {
     log.error({ error: err }, 'Prisma stock lookup error (non-fatal)');
   }

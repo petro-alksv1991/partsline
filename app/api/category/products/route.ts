@@ -9,6 +9,13 @@ import { getArticlesByVehicle } from '@/lib/tecdoc';
 
 export const runtime = 'nodejs';
 
+const UNIVERSAL_CATEGORIES = [
+  'lubrifiants',
+  'nettoyant-et-absorbant',
+  'climatisation',
+  'pneus-jantes-et-accessoires',
+];
+
 const normalize = (ref: string) => ref.replace(/[\s\-]/g, '').toUpperCase();
 
 function buildOemSet(articles: { articleNumber: string; oemNumbers: { articleNumber: string }[] }[]): Set<string> {
@@ -60,7 +67,10 @@ export async function GET(req: NextRequest) {
     ? { category: { slug: sub } }
     : { OR: [{ category: { slug } }, { category: { parent: { slug } } }] };
 
-  if (ktype) {
+  const isUniversal =
+    UNIVERSAL_CATEGORIES.includes(slug) || (sub ? UNIVERSAL_CATEGORIES.includes(sub) : false);
+
+  if (ktype && !isUniversal) {
     const articlesResult = await getArticlesByVehicle({
       kTypeNumber:    ktype,
       articleCountry: 'FR',
@@ -80,20 +90,25 @@ export async function GET(req: NextRequest) {
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    const matched    = allInCategory.filter(p => matchesOemSet(p, oemSet));
-    const totalCount = matched.length;
+    const matched      = allInCategory.filter(p => matchesOemSet(p, oemSet));
+    const filteredByOem = matched.length > 0;
+    const products     = filteredByOem ? matched : allInCategory;
+
+    const totalCount = products.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-    const paged      = matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const paged      = products.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
     return NextResponse.json({
       ok: true,
-      products: paged.map(p => toDTO(p, discountPct, userRole)),
+      products:    paged.map(p => toDTO(p, discountPct, userRole)),
       totalCount,
       totalPages,
       currentPage: page,
+      filtered:    filteredByOem,
     });
   }
 
+  // No ktype, or universal category — return all products without OEM filter
   const [rawProducts, totalCount] = await Promise.all([
     prisma.product.findMany({
       where:    categoryWhere,
@@ -107,10 +122,11 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    products: rawProducts.map(p => toDTO(p, discountPct, userRole)),
+    products:    rawProducts.map(p => toDTO(p, discountPct, userRole)),
     totalCount,
-    totalPages: Math.max(1, Math.ceil(totalCount / PAGE_SIZE)),
+    totalPages:  Math.max(1, Math.ceil(totalCount / PAGE_SIZE)),
     currentPage: page,
+    filtered:    true,
   });
 }
 

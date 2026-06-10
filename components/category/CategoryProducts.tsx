@@ -35,6 +35,7 @@ interface ApiResponse {
   totalCount:  number;
   totalPages:  number;
   currentPage: number;
+  filtered?:   boolean;
 }
 
 interface Props {
@@ -106,12 +107,21 @@ export default function CategoryProducts({ slug, sub, currentPage }: Props) {
           <div className="flex items-center gap-3 text-sm text-gray-600">
             <span>Nombre d'articles trouvés :</span>
             <span className="font-semibold">{data.totalCount}</span>
-            {selectedVehicle && (
+            {selectedVehicle && data.filtered !== false && (
               <span className="text-orange-600 font-medium">
                 — compatibles avec votre véhicule
               </span>
             )}
           </div>
+
+          {selectedVehicle && data.filtered === false && (
+            <div className="mt-2 flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2 text-sm text-amber-800">
+              <svg className="w-4 h-4 shrink-0 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z" />
+              </svg>
+              Aucune pièce compatible trouvée pour votre véhicule — affichage de tous les articles disponibles
+            </div>
+          )}
 
           {data.products.length === 0 ? (
             <div className="mt-10 py-10 text-center text-gray-500">
