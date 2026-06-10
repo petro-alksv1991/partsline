@@ -237,27 +237,16 @@ function PlateSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
     }
 
     try {
-      const response = await fetch("/api/search/results", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "plate", q: plate }),
-      });
+      const res  = await fetch(`/api/vehicles/resolve?type=plate&q=${encodeURIComponent(plate)}`);
+      const data = await res.json();
 
-      const data = await response.json();
-
-      if (!response.ok || !data.ok) {
+      if (!res.ok || !data.ok) {
         setError(data.error || "Erreur lors de la recherche");
         setLoading(false);
         return;
       }
 
-      onFound({
-        kTypeNumber: data.kTypeNumber,
-        carName:     data.vehicle.carName,
-        mfrName:     data.vehicle.mfrName,
-        plate,
-        ...(data.vehicle.vin ? { vin: data.vehicle.vin } : {}),
-      });
+      onFound({ kTypeNumber: data.kTypeNumber, carName: data.carName, mfrName: data.mfrName, plate });
     } catch {
       setError("Erreur de connexion au serveur");
       setLoading(false);
@@ -320,7 +309,6 @@ function VehicleSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
   const [loadingMakes,   setLoadingMakes]   = useState(false);
   const [loadingModels,  setLoadingModels]  = useState(false);
   const [loadingEngines, setLoadingEngines] = useState(false);
-  const [loading,        setLoading]        = useState(false);
   const [error,          setError]          = useState<string | null>(null);
 
   // Завантаження марок при монтуванні
@@ -361,29 +349,16 @@ function VehicleSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
       .finally(() => setLoadingEngines(false));
   }, [selectedMfrId, selectedModelSeriesId]);
 
-  async function onSubmit(e: React.FormEvent) {
+  function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedKType) { setError("Sélectionnez une motorisation"); return; }
-    setError(null);
-    setLoading(true);
-    try {
-      const res  = await fetch('/api/search/results', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'ktype', q: String(selectedKType) }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) { setError(data.error || 'Véhicule non trouvé'); return; }
-      onFound({
-        kTypeNumber: data.kTypeNumber,
-        carName:     data.vehicle.carName,
-        mfrName:     data.vehicle.mfrName,
-      });
-    } catch {
-      setError("Erreur de connexion au serveur");
-    } finally {
-      setLoading(false);
-    }
+    const make  = makes.find(m => m.mfrId === selectedMfrId);
+    const model = modelSeries.find(m => m.vehicleModelSeriesId === selectedModelSeriesId);
+    onFound({
+      kTypeNumber: selectedKType,
+      carName:     [make?.mfrName, model?.vehicleModelSeriesName].filter(Boolean).join(' '),
+      mfrName:     make?.mfrName ?? '',
+    });
   }
 
   const selectClass = "border rounded-xl px-3 py-2 bg-white text-sm disabled:opacity-40 disabled:cursor-not-allowed";
@@ -455,10 +430,10 @@ function VehicleSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
 
       <button
         type="submit"
-        disabled={!selectedKType || loading}
+        disabled={!selectedKType}
         className="rounded-xl px-4 py-2 bg-black text-white font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-800 transition-colors"
       >
-        {loading ? "Recherche en cours…" : "Rechercher les pièces"}
+        Rechercher les pièces
       </button>
     </form>
   );
@@ -484,26 +459,16 @@ function VinSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
 
     setLoading(true);
     try {
-      const response = await fetch("/api/search/results", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "vin", q: vin }),
-      });
+      const res  = await fetch(`/api/vehicles/resolve?type=vin&q=${encodeURIComponent(vin)}`);
+      const data = await res.json();
 
-      const data = await response.json();
-
-      if (!response.ok || !data.ok) {
+      if (!res.ok || !data.ok) {
         setError(data.error || "Véhicule non trouvé");
         setLoading(false);
         return;
       }
 
-      onFound({
-        kTypeNumber: data.kTypeNumber,
-        carName:     data.vehicle.carName,
-        mfrName:     data.vehicle.mfrName,
-        vin,
-      });
+      onFound({ kTypeNumber: data.kTypeNumber, carName: data.carName, mfrName: data.mfrName, vin });
     } catch {
       setError("Erreur de connexion au serveur");
       setLoading(false);
