@@ -16,6 +16,7 @@ function buildDossierWhere(search?: string) {
         OR: [
           { carNumber: { contains: trimmed, mode: "insensitive" as const } },
           { phone: { contains: trimmed, mode: "insensitive" as const } },
+          { vin: { contains: trimmed, mode: "insensitive" as const } },
         ],
       }
     : {}
@@ -81,7 +82,7 @@ export async function createDossier(data: DossierFormValues) {
         carBrand: parsed.data.carBrand,
         carNumber: parsed.data.carNumber,
         phone: parsed.data.phone,
-        email: parsed.data.email || null,
+        vin: parsed.data.vin || null,
       },
     })
 
@@ -114,7 +115,7 @@ export async function updateDossier(id: number, data: DossierFormValues) {
         carBrand: parsed.data.carBrand,
         carNumber: parsed.data.carNumber,
         phone: parsed.data.phone,
-        email: parsed.data.email || null,
+        vin: parsed.data.vin || null,
       },
     })
 

@@ -16,6 +16,7 @@ export const repairOrderSchema = z.object({
   ),
   comment: z.string().optional(),
   isCompleted: z.boolean(),
+  isOrdered: z.boolean(),
   parts: z.array(repairOrderPartSchema),
 })
 

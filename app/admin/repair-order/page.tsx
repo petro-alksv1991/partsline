@@ -115,6 +115,11 @@ export default function RepairOrderPage() {
         data={data?.orders ?? []}
         emptyMessage={search ? 'Нічого не знайдено' : 'Поки немає кошторисів'}
         pagination={pagination}
+        rowClassName={(o) =>
+          o.isOrdered
+            ? 'bg-blue-50 [&>td]:border-y-2 [&>td]:border-blue-300 [&>td:first-child]:border-l-2 [&>td:last-child]:border-r-2'
+            : undefined
+        }
       />
     </PageLayout>
   );

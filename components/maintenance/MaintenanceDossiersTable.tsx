@@ -105,7 +105,7 @@ export function MaintenanceDossiersTable({
               <TableHead>Марка машини</TableHead>
               <TableHead>Номер машини</TableHead>
               <TableHead>Номер телефона</TableHead>
-              <TableHead>Email</TableHead>
+              <TableHead>VIN код</TableHead>
               <TableHead className="w-72" />
             </TableRow>
           </TableHeader>
@@ -153,7 +153,7 @@ export function MaintenanceDossiersTable({
                     </TableCell>
                     <TableCell>{dossier.carNumber}</TableCell>
                     <TableCell>{dossier.phone}</TableCell>
-                    <TableCell>{dossier.email ?? "—"}</TableCell>
+                    <TableCell>{dossier.vin ?? "—"}</TableCell>
                     <TableCell>
                       <div
                         className="flex flex-nowrap items-center justify-end gap-2"

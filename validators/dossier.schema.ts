@@ -8,16 +8,16 @@ const phoneField = z
     'Невірний формат номера телефону',
   )
 
-const emailField = z.union([
-  z.literal(''),
-  z.string().email('Невірний формат email'),
-])
+const vinField = z
+  .string()
+  .max(17, 'VIN код може містити до 17 символів')
+  .regex(/^[A-Za-z0-9]*$/, 'VIN код може містити лише букви і цифри')
 
 export const dossierSchema = z.object({
   carBrand: z.string(),
   carNumber: z.string().min(1, 'Введіть номер машини'),
   phone: phoneField,
-  email: emailField,
+  vin: vinField,
 })
 
 export type DossierFormValues = z.infer<typeof dossierSchema>
@@ -26,8 +26,7 @@ export const dossierFormSchema = z.object({
   carBrand: z.string(),
   carNumber: z.string().min(1, 'Введіть номер машини'),
   customer_phone: phoneField,
-  contact_email: emailField,
+  vin: vinField,
 })
 
 export type DossierFormInputValues = z.infer<typeof dossierFormSchema>
-

@@ -1,6 +1,12 @@
 const nextConfig = {
   reactStrictMode: true,
   serverExternalPackages: ['pino', 'pino-pretty'],
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '50mb',
+    },
+    proxyClientMaxBodySize: '50mb',
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
     dangerouslyAllowLocalIP: process.env.NODE_ENV === 'development',
