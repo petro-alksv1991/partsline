@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import type { TecDocMake, TecDocModelSeries, TecDocEngine } from '@/lib/tecdoc';
-import type { SelectedVehicle } from '@/context/VehicleContext';
+import { useVehicle, type SelectedVehicle, type SearchTab } from '@/context/VehicleContext';
+import VehicleInfoCard from '@/components/VehicleInfoCard';
 
 // ─── PlateSearch ──────────────────────────────────────────────────────────────
 
@@ -318,66 +319,96 @@ export function RefSearch() {
   );
 }
 
-// ─── VehicleSearchPanel (icon tabs: PLATE / VEH / REF / VIN) ─────────────────
-
-type SearchTab = 'PLATE' | 'VEH' | 'REF' | 'VIN';
+// ─── VehicleSearchPanel / VehicleSearchWidget (icon tabs) ────────────────────
 
 const SEARCH_TABS: { key: SearchTab; label: string; image: string }[] = [
   { key: 'PLATE', label: 'Par Plaque',    image: '/images/plaque.jpeg' },
   { key: 'VEH',   label: 'Par Véhicule',  image: '/images/voiture.png' },
-  { key: 'REF',   label: 'Par Référence', image: '/images/pieces-de-voiture-2.png' },
   { key: 'VIN',   label: 'Par VIN',       image: '/images/vin.png' },
+  { key: 'REF',   label: 'Par Référence', image: '/images/pieces-de-voiture-2.png' },
 ];
 
 const ORANGE = '#FF6B00';
+
+function IconNav({ tab, onTabClick }: { tab: SearchTab; onTabClick: (key: SearchTab) => void }) {
+  return (
+    <div className="grid grid-cols-4 border-b">
+      {SEARCH_TABS.map(({ key, label, image }) => {
+        const active = tab === key;
+        return (
+          <button
+            key={key}
+            onClick={() => onTabClick(key)}
+            className="flex flex-col items-center gap-1.5 py-3 px-2 text-center transition-colors relative"
+            style={{ backgroundColor: active ? '#fff7f0' : 'white' }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={image} alt={label} className="w-10 h-10 object-contain" />
+            <span className="text-xs font-medium leading-tight"
+              style={{ color: active ? ORANGE : '#6b7280' }}>
+              {label}
+            </span>
+            {active && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-full"
+                style={{ backgroundColor: ORANGE }} />
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ─── VehicleSearchPanel (icon tabs only, no vehicle state — usage externe) ────
 
 export function VehicleSearchPanel({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
   const [tab, setTab] = useState<SearchTab>('PLATE');
 
   return (
     <div className="border rounded-2xl overflow-hidden">
-      {/* Icon nav */}
-      <div className="grid grid-cols-4 border-b">
-        {SEARCH_TABS.map(({ key, label, image }) => {
-          const active = tab === key;
-          return (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className="flex flex-col items-center gap-1.5 py-3 px-2 text-center transition-colors relative"
-              style={{ backgroundColor: active ? '#fff7f0' : 'white' }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={image}
-                alt={label}
-                className="w-10 h-10 object-contain"
-                style={{ opacity: active ? 1 : 0.55 }}
-              />
-              <span
-                className="text-xs font-medium leading-tight"
-                style={{ color: active ? ORANGE : '#6b7280' }}
-              >
-                {label}
-              </span>
-              {active && (
-                <span
-                  className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-full"
-                  style={{ backgroundColor: ORANGE }}
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Form area */}
+      <IconNav tab={tab} onTabClick={setTab} />
       <div className="p-4">
         {tab === 'PLATE' && <PlateSearch   onFound={onFound} />}
         {tab === 'VEH'   && <VehicleSearch onFound={onFound} />}
-        {tab === 'REF'   && <RefSearch />}
         {tab === 'VIN'   && <VinSearch     onFound={onFound} />}
+        {tab === 'REF'   && <RefSearch />}
       </div>
+    </div>
+  );
+}
+
+// ─── VehicleSearchWidget (autonome — gère selectedVehicle en interne) ─────────
+//
+// Barre d'icônes toujours visible.
+// - tab === selectedVehicle.searchTab  → VehicleInfoCard (véhicule trouvé depuis cet onglet)
+// - tab !== selectedVehicle.searchTab  → formulaire de l'onglet actif (nouvelle recherche)
+// - Cliquer sur l'onglet source du véhicule réaffiche la carte sans recherche.
+// - "Changer de véhicule" → clearVehicle() ; toutes les icônes montrent un formulaire.
+
+export function VehicleSearchWidget() {
+  const { selectedVehicle, setVehicle } = useVehicle();
+  const [tab, setTab] = useState<SearchTab>('PLATE');
+
+  const showCard = !!selectedVehicle && tab === selectedVehicle.searchTab;
+
+  function found(searchTab: SearchTab) {
+    return (v: SelectedVehicle) => setVehicle({ ...v, searchTab });
+  }
+
+  return (
+    <div className="border rounded-2xl overflow-hidden">
+      <IconNav tab={tab} onTabClick={setTab} />
+
+      {showCard ? (
+        <VehicleInfoCard naked />
+      ) : (
+        <div className="p-4">
+          {tab === 'PLATE' && <PlateSearch   onFound={found('PLATE')} />}
+          {tab === 'VEH'   && <VehicleSearch onFound={found('VEH')}   />}
+          {tab === 'VIN'   && <VinSearch     onFound={found('VIN')}   />}
+          {tab === 'REF'   && <RefSearch />}
+        </div>
+      )}
     </div>
   );
 }

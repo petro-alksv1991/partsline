@@ -39,7 +39,11 @@ function InfoCell({ label, value }: { label: string; value?: string | number | n
   );
 }
 
-export default function VehicleInfoCard() {
+interface VehicleInfoCardProps {
+  naked?: boolean;
+}
+
+export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps) {
   const { selectedVehicle, clearVehicle } = useVehicle();
   const [details, setDetails]             = useState<VehicleDetails | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
@@ -60,14 +64,14 @@ export default function VehicleInfoCard() {
 
   const { carName, mfrName, plate, vin } = selectedVehicle;
 
-  return (
-    <div className="bg-white rounded-2xl overflow-hidden shadow-sm border-2" style={{ borderColor: ORANGE }}>
+  const inner = (
+    <>
       {/* Header */}
-      <div className="px-4 py-2.5 flex items-center justify-between border-b border-gray-100">
+      <div className="px-5 py-4 flex items-center justify-between border-b border-gray-100">
         <div>
           <div className="text-xs uppercase tracking-widest text-gray-400 font-medium">Véhicule sélectionné</div>
-          <div className="text-sm font-bold text-gray-900 leading-tight">{carName || mfrName}</div>
-          {details && <div className="text-xs text-gray-500">{details.description}</div>}
+          <div className="text-base font-bold text-gray-900 leading-tight">{carName || mfrName}</div>
+          {details && <div className="text-xs text-gray-500 mt-0.5">{details.description}</div>}
         </div>
         {loadingDetails && (
           <div className="w-4 h-4 rounded-full border-2 animate-spin flex-shrink-0"
@@ -75,7 +79,8 @@ export default function VehicleInfoCard() {
         )}
       </div>
 
-      <div className="p-3 space-y-3">
+      <div className="p-5 space-y-4">
+        {/* Badges plaque / VIN */}
         {(plate || vin) && (
           <div className="flex flex-wrap gap-2">
             {plate && <CopyBadge label="Plaque" value={plate} />}
@@ -83,8 +88,9 @@ export default function VehicleInfoCard() {
           </div>
         )}
 
+        {/* Grille infos principales — 2 colonnes */}
         {details && (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-3">
             <InfoCell label="Marque"       value={details.mfrName || mfrName} />
             <InfoCell label="Modèle"       value={details.vehicleModelSeriesName} />
             <InfoCell label="Motorisation" value={details.description} />
@@ -99,18 +105,19 @@ export default function VehicleInfoCard() {
           </div>
         )}
 
+        {/* Section dépliable */}
         {(details || plate || vin) && (
-          <div className="border-t pt-2.5">
-            <button className="flex items-center gap-1.5 text-xs font-medium w-full text-left"
+          <div className="border-t pt-3">
+            <button className="flex items-center gap-2 text-sm font-medium w-full text-left"
               style={{ color: ORANGE }} onClick={() => setExpanded(v => !v)}>
-              <svg className={`w-3.5 h-3.5 transition-transform ${expanded ? 'rotate-180' : ''}`}
+              <svg className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
                 fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
               </svg>
               Plus de détails
             </button>
             {expanded && details && (
-              <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2.5">
+              <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3">
                 <InfoCell label="Code moteur"  value={details.engineCode} />
                 <InfoCell label="Cylindres"    value={details.cylinders || null} />
                 <InfoCell label="Soupapes"     value={details.valves || null} />
@@ -124,14 +131,25 @@ export default function VehicleInfoCard() {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2 pt-0.5">
+        {/* Bouton — clearVehicle() ; le widget remet l'onglet PLATE via useEffect */}
+        <div className="flex flex-wrap gap-3 pt-1">
           <button onClick={clearVehicle}
-            className="rounded-xl px-4 py-1.5 text-sm font-semibold text-white transition-colors"
+            className="rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors"
             style={{ backgroundColor: ORANGE }}>
             Changer de véhicule
           </button>
         </div>
       </div>
+    </>
+  );
+
+  if (naked) {
+    return <div className="bg-white">{inner}</div>;
+  }
+
+  return (
+    <div className="bg-white rounded-2xl overflow-hidden shadow-sm border-2" style={{ borderColor: ORANGE }}>
+      {inner}
     </div>
   );
 }

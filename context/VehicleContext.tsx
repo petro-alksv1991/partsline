@@ -2,12 +2,15 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 
+export type SearchTab = 'PLATE' | 'VEH' | 'VIN' | 'REF';
+
 export interface SelectedVehicle {
   kTypeNumber: number;
   carName: string;
   mfrName: string;
   plate?: string;
   vin?: string;
+  searchTab?: SearchTab;
 }
 
 interface VehicleState {

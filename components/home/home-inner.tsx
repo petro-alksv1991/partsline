@@ -1,11 +1,9 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { BRANDS } from "@/components/common/Brands";
-import { useVehicle, type SelectedVehicle } from "@/context/VehicleContext";
-import VehicleInfoCard from "@/components/VehicleInfoCard";
-import { VehicleSearchPanel } from "@/components/search/VehicleSearchForms";
+import { VehicleSearchWidget } from "@/components/search/VehicleSearchForms";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 applyGoogleTranslateFix();
 
@@ -31,12 +29,6 @@ type Props = {
 };
 
 export function HomeInner({ cats, contact }: Props) {
-  const { selectedVehicle, setVehicle } = useVehicle();
-
-  const handleVehicleFound = useCallback((vehicle: SelectedVehicle) => {
-    setVehicle(vehicle);
-  }, [setVehicle]);
-
   return (
     <div className="min-h-screen bg-white text-gray-900">
       <section className="max-w-7xl mx-auto px-4 py-8">
@@ -47,13 +39,9 @@ export function HomeInner({ cats, contact }: Props) {
           EUR • Recherche par immatriculation, VIN, véhicule ou référence
         </p>
         <div className="mt-5 grid gap-6 md:grid-cols-3">
-          {/* LEFT: vehicle card or search */}
+          {/* LEFT: vehicle widget (icon nav + card ou formulaire) */}
           <div className="md:col-span-2">
-            {selectedVehicle ? (
-              <VehicleInfoCard />
-            ) : (
-              <VehicleSearchPanel onFound={handleVehicleFound} />
-            )}
+            <VehicleSearchWidget />
           </div>
 
           {/* RIGHT: contacts card */}
