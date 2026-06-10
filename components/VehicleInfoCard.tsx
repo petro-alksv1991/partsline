@@ -149,18 +149,8 @@ export default function VehicleInfoCard() {
                       value={details.cylinderCapacityLiter ? `${details.cylinderCapacityLiter} L` : null} />
                   </>
                 )}
-                {plate && (
-                  <div>
-                    <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">Plaque</div>
-                    <CopyBadge label="" value={plate} />
-                  </div>
-                )}
-                {vin && (
-                  <div>
-                    <div className="text-xs uppercase tracking-wide text-gray-400 mb-1">VIN</div>
-                    <CopyBadge label="" value={vin} />
-                  </div>
-                )}
+                {plate && <InfoCell label="Plaque" value={plate} />}
+                {vin   && <InfoCell label="VIN"    value={vin}   />}
               </div>
             )}
           </div>

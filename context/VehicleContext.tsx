@@ -29,8 +29,23 @@ export const VehicleProvider: React.FC<{ children: React.ReactNode }> = ({ child
     hydrated.current = true;
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) setSelectedVehicle(JSON.parse(stored) as SelectedVehicle);
-    } catch {}
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        const isValid =
+          parsed &&
+          typeof parsed.kTypeNumber === 'number' &&
+          parsed.kTypeNumber > 0 &&
+          !(parsed.plate && !parsed.vin);
+
+        if (isValid) {
+          setSelectedVehicle(parsed as SelectedVehicle);
+        } else {
+          localStorage.removeItem(STORAGE_KEY);
+        }
+      }
+    } catch {
+      localStorage.removeItem(STORAGE_KEY);
+    }
   }, []);
 
   const setVehicle = (vehicle: SelectedVehicle) => {
