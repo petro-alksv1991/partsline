@@ -1,10 +1,12 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BRANDS } from "@/components/common/Brands";
 import type { TecDocMake, TecDocModelSeries, TecDocEngine } from "@/lib/tecdoc";
+import { useVehicle, type SelectedVehicle } from "@/context/VehicleContext";
+import VehicleInfoCard from "@/components/VehicleInfoCard";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 applyGoogleTranslateFix();
 
@@ -31,47 +33,52 @@ type Props = {
 
 export function HomeInner({ cats, contact }: Props) {
   const [tab, setTab] = useState<"PLATE" | "VEH" | "VIN" | "REF">("PLATE");
-  const [toast, setToast] = useState<string | null>(null);
+  const { selectedVehicle, setVehicle } = useVehicle();
+
+  const handleVehicleFound = useCallback((vehicle: SelectedVehicle) => {
+    setVehicle(vehicle);
+  }, [setVehicle]);
 
   return (
     <div className="min-h-screen bg-white text-gray-900">
-      {toast && (
-        <div className="fixed top-4 right-4 z-50 rounded-lg bg-black text-white px-4 py-2 shadow">
-          {toast}
-        </div>
-      )}
       <section className="max-w-7xl mx-auto px-4 py-8">
         <h1 className="text-2xl md:text-3xl font-semibold">
-          Trouvez vos pièces — mise à jour
+          Trouvez vos pièces
         </h1>
         <p className="text-gray-600 mt-1">
           EUR • Recherche par immatriculation, VIN, véhicule ou référence
         </p>
         <div className="mt-5 grid gap-6 md:grid-cols-3">
-          {/* LEFT: search card */}
-          <div className="border rounded-2xl p-4 md:col-span-2">
-            <div className="flex flex-wrap gap-2">
-              {[
-                ["PLATE", "Par immatriculation"],
-                ["VEH", "Par véhicule"],
-                ["VIN", "Par VIN"],
-                ["REF", "Par référence/nom"],
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  onClick={() => setTab(key as "PLATE" | "VEH" | "VIN" | "REF")}
-                  className={`px-3 py-2 rounded-xl text-sm border ${tab === key ? "bg-black text-white" : "bg-white"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="mt-4">
-              {tab === "PLATE" && <PlateSearch />}
-              {tab === "VEH" && <VehicleSearch />}
-              {tab === "VIN" && <VinSearch />}
-              {tab === "REF" && <RefSearch />}
-            </div>
+          {/* LEFT: vehicle card or search */}
+          <div className="md:col-span-2">
+            {selectedVehicle ? (
+              <VehicleInfoCard />
+            ) : (
+              <div className="border rounded-2xl p-4">
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    ["PLATE", "Par immatriculation"],
+                    ["VEH",   "Par véhicule"],
+                    ["VIN",   "Par VIN"],
+                    ["REF",   "Par référence/nom"],
+                  ].map(([key, label]) => (
+                    <button
+                      key={key}
+                      onClick={() => setTab(key as "PLATE" | "VEH" | "VIN" | "REF")}
+                      className={`px-3 py-2 rounded-xl text-sm border ${tab === key ? "bg-black text-white" : "bg-white"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-4">
+                  {tab === "PLATE" && <PlateSearch onFound={handleVehicleFound} />}
+                  {tab === "VEH"   && <VehicleSearch onFound={handleVehicleFound} />}
+                  {tab === "VIN"   && <VinSearch onFound={handleVehicleFound} />}
+                  {tab === "REF"   && <RefSearch />}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* RIGHT: contacts card */}
@@ -200,19 +207,6 @@ export function HomeInner({ cats, contact }: Props) {
   );
 }
 
-// Зберігає результат пошуку в sessionStorage і переходить на сторінку результатів.
-// Патерн використовується у PlateSearch, VehicleSearch та VinSearch.
-function navigateToResults(
-  router: ReturnType<typeof useRouter>,
-  type: 'plate' | 'vin' | 'ktype',
-  q: string,
-  data: unknown,
-) {
-  const storageKey = `search_${Date.now()}`;
-  sessionStorage.setItem(storageKey, JSON.stringify(data));
-  router.push(`/search/results?type=${type}&q=${encodeURIComponent(q)}&key=${encodeURIComponent(storageKey)}`);
-}
-
 // Приклади форматів номерних знаків за країною — визначені поза компонентом, бо незмінні
 const plateFormats: Record<string, string> = {
   FR: "AA-123-AA",
@@ -223,8 +217,7 @@ const plateFormats: Record<string, string> = {
   IT: "AB 123 CD",
 };
 
-function PlateSearch() {
-  const router = useRouter();
+function PlateSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedCountry, setSelectedCountry] = useState("FR");
@@ -258,7 +251,13 @@ function PlateSearch() {
         return;
       }
 
-      navigateToResults(router, 'plate', plate, data);
+      onFound({
+        kTypeNumber: data.kTypeNumber,
+        carName:     data.vehicle.carName,
+        mfrName:     data.vehicle.mfrName,
+        plate,
+        ...(data.vehicle.vin ? { vin: data.vehicle.vin } : {}),
+      });
     } catch {
       setError("Erreur de connexion au serveur");
       setLoading(false);
@@ -308,8 +307,7 @@ function PlateSearch() {
   );
 }
 
-function VehicleSearch() {
-  const router = useRouter();
+function VehicleSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
 
   const [makes,        setMakes]        = useState<TecDocMake[]>([]);
   const [modelSeries,  setModelSeries]  = useState<TecDocModelSeries[]>([]);
@@ -376,7 +374,11 @@ function VehicleSearch() {
       });
       const data = await res.json();
       if (!res.ok || !data.ok) { setError(data.error || 'Véhicule non trouvé'); return; }
-      navigateToResults(router, 'ktype', String(selectedKType), data);
+      onFound({
+        kTypeNumber: data.kTypeNumber,
+        carName:     data.vehicle.carName,
+        mfrName:     data.vehicle.mfrName,
+      });
     } catch {
       setError("Erreur de connexion au serveur");
     } finally {
@@ -462,8 +464,7 @@ function VehicleSearch() {
   );
 }
 
-function VinSearch() {
-  const router = useRouter();
+function VinSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState<string | null>(null);
   const [vinValue, setVinValue] = useState("");
@@ -497,7 +498,12 @@ function VinSearch() {
         return;
       }
 
-      navigateToResults(router, 'vin', vin, data);
+      onFound({
+        kTypeNumber: data.kTypeNumber,
+        carName:     data.vehicle.carName,
+        mfrName:     data.vehicle.mfrName,
+        vin,
+      });
     } catch {
       setError("Erreur de connexion au serveur");
       setLoading(false);

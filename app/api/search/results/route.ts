@@ -55,6 +55,7 @@ export interface UnifiedSearchResponse {
   vehicle: {
     carName: string;
     mfrName: string;
+    vin?: string;
     details: VehicleDetails | null;
   };
   assemblyGroups: Array<{
@@ -163,7 +164,7 @@ export async function POST(req: Request) {
       kTypeNumber = allVehicles[0].kTypeNumber;
       carName     = allVehicles[0].carName;
       mfrName     = allVehicles[0].mfrName;
-    } else {
+    } else if (type === 'vin') {
       allVehicles = await resolveVin(q.trim());
       if (allVehicles.length === 0) {
         return NextResponse.json(
@@ -174,6 +175,8 @@ export async function POST(req: Request) {
       kTypeNumber = allVehicles[0].kTypeNumber;
       carName     = allVehicles[0].carName;
       mfrName     = allVehicles[0].mfrName;
+    } else {
+      return NextResponse.json({ ok: false, error: 'type invalide' }, { status: 400 });
     }
 
     log.info({ kTypeNumber, carName, mfrName, vehicleCount: allVehicles.length }, 'Vehicle resolved');
