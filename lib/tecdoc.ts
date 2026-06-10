@@ -13,10 +13,12 @@
 // Тип переміщений сюди з lib/vis.ts — getVehiclesByVIN тепер живе в tecdoc.ts,
 // що уникає циклічного імпорту (vis.ts імпортує з tecdoc.ts, не навпаки)
 export interface VISVehicle {
-  kTypeNumber: number;
-  carName: string;
-  mfrName: string;
-  firstCountry: string;
+  kTypeNumber:   number;
+  carName:       string;
+  mfrName:       string;
+  firstCountry?: string;
+  vin?:          string;
+  vrm?:          string;
 }
 
 export interface VehicleDetails {
@@ -596,10 +598,9 @@ export async function getVehiclesByVIN(vin: string): Promise<VISVehicle[]> {
     .map(v => {
       if (!v.carId) return null;
       return {
-        kTypeNumber:  v.carId,
-        carName:      v.carName,
+        kTypeNumber: v.carId,
+        carName:     v.carName,
         mfrName,
-        firstCountry: 'FR',
       };
     })
     .filter((v): v is VISVehicle => v !== null);
