@@ -14,6 +14,9 @@ import type { VehicleDetails } from "@/lib/tecdoc";
 import type { VISVehicle } from "@/lib/vis";
 import type { StockProduct } from "@/app/api/search/results/route";
 
+// Parent IDs that are vehicle-independent — sidebar shows "Universel" instead of OEM count
+const UNIVERSAL_DB_PARENT_IDS = new Set([40, 98, 104]);
+
 // ─── Типи ────────────────────────────────────────────────────────────────────
 
 interface AssemblyGroup {
@@ -772,7 +775,10 @@ function StockSidebar({
                 >
                   {parent.name}
                 </button>
-                <CountBadge count={parentCount} active={isParentActive} />
+                {UNIVERSAL_DB_PARENT_IDS.has(parent.id)
+                  ? <span className="mr-2 rounded-full px-2 py-0.5 text-xs font-semibold bg-orange-100 text-orange-600">Universel</span>
+                  : <CountBadge count={parentCount} active={isParentActive} />
+                }
                 <button
                   onClick={() => onToggleParent(parent.id)}
                   className="px-3 py-2.5 shrink-0"
