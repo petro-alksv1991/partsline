@@ -61,10 +61,12 @@ function getConfig(): { baseUrl: string; apiKey: string } {
 // }
 
 interface VISRawVehicleInformation {
-  ktype?: number;
-  make?: string;
-  model?: string;
+  ktype?:        number;
+  make?:         string;
+  model?:        string;
   firstCountry?: string;
+  vin?:          string;
+  vrm?:          string;
   [key: string]: unknown;
 }
 
@@ -135,19 +137,22 @@ async function visGet(url: string, apiKey: string): Promise<VISVehicle[]> {
   const raw     = (await response.json()) as VISRawResponse;
   const entries = raw?.vehicles ?? [];
 
-  return entries
-    .map((entry) => {
-      const info  = entry.vehicleInformation;
-      const ktype = info?.ktype ?? 0;
-      if (ktype === 0) return null; // пропустити записи без валідного ktype
-      return {
-        kTypeNumber:  ktype,          // поле "ktype" (нижній регістр) → kTypeNumber
-        carName:      [info?.make, info?.model].filter(Boolean).join(' '),
-        mfrName:      info?.make ?? '',
-        firstCountry: info?.firstCountry ?? 'FR',
-      };
-    })
-    .filter((v): v is VISVehicle => v !== null);
+  const result: VISVehicle[] = [];
+  for (const entry of entries) {
+    const info  = entry.vehicleInformation;
+    const ktype = info?.ktype ?? 0;
+    if (ktype === 0) continue;
+    const vehicle: VISVehicle = {
+      kTypeNumber:  ktype,
+      carName:      [info?.make, info?.model].filter(Boolean).join(' '),
+      mfrName:      info?.make ?? '',
+      firstCountry: info?.firstCountry,
+      vin:          info?.vin,
+      vrm:          info?.vrm,
+    };
+    result.push(vehicle);
+  }
+  return result;
 }
 
 // ─── resolvePlate ─────────────────────────────────────────────────────────────
@@ -216,5 +221,6 @@ export async function resolveVin(
     throw new VISError(`Aucun véhicule trouvé pour le VIN: ${normalised}`, 404);
   }
 
-  return vehicles;
+  // TecDoc ne retourne pas le VIN dans sa réponse — on l'injecte depuis l'input
+  return vehicles.map(v => ({ ...v, vin: normalised }));
 }

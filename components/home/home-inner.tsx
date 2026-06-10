@@ -246,7 +246,13 @@ function PlateSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
         return;
       }
 
-      onFound({ kTypeNumber: data.kTypeNumber, carName: data.carName, mfrName: data.mfrName, plate });
+      onFound({
+        kTypeNumber: data.kTypeNumber,
+        carName:     data.carName,
+        mfrName:     data.mfrName,
+        plate,
+        ...(data.vin ? { vin: data.vin } : {}),
+      });
     } catch {
       setError("Erreur de connexion au serveur");
       setLoading(false);
@@ -468,7 +474,13 @@ function VinSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
         return;
       }
 
-      onFound({ kTypeNumber: data.kTypeNumber, carName: data.carName, mfrName: data.mfrName, vin });
+      onFound({
+        kTypeNumber: data.kTypeNumber,
+        carName:     data.carName,
+        mfrName:     data.mfrName,
+        vin,
+        ...(data.plate ? { plate: data.plate } : {}),
+      });
     } catch {
       setError("Erreur de connexion au serveur");
       setLoading(false);
