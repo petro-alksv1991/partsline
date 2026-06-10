@@ -3,8 +3,9 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useVehicle } from '@/context/VehicleContext';
+import { useVehicle, type SelectedVehicle } from '@/context/VehicleContext';
 import VehicleInfoCard from '@/components/VehicleInfoCard';
+import { VehicleSearchPanel } from '@/components/search/VehicleSearchForms';
 import AddToCartWithQty from '@/components/cart/AddToCartWithQty';
 import InStock from '@/components/category/InStock';
 import {
@@ -44,7 +45,7 @@ interface Props {
 }
 
 export default function CategoryProducts({ slug, sub, currentPage }: Props) {
-  const { selectedVehicle } = useVehicle();
+  const { selectedVehicle, setVehicle } = useVehicle();
   const [data, setData]         = useState<ApiResponse | null>(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
@@ -85,11 +86,22 @@ export default function CategoryProducts({ slug, sub, currentPage }: Props) {
     return pages;
   }
 
+  function handleVehicleFound(vehicle: SelectedVehicle) {
+    setVehicle(vehicle);
+  }
+
   return (
     <div className="md:col-span-9">
-      {selectedVehicle && (
+      {selectedVehicle ? (
         <div className="mb-6">
           <VehicleInfoCard />
+        </div>
+      ) : (
+        <div className="mb-6">
+          <p className="text-sm text-gray-500 mb-3">
+            Sélectionnez votre véhicule pour afficher uniquement les pièces compatibles.
+          </p>
+          <VehicleSearchPanel onFound={handleVehicleFound} />
         </div>
       )}
 
