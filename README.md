@@ -1,6 +1,6 @@
 # Partsline — Технічна документація
 
-> Останнє оновлення: червень 2026 — повна інтеграція TecDoc
+> Останнє оновлення: червень 2026 — повна інтеграція TecDoc + UX стійкого транспортного засобу
 
 ---
 
@@ -8,14 +8,21 @@
 
 | Функціональність | Головний файл | Статус |
 |---|---|---|
-| Пошук за номером (FR/PL/UA/DE/ES/IT) | `lib/vis.ts → resolvePlate()` | ✅ |
+| Пошук за номером (FR, hardcoded) | `lib/vis.ts → resolvePlate()` | ✅ |
 | Пошук за VIN (17 символів) | `lib/vis.ts → resolveVin()` | ✅ |
-| Каскадний пошук авто (Марка→Модель→Двигун) | `components/home/home-inner.tsx` | ✅ |
+| Cross-display номер ↔ VIN з відповіді VIS | `lib/vis.ts → VISVehicle.vin / .vrm` | ✅ |
+| Каскадний пошук авто (Марка→Модель→Двигун) | `components/search/VehicleSearchForms.tsx` | ✅ |
+| Стійкий контекст транспортного засобу (localStorage) | `context/VehicleContext.tsx` | ✅ |
+| VehicleInfoCard V2 (білий фон, оранжева рамка) | `components/VehicleInfoCard.tsx` | ✅ |
+| VehicleSearchWidget (іконна навігація + картка) | `components/search/VehicleSearchForms.tsx` | ✅ |
 | Артикули TecDoc за kTypeNumber | `lib/tecdoc.ts → getArticlesByVehicle()` | ✅ |
 | Технічна картка автомобіля | `lib/tecdoc.ts → getVehicleDetails()` | ✅ |
 | Подвійна бічна панель (склад DB + каталог TecDoc) | `app/search/results/page.tsx` | ✅ |
 | 360+ маппінгів TecDoc → категорії DB | `lib/tecdoc-category-map.ts` | ✅ |
 | Cross-matching OEM зі складом | `app/api/search/results/route.ts` | ✅ |
+| Універсальні категорії (без OEM-фільтру) | `app/api/search/results/route.ts` + `app/api/category/products/route.ts` | ✅ |
+| Фільтрація товарів категорії за ktype | `app/api/category/products/route.ts` | ✅ |
+| Fallback при 0 OEM-збігах у категорії | `app/api/category/products/route.ts` | ✅ |
 
 ---
 
@@ -66,72 +73,78 @@ NEXTAUTH_URL=http://localhost:3000
 
 ## 3. АРХІТЕКТУРА — ЗАГАЛЬНИЙ ФЛОУ
 
+### Флоу вибору транспортного засобу (головна + категорії)
+
 ```
-Користувач вводить номер / VIN / ktype
+Користувач відкриває сайт
         │
         ▼
-POST /api/search/results  { type, q }
+VehicleSearchWidget (homepage / category pages)
+  ├─ Tab PLATE → PlateSearch → POST /api/vehicles/resolve { type:'plate', q }
+  │             → VIS resolvePlate() → { kTypeNumber, carName, mfrName, plate, vin }
+  ├─ Tab VEH   → VehicleSearch (Марка→Модель→Двигун)
+  │             → GET /api/vehicles/makes + models + engines → kTypeNumber
+  ├─ Tab VIN   → VinSearch → POST /api/vehicles/resolve { type:'vin', q }
+  │             → TecDoc getVehiclesByVIN() → { kTypeNumber, carName, mfrName, vin }
+  └─ Tab REF   → (пошук за референцією — окремий флоу)
         │
-        ├─ type=plate → lib/vis.ts resolvePlate() → kTypeNumber
-        ├─ type=vin   → lib/vis.ts resolveVin()   → kTypeNumber
-        └─ type=ktype → parseInt(q)               → kTypeNumber
-                │
-                ▼
-        Promise.all([
-          getArticlesByVehicle(kTypeNumber)      → catalogResults
-          getAssemblyGroupFacets(kTypeNumber)    → assemblyGroups (дерево категорій)
-          getVehicleDetails(kTypeNumber)         → vehicle details (non-fatal, null on error)
-        ])
-                │
-                ▼
-        Prisma.product.findMany({ isActive, qty > 0 })
-                │
-                ▼
-        OEM cross-match → stockResults
-                │
-                ▼
-        JSON → sessionStorage → router.push(/search/results?type=...&key=...)
-                │
-                ▼
-        app/search/results/page.tsx
-          читає sessionStorage (швидкий шлях) або повторний API-запит (fallback)
-          DualSidebar + картки товарів
+        ▼
+VehicleContext.setVehicle({ kTypeNumber, carName, mfrName, plate?, vin?, searchTab })
+        │
+        ▼
+localStorage.setItem('partsline_vehicle', JSON.stringify(vehicle))
+        │
+        ▼
+CategoryProducts читає selectedVehicle.kTypeNumber
+  → GET /api/category/products?slug=X&ktype=N&page=N
+  → OEM-фільтрація (або bypass для universal categories)
+```
+
+### Флоу пошуку артикулів (сторінка результатів)
+
+```
+POST /api/search/results { type, q }
+  ├─ type=plate → VIS resolvePlate() → kTypeNumber
+  ├─ type=vin   → TecDoc getVehiclesByVIN() → kTypeNumber
+  └─ type=ktype → parseInt(q)
+        │
+        ▼
+Promise.all([
+  getArticlesByVehicle(kTypeNumber)      → catalogResults
+  getAssemblyGroupFacets(kTypeNumber)    → assemblyGroups
+  getVehicleDetails(kTypeNumber)         → vehicle.details
+])
+        │
+        ▼
+Prisma.product.findMany({ isActive, qty > 0 })
+  → OEM cross-match (+ universal categories bypass)
+  → stockResults
+        │
+        ▼
+JSON → app/search/results/page.tsx
+  DualSidebar (StockSidebar + CatalogSidebar) + картки товарів
 ```
 
 **Ключові файли:**
 
 | Файл | Роль |
 |---|---|
-| `lib/vis.ts` | resolvePlate() + resolveVin() — номер/VIN → kTypeNumber |
+| `context/VehicleContext.tsx` | React Context + localStorage (`partsline_vehicle`) — стійкий вибір авто |
+| `components/search/VehicleSearchForms.tsx` | PlateSearch, VehicleSearch, VinSearch, RefSearch, VehicleSearchWidget |
+| `components/VehicleInfoCard.tsx` | V2-картка авто (білий/оранжевий), `naked` prop, CopyBadge, деталі |
+| `lib/vis.ts` | resolvePlate() + resolveVin() — номер/VIN → kTypeNumber + cross-display |
 | `lib/tecdoc.ts` | Всі TecDoc запити: артикули, деталі авто, марки, моделі, двигуни |
 | `lib/tecdoc-category-map.ts` | TECDOC_TO_DB_CATEGORY, DB_PARENT_CATEGORIES, DB_CATEGORY_NAMES |
-| `app/api/search/results/route.ts` | Уніфікований POST endpoint — plate/VIN/ktype |
-| `app/api/vehicles/makes/route.ts` | GET ?q=search → список марок TecDoc |
-| `app/api/vehicles/models/route.ts` | GET ?mfrId=N → список моделей (автопагінація) |
-| `app/api/vehicles/engines/route.ts` | GET ?mfrId=N&modelId=M → список двигунів |
-| `app/search/plate/page.tsx` | Редирект → /search/results (старий URL збережено) |
-| `app/search/results/page.tsx` | Сторінка результатів — подвійна бічна панель; VehicleInfoBlock показує всі поля VehicleDetails |
-| `components/home/home-inner.tsx` | PlateSearch + VinSearch + VehicleSearch (каскад) |
-
-**Патерн sessionStorage:** всі три компоненти пошуку (PlateSearch, VinSearch, VehicleSearch) використовують спільний хелпер `navigateToResults()` з `home-inner.tsx`:
-
-```typescript
-function navigateToResults(router, type, q, data) {
-  const storageKey = `search_${Date.now()}`;
-  sessionStorage.setItem(storageKey, JSON.stringify(data));
-  router.push(`/search/results?type=${type}&q=${encodeURIComponent(q)}&key=${encodeURIComponent(storageKey)}`);
-}
-```
-
-Сторінка результатів читає ключ з URL, гідрується миттєво без другого API-запиту, потім видаляє ключ. Якщо ключ не знайдено (закладка, пряме посилання) — робить повторний API-запит.
-
-**URL-параметри сторінки результатів:**
-
-| Параметр | Значення | Опис |
-|---|---|---|
-| `type` | `plate` \| `vin` \| `ktype` | Метод пошуку |
-| `q` | string | Значення (номер, VIN, або kTypeNumber) |
-| `key` | string | Ключ sessionStorage для миттєвої гідрації |
+| `app/api/vehicles/resolve/route.ts` | POST — розшифровка номера/VIN → kTypeNumber (використовується VehicleSearchForms) |
+| `app/api/vehicles/details/route.ts` | GET `?ktype=N` → VehicleDetails (використовується VehicleInfoCard) |
+| `app/api/vehicles/makes/route.ts` | GET `?q=search` → список марок TecDoc |
+| `app/api/vehicles/models/route.ts` | GET `?mfrId=N` → список моделей (автопагінація) |
+| `app/api/vehicles/engines/route.ts` | GET `?mfrId=N&modelId=M` → список двигунів |
+| `app/api/category/products/route.ts` | GET `?slug=X&ktype=N&page=N` → товари категорії з OEM-фільтром |
+| `app/api/search/results/route.ts` | POST — уніфікований пошук plate/VIN/ktype |
+| `app/search/results/page.tsx` | Сторінка результатів — подвійна бічна панель |
+| `components/home/home-inner.tsx` | Головна сторінка — використовує VehicleSearchWidget |
+| `components/category/CategoryProducts.tsx` | Сторінка категорії — VehicleSearchWidget + фільтрований список товарів |
 
 **Структура відповіді POST /api/search/results:**
 
@@ -139,16 +152,30 @@ function navigateToResults(router, type, q, data) {
 {
   ok: true,
   kTypeNumber: number,
-  allVehicles: VISVehicle[],          // всі збіги VIS (може бути > 1 для одного номера)
+  allVehicles: VISVehicle[],
   vehicle: {
     carName: string,
     mfrName: string,
-    details: VehicleDetails | null,   // null якщо TecDoc не повернув дані
+    vin?: string,
+    details: VehicleDetails | null,
   },
-  assemblyGroups: AssemblyGroup[],    // дерево категорій TecDoc (413 вузлів для Mercedes)
+  assemblyGroups: AssemblyGroup[],
   totalFromTecDoc: number,
-  catalogResults: CatalogArticle[],  // артикули поточної сторінки/фільтра (спрощений тип без oemNumbers)
-  stockResults: StockProduct[],      // товари на складі з categoryId
+  catalogResults: CatalogArticle[],
+  stockResults: StockProduct[],    // включає universal + OEM-matched specific
+}
+```
+
+**Структура відповіді GET /api/category/products:**
+
+```typescript
+{
+  ok: true,
+  products: ProductDTO[],
+  totalCount: number,
+  totalPages: number,
+  currentPage: number,
+  filtered: boolean,   // false = OEM-збігів 0 → показані всі товари категорії (fallback)
 }
 ```
 
@@ -166,9 +193,27 @@ export async function resolveVin(vin: string, lang = 'fr'): Promise<VISVehicle[]
 
 > **`VISVehicle` визначений у `lib/tecdoc.ts`** і ре-експортується з `lib/vis.ts` — щоб уникнути циклічного імпорту між двома файлами.
 
+### Cross-display номер ↔ VIN
+
+Відповідь VIS `/api/v1/vrm/fr/{plate}` містить обидва поля у `vehicleInformation`:
+
+```typescript
+// Маппінг у lib/vis.ts
+{
+  kTypeNumber: entry.vehicleInformation.ktype,
+  carName:     `${make} ${model}`,
+  mfrName:     make,
+  vin:         entry.vehicleInformation.vin  ?? undefined,  // VIN якщо відомий
+  vrm:         entry.vehicleInformation.vrm  ?? undefined,  // реєстраційний номер
+}
+```
+
+Обидва поля зберігаються в `SelectedVehicle` і відображаються у `VehicleInfoCard` як помаранчеві `CopyBadge`.
+
 ### resolvePlate — VIS `/api/v1/vrm/fr/{plate}`
 
-Маппінг поля з сирої відповіді:
+Країна **hardcoded FR** — селектор країн видалено з інтерфейсу.
+
 ```typescript
 // Сире поле VIS: ktype (нижній регістр!)
 // В коді після маппінгу: kTypeNumber
@@ -178,19 +223,19 @@ export async function resolveVin(vin: string, lang = 'fr'): Promise<VISVehicle[]
 ### resolveVin — TecDoc `getVehiclesByVIN`
 
 VIS `/api/v1/vin/` повертає **403** на sandbox (endpoint non activé pour ce provider).
-`resolveVin()` appelle donc `getVehiclesByVIN()` de `lib/tecdoc.ts` à la place :
+`resolveVin()` викликає `getVehiclesByVIN()` з `lib/tecdoc.ts` натомість:
 
 ```typescript
-// lib/tecdoc.ts — structure réelle confirmée par appel live
+// lib/tecdoc.ts — структура підтверджена live-викликом
 {
   getVehiclesByVIN: { provider, vin, lang: 'fr', linkageTargetCountry: 'fr' }
 }
-// Réponse: data.matchingVehicles.array[].carId  → kTypeNumber
-//          data.matchingVehicles.array[].carName → carName
-//          data.matchingManufacturers.array[0].manuName → mfrName
+// Відповідь: data.matchingVehicles.array[].carId  → kTypeNumber
+//            data.matchingVehicles.array[].carName → carName
+//            data.matchingManufacturers.array[0].manuName → mfrName
 ```
 
-Test live `WDD2052091F179006` → `kType 108006 — MERCEDES-BENZ CLASSE C T-Model (S205)` ✅
+Тест live `WDD2052091F179006` → `kType 108006 — MERCEDES-BENZ CLASSE C T-Model (S205)` ✅
 
 **Mock-режим** (`VIS_MOCK=true`) — повертає DEFAULT_MOCK для будь-якого номера чи VIN:
 
@@ -341,17 +386,64 @@ function matchesOem(product: StockRow, oemSet: Set<string>): boolean {
 
   return refs.some(r => oemSet.has(normalize(r)));
 }
-
-const stockResults = allStock.filter(p => matchesOem(p, oemSet));
 ```
 
-**Fallback:** якщо `stockResults.length === 0` → повернути весь активний склад. Нормально для sandbox — TecDoc не завжди повертає OEM-номери для всіх марок. В продакшні з повним доступом TecDoc OEM-збіги будуть точними, fallback не спрацює. Ознака fallback у логах:
+### Універсальні категорії — bypass OEM-фільтру
+
+Деякі категорії незалежні від транспортного засобу (мастила, рідини, щітки, кузов) і завжди повертають повний склад:
+
+**`app/api/search/results/route.ts`:**
 
 ```typescript
-if (matchedStock.length === 0) {
-  log.warn({ kTypeNumber }, 'OEM match: 0 results — fallback to full stock');
+const UNIVERSAL_CATEGORY_IDS = new Set([
+  40,                               // Lubrifiants (батьківська)
+  41, 42, 43, 44, 45, 46, 47, 127, 128, 129, // дочірні Lubrifiants
+  98,                               // Essuie-glaces (батьківська)
+  99, 100, 101,                     // дочірні Essuie-glaces
+  104,                              // Carrosserie (батьківська)
+  105, 106, 107,                    // дочірні Carrosserie
+]);
+
+// Universal: повний склад без OEM-фільтру
+const universalStock = allStocked
+  .filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
+  .map(toStockProduct);
+
+// Specific: OEM-відфільтровані
+const specificFiltered = allStocked
+  .filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
+  .filter(p => matchesOemSet(p, oemSet))
+  .map(toStockProduct);
+
+// Fallback: якщо 0 OEM-збігів → весь non-universal склад
+const matchedSpecific = specificFiltered.length > 0
+  ? specificFiltered
+  : allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(toStockProduct);
+
+stockResults = [...universalStock, ...matchedSpecific];
+```
+
+**`app/api/category/products/route.ts`:**
+
+```typescript
+const UNIVERSAL_CATEGORIES = [
+  'lubrifiants',
+  'nettoyant-et-absorbant',
+  'climatisation',
+  'pneus-jantes-et-accessoires',
+];
+
+// Якщо slug або sub у списку → ktype ігнорується
+const isUniversal = UNIVERSAL_CATEGORIES.includes(slug) ||
+  (sub ? UNIVERSAL_CATEGORIES.includes(sub) : false);
+
+if (ktype && !isUniversal) {
+  // OEM-фільтр + fallback якщо 0 збігів
+  // відповідь містить filtered: boolean
 }
 ```
+
+**Fallback у категоріях:** якщо OEM-збігів 0 → повернути всі товари категорії + `filtered: false`. Клієнт `CategoryProducts.tsx` показує попередження: _"Aucune pièce compatible trouvée pour votre véhicule — affichage de tous les articles disponibles"_.
 
 > **Увага — регістр назв таблиць Prisma:** назви таблиць чутливі до регістру.
 > Правильно: `"Product"`, `"Category"`, `"ProductImage"`.
@@ -369,7 +461,7 @@ if (matchedStock.length === 0) {
 // Вибір батьківської категорії → фільтрувати parent + всі діти
 activeDbCategoryIds = [parentId, ...childIds]
 displayedStock = baseStockResults.filter(p => activeDbCategoryIds.includes(p.categoryId))
-// baseStockResults завантажується ОДИН РАЗ при першому запиті і ніколи не перезаписується
+// baseStockResults завантажується ОДИН РАЗ і ніколи не перезаписується
 ```
 
 Вибір дочірньої → `activeDbCategoryIds = [childId]`. API-виклик не робиться.
@@ -392,6 +484,7 @@ Filtre à huile  [4 en stock]  ← клік перемикає на "En stock" �
 **StockSidebar** (вкладка "En stock"):
 - Джерело: `DB_PARENT_CATEGORIES`
 - Показує тільки батьків з `dbStockCounts[parent.id] > 0`
+- Для батьківських категорій з `UNIVERSAL_DB_PARENT_IDS` (IDs: 40, 98, 104) — відображає бейдж `Universel` замість числового рахунку
 - Клік на батьківський → фільтрувати parent + всі діти (без API-виклику)
 - Клік на дочірній → фільтрувати тільки цей дочірній
 
@@ -464,6 +557,8 @@ cachedTotal: number                     // загальна кількість �
 | `GET /api/vehicles/makes` | `?q=mercedes` | `curl "http://localhost:3000/api/vehicles/makes?q=mer"` |
 | `GET /api/vehicles/models` | `?mfrId=74` | `curl "http://localhost:3000/api/vehicles/models?mfrId=74"` |
 | `GET /api/vehicles/engines` | `?mfrId=74&modelId=5781` | `curl "http://localhost:3000/api/vehicles/engines?mfrId=74&modelId=5781"` |
+
+Всі три виклики відбуваються всередині `VehicleSearch` компонента у `components/search/VehicleSearchForms.tsx`.
 
 ### getMakes()
 
@@ -541,34 +636,6 @@ Dropdown у компоненті згрупований за пальним че
 })}
 ```
 
-### Стан VehicleSearch компонента
-
-```typescript
-// components/home/home-inner.tsx
-const [makes, setMakes] = useState<TecDocMake[]>([]);
-const [modelSeries, setModelSeries] = useState<TecDocModelSeries[]>([]);
-const [engines, setEngines] = useState<TecDocEngine[]>([]);
-
-const [selectedMfrId, setSelectedMfrId] = useState<number | null>(null);
-const [selectedModelSeriesId, setSelectedModelSeriesId] = useState<number | null>(null);
-const [selectedKType, setSelectedKType] = useState<number | null>(null);
-
-// Dropdown двигунів активний тільки якщо selectedModelSeriesId > 0 (не NaN, не null)
-// disabled={!selectedModelSeriesId || loadingEngines}
-```
-
-### Submit після вибору двигуна
-
-```typescript
-// components/home/home-inner.tsx
-const res = await fetch('/api/search/results', {
-  method: 'POST',
-  body: JSON.stringify({ type: 'ktype', q: String(selectedKType) }),
-});
-if (!res.ok || !data.ok) { setError(data.error); return; }
-navigateToResults(router, 'ktype', String(selectedKType), data);
-```
-
 ---
 
 ## 9. ОБМЕЖЕННЯ SANDBOX TECDOC
@@ -579,7 +646,7 @@ navigateToResults(router, 'ktype', String(selectedKType), data);
 | VIS: 100 кліків всього | Закінчується кінець червня 2026 | `VIS_MOCK=true` в розробці — завжди |
 | `getVehicleDetails()` → null | Неповні дані sandbox для деяких kType | Обгорнуто в try/catch — не критично |
 | `getAssemblyGroupFacets()` → 400 | Scope акаунта provider для деяких kType | Обгорнуто в `.catch(() => [])` |
-| 0 OEM-збігів зі складом | TecDoc sandbox не завжди повертає oemNumbers | Fallback: повернути весь склад — норма |
+| 0 OEM-збігів зі складом | TecDoc sandbox не завжди повертає oemNumbers | Fallback: universal + весь non-universal склад |
 | `perPage` > 100 → 400 | Hard-cap на стороні TecDoc | Завжди `perPage: 100` макс, пагінувати вручну |
 | `linkageTargetCountry` відсутній → 400 | Поле обов'язкове у всіх getLinkageTargets | Завжди передавати `linkageTargetCountry: 'fr'` |
 | VIS повертає kType 108006 для будь-якого номера | `VIS_MOCK=true` активний | `VIS_MOCK=false` для реального тестування |
@@ -660,14 +727,117 @@ psql "$LOCAL" -c "SELECT COUNT(*) FROM \"Product\" WHERE \"isActive\" = true"
 4. `VIS_MOCK=false` — обов'язково в продакшн-середовищі
 
 **Що готово і працює зараз:**
-- Пошук за номером / VIN → результати TecDoc + склад DB ✅
+- Пошук за номером (FR) / VIN → вибір авто + cross-display номер ↔ VIN ✅
 - Каскадний пошук (Марка → Модель → Двигун) ✅
-- Подвійна бічна панель з фільтрацією категорій ✅
-- OEM cross-matching зі складом ✅
-- Технічна картка автомобіля ✅
+- Стійкий контекст авто (localStorage) з іконною навігацією ✅
+- VehicleInfoCard V2 з CopyBadge, деталями, collapsible секцією ✅
+- VehicleSearchWidget на головній сторінці та сторінках категорій ✅
+- Сторінка результатів з подвійною бічною панеллю та OEM cross-matching ✅
+- Фільтрація товарів категорій за ktype з universal bypass і fallback ✅
+- Бейдж "Universel" у StockSidebar для universal категорій ✅
 
 **Що потрібно зробити перед виходом у продакшн:**
 - Отримати продакшн-ключі TecAlliance (sandbox закінчується кінець червня 2026)
 - Додати бейдж "TecAlliance TecDoc Inside" (договірне зобов'язання)
 - Налаштувати змінні середовища на DigitalOcean (§11)
 
+---
+
+## 14. UX СТІЙКОГО ТРАНСПОРТНОГО ЗАСОБУ
+
+### VehicleContext — `context/VehicleContext.tsx`
+
+Централізований React Context з localStorage-персистентністю. Монтується у `app/layout.tsx` через `<VehicleProvider>`.
+
+```typescript
+export type SearchTab = 'PLATE' | 'VEH' | 'VIN' | 'REF';
+
+export interface SelectedVehicle {
+  kTypeNumber: number;
+  carName:     string;
+  mfrName:     string;
+  plate?:      string;     // реєстраційний номер (якщо знайдено через PLATE)
+  vin?:        string;     // VIN (якщо знайдено через VIN або cross-display з VIS)
+  searchTab?:  SearchTab;  // який таб використовувався для пошуку
+}
+```
+
+**localStorage ключ:** `partsline_vehicle`
+
+**Гідрація при монті** — захист від застарілих даних:
+```typescript
+const isValid =
+  parsed &&
+  typeof parsed.kTypeNumber === 'number' &&
+  parsed.kTypeNumber > 0 &&
+  !(parsed.plate && !parsed.vin);  // очистити якщо є plate без vin (стара схема)
+```
+
+**API:**
+- `setVehicle(vehicle)` — зберегти авто в state + localStorage
+- `clearVehicle()` — видалити з state + localStorage
+- `selectedVehicle` — поточне авто або `null`
+
+### VehicleInfoCard — `components/VehicleInfoCard.tsx`
+
+V2-дизайн: білий фон, оранжева рамка (`#FF6B00`), без логотипу марки.
+
+**Props:**
+```typescript
+interface VehicleInfoCardProps {
+  naked?: boolean;  // true — без зовнішньої рамки (вбудовано у VehicleSearchWidget)
+}
+```
+
+**Структура картки:**
+- **Header** (`px-5 py-4`): "Véhicule sélectionné", жирна назва авто, опис з VehicleDetails
+- **CopyBadge**: помаранчевий бейдж з номером і/або VIN — клік копіює значення
+- **Сітка 2 колонки**: Марка, Модель, Моторизація, Кузов, Потужність, Об'єм, Паливо, Привід, Роки
+- **Collapsible "Plus de détails"**: Код мотора, Циліндри, Клапани, Тип мотора тощо
+- **"Changer de véhicule"** — виклик `clearVehicle()`, orange button
+
+Деталі авто завантажуються через `GET /api/vehicles/details?ktype=N` при монті картки.
+
+### VehicleSearchWidget — `components/search/VehicleSearchForms.tsx`
+
+Автономний компонент: використовує `useVehicle()` внутрішньо, не потребує зовнішніх пропсів.
+
+**Розміщення:** головна сторінка (`home-inner.tsx`) і кожна сторінка категорії (`CategoryProducts.tsx`).
+
+**Логіка відображення:**
+```typescript
+const showCard = !!selectedVehicle && tab === selectedVehicle.searchTab;
+
+// Вкладка, з якої шукали → показати картку авто
+// Будь-яка інша вкладка → показати форму пошуку
+```
+
+**Порядок вкладок і іконки (з `/public/images/`):**
+
+| Позиція | Key | Мітка | Файл іконки |
+|---|---|---|---|
+| 1 | `PLATE` | Par Plaque | `plaque.jpeg` |
+| 2 | `VEH` | Par Véhicule | `voiture.png` |
+| 3 | `VIN` | Par VIN | `vin.png` |
+| 4 | `REF` | Par Référence | `pieces-de-voiture-2.png` |
+
+**Поведінка вкладок:**
+- Клік на вкладку → змінити `tab` (авто не очищується)
+- Пошук знайшов авто → `setVehicle({ ...vehicle, searchTab: currentTab })`
+- Клік "Changer de véhicule" → `clearVehicle()` (єдиний спосіб очистити авто)
+- Іконки без опації (opacity:1 завжди) — активна вкладка виділяється оранжевою підкресленою лінією і текстом
+
+**Зовнішній вигляд:**
+- Без авто: `border rounded-2xl` → IconNav → форма пошуку
+- З авто і tab === searchTab: `border rounded-2xl` → IconNav → `VehicleInfoCard naked={true}`
+- З авто і tab !== searchTab: `border rounded-2xl` → IconNav → форма іншого табу
+
+### CategoryProducts — `components/category/CategoryProducts.tsx`
+
+Client component. Будує URL `GET /api/category/products?slug=X&sub=Y&ktype=N&page=N` при кожній зміні `selectedVehicle.kTypeNumber`.
+
+**Особливості:**
+- `VehicleSearchWidget` вбудований вгорі — користувач може змінити авто прямо зі сторінки категорії
+- При `filtered === false` показує amber-банер із поясненням fallback
+- При `filtered !== false && selectedVehicle` — текст "— compatibles avec votre véhicule"
+- Universal categories (lubrifiants, nettoyant-et-absorbant, climatisation, pneus-jantes-et-accessoires) ніколи не фільтруються — `ktype` ігнорується в API
