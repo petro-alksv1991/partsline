@@ -45,13 +45,14 @@ interface VehicleInfoCardProps {
 
 export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps) {
   const { selectedVehicle, clearVehicle } = useVehicle();
-  const [details, setDetails]             = useState<VehicleDetails | null>(null);
+  const [details, setDetails]               = useState<VehicleDetails | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
-  const [expanded, setExpanded]           = useState(false);
+  const [expanded, setExpanded]             = useState(false);
 
   useEffect(() => {
     if (!selectedVehicle) return;
     setDetails(null);
+    setExpanded(false);
     setLoadingDetails(true);
     fetch(`/api/vehicles/details?ktype=${selectedVehicle.kTypeNumber}`)
       .then(r => r.json())
@@ -65,82 +66,79 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
   const { carName, mfrName, plate, vin } = selectedVehicle;
 
   const inner = (
-    <>
-      {/* Header */}
-      <div className="px-5 py-4 flex items-center justify-between border-b border-gray-100">
+    <div className="px-5 py-4 space-y-3">
+      {/* Label + nom + description */}
+      <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-xs uppercase tracking-widest text-gray-400 font-medium">Véhicule sélectionné</div>
+          <div className="text-xs uppercase tracking-widest text-gray-400 font-medium mb-0.5">
+            Véhicule sélectionné
+          </div>
           <div className="text-base font-bold text-gray-900 leading-tight">{carName || mfrName}</div>
-          {details && <div className="text-xs text-gray-500 mt-0.5">{details.description}</div>}
+          {details?.description && (
+            <div className="text-xs text-gray-500 mt-0.5">{details.description}</div>
+          )}
         </div>
         {loadingDetails && (
-          <div className="w-4 h-4 rounded-full border-2 animate-spin flex-shrink-0"
+          <div className="w-4 h-4 rounded-full border-2 animate-spin flex-shrink-0 mt-1"
             style={{ borderColor: ORANGE, borderTopColor: 'transparent' }} />
         )}
       </div>
 
-      <div className="p-5 space-y-4">
-        {/* Badges plaque / VIN */}
-        {(plate || vin) && (
-          <div className="flex flex-wrap gap-2">
-            {plate && <CopyBadge label="Plaque" value={plate} />}
-            {vin   && <CopyBadge label="VIN"    value={vin}   />}
-          </div>
-        )}
-
-        {/* Grille infos principales — 2 colonnes */}
-        {details && (
-          <div className="grid grid-cols-2 gap-x-6 gap-y-3">
-            <InfoCell label="Marque"       value={details.mfrName || mfrName} />
-            <InfoCell label="Modèle"       value={details.vehicleModelSeriesName} />
-            <InfoCell label="Motorisation" value={details.description} />
-            <InfoCell label="Carrosserie"  value={details.bodyStyle} />
-            <InfoCell label="Puissance"    value={details.powerKw ? `${details.powerKw} kW / ${details.powerHp} ch` : null} />
-            <InfoCell label="Cylindrée"    value={details.cylinderCapacityCcm ? `${details.cylinderCapacityCcm} cm³` : null} />
-            <InfoCell label="Carburant"    value={details.fuelType} />
-            <InfoCell label="Transmission" value={details.driveType} />
-            {details.constructionIntervalFrom && (
-              <InfoCell label="Années" value={`${details.constructionIntervalFrom} → ${details.constructionIntervalTo || '…'}`} />
-            )}
-          </div>
-        )}
-
-        {/* Section dépliable */}
-        {(details || plate || vin) && (
-          <div className="border-t pt-3">
-            <button className="flex items-center gap-2 text-sm font-medium w-full text-left"
-              style={{ color: ORANGE }} onClick={() => setExpanded(v => !v)}>
-              <svg className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
-                fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-              Plus de détails
-            </button>
-            {expanded && details && (
-              <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3">
-                <InfoCell label="Code moteur"  value={details.engineCode} />
-                <InfoCell label="Cylindres"    value={details.cylinders || null} />
-                <InfoCell label="Soupapes"     value={details.valves || null} />
-                <InfoCell label="Type moteur"  value={details.engineType} />
-                <InfoCell label="Propulsion"   value={details.driveType} />
-                <InfoCell label="Cylindrée L"  value={details.cylinderCapacityLiter ? `${details.cylinderCapacityLiter} L` : null} />
-                {plate && <InfoCell label="Plaque" value={plate} />}
-                {vin   && <InfoCell label="VIN"    value={vin}   />}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Bouton — clearVehicle() ; le widget remet l'onglet PLATE via useEffect */}
-        <div className="flex flex-wrap gap-3 pt-1">
-          <button onClick={clearVehicle}
-            className="rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors"
-            style={{ backgroundColor: ORANGE }}>
-            Changer de véhicule
-          </button>
+      {/* Badges plaque / VIN */}
+      {(plate || vin) && (
+        <div className="flex flex-wrap gap-2">
+          {plate && <CopyBadge label="Plaque" value={plate} />}
+          {vin   && <CopyBadge label="VIN"    value={vin}   />}
         </div>
-      </div>
-    </>
+      )}
+
+      {/* Bouton changer */}
+      <button
+        onClick={clearVehicle}
+        className="rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors"
+        style={{ backgroundColor: ORANGE }}
+      >
+        Changer de véhicule
+      </button>
+
+      {/* Toggle "Plus / Moins de détails" */}
+      <button
+        className="flex items-center justify-between w-full text-sm font-medium pt-1"
+        style={{ color: ORANGE }}
+        onClick={() => setExpanded(v => !v)}
+      >
+        <span>{expanded ? 'Moins de détails' : 'Plus de détails'}</span>
+        <svg
+          className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
+          fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      {/* Grille unique dépliable */}
+      {expanded && details && (
+        <div className="grid grid-cols-2 gap-x-6 gap-y-3 pt-1">
+          <InfoCell label="Marque"       value={details.mfrName || mfrName} />
+          <InfoCell label="Modèle"       value={details.vehicleModelSeriesName} />
+          <InfoCell label="Motorisation" value={details.description} />
+          <InfoCell label="Carrosserie"  value={details.bodyStyle} />
+          <InfoCell label="Puissance"    value={details.powerKw ? `${details.powerKw} kW / ${details.powerHp} ch` : null} />
+          <InfoCell label="Cylindrée"    value={details.cylinderCapacityCcm ? `${details.cylinderCapacityCcm} cm³` : null} />
+          <InfoCell label="Carburant"    value={details.fuelType} />
+          <InfoCell label="Transmission" value={details.driveType} />
+          {details.constructionIntervalFrom && (
+            <InfoCell label="Années" value={`${details.constructionIntervalFrom} → ${details.constructionIntervalTo || '…'}`} />
+          )}
+          <InfoCell label="Code moteur"  value={details.engineCode} />
+          <InfoCell label="Cylindres"    value={details.cylinders || null} />
+          <InfoCell label="Soupapes"     value={details.valves || null} />
+          <InfoCell label="Type moteur"  value={details.engineType} />
+          <InfoCell label="Propulsion"   value={details.driveType} />
+          <InfoCell label="Cylindrée L"  value={details.cylinderCapacityLiter ? `${details.cylinderCapacityLiter} L` : null} />
+        </div>
+      )}
+    </div>
   );
 
   if (naked) {
