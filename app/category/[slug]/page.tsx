@@ -93,7 +93,7 @@ export default async function CategoryPage(
       <h1 className="mt-3 text-3xl font-semibold">{cat.name}</h1>
 
       <div className="mt-8 grid gap-6 md:grid-cols-12">
-        {/* LEFT: sidebar with categories & subcategories */}
+        {/* Сайдбар з категоріями (лише десктоп) */}
         <aside className="hidden md:block md:col-span-3 h-fit rounded-2xl border p-4 md:sticky md:top-4">
           <h3 className="text-base font-semibold">Catégories</h3>
           <CategorySidebar
@@ -107,6 +107,11 @@ export default async function CategoryPage(
           slug={selectedCat}
           sub={selectedSub}
           currentPage={currentPage}
+          subcategories={cat.children.map(c => ({
+            slug:  c.slug,
+            name:  c.name,
+            image: (c as Record<string, unknown>).image as string | null ?? null,
+          }))}
         />
       </div>
     </div>

@@ -23,6 +23,7 @@ import {
   TecDocError,
   type VehicleDetails,
 } from '@/lib/tecdoc';
+import { buildOemSet, matchesOemSet } from '@/lib/oem-match';
 
 export const runtime = 'nodejs';
 
@@ -85,42 +86,6 @@ export interface UnifiedSearchResponse {
     imageUrl?: string;
   }>;
   stockResults: StockProduct[];
-}
-
-// ─── Хелпери зіставлення зі складом ──────────────────────────────────────────
-
-const normalize = (ref: string) => ref.replace(/[\s\-]/g, '').toUpperCase();
-
-function buildOemSet(
-  articles: Awaited<ReturnType<typeof getArticlesByVehicle>>['articles'],
-): Set<string> {
-  const set = new Set<string>();
-  for (const article of articles) {
-    set.add(normalize(article.articleNumber));
-    for (const oe of article.oemNumbers) {
-      if (oe.articleNumber) set.add(normalize(oe.articleNumber));
-    }
-  }
-  return set;
-}
-
-function matchesOemSet(
-  product: { sku: string | null; code: string | null; crossCode: string | null },
-  oemSet: Set<string>,
-): boolean {
-  const refs: string[] = [];
-  if (product.sku)  refs.push(product.sku);
-  if (product.code) refs.push(product.code);
-  if (product.crossCode) {
-    const crossRefs = product.crossCode
-      .split(/[,\r\n]+/)
-      .map(r => r.trim())
-      .filter(r => r.length > 0)
-      // Видалення брендових префіксів типу "BOSCH: ", "NGK: " з crossCode перед нормалізацією
-      .map(r => r.replace(/^[A-Z][A-Z\s\.\+\-]*:\s*/, ''));
-    refs.push(...crossRefs);
-  }
-  return refs.some(r => oemSet.has(normalize(r)));
 }
 
 // ─── POST обробник ────────────────────────────────────────────────────────────
@@ -286,18 +251,18 @@ export async function POST(req: Request) {
       categoryId: p.categoryId,
     });
 
-    // Universal categories — always full stock regardless of vehicle
+    // Категорії без прив'язки до авто — завжди повний склад
     const universalStock = allStocked
       .filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
       .map(toStockProduct);
 
-    // Vehicle-specific categories — OEM filtered
+    // Категорії запчастин — фільтр по OEM-номерах
     const specificFiltered = allStocked
       .filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
       .filter(p => matchesOemSet(p, oemSet))
       .map(toStockProduct);
 
-    // Fallback: no OEM match → return all non-universal stock
+    // Fallback: немає OEM-збігів → повернути весь відповідний склад
     const matchedSpecific = specificFiltered.length > 0
       ? specificFiltered
       : allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(toStockProduct);

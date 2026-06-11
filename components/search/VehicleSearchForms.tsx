@@ -359,7 +359,7 @@ function IconNav({ tab, onTabClick }: { tab: SearchTab; onTabClick: (key: Search
   );
 }
 
-// ─── VehicleSearchPanel (icon tabs only, no vehicle state — usage externe) ────
+// ─── VehicleSearchPanel (лише onglets, без стану авто — зовнішнє використання) ─
 
 export function VehicleSearchPanel({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
   const [tab, setTab] = useState<SearchTab>('PLATE');
@@ -377,38 +377,39 @@ export function VehicleSearchPanel({ onFound }: { onFound: (v: SelectedVehicle) 
   );
 }
 
-// ─── VehicleSearchWidget (autonome — gère selectedVehicle en interne) ─────────
+// ─── VehicleSearchWidget (автономний — керує selectedVehicle внутрішньо) ──────
 //
-// Barre d'icônes toujours visible.
-// - tab === selectedVehicle.searchTab  → VehicleInfoCard (véhicule trouvé depuis cet onglet)
-// - tab !== selectedVehicle.searchTab  → formulaire de l'onglet actif (nouvelle recherche)
-// - Cliquer sur l'onglet source du véhicule réaffiche la carte sans recherche.
-// - "Changer de véhicule" → clearVehicle() ; toutes les icônes montrent un formulaire.
+// Авто вибрано → лише VehicleInfoCard, без IconNav.
+// Авто не вибрано → 4 вкладки + форма активної вкладки.
+// "Changer de véhicule" → clearVehicle() → повернення до 4 вкладок.
 
 export function VehicleSearchWidget() {
   const { selectedVehicle, setVehicle } = useVehicle();
   const [tab, setTab] = useState<SearchTab>('PLATE');
 
-  const showCard = !!selectedVehicle && tab === selectedVehicle.searchTab;
-
   function found(searchTab: SearchTab) {
     return (v: SelectedVehicle) => setVehicle({ ...v, searchTab });
   }
 
+  // ── Авто вибрано: лише картка, без IconNav ────────────────────────────────
+  if (selectedVehicle) {
+    return (
+      <div className="border rounded-2xl overflow-hidden">
+        <VehicleInfoCard naked />
+      </div>
+    );
+  }
+
+  // ── Авто не вибрано: 4 вкладки + форма ───────────────────────────────────
   return (
     <div className="border rounded-2xl overflow-hidden">
       <IconNav tab={tab} onTabClick={setTab} />
-
-      {showCard ? (
-        <VehicleInfoCard naked />
-      ) : (
-        <div className="p-4">
-          {tab === 'PLATE' && <PlateSearch   onFound={found('PLATE')} />}
-          {tab === 'VEH'   && <VehicleSearch onFound={found('VEH')}   />}
-          {tab === 'VIN'   && <VinSearch     onFound={found('VIN')}   />}
-          {tab === 'REF'   && <RefSearch />}
-        </div>
-      )}
+      <div className="p-4">
+        {tab === 'PLATE' && <PlateSearch   onFound={found('PLATE')} />}
+        {tab === 'VEH'   && <VehicleSearch onFound={found('VEH')}   />}
+        {tab === 'VIN'   && <VinSearch     onFound={found('VIN')}   />}
+        {tab === 'REF'   && <RefSearch />}
+      </div>
     </div>
   );
 }

@@ -39,12 +39,12 @@ export function HomeInner({ cats, contact }: Props) {
           EUR • Recherche par immatriculation, VIN, véhicule ou référence
         </p>
         <div className="mt-5 grid gap-6 md:grid-cols-3">
-          {/* LEFT: vehicle widget (icon nav + card ou formulaire) */}
+          {/* Віджет пошуку авто */}
           <div className="md:col-span-2">
             <VehicleSearchWidget />
           </div>
 
-          {/* RIGHT: contacts card */}
+          {/* Картка контактів */}
           <aside className="border rounded-2xl p-4 h-fit md:sticky md:top-4">
             <h3 className="text-lg font-semibold">{contact?.title ?? ""}</h3>
             <p className="mt-1 text-sm text-gray-600">
@@ -106,7 +106,7 @@ export function HomeInner({ cats, contact }: Props) {
                 )}
               </div>
               <h3 className="text-orange-600 font-semibold uppercase text-sm">
-                <a href={`/category/${cat.slug}`}>{cat.title}</a>
+                <span>{cat.title}</span>
               </h3>
               <ul className="mt-3 space-y-2 text-sm">
                 {cat.items.map((it, i) => (

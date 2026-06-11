@@ -558,7 +558,7 @@ export async function getEngines(
  * TecDoc повертає linkageTargets — ті самі поля, що й getLinkageTargets.
  * Використовується в lib/vis.ts → resolveVin() як основний шлях.
  */
-// Sира форма відповіді TecDoc getVehiclesByVIN (підтверджено живим API)
+// Сира форма відповіді TecDoc getVehiclesByVIN (підтверджено живим API)
 // data.matchingVehicles.array — НЕ linkageTargets
 interface RawVINResponse {
   data?: {
@@ -591,7 +591,7 @@ export async function getVehiclesByVIN(vin: string): Promise<VISVehicle[]> {
   );
 
   const vehicles = raw.data?.matchingVehicles?.array ?? [];
-  // mfrName : premier fabricant retourné (en général un seul pour un VIN donné)
+  // mfrName: перший виробник із відповіді (як правило, один для кожного VIN)
   const mfrName = raw.data?.matchingManufacturers?.array?.[0]?.manuName ?? '';
 
   return vehicles
