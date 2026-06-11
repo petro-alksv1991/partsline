@@ -107,15 +107,6 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
         </svg>
       </button>
 
-      {/* Bouton changer */}
-      <button
-        onClick={clearVehicle}
-        className="rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors"
-        style={{ backgroundColor: ORANGE }}
-      >
-        Changer de véhicule
-      </button>
-
       {/* Grille unique dépliable */}
       {expanded && details && (
         <div className="grid grid-cols-2 gap-x-6 gap-y-3 pt-1">
@@ -138,6 +129,15 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
           <InfoCell label="Cylindrée L"  value={details.cylinderCapacityLiter ? `${details.cylinderCapacityLiter} L` : null} />
         </div>
       )}
+
+      {/* Bouton changer — toujours en dernier */}
+      <button
+        onClick={clearVehicle}
+        className="rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors"
+        style={{ backgroundColor: ORANGE }}
+      >
+        Changer de véhicule
+      </button>
     </div>
   );
 
