@@ -359,7 +359,7 @@ function IconNav({ tab, onTabClick }: { tab: SearchTab; onTabClick: (key: Search
   );
 }
 
-// ─── VehicleSearchPanel (icon tabs only, no vehicle state — usage externe) ────
+// ─── VehicleSearchPanel (лише onglets, без стану авто — зовнішнє використання) ─
 
 export function VehicleSearchPanel({ onFound }: { onFound: (v: SelectedVehicle) => void }) {
   const [tab, setTab] = useState<SearchTab>('PLATE');
@@ -377,11 +377,11 @@ export function VehicleSearchPanel({ onFound }: { onFound: (v: SelectedVehicle) 
   );
 }
 
-// ─── VehicleSearchWidget (autonome — gère selectedVehicle en interne) ─────────
+// ─── VehicleSearchWidget (автономний — керує selectedVehicle внутрішньо) ──────
 //
-// Véhicule sélectionné → onglet source unique (non-cliquable) + VehicleInfoCard.
-// Pas de véhicule       → 4 onglets + formulaire de l'onglet actif.
-// "Changer de véhicule" → clearVehicle() → retour aux 4 onglets.
+// Авто вибрано → лише VehicleInfoCard, без IconNav.
+// Авто не вибрано → 4 вкладки + форма активної вкладки.
+// "Changer de véhicule" → clearVehicle() → повернення до 4 вкладок.
 
 export function VehicleSearchWidget() {
   const { selectedVehicle, setVehicle } = useVehicle();
@@ -391,7 +391,7 @@ export function VehicleSearchWidget() {
     return (v: SelectedVehicle) => setVehicle({ ...v, searchTab });
   }
 
-  // ── Véhicule sélectionné : carte seule, sans IconNav ───────────────────────
+  // ── Авто вибрано: лише картка, без IconNav ────────────────────────────────
   if (selectedVehicle) {
     return (
       <div className="border rounded-2xl overflow-hidden">
@@ -400,7 +400,7 @@ export function VehicleSearchWidget() {
     );
   }
 
-  // ── Pas de véhicule : 4 onglets + formulaire ────────────────────────────────
+  // ── Авто не вибрано: 4 вкладки + форма ───────────────────────────────────
   return (
     <div className="border rounded-2xl overflow-hidden">
       <IconNav tab={tab} onTabClick={setTab} />

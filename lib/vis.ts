@@ -214,13 +214,13 @@ export async function resolveVin(
     );
   }
 
-  // Pas de mock ici — resolveVin utilise TecDoc (pas VIS), donc VIS_MOCK ne s'applique pas
+  // VIS_MOCK тут не застосовується — resolveVin використовує TecDoc, а не VIS
   const vehicles = await getVehiclesByVIN(normalised);
 
   if (vehicles.length === 0) {
     throw new VISError(`Aucun véhicule trouvé pour le VIN: ${normalised}`, 404);
   }
 
-  // TecDoc ne retourne pas le VIN dans sa réponse — on l'injecte depuis l'input
+  // TecDoc не повертає VIN у відповіді — вставляємо його з вхідного параметра
   return vehicles.map(v => ({ ...v, vin: normalised }));
 }

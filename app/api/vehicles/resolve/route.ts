@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { resolvePlate, VISError } from '@/lib/vis';
-import { resolveVin } from '@/lib/vis';
+import { resolvePlate, resolveVin, VISError } from '@/lib/vis';
 
 export const runtime = 'nodejs';
 

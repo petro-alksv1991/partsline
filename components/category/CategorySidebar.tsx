@@ -43,7 +43,7 @@ export default function CategorySidebar({ roots, selectedCat, selectedSub }: Pro
 
         return (
           <div key={c.slug} className="py-3">
-            {/* Parent title — toggle only, no navigation */}
+            {/* Батьківська категорія — лише розгортання, без навігації */}
             <button
               onClick={() => toggle(c.slug)}
               className={`w-full flex items-center justify-between gap-1 text-sm font-medium text-left cursor-pointer ${

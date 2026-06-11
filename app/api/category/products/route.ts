@@ -6,6 +6,7 @@ import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle } from '@/lib/tecdoc';
+import { buildOemSet, matchesOemSet } from '@/lib/oem-match';
 
 export const runtime = 'nodejs';
 
@@ -15,38 +16,6 @@ const UNIVERSAL_CATEGORIES = [
   'climatisation',
   'pneus-jantes-et-accessoires',
 ];
-
-const normalize = (ref: string) => ref.replace(/[\s\-]/g, '').toUpperCase();
-
-function buildOemSet(articles: { articleNumber: string; oemNumbers: { articleNumber: string }[] }[]): Set<string> {
-  const set = new Set<string>();
-  for (const a of articles) {
-    set.add(normalize(a.articleNumber));
-    for (const oe of a.oemNumbers) {
-      if (oe.articleNumber) set.add(normalize(oe.articleNumber));
-    }
-  }
-  return set;
-}
-
-function matchesOemSet(
-  p: { sku: string | null; code: string | null; crossCode: string | null },
-  oemSet: Set<string>,
-): boolean {
-  const refs: string[] = [];
-  if (p.sku)       refs.push(p.sku);
-  if (p.code)      refs.push(p.code);
-  if (p.crossCode) {
-    refs.push(
-      ...p.crossCode
-        .split(/[,\r\n]+/)
-        .map(r => r.trim())
-        .filter(r => r.length > 0)
-        .map(r => r.replace(/^[A-Z][A-Z\s\.\+\-]*:\s*/, '')),
-    );
-  }
-  return refs.some(r => oemSet.has(normalize(r)));
-}
 
 export async function GET(req: NextRequest) {
   const sp   = req.nextUrl.searchParams;
@@ -108,7 +77,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // No ktype, or universal category — return all products without OEM filter
+  // Немає ktype або категорія без прив'язки до авто — повернути всі продукти без OEM-фільтра
   const [rawProducts, totalCount] = await Promise.all([
     prisma.product.findMany({
       where:    categoryWhere,

@@ -67,7 +67,7 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
 
   const inner = (
     <div className="px-5 py-4 space-y-3">
-      {/* Label + nom + description */}
+      {/* Назва + ім'я авто + опис */}
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="text-xs uppercase tracking-widest text-gray-400 font-medium mb-0.5">
@@ -84,7 +84,7 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
         )}
       </div>
 
-      {/* Badges plaque / VIN */}
+      {/* Бейджі номерного знака / VIN */}
       {(plate || vin) && (
         <div className="flex flex-wrap gap-2">
           {plate && <CopyBadge label="Plaque" value={plate} />}
@@ -92,7 +92,7 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
         </div>
       )}
 
-      {/* Toggle "Plus / Moins de détails" */}
+      {/* Кнопка розгортання деталей */}
       <button
         className="flex items-center justify-between w-full text-sm font-medium pt-1"
         style={{ color: ORANGE }}
@@ -107,7 +107,7 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
         </svg>
       </button>
 
-      {/* Grille unique dépliable */}
+      {/* Сітка розширених даних */}
       {expanded && details && (
         <div className="grid grid-cols-2 gap-x-6 gap-y-3 pt-1">
           <InfoCell label="Marque"       value={details.mfrName || mfrName} />
@@ -125,12 +125,11 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
           <InfoCell label="Cylindres"    value={details.cylinders || null} />
           <InfoCell label="Soupapes"     value={details.valves || null} />
           <InfoCell label="Type moteur"  value={details.engineType} />
-          <InfoCell label="Propulsion"   value={details.driveType} />
           <InfoCell label="Cylindrée L"  value={details.cylinderCapacityLiter ? `${details.cylinderCapacityLiter} L` : null} />
         </div>
       )}
 
-      {/* Bouton changer — toujours en dernier */}
+      {/* Кнопка зміни авто — завжди в кінці */}
       <button
         onClick={clearVehicle}
         className="rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors"

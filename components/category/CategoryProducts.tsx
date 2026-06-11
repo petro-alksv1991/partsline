@@ -58,7 +58,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   const [error, setError]       = useState<string | null>(null);
 
   useEffect(() => {
-    if (!sub) return; // index view — pas de chargement de produits sans sous-catégorie
+    if (!sub) return; // вид індексу — не завантажувати продукти без підкатегорії
 
     setLoading(true);
     setError(null);
@@ -95,7 +95,6 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
     return pages;
   }
 
-  // Index view — no subcategory selected
   if (!sub) {
     return (
       <div className="md:col-span-9">
