@@ -38,25 +38,34 @@ interface ApiResponse {
   filtered?:   boolean;
 }
 
-interface Props {
-  slug:        string;
-  sub:         string;
-  currentPage: number;
+interface Subcategory {
+  slug:   string;
+  name:   string;
+  image?: string | null;
 }
 
-export default function CategoryProducts({ slug, sub, currentPage }: Props) {
+interface Props {
+  slug:           string;
+  sub:            string;
+  currentPage:    number;
+  subcategories?: Subcategory[];
+}
+
+export default function CategoryProducts({ slug, sub, currentPage, subcategories }: Props) {
   const { selectedVehicle } = useVehicle();
   const [data, setData]         = useState<ApiResponse | null>(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
 
   useEffect(() => {
+    if (!sub) return; // index view — pas de chargement de produits sans sous-catégorie
+
     setLoading(true);
     setError(null);
 
     const params = new URLSearchParams({ slug, page: String(currentPage) });
-    if (sub)                           params.set('sub', sub);
-    if (selectedVehicle?.kTypeNumber)  params.set('ktype', String(selectedVehicle.kTypeNumber));
+    params.set('sub', sub);
+    if (selectedVehicle?.kTypeNumber) params.set('ktype', String(selectedVehicle.kTypeNumber));
 
     fetch(`/api/category/products?${params}`)
       .then(r => r.json())
@@ -84,6 +93,39 @@ export default function CategoryProducts({ slug, sub, currentPage }: Props) {
     if (page < totalPages - 2) pages.push('ellipsis');
     pages.push(totalPages);
     return pages;
+  }
+
+  // Index view — no subcategory selected
+  if (!sub) {
+    return (
+      <div className="md:col-span-9">
+        <div className="mb-6">
+          <VehicleSearchWidget />
+        </div>
+        {subcategories && subcategories.length > 0 ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {subcategories.map(child => (
+              <Link
+                key={child.slug}
+                href={`/category/${slug}?sub=${child.slug}`}
+                className="group border rounded-2xl p-4 hover:border-orange-500 transition-colors"
+              >
+                {child.image && (
+                  <div className="relative h-28 mb-3 rounded-lg overflow-hidden bg-gray-100">
+                    <Image src={child.image} alt={child.name} fill style={{ objectFit: 'contain' }} sizes="(min-width: 1024px) 33vw, 50vw" />
+                  </div>
+                )}
+                <span className="text-sm font-semibold text-gray-900 group-hover:text-orange-600 transition-colors">
+                  {child.name}
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p className="text-gray-500 text-sm">Sélectionnez une sous-catégorie dans le menu.</p>
+        )}
+      </div>
+    );
   }
 
   return (

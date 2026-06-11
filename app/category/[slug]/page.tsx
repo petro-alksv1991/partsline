@@ -107,6 +107,11 @@ export default async function CategoryPage(
           slug={selectedCat}
           sub={selectedSub}
           currentPage={currentPage}
+          subcategories={cat.children.map(c => ({
+            slug:  c.slug,
+            name:  c.name,
+            image: (c as Record<string, unknown>).image as string | null ?? null,
+          }))}
         />
       </div>
     </div>
