@@ -106,7 +106,7 @@ export function HomeInner({ cats, contact }: Props) {
                 )}
               </div>
               <h3 className="text-orange-600 font-semibold uppercase text-sm">
-                <a href={`/category/${cat.slug}`}>{cat.title}</a>
+                <span>{cat.title}</span>
               </h3>
               <ul className="mt-3 space-y-2 text-sm">
                 {cat.items.map((it, i) => (
