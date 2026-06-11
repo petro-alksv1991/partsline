@@ -92,15 +92,6 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
         </div>
       )}
 
-      {/* Bouton changer */}
-      <button
-        onClick={clearVehicle}
-        className="rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors"
-        style={{ backgroundColor: ORANGE }}
-      >
-        Changer de véhicule
-      </button>
-
       {/* Toggle "Plus / Moins de détails" */}
       <button
         className="flex items-center justify-between w-full text-sm font-medium pt-1"
@@ -114,6 +105,15 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
         >
           <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
+      </button>
+
+      {/* Bouton changer */}
+      <button
+        onClick={clearVehicle}
+        className="rounded-xl px-5 py-2 text-sm font-semibold text-white transition-colors"
+        style={{ backgroundColor: ORANGE }}
+      >
+        Changer de véhicule
       </button>
 
       {/* Grille unique dépliable */}
