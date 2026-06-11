@@ -379,36 +379,53 @@ export function VehicleSearchPanel({ onFound }: { onFound: (v: SelectedVehicle) 
 
 // ─── VehicleSearchWidget (autonome — gère selectedVehicle en interne) ─────────
 //
-// Barre d'icônes toujours visible.
-// - tab === selectedVehicle.searchTab  → VehicleInfoCard (véhicule trouvé depuis cet onglet)
-// - tab !== selectedVehicle.searchTab  → formulaire de l'onglet actif (nouvelle recherche)
-// - Cliquer sur l'onglet source du véhicule réaffiche la carte sans recherche.
-// - "Changer de véhicule" → clearVehicle() ; toutes les icônes montrent un formulaire.
+// Véhicule sélectionné → onglet source unique (non-cliquable) + VehicleInfoCard.
+// Pas de véhicule       → 4 onglets + formulaire de l'onglet actif.
+// "Changer de véhicule" → clearVehicle() → retour aux 4 onglets.
 
 export function VehicleSearchWidget() {
   const { selectedVehicle, setVehicle } = useVehicle();
   const [tab, setTab] = useState<SearchTab>('PLATE');
 
-  const showCard = !!selectedVehicle && tab === selectedVehicle.searchTab;
-
   function found(searchTab: SearchTab) {
     return (v: SelectedVehicle) => setVehicle({ ...v, searchTab });
   }
 
+  // ── Véhicule sélectionné : onglet source unique + carte ─────────────────────
+  if (selectedVehicle) {
+    const sourceTab = SEARCH_TABS.find(t => t.key === selectedVehicle.searchTab) ?? SEARCH_TABS[0];
+    return (
+      <div className="border rounded-2xl overflow-hidden">
+        {/* Onglet unique — indicateur visuel uniquement, pas cliquable */}
+        <div className="border-b flex">
+          <div
+            className="flex flex-col items-center gap-1.5 py-3 px-4 text-center relative"
+            style={{ backgroundColor: '#fff7f0' }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={sourceTab.image} alt={sourceTab.label} className="w-10 h-10 object-contain" />
+            <span className="text-xs font-medium" style={{ color: ORANGE }}>
+              {sourceTab.label}
+            </span>
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t-full"
+              style={{ backgroundColor: ORANGE }} />
+          </div>
+        </div>
+        <VehicleInfoCard naked />
+      </div>
+    );
+  }
+
+  // ── Pas de véhicule : 4 onglets + formulaire ────────────────────────────────
   return (
     <div className="border rounded-2xl overflow-hidden">
       <IconNav tab={tab} onTabClick={setTab} />
-
-      {showCard ? (
-        <VehicleInfoCard naked />
-      ) : (
-        <div className="p-4">
-          {tab === 'PLATE' && <PlateSearch   onFound={found('PLATE')} />}
-          {tab === 'VEH'   && <VehicleSearch onFound={found('VEH')}   />}
-          {tab === 'VIN'   && <VinSearch     onFound={found('VIN')}   />}
-          {tab === 'REF'   && <RefSearch />}
-        </div>
-      )}
+      <div className="p-4">
+        {tab === 'PLATE' && <PlateSearch   onFound={found('PLATE')} />}
+        {tab === 'VEH'   && <VehicleSearch onFound={found('VEH')}   />}
+        {tab === 'VIN'   && <VinSearch     onFound={found('VIN')}   />}
+        {tab === 'REF'   && <RefSearch />}
+      </div>
     </div>
   );
 }
