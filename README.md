@@ -1,6 +1,6 @@
 # Partsline — Технічна документація
 
-> Останнє оновлення: червень 2026 — повна інтеграція TecDoc + UX стійкого транспортного засобу
+> Останнє оновлення: червень 2026 — perf optimizations, /search pure Prisma, mobile UX
 
 ---
 
@@ -23,6 +23,9 @@
 | Універсальні категорії (без OEM-фільтру) | `app/api/search/results/route.ts` + `app/api/category/products/route.ts` | ✅ |
 | Фільтрація товарів категорії за ktype | `app/api/category/products/route.ts` | ✅ |
 | Fallback при 0 OEM-збігах у категорії | `app/api/category/products/route.ts` | ✅ |
+| `/search` — pure Prisma `contains`, без TecDoc | `app/search/page.tsx` | ✅ |
+| Cache `Map` в пам'яті для `getVehicleDetails` + `getAssemblyGroupFacets` | `lib/tecdoc.ts` | ✅ |
+| Mobile bottom sheet (сортування / фільтр / марка) | `components/category/CategoryProducts.tsx` + `app/search/results/page.tsx` | ✅ |
 
 ---
 
@@ -145,6 +148,7 @@ JSON → app/search/results/page.tsx
 | `app/search/results/page.tsx` | Сторінка результатів — подвійна бічна панель |
 | `components/home/home-inner.tsx` | Головна сторінка — використовує VehicleSearchWidget |
 | `components/category/CategoryProducts.tsx` | Сторінка категорії — VehicleSearchWidget + фільтрований список товарів |
+| `app/search/page.tsx` | Глобальний пошук за референцією — `prisma.product.findMany` з `contains` на `title/sku/code/crossCode/description`, без TecDoc |
 
 **Структура відповіді POST /api/search/results:**
 
@@ -735,6 +739,9 @@ psql "$LOCAL" -c "SELECT COUNT(*) FROM \"Product\" WHERE \"isActive\" = true"
 - Сторінка результатів з подвійною бічною панеллю та OEM cross-matching ✅
 - Фільтрація товарів категорій за ktype з universal bypass і fallback ✅
 - Бейдж "Universel" у StockSidebar для universal категорій ✅
+- `/search` — pure Prisma `contains`, без TecDoc, без `REGEXP_REPLACE` ✅
+- Mobile bottom sheet: сортування + фільтр за марками на сторінках категорій і результатів ✅
+- VehicleInfoCard компактна — назва + бейджи завжди видні, решта в єдиному collapsible ✅
 
 **Що потрібно зробити перед виходом у продакшн:**
 - Отримати продакшн-ключі TecAlliance (sandbox закінчується кінець червня 2026)
@@ -789,14 +796,12 @@ interface VehicleInfoCardProps {
 }
 ```
 
-**Структура картки:**
-- **Header** (`px-5 py-4`): "Véhicule sélectionné", жирна назва авто, опис з VehicleDetails
-- **CopyBadge**: помаранчевий бейдж з номером і/або VIN — клік копіює значення
-- **Сітка 2 колонки**: Марка, Модель, Моторизація, Кузов, Потужність, Об'єм, Паливо, Привід, Роки
-- **Collapsible "Plus de détails"**: Код мотора, Циліндри, Клапани, Тип мотора тощо
+**Структура картки (компактна за замовчуванням):**
+- Завжди видно: назва авто + CopyBadge номера/VIN
+- Один collapsible **"Plus de détails ▼"** (`expanded=false` за замовчуванням) — містить усю сітку технічних даних: Марка, Модель, Моторизація, Кузов, Потужність, Об'єм, Паливо, Привід, Роки, Код мотора, Циліндри, Клапани, Тип мотора, kType TecDoc
 - **"Changer de véhicule"** — виклик `clearVehicle()`, orange button
 
-Деталі авто завантажуються через `GET /api/vehicles/details?ktype=N` при монті картки.
+Деталі авто завантажуються через `GET /api/vehicles/details?ktype=N` при монті картки (`useEffect` на `selectedVehicle?.kTypeNumber`).
 
 ### VehicleSearchWidget — `components/search/VehicleSearchForms.tsx`
 
@@ -807,9 +812,8 @@ interface VehicleInfoCardProps {
 **Логіка відображення:**
 ```typescript
 const showCard = !!selectedVehicle && tab === selectedVehicle.searchTab;
-
-// Вкладка, з якої шукали → показати картку авто
-// Будь-яка інша вкладка → показати форму пошуку
+// При showCard=true: IconNav прихована, показується тільки VehicleInfoCard
+// При showCard=false: IconNav + форма пошуку активного табу
 ```
 
 **Порядок вкладок і іконки (з `/public/images/`):**
