@@ -69,19 +69,6 @@ export async function GET(req: Request) {
       };
     }
 
-    if (codeNorm.length >= MIN_CODE_LEN && colonPairs.length === 0) {
-      const needle = `%${codeNorm}%`;
-      const rows = await prisma.$queryRaw<{ id: number }[]>`
-        SELECT id FROM "Product"
-        WHERE REGEXP_REPLACE(UPPER("crossCode"), '[^A-Z0-9]', '', 'g') LIKE ${needle}
-      `;
-      if (rows.length > 0) {
-        const ids = rows.map((r) => r.id);
-        const idCondition = { id: { in: ids } };
-        where = where ? { OR: [where, idCondition] } : idCondition;
-      }
-    }
-
     if (!where) {
       return NextResponse.json({ items: [] }, { headers: { "Cache-Control": "no-store" } });
     }

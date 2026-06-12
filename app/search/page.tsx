@@ -20,44 +20,21 @@ import { PAGE_SIZE } from "@/utils/app-constants";
 
 export const dynamic = "force-dynamic";
 
-const MIN_CODE_LEN = 3;
-
-function normalizePartCode(raw: string) {
-  const s = (raw || "").toUpperCase().trim();
-  const afterColon = s.includes(":") ? s.split(":").pop()! : s;
-  return afterColon.replace(/\s/g, "").replace(/[^A-Z0-9]/g, "");
-}
-
-function extractCodesPairs(raw: string): { raw: string; norm: string }[] {
-  if (!raw) return [];
-  const src = raw.toUpperCase();
-  const re = /:\s*([A-Z0-9][A-Z0-9._-]*)/g;
-  const out: { raw: string; norm: string }[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(src)) !== null) {
-    const rawCode = m[1].trim();
-    if (!/\d/.test(rawCode)) continue;
-    const norm = rawCode.replace(/[^A-Z0-9]/g, "");
-    if (norm.length < MIN_CODE_LEN) continue;
-    out.push({ raw: rawCode, norm });
-  }
-  const seen = new Set<string>();
-  return out.filter(({ norm }) =>
-    seen.has(norm) ? false : (seen.add(norm), true)
-  );
-}
+// Champs requis par le template — évite SELECT *
+const SEARCH_SELECT = {
+  id: true, slug: true, title: true, description: true,
+  sku: true, code: true, price: true,
+  quantityStore: true, quantityStock: true,
+  images:   { select: { url: true }, take: 1, orderBy: { position: "asc" as const } },
+  category: { select: { name: true } },
+} as const;
 
 export default async function SearchPage(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const searchParams = await props.searchParams;
 
-  const [userRole, discountPercent] = await Promise.all([
-    getUserRoleFromSession(),
-    getDiscountPercent(),
-  ]);
-
-  const plate = (
+  const q = (
     Array.isArray(searchParams.plate)
       ? searchParams.plate[0]
       : (searchParams.plate ?? "")
@@ -71,70 +48,48 @@ export default async function SearchPage(props: {
     ) || 1,
   );
   const skip = (currentPage - 1) * PAGE_SIZE;
+  const hasQuery = q.length >= 2;
 
-  const codeRaw = plate.includes(":")
-    ? plate.split(":").pop()!.trim().replace(/\s/g, "")
-    : plate.replace(/\s/g, "");
-  const codeNorm = normalizePartCode(plate);
-
-  const colonPairs = plate.includes(":") ? extractCodesPairs(plate) : [];
-  const colonRawList = Array.from(new Set(colonPairs.map((p) => p.raw)));
-
-  const hasQuery = codeNorm.length > 0;
-
-  let products: Awaited<
-    ReturnType<
-      typeof prisma.product.findMany<{ include: { images: true; category: true } }>
-    >
-  > = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let products: any[] = [];
   let totalCount = 0;
   let errorMsg = "";
 
+  // Session + discount + recherche Prisma — tout en parallèle
+  const [userRole, discountPercent] = await Promise.all([
+    getUserRoleFromSession(),
+    getDiscountPercent(),
+  ]);
+
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let where: any;
-
-    if (colonPairs.length > 0) {
-      // Strict "after-colon" mode: match only extracted codes, ignore brand prefix
-      const ors = colonRawList.flatMap((r) => [
-        { sku: { equals: r, mode: "insensitive" } },
-        { code: { equals: r, mode: "insensitive" } },
-      ]);
-      if (ors.length) where = { OR: ors };
-    } else if (hasQuery) {
-      where = {
-        OR: [
-          { sku: { contains: codeRaw, mode: "insensitive" } },
-          { code: { contains: codeRaw, mode: "insensitive" } },
-          { crossCode: { contains: codeRaw, mode: "insensitive" } },
-          { crossCode: { contains: codeNorm, mode: "insensitive" } },
-        ],
-      };
-    }
-
-    if (codeNorm.length >= MIN_CODE_LEN && colonPairs.length === 0) {
-      const needle = `%${codeNorm}%`;
-      const rows = await prisma.$queryRaw<{ id: number }[]>`
-        SELECT id FROM "Product"
-        WHERE REGEXP_REPLACE(UPPER("crossCode"), '[^A-Z0-9]', '', 'g') LIKE ${needle}
-      `;
-      if (rows.length > 0) {
-        const ids = rows.map((r) => r.id);
-        const idCondition = { id: { in: ids } };
-        where = where ? { OR: [where, idCondition] } : idCondition;
-      }
-    }
-
-    if (where) {
+    if (hasQuery) {
       [products, totalCount] = await Promise.all([
         prisma.product.findMany({
-          where,
-          include: { images: true, category: true },
+          where: {
+            OR: [
+              { title:     { contains: q, mode: "insensitive" } },
+              { description: { contains: q, mode: "insensitive" } },
+              { sku:       { contains: q, mode: "insensitive" } },
+              { code:      { contains: q, mode: "insensitive" } },
+              { crossCode: { contains: q, mode: "insensitive" } },
+            ],
+          },
+          select:  SEARCH_SELECT,
           skip,
-          take: PAGE_SIZE,
+          take:    PAGE_SIZE,
           orderBy: { title: "asc" },
         }),
-        prisma.product.count({ where }),
+        prisma.product.count({
+          where: {
+            OR: [
+              { title:     { contains: q, mode: "insensitive" } },
+              { description: { contains: q, mode: "insensitive" } },
+              { sku:       { contains: q, mode: "insensitive" } },
+              { code:      { contains: q, mode: "insensitive" } },
+              { crossCode: { contains: q, mode: "insensitive" } },
+            ],
+          },
+        }),
       ]);
     }
   } catch (e: unknown) {
@@ -145,7 +100,7 @@ export default async function SearchPage(props: {
 
   function buildHref(page: number) {
     const sp = new URLSearchParams();
-    if (plate) sp.set("plate", plate);
+    if (q) sp.set("plate", q);
     if (page > 1) sp.set("page", String(page));
     const qs = sp.toString();
     return `/search${qs ? `?${qs}` : ""}`;
