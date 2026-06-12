@@ -92,6 +92,14 @@ export default async function CategoryPage(
       </BreadCrumbs>
       <h1 className="mt-3 text-3xl font-semibold">{cat.name}</h1>
 
+      {/* Мобільна версія: посилання «назад» під заголовком */}
+      <Link href="/" className="md:hidden flex items-center gap-1 text-sm text-gray-500 hover:text-black mt-2">
+        <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+        Toutes les pièces auto
+      </Link>
+
       <div className="mt-8 grid gap-6 md:grid-cols-12">
         {/* Сайдбар з категоріями (лише десктоп) */}
         <aside className="hidden md:block md:col-span-3 h-fit rounded-2xl border p-4 md:sticky md:top-4">

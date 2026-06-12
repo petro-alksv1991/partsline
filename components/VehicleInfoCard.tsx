@@ -63,7 +63,7 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
 
   if (!selectedVehicle) return null;
 
-  const { carName, mfrName, plate, vin } = selectedVehicle;
+  const { carName, mfrName, plate, vin, kTypeNumber } = selectedVehicle;
 
   const inner = (
     <div className="px-5 py-4 space-y-3">
@@ -94,17 +94,17 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
 
       {/* Кнопка розгортання деталей */}
       <button
-        className="flex items-center justify-between w-full text-sm font-medium pt-1"
+        className="flex items-center gap-1.5 text-sm font-medium pt-1"
         style={{ color: ORANGE }}
         onClick={() => setExpanded(v => !v)}
       >
-        <span>{expanded ? 'Moins de détails' : 'Plus de détails'}</span>
         <svg
-          className={`w-4 h-4 transition-transform ${expanded ? 'rotate-180' : ''}`}
+          className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${expanded ? 'rotate-90' : ''}`}
           fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
         >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
         </svg>
+        <span>{expanded ? 'Moins de détails' : 'Plus de détails'}</span>
       </button>
 
       {/* Сітка розширених даних */}
@@ -126,6 +126,7 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
           <InfoCell label="Soupapes"     value={details.valves || null} />
           <InfoCell label="Type moteur"  value={details.engineType} />
           <InfoCell label="Cylindrée L"  value={details.cylinderCapacityLiter ? `${details.cylinderCapacityLiter} L` : null} />
+          <InfoCell label="kType TecDoc"  value={kTypeNumber ? String(kTypeNumber) : null} />
         </div>
       )}
 

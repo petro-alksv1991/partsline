@@ -175,6 +175,26 @@ export async function POST(req: Request) {
   let assemblyGroups: Array<{ assemblyGroupNodeId: number; assemblyGroupName: string; count: number }> = [];
   let vehicleDetails: VehicleDetails | null = null;
 
+  // Prisma запускається паралельно з TecDoc — між ними немає залежності
+  type StockedRow = {
+    id: number; sku: string | null; title: string; price: unknown; slug: string;
+    quantityStore: number; quantityStock: number;
+    crossCode: string | null; code: string | null; categoryId: number;
+    images: { url: string }[];
+  };
+  const prismaPromise = prisma.product.findMany({
+    where: {
+      isActive: true,
+      OR: [{ quantityStore: { gt: 0 } }, { quantityStock: { gt: 0 } }],
+    },
+    select: {
+      id: true, sku: true, title: true, price: true, slug: true,
+      quantityStore: true, quantityStock: true,
+      crossCode: true, code: true, categoryId: true,
+      images: { select: { url: true }, take: 1 },
+    },
+  }).catch((): StockedRow[] => []);
+
   try {
     const [articlesResult, facets, details] = await Promise.all([
       getArticlesByVehicle({
@@ -223,23 +243,13 @@ export async function POST(req: Request) {
 
   let stockResults: StockProduct[] = [];
 
-  try {
-    const allStocked = await prisma.product.findMany({
-      where: {
-        isActive: true,
-        OR: [{ quantityStore: { gt: 0 } }, { quantityStock: { gt: 0 } }],
-      },
-      select: {
-        id: true, sku: true, title: true, price: true, slug: true,
-        quantityStore: true, quantityStock: true,
-        crossCode: true, code: true, categoryId: true,
-        images: { select: { url: true }, take: 1 },
-      },
-    });
+  // На цьому кроці Prisma вже виконалась паралельно з TecDoc
+  const allStocked = await prismaPromise;
 
+  try {
     log.info({ totalStocked: allStocked.length }, 'Stock products loaded');
 
-    const toStockProduct = (p: typeof allStocked[number]): StockProduct => ({
+    const toStockProduct = (p: StockedRow): StockProduct => ({
       id: p.id,
       sku: p.sku,
       title: p.title,
@@ -268,6 +278,7 @@ export async function POST(req: Request) {
       : allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(toStockProduct);
 
     stockResults = [...universalStock, ...matchedSpecific];
+
     log.info(
       { universalCount: universalStock.length, specificCount: matchedSpecific.length },
       'Stock split done',
@@ -290,14 +301,14 @@ export async function POST(req: Request) {
     assemblyGroups,
     totalFromTecDoc,
     catalogResults: tecDocArticles.map(a => ({
-      dataSupplierId:           a.dataSupplierId,
-      articleNumber:            a.articleNumber,
-      mfrId:                    a.mfrId,
-      mfrName:                  a.mfrName,
+      dataSupplierId:            a.dataSupplierId,
+      articleNumber:             a.articleNumber,
+      mfrId:                     a.mfrId,
+      mfrName:                   a.mfrName,
       genericArticleDescription: a.genericArticleDescription ?? '',
-      genericArticleId:         a.genericArticleId ?? 0,
-      legacyArticleId:          a.legacyArticleId || 0,
-      imageUrl:                 a.imageUrl,
+      genericArticleId:          a.genericArticleId ?? 0,
+      legacyArticleId:           a.legacyArticleId || 0,
+      imageUrl:                  a.imageUrl,
     })),
     stockResults,
   };
