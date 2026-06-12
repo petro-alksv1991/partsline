@@ -123,6 +123,13 @@ interface RawGetArticlesResponse {
   status?: number;
 }
 
+// ─── Cache en mémoire process ────────────────────────────────────────────────
+// getVehicleDetails et getAssemblyGroupFacets retournent toujours le même résultat
+// pour un ktype donné → on cache pour la durée de vie du process Node.js.
+// Clé : kTypeNumber (number). Valeur : résultat ou null.
+const vehicleDetailsCache  = new Map<number, VehicleDetails | null>();
+const assemblyGroupCache   = new Map<string, Array<{ assemblyGroupNodeId: number; assemblyGroupName: string; count: number }>>();
+
 // ─── Конфігурація ─────────────────────────────────────────────────────────────
 
 function getConfig(): { baseUrl: string; apiKey: string; providerId: number } {
@@ -278,6 +285,9 @@ export async function getAssemblyGroupFacets(
   articleCountry = 'FR',
   lang = 'fr',
 ): Promise<Array<{ assemblyGroupNodeId: number; assemblyGroupName: string; count: number }>> {
+  const cacheKey = `${kTypeNumber}:${linkageTargetType}:${articleCountry}:${lang}`;
+  if (assemblyGroupCache.has(cacheKey)) return assemblyGroupCache.get(cacheKey)!;
+
   const { providerId } = getConfig();
 
   const raw = await tecDocPost<{
@@ -305,7 +315,9 @@ export async function getAssemblyGroupFacets(
     },
   });
 
-  return raw.assemblyGroupFacets?.counts ?? [];
+  const result = raw.assemblyGroupFacets?.counts ?? [];
+  assemblyGroupCache.set(cacheKey, result);
+  return result;
 }
 
 // ─── normalizeBodyStyle ───────────────────────────────────────────────────────
@@ -349,6 +361,8 @@ function normalizeBodyStyle(raw: string): string {
 export async function getVehicleDetails(
   kTypeNumber: number,
 ): Promise<VehicleDetails | null> {
+  if (vehicleDetailsCache.has(kTypeNumber)) return vehicleDetailsCache.get(kTypeNumber)!;
+
   const { providerId } = getConfig();
 
   try {
@@ -369,11 +383,14 @@ export async function getVehicleDetails(
     );
 
     const t = raw.linkageTargets?.[0];
-    if (!t) return null;
+    if (!t) {
+      vehicleDetailsCache.set(kTypeNumber, null);
+      return null;
+    }
 
     const engines = t.engines as Array<{ id?: number; code?: string }> | undefined;
 
-    return {
+    const details: VehicleDetails = {
       mfrName:                  str(t.mfrName),
       vehicleModelSeriesName:   str(t.vehicleModelSeriesName),
       description:              str(t.description),
@@ -391,8 +408,11 @@ export async function getVehicleDetails(
       driveType:                str(t.driveType),
       engineCode:               str(engines?.[0]?.code),
     };
+    vehicleDetailsCache.set(kTypeNumber, details);
+    return details;
   } catch (err) {
     console.warn('[TecDoc] getVehicleDetails помилка:', err instanceof Error ? err.message : err);
+    vehicleDetailsCache.set(kTypeNumber, null);
     return null;
   }
 }

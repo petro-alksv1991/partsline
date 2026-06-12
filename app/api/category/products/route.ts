@@ -17,20 +17,31 @@ const UNIVERSAL_CATEGORIES = [
   'pneus-jantes-et-accessoires',
 ];
 
+// Поля продукту, потрібні для DTO — уникаємо SELECT *
+const PRODUCT_SELECT = {
+  id:            true,
+  slug:          true,
+  title:         true,
+  code:          true,
+  sku:           true,
+  description:   true,
+  price:         true,
+  quantityStore: true,
+  quantityStock: true,
+  crossCode:     true,
+  images: { select: { url: true }, take: 1, orderBy: { position: 'asc' as const } },
+} as const;
+
 export async function GET(req: NextRequest) {
-  const sp   = req.nextUrl.searchParams;
-  const slug = sp.get('slug') ?? '';
-  const sub  = sp.get('sub')  ?? '';
-  const page = Math.max(1, parseInt(sp.get('page') ?? '1', 10) || 1);
+  const t0    = Date.now();
+  const sp    = req.nextUrl.searchParams;
+  const slug  = sp.get('slug') ?? '';
+  const sub   = sp.get('sub')  ?? '';
+  const page  = Math.max(1, parseInt(sp.get('page') ?? '1', 10) || 1);
   const ktypeRaw = sp.get('ktype');
   const ktype    = ktypeRaw ? Number(ktypeRaw) : null;
 
   if (!slug) return NextResponse.json({ ok: false, error: 'slug requis' }, { status: 400 });
-
-  const session       = await getServerSession(authOptions);
-  const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
-  const discount      = await prisma.discount.findFirst();
-  const discountPct   = discount?.percent ?? 0;
 
   const categoryWhere = sub
     ? { category: { slug: sub } }
@@ -39,29 +50,59 @@ export async function GET(req: NextRequest) {
   const isUniversal =
     UNIVERSAL_CATEGORIES.includes(slug) || (sub ? UNIVERSAL_CATEGORIES.includes(sub) : false);
 
+  // ── Шлях з OEM-фільтром (ktype + не-universal) ──────────────────────────
   if (ktype && !isUniversal) {
-    const articlesResult = await getArticlesByVehicle({
-      kTypeNumber:    ktype,
-      articleCountry: 'FR',
-      lang:           'fr',
-      page:           1,
-      perPage:        100,
-    }).catch(() => ({ articles: [], totalMatchingArticles: 0 }));
+    const tParallel0 = Date.now();
 
-    const oemSet = buildOemSet(articlesResult.articles);
+    // Session, discount і TecDoc запускаються паралельно
+    const [session, discount, articlesResult] = await Promise.all([
+      getServerSession(authOptions),
+      prisma.discount.findFirst(),
+      getArticlesByVehicle({
+        kTypeNumber:    ktype,
+        articleCountry: 'FR',
+        lang:           'fr',
+        page:           1,
+        perPage:        100,
+      }).catch(() => ({ articles: [], totalMatchingArticles: 0 })),
+    ]);
 
+    const parallelMs = Date.now() - tParallel0;
+
+    const userRole: Role  = (session?.user?.role as Role) ?? Role.USER;
+    const discountPct     = discount?.percent ?? 0;
+    const oemSet          = buildOemSet(articlesResult.articles);
+
+    const tPrisma0 = Date.now();
     const allInCategory = await prisma.product.findMany({
       where: {
         ...categoryWhere,
         OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
       },
-      include: { images: { take: 1, orderBy: { position: 'asc' } } },
+      select:  PRODUCT_SELECT,
       orderBy: [{ createdAt: 'desc' }],
     });
+    const prismaMs = Date.now() - tPrisma0;
 
-    const matched      = allInCategory.filter(p => matchesOemSet(p, oemSet));
+    const tOem0      = Date.now();
+    const matched    = allInCategory.filter(p => matchesOemSet(p, oemSet));
+    const oemMs      = Date.now() - tOem0;
     const filteredByOem = matched.length > 0;
-    const products     = filteredByOem ? matched : allInCategory;
+    const products   = filteredByOem ? matched : allInCategory;
+
+    const totalMs = Date.now() - t0;
+    console.log('PERF category (ktype):', {
+      ktype,
+      slug,
+      sub,
+      parallelMs,
+      prismaMs,
+      oemMs,
+      totalMs,
+      oemSetSize:     oemSet.size,
+      dbProducts:     allInCategory.length,
+      matchedProducts: matched.length,
+    });
 
     const totalCount = products.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -77,17 +118,36 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // Немає ktype або категорія без прив'язки до авто — повернути всі продукти без OEM-фільтра
-  const [rawProducts, totalCount] = await Promise.all([
-    prisma.product.findMany({
-      where:    categoryWhere,
-      orderBy:  [{ createdAt: 'desc' }],
-      include:  { images: { take: 1, orderBy: { position: 'asc' } } },
-      skip:     (page - 1) * PAGE_SIZE,
-      take:     PAGE_SIZE,
-    }),
-    prisma.product.count({ where: categoryWhere }),
+  // ── Шлях без OEM-фільтра ─────────────────────────────────────────────────
+
+  const tParallel0 = Date.now();
+  const [session, discount, [rawProducts, totalCount]] = await Promise.all([
+    getServerSession(authOptions),
+    prisma.discount.findFirst(),
+    Promise.all([
+      prisma.product.findMany({
+        where:   categoryWhere,
+        orderBy: [{ createdAt: 'desc' }],
+        select:  PRODUCT_SELECT,
+        skip:    (page - 1) * PAGE_SIZE,
+        take:    PAGE_SIZE,
+      }),
+      prisma.product.count({ where: categoryWhere }),
+    ]),
   ]);
+  const parallelMs = Date.now() - tParallel0;
+
+  const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
+  const discountPct    = discount?.percent ?? 0;
+  const totalMs        = Date.now() - t0;
+
+  console.log('PERF category (no ktype):', {
+    slug,
+    sub,
+    parallelMs,
+    totalMs,
+    products: rawProducts.length,
+  });
 
   return NextResponse.json({
     ok: true,
@@ -97,6 +157,33 @@ export async function GET(req: NextRequest) {
     currentPage: page,
     filtered:    true,
   });
+}
+
+// Визначає бренд продукту, скануючи слова назви.
+// Реальні формати назв у БД:
+//   "52-00159-SX STELLOX lower ball joint"      → ALL-CAPS після коду
+//   "Filtre à carburant BOSCH F 026 402 082"    → ALL-CAPS в середині
+//   "Silent bloc FEBI BILSTEIN 07200"           → ALL-CAPS перед числовим кодом
+//   "Compresseur NISSENS NIS 890044"            → "NIS" — префікс артикулу, зупиняємось
+// Правила:
+//   - Слово бренду: тільки великі літери/крапки/дефіси (БЕЗ цифр), мінімум 3 символи
+//   - Якщо вже зібрали бренд і наступне слово ≤4 букв + далі число → це префікс артикулу
+function extractProductBrand(title: string): string | null {
+  const words = title.split(/\s+/);
+  const brandWords: string[] = [];
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    if (/^[A-Z][A-Z+.\-/]{2,}$/.test(word)) {
+      // Короткий ALL-CAPS токен після зібраного бренду + наступне слово — число → префікс артикулу
+      if (brandWords.length > 0 && word.length <= 4 && /^\d/.test(words[i + 1] ?? '')) break;
+      brandWords.push(word);
+    } else {
+      if (brandWords.length > 0) break;
+    }
+  }
+
+  return brandWords.length > 0 ? brandWords.join(' ') : null;
 }
 
 function toDTO(
@@ -119,5 +206,6 @@ function toDTO(
     quantityStore: p.quantityStore,
     quantityStock: p.quantityStock,
     images:        p.images.map(i => ({ url: i.url })),
+    brand:         extractProductBrand(p.title),
   };
 }
