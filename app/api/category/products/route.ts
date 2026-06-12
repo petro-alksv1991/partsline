@@ -33,7 +33,6 @@ const PRODUCT_SELECT = {
 } as const;
 
 export async function GET(req: NextRequest) {
-  const t0    = Date.now();
   const sp    = req.nextUrl.searchParams;
   const slug  = sp.get('slug') ?? '';
   const sub   = sp.get('sub')  ?? '';
@@ -52,9 +51,7 @@ export async function GET(req: NextRequest) {
 
   // ── Шлях з OEM-фільтром (ktype + не-universal) ──────────────────────────
   if (ktype && !isUniversal) {
-    const tParallel0 = Date.now();
-
-    // Session, discount і TecDoc запускаються паралельно
+    // Сесія, знижка і TecDoc запускаються паралельно
     const [session, discount, articlesResult] = await Promise.all([
       getServerSession(authOptions),
       prisma.discount.findFirst(),
@@ -67,13 +64,10 @@ export async function GET(req: NextRequest) {
       }).catch(() => ({ articles: [], totalMatchingArticles: 0 })),
     ]);
 
-    const parallelMs = Date.now() - tParallel0;
-
     const userRole: Role  = (session?.user?.role as Role) ?? Role.USER;
     const discountPct     = discount?.percent ?? 0;
     const oemSet          = buildOemSet(articlesResult.articles);
 
-    const tPrisma0 = Date.now();
     const allInCategory = await prisma.product.findMany({
       where: {
         ...categoryWhere,
@@ -82,27 +76,10 @@ export async function GET(req: NextRequest) {
       select:  PRODUCT_SELECT,
       orderBy: [{ createdAt: 'desc' }],
     });
-    const prismaMs = Date.now() - tPrisma0;
 
-    const tOem0      = Date.now();
-    const matched    = allInCategory.filter(p => matchesOemSet(p, oemSet));
-    const oemMs      = Date.now() - tOem0;
+    const matched       = allInCategory.filter(p => matchesOemSet(p, oemSet));
     const filteredByOem = matched.length > 0;
-    const products   = filteredByOem ? matched : allInCategory;
-
-    const totalMs = Date.now() - t0;
-    console.log('PERF category (ktype):', {
-      ktype,
-      slug,
-      sub,
-      parallelMs,
-      prismaMs,
-      oemMs,
-      totalMs,
-      oemSetSize:     oemSet.size,
-      dbProducts:     allInCategory.length,
-      matchedProducts: matched.length,
-    });
+    const products      = filteredByOem ? matched : allInCategory;
 
     const totalCount = products.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -120,7 +97,6 @@ export async function GET(req: NextRequest) {
 
   // ── Шлях без OEM-фільтра ─────────────────────────────────────────────────
 
-  const tParallel0 = Date.now();
   const [session, discount, [rawProducts, totalCount]] = await Promise.all([
     getServerSession(authOptions),
     prisma.discount.findFirst(),
@@ -135,19 +111,9 @@ export async function GET(req: NextRequest) {
       prisma.product.count({ where: categoryWhere }),
     ]),
   ]);
-  const parallelMs = Date.now() - tParallel0;
 
   const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
   const discountPct    = discount?.percent ?? 0;
-  const totalMs        = Date.now() - t0;
-
-  console.log('PERF category (no ktype):', {
-    slug,
-    sub,
-    parallelMs,
-    totalMs,
-    products: rawProducts.length,
-  });
 
   return NextResponse.json({
     ok: true,

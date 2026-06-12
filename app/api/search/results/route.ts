@@ -91,7 +91,6 @@ export interface UnifiedSearchResponse {
 // ─── POST обробник ────────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
-  const t0  = Date.now();
   const log = logger.child({ handler: 'POST /api/search/results' });
 
   let body: SearchRequest;
@@ -122,7 +121,6 @@ export async function POST(req: Request) {
   let mfrName = '';
   let allVehicles: VISVehicle[] = [];
 
-  const tVis0 = Date.now();
   try {
     if (type === 'ktype') {
       kTypeNumber = parseInt(q.trim(), 10);
@@ -169,7 +167,6 @@ export async function POST(req: Request) {
       { status: 500 },
     );
   }
-  const visMs = Date.now() - tVis0;
 
   // ── Крок 2: Паралельний запит TecDoc ─────────────────────────────────────
 
@@ -178,7 +175,7 @@ export async function POST(req: Request) {
   let assemblyGroups: Array<{ assemblyGroupNodeId: number; assemblyGroupName: string; count: number }> = [];
   let vehicleDetails: VehicleDetails | null = null;
 
-  // Prisma stock query démarre en parallèle avec TecDoc — pas de dépendance entre eux
+  // Prisma запускається паралельно з TecDoc — між ними немає залежності
   type StockedRow = {
     id: number; sku: string | null; title: string; price: unknown; slug: string;
     quantityStore: number; quantityStock: number;
@@ -198,7 +195,6 @@ export async function POST(req: Request) {
     },
   }).catch((): StockedRow[] => []);
 
-  const tTecDoc0 = Date.now();
   try {
     const [articlesResult, facets, details] = await Promise.all([
       getArticlesByVehicle({
@@ -239,20 +235,16 @@ export async function POST(req: Request) {
       { status: 500 },
     );
   }
-  const tecDocMs = Date.now() - tTecDoc0;
 
   // ── Крок 3: Зіставлення зі складом ───────────────────────────────────────
 
-  const tOem0 = Date.now();
   const oemSet = buildOemSet(tecDocArticles);
   log.info({ totalOemSet: oemSet.size }, 'OEM set built');
 
   let stockResults: StockProduct[] = [];
 
-  // prismaPromise a tourné en parallèle avec TecDoc — await récupère le résultat déjà prêt
-  const tPrisma0 = Date.now();
+  // На цьому кроці Prisma вже виконалась паралельно з TecDoc
   const allStocked = await prismaPromise;
-  const prismaMs   = Date.now() - tPrisma0;
 
   try {
     log.info({ totalStocked: allStocked.length }, 'Stock products loaded');
@@ -287,23 +279,6 @@ export async function POST(req: Request) {
 
     stockResults = [...universalStock, ...matchedSpecific];
 
-    const oemMs    = Date.now() - tOem0;
-    const totalMs  = Date.now() - t0;
-
-    console.log('PERF search:', {
-      type,
-      kTypeNumber,
-      visMs,
-      tecDocMs,
-      prismaMs,
-      oemMs,
-      totalMs,
-      tecDocArticles: tecDocArticles.length,
-      oemSetSize:     oemSet.size,
-      stockTotal:     allStocked.length,
-      stockMatched:   stockResults.length,
-    });
-
     log.info(
       { universalCount: universalStock.length, specificCount: matchedSpecific.length },
       'Stock split done',
@@ -326,14 +301,14 @@ export async function POST(req: Request) {
     assemblyGroups,
     totalFromTecDoc,
     catalogResults: tecDocArticles.map(a => ({
-      dataSupplierId:           a.dataSupplierId,
-      articleNumber:            a.articleNumber,
-      mfrId:                    a.mfrId,
-      mfrName:                  a.mfrName,
+      dataSupplierId:            a.dataSupplierId,
+      articleNumber:             a.articleNumber,
+      mfrId:                     a.mfrId,
+      mfrName:                   a.mfrName,
       genericArticleDescription: a.genericArticleDescription ?? '',
-      genericArticleId:         a.genericArticleId ?? 0,
-      legacyArticleId:          a.legacyArticleId || 0,
-      imageUrl:                 a.imageUrl,
+      genericArticleId:          a.genericArticleId ?? 0,
+      legacyArticleId:           a.legacyArticleId || 0,
+      imageUrl:                  a.imageUrl,
     })),
     stockResults,
   };

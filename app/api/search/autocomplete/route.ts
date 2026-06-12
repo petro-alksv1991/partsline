@@ -58,7 +58,7 @@ export async function GET(req: Request) {
         { code: { equals: r, mode: "insensitive" } },
       ]);
       if (ors.length) where = { OR: ors };
-    } else if (hasQuery) {
+    } else {
       where = {
         OR: [
           { sku: { contains: codeRaw, mode: "insensitive" } },

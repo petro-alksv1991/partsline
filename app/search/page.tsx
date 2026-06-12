@@ -20,7 +20,7 @@ import { PAGE_SIZE } from "@/utils/app-constants";
 
 export const dynamic = "force-dynamic";
 
-// Champs requis par le template — évite SELECT *
+// Поля для шаблону — уникаємо SELECT *
 const SEARCH_SELECT = {
   id: true, slug: true, title: true, description: true,
   sku: true, code: true, price: true,
@@ -55,7 +55,6 @@ export default async function SearchPage(props: {
   let totalCount = 0;
   let errorMsg = "";
 
-  // Session + discount + recherche Prisma — tout en parallèle
   const [userRole, discountPercent] = await Promise.all([
     getUserRoleFromSession(),
     getDiscountPercent(),
@@ -63,33 +62,24 @@ export default async function SearchPage(props: {
 
   try {
     if (hasQuery) {
+      const searchWhere = {
+        OR: [
+          { title:       { contains: q, mode: "insensitive" as const } },
+          { description: { contains: q, mode: "insensitive" as const } },
+          { sku:         { contains: q, mode: "insensitive" as const } },
+          { code:        { contains: q, mode: "insensitive" as const } },
+          { crossCode:   { contains: q, mode: "insensitive" as const } },
+        ],
+      };
       [products, totalCount] = await Promise.all([
         prisma.product.findMany({
-          where: {
-            OR: [
-              { title:     { contains: q, mode: "insensitive" } },
-              { description: { contains: q, mode: "insensitive" } },
-              { sku:       { contains: q, mode: "insensitive" } },
-              { code:      { contains: q, mode: "insensitive" } },
-              { crossCode: { contains: q, mode: "insensitive" } },
-            ],
-          },
+          where:   searchWhere,
           select:  SEARCH_SELECT,
           skip,
           take:    PAGE_SIZE,
           orderBy: { title: "asc" },
         }),
-        prisma.product.count({
-          where: {
-            OR: [
-              { title:     { contains: q, mode: "insensitive" } },
-              { description: { contains: q, mode: "insensitive" } },
-              { sku:       { contains: q, mode: "insensitive" } },
-              { code:      { contains: q, mode: "insensitive" } },
-              { crossCode: { contains: q, mode: "insensitive" } },
-            ],
-          },
-        }),
+        prisma.product.count({ where: searchWhere }),
       ]);
     }
   } catch (e: unknown) {

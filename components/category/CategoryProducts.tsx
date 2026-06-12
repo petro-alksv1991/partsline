@@ -316,7 +316,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
         </>
       )}
 
-      {/* ── Mobile: bouton flottant — fixe à 1.5rem du bas ─────────────────── */}
+      {/* Мобільна версія: фіксована кнопка внизу екрана */}
       {data && (
         <div className="md:hidden fixed left-0 right-0 flex justify-center z-30 pointer-events-none" style={{ bottom: '1.5rem' }}>
           <button
@@ -337,13 +337,12 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
         </div>
       )}
 
-      {/* ── Mobile: bottom sheet Trier / Filtrer ────────────────────────────── */}
+      {/* Мобільна версія: bottom sheet сортування / фільтра */}
       {mobileSortOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileSortOpen(false)} />
           <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl max-h-[80vh] flex flex-col">
 
-            {/* En-tête */}
             <div className="px-5 py-4 border-b flex items-center justify-between shrink-0">
               <span className="font-semibold">Trier / Filtrer</span>
               <button onClick={() => setMobileSortOpen(false)} className="text-gray-400 hover:text-black text-2xl leading-none">×</button>
@@ -351,7 +350,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
 
             <div className="overflow-y-auto flex-1 px-5 py-4 space-y-5">
 
-              {/* ── Tri par prix ── */}
+              {/* Сортування за ціною */}
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Trier par prix</p>
                 <div className="flex flex-col gap-2">
@@ -373,10 +372,9 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                 </div>
               </div>
 
-              {/* ── Accordion marques ── */}
+              {/* Фільтр за брендом */}
               {allBrands.length > 0 && (
                 <div className="border border-gray-200 rounded-xl overflow-hidden">
-                  {/* Header accordéon */}
                   <button
                     onClick={() => setBrandsOpen(v => !v)}
                     className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold bg-gray-50 hover:bg-gray-100 transition-colors"
@@ -397,7 +395,6 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                     </svg>
                   </button>
 
-                  {/* Liste checkboxes */}
                   {brandsOpen && (
                     <div className="divide-y divide-gray-100 max-h-52 overflow-y-auto">
                       {allBrands.map(brand => {
@@ -428,7 +425,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
 
             </div>
 
-            {/* Pied fixe : Valider + Réinitialiser */}
+            {/* Кнопки підтвердження та скидання */}
             <div className="px-5 pb-6 pt-3 border-t shrink-0 flex flex-col gap-2">
               <button
                 onClick={() => { setBrandFilters(pendingBrands); setMobileSortOpen(false); }}
