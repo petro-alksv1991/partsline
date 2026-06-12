@@ -131,6 +131,9 @@ export default function SearchResultsPage() {
   const [currentPage,  setCurrentPage]  = useState(1);
   const [detailsOpen,  setDetailsOpen]  = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [sortOrder,    setSortOrder]    = useState<'none' | 'asc' | 'desc'>('none');
+  const [brandFilter,  setBrandFilter]  = useState<string | null>(null);
+  const [mobileSortFilterOpen, setMobileSortFilterOpen] = useState(false);
 
   // ── Базовий склад + загальна кількість — встановлюються одноразово при завантаженні, ніколи не перезаписуються ──
   // cachedTotal зберігає "Toutes catégories" кількість TecDoc для заголовка — кліки по категоріях
@@ -179,6 +182,8 @@ export default function SearchResultsPage() {
     setExpandedDbGroups(new Set());
     setCurrentPage(1);
     setActiveTab("stock");
+    setSortOrder('none');
+    setBrandFilter(null);
     setBaseStockResults([]);
     setLoading(true);
     setError(null);
@@ -337,9 +342,24 @@ export default function SearchResultsPage() {
   }, [activeDbParentId, activeDbChildId]);
 
   const displayedStock = useMemo(() => {
-    if (activeDbCategoryIds.length === 0) return baseStockResults;
-    return baseStockResults.filter(p => activeDbCategoryIds.includes(p.categoryId));
-  }, [baseStockResults, activeDbCategoryIds]);
+    const base = activeDbCategoryIds.length === 0
+      ? baseStockResults
+      : baseStockResults.filter(p => activeDbCategoryIds.includes(p.categoryId));
+    if (sortOrder === 'asc')  return [...base].sort((a, b) => a.price - b.price);
+    if (sortOrder === 'desc') return [...base].sort((a, b) => b.price - a.price);
+    return base;
+  }, [baseStockResults, activeDbCategoryIds, sortOrder]);
+
+  const catalogBrands = useMemo(() => {
+    if (!result) return [];
+    return [...new Set(result.catalogResults.map(a => a.mfrName).filter(Boolean))].sort();
+  }, [result]);
+
+  const displayedCatalog = useMemo(() => {
+    if (!result) return [];
+    if (!brandFilter) return result.catalogResults;
+    return result.catalogResults.filter(a => a.mfrName === brandFilter);
+  }, [result, brandFilter]);
 
   /** Кількість товарів на складі за категорією БД (ключ — categoryId). */
   const dbStockCounts = useMemo(() => {
@@ -444,7 +464,15 @@ export default function SearchResultsPage() {
   };
 
   return (
-    <main className="max-w-7xl mx-auto px-4 py-8">
+    <main className="max-w-7xl mx-auto px-4 py-8 pb-24 md:pb-8">
+      {/* Mobile: retour catégories */}
+      <Link href="/" className="md:hidden flex items-center gap-1 text-sm text-gray-500 hover:text-black mb-3">
+        <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+        Toutes les pièces auto
+      </Link>
+
       <BreadCrumbs><>/ <span>Résultats de recherche</span></></BreadCrumbs>
 
       {/* Header */}
@@ -616,10 +644,10 @@ export default function SearchResultsPage() {
           {/* ── À commander tab ── */}
           {activeTab === "catalog" && (
             <section id="catalog-section">
-              {result.catalogResults.length > 0 ? (
+              {displayedCatalog.length > 0 ? (
                 <>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {result.catalogResults.map(a => (
+                    {displayedCatalog.map(a => (
                       <CatalogArticleCard key={`${a.dataSupplierId}-${a.articleNumber}`} article={a} />
                     ))}
                   </div>
@@ -660,6 +688,105 @@ export default function SearchResultsPage() {
           Nouvelle recherche
         </Link>
       </div>
+
+      {/* ── Mobile: bouton flottant Trier / Filtrer ─────────────────────────── */}
+      <div className="md:hidden fixed bottom-5 left-0 right-0 flex justify-center z-30 pointer-events-none">
+        <button
+          onClick={() => setMobileSortFilterOpen(true)}
+          className="pointer-events-auto flex items-center gap-2 px-5 py-3 rounded-full text-white font-semibold text-sm shadow-xl active:scale-95 transition-transform"
+          style={{ backgroundColor: '#FF6B00' }}
+        >
+          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18M7 10h10M11 16h2" />
+          </svg>
+          Trier / Filtrer
+          {(sortOrder !== 'none' || brandFilter !== null) && (
+            <span className="bg-white text-[#FF6B00] rounded-full text-xs font-bold w-5 h-5 flex items-center justify-center ml-0.5">
+              {(sortOrder !== 'none' ? 1 : 0) + (brandFilter !== null ? 1 : 0)}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* ── Mobile: bottom sheet Trier / Filtrer ────────────────────────────── */}
+      {mobileSortFilterOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileSortFilterOpen(false)} />
+          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl max-h-[70vh] flex flex-col">
+            <div className="sticky top-0 bg-white px-5 py-4 border-b flex items-center justify-between rounded-t-2xl">
+              <span className="font-semibold">Trier / Filtrer</span>
+              <button onClick={() => setMobileSortFilterOpen(false)} className="text-gray-400 hover:text-black text-2xl leading-none">×</button>
+            </div>
+
+            <div className="overflow-y-auto flex-1 px-5 py-4 space-y-6">
+
+              {/* Section tri par prix */}
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-3">Trier par prix</p>
+                <div className="flex flex-col gap-2">
+                  {(['none', 'asc', 'desc'] as const).map(opt => (
+                    <button
+                      key={opt}
+                      onClick={() => setSortOrder(opt)}
+                      className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium border transition-colors ${
+                        sortOrder === opt
+                          ? 'border-[#FF6B00] bg-orange-50 text-[#FF6B00]'
+                          : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      {opt === 'none' && 'Par défaut'}
+                      {opt === 'asc'  && 'Prix croissant ↑'}
+                      {opt === 'desc' && 'Prix décroissant ↓'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Section filtre par marque — vкладка каталогу + є бренди */}
+              {activeTab === 'catalog' && catalogBrands.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-3">Filtrer par marque</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => setBrandFilter(null)}
+                      className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
+                        brandFilter === null
+                          ? 'bg-black text-white border-black'
+                          : 'border-gray-300 text-gray-700 hover:border-gray-500'
+                      }`}
+                    >
+                      Toutes
+                    </button>
+                    {catalogBrands.map(brand => (
+                      <button
+                        key={brand}
+                        onClick={() => setBrandFilter(brand === brandFilter ? null : brand)}
+                        className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
+                          brandFilter === brand
+                            ? 'bg-black text-white border-black'
+                            : 'border-gray-300 text-gray-700 hover:border-gray-500'
+                        }`}
+                      >
+                        {brand}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Réinitialiser */}
+              {(sortOrder !== 'none' || brandFilter !== null) && (
+                <button
+                  onClick={() => { setSortOrder('none'); setBrandFilter(null); }}
+                  className="w-full py-3 text-sm text-red-500 hover:text-red-700 border border-red-200 rounded-xl transition-colors"
+                >
+                  Réinitialiser les filtres
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

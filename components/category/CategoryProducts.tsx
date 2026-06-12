@@ -27,6 +27,7 @@ interface ProductDTO {
   quantityStore: number;
   quantityStock: number;
   images:        { url: string }[];
+  brand:         string | null;
 }
 
 interface ApiResponse {
@@ -51,15 +52,25 @@ interface Props {
   subcategories?: Subcategory[];
 }
 
+const ORANGE = '#FF6B00';
+
 export default function CategoryProducts({ slug, sub, currentPage, subcategories }: Props) {
   const { selectedVehicle } = useVehicle();
   const [data, setData]         = useState<ApiResponse | null>(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
+  const [sortOrder,     setSortOrder]     = useState<'none' | 'asc' | 'desc'>('none');
+  const [brandFilters,  setBrandFilters]  = useState<string[]>([]);
+  const [pendingBrands, setPendingBrands] = useState<string[]>([]);
+  const [brandsOpen,    setBrandsOpen]    = useState(false);
+  const [mobileSortOpen, setMobileSortOpen] = useState(false);
 
   useEffect(() => {
     if (!sub) return; // вид індексу — не завантажувати продукти без підкатегорії
 
+    setSortOrder('none');
+    setBrandFilters([]);
+    setPendingBrands([]);
     setLoading(true);
     setError(null);
 
@@ -127,8 +138,22 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
     );
   }
 
+  const allBrands = data
+    ? [...new Set(data.products.map(p => p.brand).filter((b): b is string => b !== null))].sort()
+    : [];
+
+  const sortedProducts = (() => {
+    if (!data) return [];
+    let list = brandFilters.length > 0
+      ? data.products.filter(p => p.brand !== null && brandFilters.includes(p.brand))
+      : data.products;
+    if (sortOrder === 'asc')  return [...list].sort((a, b) => a.price - b.price);
+    if (sortOrder === 'desc') return [...list].sort((a, b) => b.price - a.price);
+    return list;
+  })();
+
   return (
-    <div className="md:col-span-9">
+    <div className="md:col-span-9 pb-24 md:pb-0">
       <div className="mb-6">
         <VehicleSearchWidget />
       </div>
@@ -164,7 +189,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
             </div>
           )}
 
-          {data.products.length === 0 ? (
+          {sortedProducts.length === 0 ? (
             <div className="mt-10 py-10 text-center text-gray-500">
               {selectedVehicle
                 ? "Aucun article compatible avec ce véhicule en stock."
@@ -172,7 +197,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
             </div>
           ) : (
             <div className="mt-6 space-y-6">
-              {data.products.map((p, index) => (
+              {sortedProducts.map((p, index) => (
                 <article
                   key={p.id}
                   className="grid gap-4 rounded-2xl border p-4 md:grid-cols-[160px_1fr_220px]"
@@ -289,6 +314,141 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
             </Pagination>
           )}
         </>
+      )}
+
+      {/* ── Mobile: bouton flottant — fixe à 1.5rem du bas ─────────────────── */}
+      {data && (
+        <div className="md:hidden fixed left-0 right-0 flex justify-center z-30 pointer-events-none" style={{ bottom: '1.5rem' }}>
+          <button
+            onClick={() => { setPendingBrands(brandFilters); setBrandsOpen(brandFilters.length > 0); setMobileSortOpen(true); }}
+            className="pointer-events-auto flex items-center gap-2 px-5 py-3 rounded-full text-white font-semibold text-sm shadow-xl active:scale-95 transition-transform"
+            style={{ backgroundColor: ORANGE }}
+          >
+            <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18M7 10h10M11 16h2" />
+            </svg>
+            Trier / Filtrer
+            {(sortOrder !== 'none' || brandFilters.length > 0) && (
+              <span className="bg-white text-[#FF6B00] rounded-full text-xs font-bold w-5 h-5 flex items-center justify-center ml-0.5">
+                {(sortOrder !== 'none' ? 1 : 0) + (brandFilters.length > 0 ? 1 : 0)}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* ── Mobile: bottom sheet Trier / Filtrer ────────────────────────────── */}
+      {mobileSortOpen && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileSortOpen(false)} />
+          <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl max-h-[80vh] flex flex-col">
+
+            {/* En-tête */}
+            <div className="px-5 py-4 border-b flex items-center justify-between shrink-0">
+              <span className="font-semibold">Trier / Filtrer</span>
+              <button onClick={() => setMobileSortOpen(false)} className="text-gray-400 hover:text-black text-2xl leading-none">×</button>
+            </div>
+
+            <div className="overflow-y-auto flex-1 px-5 py-4 space-y-5">
+
+              {/* ── Tri par prix ── */}
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Trier par prix</p>
+                <div className="flex flex-col gap-2">
+                  {(['none', 'asc', 'desc'] as const).map(opt => (
+                    <button
+                      key={opt}
+                      onClick={() => setSortOrder(opt)}
+                      className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium border transition-colors ${
+                        sortOrder === opt
+                          ? 'border-[#FF6B00] bg-orange-50 text-[#FF6B00]'
+                          : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      {opt === 'none' && 'Par défaut'}
+                      {opt === 'asc'  && 'Prix croissant ↑'}
+                      {opt === 'desc' && 'Prix décroissant ↓'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* ── Accordion marques ── */}
+              {allBrands.length > 0 && (
+                <div className="border border-gray-200 rounded-xl overflow-hidden">
+                  {/* Header accordéon */}
+                  <button
+                    onClick={() => setBrandsOpen(v => !v)}
+                    className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold bg-gray-50 hover:bg-gray-100 transition-colors"
+                  >
+                    <span className="flex items-center gap-2">
+                      Filtrer par marque
+                      {pendingBrands.length > 0 && (
+                        <span className="text-xs font-bold rounded-full px-2 py-0.5 text-white" style={{ backgroundColor: ORANGE }}>
+                          {pendingBrands.length}
+                        </span>
+                      )}
+                    </span>
+                    <svg
+                      className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${brandsOpen ? 'rotate-180' : ''}`}
+                      fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+
+                  {/* Liste checkboxes */}
+                  {brandsOpen && (
+                    <div className="divide-y divide-gray-100 max-h-52 overflow-y-auto">
+                      {allBrands.map(brand => {
+                        const checked = pendingBrands.includes(brand);
+                        return (
+                          <label
+                            key={brand}
+                            className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setPendingBrands(prev =>
+                                  checked ? prev.filter(b => b !== brand) : [...prev, brand]
+                                )
+                              }
+                              className="w-4 h-4 rounded accent-[#FF6B00] cursor-pointer"
+                            />
+                            <span className="text-sm text-gray-800">{brand}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+            </div>
+
+            {/* Pied fixe : Valider + Réinitialiser */}
+            <div className="px-5 pb-6 pt-3 border-t shrink-0 flex flex-col gap-2">
+              <button
+                onClick={() => { setBrandFilters(pendingBrands); setMobileSortOpen(false); }}
+                className="w-full py-3.5 rounded-xl text-white font-semibold text-sm transition-colors"
+                style={{ backgroundColor: ORANGE }}
+              >
+                Valider
+              </button>
+              {(sortOrder !== 'none' || brandFilters.length > 0 || pendingBrands.length > 0) && (
+                <button
+                  onClick={() => { setSortOrder('none'); setBrandFilters([]); setPendingBrands([]); }}
+                  className="w-full py-3 text-sm text-red-500 hover:text-red-700 border border-red-200 rounded-xl transition-colors"
+                >
+                  Réinitialiser
+                </button>
+              )}
+            </div>
+
+          </div>
+        </div>
       )}
     </div>
   );
