@@ -102,27 +102,19 @@ export default async function SearchPage(props: {
       ]);
       if (ors.length) where = { OR: ors };
     } else if (hasQuery) {
+      const crossCodeConditions = [
+        { crossCode: { contains: codeRaw, mode: "insensitive" } },
+        ...(codeNorm !== codeRaw
+          ? [{ crossCode: { contains: codeNorm, mode: "insensitive" } }]
+          : []),
+      ];
       where = {
         OR: [
           { sku: { contains: codeRaw, mode: "insensitive" } },
           { code: { contains: codeRaw, mode: "insensitive" } },
-          { crossCode: { contains: codeRaw, mode: "insensitive" } },
-          { crossCode: { contains: codeNorm, mode: "insensitive" } },
+          ...crossCodeConditions,
         ],
       };
-    }
-
-    if (codeNorm.length >= MIN_CODE_LEN && colonPairs.length === 0) {
-      const needle = `%${codeNorm}%`;
-      const rows = await prisma.$queryRaw<{ id: number }[]>`
-        SELECT id FROM "Product"
-        WHERE REGEXP_REPLACE(UPPER("crossCode"), '[^A-Z0-9]', '', 'g') LIKE ${needle}
-      `;
-      if (rows.length > 0) {
-        const ids = rows.map((r) => r.id);
-        const idCondition = { id: { in: ids } };
-        where = where ? { OR: [where, idCondition] } : idCondition;
-      }
     }
 
     if (where) {
