@@ -69,7 +69,7 @@ function buildPartsCreateInput(parts: RepairOrderPartInput[]) {
 export async function searchProductsForRepairOrder(query: string) {
   const log = logger.child({ action: "searchProductsForRepairOrder" })
 
-  if (!query || query.trim().length < 1) return []
+  if (!query || query.trim().length < 2) return []
 
   log.info({ params: { query } }, "Search products for repair order")
 
@@ -78,6 +78,8 @@ export async function searchProductsForRepairOrder(query: string) {
   const products = await prisma.product.findMany({
     where,
     select: { id: true, title: true, quantityStore: true, price: true },
+    orderBy: { title: "asc" },
+    take: 100,
   })
 
   log.info({ result: { count: products.length } }, "Products found")
