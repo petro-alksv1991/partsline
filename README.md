@@ -1,6 +1,6 @@
 # Partsline — Технічна документація
 
-> Останнє оновлення: червень 2026 — perf optimizations, /search pure Prisma, mobile UX
+> Останнє оновлення: червень 2026 — perf optimizations, /search relevance scoring + pagination, mobile UX
 
 ---
 
@@ -23,7 +23,7 @@
 | Універсальні категорії (без OEM-фільтру) | `app/api/search/results/route.ts` + `app/api/category/products/route.ts` | ✅ |
 | Фільтрація товарів категорії за ktype | `app/api/category/products/route.ts` | ✅ |
 | Fallback при 0 OEM-збігах у категорії | `app/api/category/products/route.ts` | ✅ |
-| `/search` — pure Prisma `contains`, без TecDoc | `app/search/page.tsx` | ✅ |
+| `/search` — pure Prisma `contains`, scoring in-memory, pagination top-100 | `app/search/page.tsx` | ✅ |
 | Cache `Map` в пам'яті для `getVehicleDetails` + `getAssemblyGroupFacets` | `lib/tecdoc.ts` | ✅ |
 | Mobile bottom sheet (сортування / фільтр / марка) | `components/category/CategoryProducts.tsx` + `app/search/results/page.tsx` | ✅ |
 
@@ -148,7 +148,7 @@ JSON → app/search/results/page.tsx
 | `app/search/results/page.tsx` | Сторінка результатів — подвійна бічна панель |
 | `components/home/home-inner.tsx` | Головна сторінка — використовує VehicleSearchWidget |
 | `components/category/CategoryProducts.tsx` | Сторінка категорії — VehicleSearchWidget + фільтрований список товарів |
-| `app/search/page.tsx` | Глобальний пошук за референцією — `prisma.product.findMany` з `contains` на `title/sku/code/crossCode/description`, без TecDoc |
+| `app/search/page.tsx` | Глобальний пошук — `take: 100`, scoring in-memory (exact=3 / startsWith=2 / contains=1 + brand boost), пагінація `SEARCH_PAGE_SIZE=20` на відсортованих результатах, попередження якщо cap=100 досягнуто |
 
 **Структура відповіді POST /api/search/results:**
 
@@ -739,7 +739,7 @@ psql "$LOCAL" -c "SELECT COUNT(*) FROM \"Product\" WHERE \"isActive\" = true"
 - Сторінка результатів з подвійною бічною панеллю та OEM cross-matching ✅
 - Фільтрація товарів категорій за ktype з universal bypass і fallback ✅
 - Бейдж "Universel" у StockSidebar для universal категорій ✅
-- `/search` — pure Prisma `contains`, без TecDoc, без `REGEXP_REPLACE` ✅
+- `/search` — `take: 100` + scoring in-memory (exact / startsWith / brand boost) + pagination `PAGE_SIZE=20`, note si cap atteint ✅
 - Mobile bottom sheet: сортування + фільтр за марками на сторінках категорій і результатів ✅
 - VehicleInfoCard компактна — назва + бейджи завжди видні, решта в єдиному collapsible ✅
 
