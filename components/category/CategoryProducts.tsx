@@ -62,8 +62,9 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   const [sortOrder,     setSortOrder]     = useState<'none' | 'asc' | 'desc'>('none');
   const [brandFilters,  setBrandFilters]  = useState<string[]>([]);
   const [pendingBrands, setPendingBrands] = useState<string[]>([]);
-  const [brandsOpen,    setBrandsOpen]    = useState(false);
-  const [mobileSortOpen, setMobileSortOpen] = useState(false);
+  const [brandsOpen,       setBrandsOpen]       = useState(false);
+  const [mobileSortOpen,   setMobileSortOpen]   = useState(false);
+  const [desktopBrandsOpen, setDesktopBrandsOpen] = useState(false);
 
   useEffect(() => {
     if (!sub) return; // вид індексу — не завантажувати продукти без підкатегорії
@@ -170,14 +171,102 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
 
       {!loading && data && (
         <>
-          <div className="flex items-center gap-3 text-sm text-gray-600">
-            <span>Nombre d'articles trouvés :</span>
-            <span className="font-semibold">{data.totalCount}</span>
-            {selectedVehicle && data.filtered !== false && (
-              <span className="text-orange-600 font-medium">
-                — compatibles avec votre véhicule
-              </span>
-            )}
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            {/* Compteur */}
+            <div className="flex items-center gap-3 text-sm text-gray-600">
+              <span>Nombre d&apos;articles trouvés :</span>
+              <span className="font-semibold">{data.totalCount}</span>
+              {selectedVehicle && data.filtered !== false && (
+                <span className="text-orange-600 font-medium">
+                  — compatibles avec votre véhicule
+                </span>
+              )}
+            </div>
+
+            {/* Desktop: tri + filtre marque */}
+            <div className="hidden md:flex items-center gap-2">
+              {/* Boutons de tri */}
+              <div className="flex items-center gap-1 border border-gray-200 rounded-xl p-1">
+                {(['none', 'asc', 'desc'] as const).map(opt => (
+                  <button
+                    key={opt}
+                    onClick={() => setSortOrder(opt)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                      sortOrder === opt
+                        ? 'text-white'
+                        : 'text-gray-600 hover:bg-gray-100'
+                    }`}
+                    style={sortOrder === opt ? { backgroundColor: ORANGE } : {}}
+                  >
+                    {opt === 'none' ? 'Par défaut' : opt === 'asc' ? 'Prix ↑' : 'Prix ↓'}
+                  </button>
+                ))}
+              </div>
+
+              {/* Dropdown filtre par marque */}
+              {allBrands.length > 0 && (
+                <div className="relative">
+                  <button
+                    onClick={() => setDesktopBrandsOpen(v => !v)}
+                    className={`flex items-center gap-2 px-3 py-2 border rounded-xl text-xs font-medium transition-colors ${
+                      brandFilters.length > 0
+                        ? 'bg-orange-50 text-[#FF6B00]'
+                        : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                    }`}
+                    style={brandFilters.length > 0 ? { borderColor: ORANGE } : {}}
+                  >
+                    Marque
+                    {brandFilters.length > 0 && (
+                      <span className="text-white rounded-full text-xs font-bold w-4 h-4 flex items-center justify-center"
+                        style={{ backgroundColor: ORANGE }}>
+                        {brandFilters.length}
+                      </span>
+                    )}
+                    <svg className={`w-3 h-3 transition-transform duration-150 ${desktopBrandsOpen ? 'rotate-180' : ''}`}
+                      fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+
+                  {desktopBrandsOpen && (
+                    <>
+                      <div className="fixed inset-0 z-10" onClick={() => setDesktopBrandsOpen(false)} />
+                      <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-20 min-w-[180px] max-h-60 overflow-y-auto">
+                        {allBrands.map(brand => {
+                          const checked = brandFilters.includes(brand);
+                          return (
+                            <label key={brand}
+                              className="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setBrandFilters(prev =>
+                                    checked ? prev.filter(b => b !== brand) : [...prev, brand]
+                                  )
+                                }
+                                className="w-4 h-4 rounded accent-[#FF6B00] cursor-pointer"
+                              />
+                              <span className="text-sm text-gray-800">{brand}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Réinitialiser */}
+              {(sortOrder !== 'none' || brandFilters.length > 0) && (
+                <button
+                  onClick={() => { setSortOrder('none'); setBrandFilters([]); }}
+                  className="text-xs text-red-500 hover:text-red-700 transition-colors"
+                >
+                  Réinitialiser
+                </button>
+              )}
+            </div>
           </div>
 
           {selectedVehicle && data.filtered === false && (
