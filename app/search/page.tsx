@@ -7,6 +7,16 @@ import { PriceUtils } from "@/utils/common/price.utils";
 import { getUserRoleFromSession } from "@/actions/user.action";
 import { getDiscountPercent } from "@/actions/discount.action";
 import InStock from "@/components/category/InStock";
+import { PAGE_SIZE } from "@/utils/app-constants";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +59,16 @@ function scoreProduct(p: SearchProduct, q: string): number {
   return score;
 }
 
+function getPageNumbers(totalPages: number, page: number): (number | "ellipsis")[] {
+  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+  const pages: (number | "ellipsis")[] = [1];
+  if (page > 3) pages.push("ellipsis");
+  for (let p = Math.max(2, page - 1); p <= Math.min(totalPages - 1, page + 1); p++) pages.push(p);
+  if (page < totalPages - 2) pages.push("ellipsis");
+  pages.push(totalPages);
+  return pages;
+}
+
 export default async function SearchPage(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
@@ -60,10 +80,16 @@ export default async function SearchPage(props: {
       : (searchParams.plate ?? "")
   ).trim();
 
+  const currentPage = Math.max(
+    1,
+    parseInt(typeof searchParams.page === "string" ? searchParams.page : "1", 10) || 1,
+  );
+
   const hasQuery = q.length >= 2;
 
   let products: SearchProduct[] = [];
   let totalCount = 0;
+  let totalPages = 1;
   let errorMsg = "";
 
   const [userRole, discountPercent] = await Promise.all([
@@ -92,10 +118,19 @@ export default async function SearchPage(props: {
       rows.sort((a, b) => scoreProduct(b, q) - scoreProduct(a, q));
 
       totalCount = rows.length;
-      products   = rows.slice(0, 50);
+      totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+      products   = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
     }
   } catch (e: unknown) {
     errorMsg = e instanceof Error ? e.message : "Erreur de recherche.";
+  }
+
+  function buildHref(page: number) {
+    const sp = new URLSearchParams();
+    if (q) sp.set("plate", q);
+    if (page > 1) sp.set("page", String(page));
+    const qs = sp.toString();
+    return `/search${qs ? `?${qs}` : ""}`;
   }
 
   return (
@@ -118,9 +153,6 @@ export default async function SearchPage(props: {
           <div className="flex items-center gap-3 text-sm text-gray-600">
             <span>Nombre d&apos;articles trouvés :</span>
             <span className="font-semibold">{totalCount}</span>
-            {totalCount > 50 && (
-              <span className="text-gray-400">— affichage des 50 plus pertinents</span>
-            )}
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {products.map((p) => {
@@ -199,6 +231,44 @@ export default async function SearchPage(props: {
               );
             })}
           </div>
+
+          {totalPages > 1 && (
+            <Pagination className="mt-8">
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
+                    href={buildHref(currentPage - 1)}
+                    aria-disabled={currentPage === 1}
+                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
+                    text="Précédent"
+                  />
+                </PaginationItem>
+
+                {getPageNumbers(totalPages, currentPage).map((pg, i) =>
+                  pg === "ellipsis" ? (
+                    <PaginationItem key={`ellipsis-${i}`}>
+                      <PaginationEllipsis />
+                    </PaginationItem>
+                  ) : (
+                    <PaginationItem key={pg}>
+                      <PaginationLink href={buildHref(pg)} isActive={pg === currentPage}>
+                        {pg}
+                      </PaginationLink>
+                    </PaginationItem>
+                  ),
+                )}
+
+                <PaginationItem>
+                  <PaginationNext
+                    href={buildHref(currentPage + 1)}
+                    aria-disabled={currentPage === totalPages}
+                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
+                    text="Suivant"
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          )}
         </section>
       )}
 
