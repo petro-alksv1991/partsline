@@ -7,16 +7,6 @@ import { PriceUtils } from "@/utils/common/price.utils";
 import { getUserRoleFromSession } from "@/actions/user.action";
 import { getDiscountPercent } from "@/actions/discount.action";
 import InStock from "@/components/category/InStock";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
-import { PAGE_SIZE } from "@/utils/app-constants";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +19,36 @@ const SEARCH_SELECT = {
   category: { select: { name: true } },
 } as const;
 
+type SearchProduct = {
+  id: number; slug: string; title: string; description: string | null;
+  sku: string | null; code: string | null; price: unknown;
+  quantityStore: number; quantityStock: number;
+  images: { url: string }[];
+  category: { name: string } | null;
+};
+
+// Score de pertinence : 3 = exact, 2 = préfixe, 1 = contient + boost marque ALL-CAPS
+function scoreProduct(p: SearchProduct, q: string): number {
+  const qLow = q.toLowerCase();
+  const t    = (p.title ?? "").toLowerCase();
+  const c    = (p.code  ?? "").toLowerCase();
+  const s    = (p.sku   ?? "").toLowerCase();
+
+  let score: number;
+  if (t === qLow || c === qLow || s === qLow)
+    score = 3;
+  else if (t.startsWith(qLow) || c.startsWith(qLow) || s.startsWith(qLow))
+    score = 2;
+  else
+    score = 1;
+
+  // Boost si q correspond exactement à un mot ALL-CAPS dans le titre (marque)
+  const qUp = q.toUpperCase();
+  if ((p.title ?? "").split(/\s+/).some(w => w === qUp)) score += 1;
+
+  return score;
+}
+
 export default async function SearchPage(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
@@ -40,18 +60,9 @@ export default async function SearchPage(props: {
       : (searchParams.plate ?? "")
   ).trim();
 
-  const currentPage = Math.max(
-    1,
-    parseInt(
-      typeof searchParams.page === "string" ? searchParams.page : "1",
-      10,
-    ) || 1,
-  );
-  const skip = (currentPage - 1) * PAGE_SIZE;
   const hasQuery = q.length >= 2;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let products: any[] = [];
+  let products: SearchProduct[] = [];
   let totalCount = 0;
   let errorMsg = "";
 
@@ -62,50 +73,29 @@ export default async function SearchPage(props: {
 
   try {
     if (hasQuery) {
-      const searchWhere = {
-        OR: [
-          { title:       { contains: q, mode: "insensitive" as const } },
-          { description: { contains: q, mode: "insensitive" as const } },
-          { sku:         { contains: q, mode: "insensitive" as const } },
-          { code:        { contains: q, mode: "insensitive" as const } },
-          { crossCode:   { contains: q, mode: "insensitive" as const } },
-        ],
-      };
-      [products, totalCount] = await Promise.all([
-        prisma.product.findMany({
-          where:   searchWhere,
-          select:  SEARCH_SELECT,
-          skip,
-          take:    PAGE_SIZE,
-          orderBy: { title: "asc" },
-        }),
-        prisma.product.count({ where: searchWhere }),
-      ]);
+      // Одна запита Prisma — fetch 100, сортуємо по релевантності в пам'яті
+      const rows = await prisma.product.findMany({
+        where: {
+          isActive: true,
+          OR: [
+            { title:       { contains: q, mode: "insensitive" as const } },
+            { code:        { contains: q, mode: "insensitive" as const } },
+            { sku:         { contains: q, mode: "insensitive" as const } },
+            { crossCode:   { contains: q, mode: "insensitive" as const } },
+            { description: { contains: q, mode: "insensitive" as const } },
+          ],
+        },
+        select: SEARCH_SELECT,
+        take:   100,
+      }) as SearchProduct[];
+
+      rows.sort((a, b) => scoreProduct(b, q) - scoreProduct(a, q));
+
+      totalCount = rows.length;
+      products   = rows.slice(0, 50);
     }
   } catch (e: unknown) {
     errorMsg = e instanceof Error ? e.message : "Erreur de recherche.";
-  }
-
-  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
-
-  function buildHref(page: number) {
-    const sp = new URLSearchParams();
-    if (q) sp.set("plate", q);
-    if (page > 1) sp.set("page", String(page));
-    const qs = sp.toString();
-    return `/search${qs ? `?${qs}` : ""}`;
-  }
-
-  function getPageNumbers(): (number | "ellipsis")[] {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
-    const pages: (number | "ellipsis")[] = [1];
-    if (currentPage > 3) pages.push("ellipsis");
-    for (let p = Math.max(2, currentPage - 1); p <= Math.min(totalPages - 1, currentPage + 1); p++) {
-      pages.push(p);
-    }
-    if (currentPage < totalPages - 2) pages.push("ellipsis");
-    pages.push(totalPages);
-    return pages;
   }
 
   return (
@@ -128,6 +118,9 @@ export default async function SearchPage(props: {
           <div className="flex items-center gap-3 text-sm text-gray-600">
             <span>Nombre d&apos;articles trouvés :</span>
             <span className="font-semibold">{totalCount}</span>
+            {totalCount > 50 && (
+              <span className="text-gray-400">— affichage des 50 plus pertinents</span>
+            )}
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {products.map((p) => {
@@ -156,19 +149,13 @@ export default async function SearchPage(props: {
                   </div>
                   <div className="text-sm text-gray-600 flex flex-wrap gap-3">
                     {p.sku && (
-                      <span>
-                        SKU: <b>{p.sku}</b>
-                      </span>
+                      <span>SKU: <b>{p.sku}</b></span>
                     )}
                     {p.code && (
-                      <span>
-                        Code: <b>{p.code}</b>
-                      </span>
+                      <span>Code: <b>{p.code}</b></span>
                     )}
-                    {p?.category?.name && (
-                      <span>
-                        Catégorie: <b>{p.category.name}</b>
-                      </span>
+                    {p.category?.name && (
+                      <span>Catégorie: <b>{p.category.name}</b></span>
                     )}
                   </div>
                   <Link href={`/product/${p.slug}`} className="hover:underline">
@@ -199,12 +186,12 @@ export default async function SearchPage(props: {
                     )}
                     <AddToCartWithQty
                       product={{
-                        id: String(p.id),
-                        title: p.title,
+                        id:          String(p.id),
+                        title:       p.title,
                         price,
-                        image: (p.images[0]?.url as string | undefined) || undefined,
-                        description: p?.description,
-                        quantity: p.quantityStore,
+                        image:       (p.images[0]?.url as string | undefined) || undefined,
+                        description: p.description ?? undefined,
+                        quantity:    p.quantityStore,
                       }}
                     />
                   </div>
@@ -212,44 +199,6 @@ export default async function SearchPage(props: {
               );
             })}
           </div>
-
-          {totalPages > 1 && (
-            <Pagination className="mt-8">
-              <PaginationContent>
-                <PaginationItem>
-                  <PaginationPrevious
-                    href={buildHref(currentPage - 1)}
-                    aria-disabled={currentPage === 1}
-                    className={currentPage === 1 ? "pointer-events-none opacity-50" : ""}
-                    text="Précédent"
-                  />
-                </PaginationItem>
-
-                {getPageNumbers().map((p, i) =>
-                  p === "ellipsis" ? (
-                    <PaginationItem key={`ellipsis-${i}`}>
-                      <PaginationEllipsis />
-                    </PaginationItem>
-                  ) : (
-                    <PaginationItem key={p}>
-                      <PaginationLink href={buildHref(p)} isActive={p === currentPage}>
-                        {p}
-                      </PaginationLink>
-                    </PaginationItem>
-                  ),
-                )}
-
-                <PaginationItem>
-                  <PaginationNext
-                    href={buildHref(currentPage + 1)}
-                    aria-disabled={currentPage === totalPages}
-                    className={currentPage === totalPages ? "pointer-events-none opacity-50" : ""}
-                    text="Suivant"
-                  />
-                </PaginationItem>
-              </PaginationContent>
-            </Pagination>
-          )}
         </section>
       )}
 
