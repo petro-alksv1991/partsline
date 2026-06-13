@@ -125,24 +125,41 @@ export async function GET(req: NextRequest) {
   });
 }
 
-// Визначає бренд продукту, скануючи слова назви.
-// Реальні формати назв у БД:
-//   "52-00159-SX STELLOX lower ball joint"      → ALL-CAPS після коду
-//   "Filtre à carburant BOSCH F 026 402 082"    → ALL-CAPS в середині
-//   "Silent bloc FEBI BILSTEIN 07200"           → ALL-CAPS перед числовим кодом
-//   "Compresseur NISSENS NIS 890044"            → "NIS" — префікс артикулу, зупиняємось
-// Правила:
-//   - Слово бренду: тільки великі літери/крапки/дефіси (БЕЗ цифр), мінімум 3 символи
-//   - Якщо вже зібрали бренд і наступне слово ≤4 букв + далі число → це префікс артикулу
+// Визначає бренд продукту за назвою.
+//
+// Формати назв у БД:
+//   "SAK1161 Shafer MB C (A/C/S/W205)..."  → Pattern 1: код + марка в Title Case
+//   "52-00159-SX STELLOX lower ball joint" → Pattern 2: ALL-CAPS після коду
+//   "Filtre à carburant BOSCH F 026 402 082" → Pattern 2: ALL-CAPS в середині
+//   "Silent bloc FEBI BILSTEIN 07200"        → Pattern 2: ALL-CAPS (кілька слів)
+//   "Compresseur NISSENS NIS 890044"         → Pattern 2: зупинка перед prefix артикулу
+//
+// Pattern 1: перше слово — код (є і цифри, і букви), друге — марка в Title Case
+//   "SAK1161 Shafer MB C..." → "Shafer"
+// Pattern 2: ALL-CAPS слово, але НЕ код моделі авто (ALL-CAPS + "(" = ігнорувати)
+//   "GLC (C/X253)" → ігнорується; "BOSCH F026..." → "BOSCH"
 function extractProductBrand(title: string): string | null {
   const words = title.split(/\s+/);
-  const brandWords: string[] = [];
 
+  // Pattern 1 — код статті (є і цифри, і великі літери) → наступне слово Title Case = марка
+  if (words.length >= 2) {
+    const first  = words[0];
+    const second = words[1];
+    if (/\d/.test(first) && /[A-Z]/.test(first) && /^[A-Z][a-z]{2,}/.test(second)) {
+      return second;
+    }
+  }
+
+  // Pattern 2 — ALL-CAPS марка будь-де в назві
+  const brandWords: string[] = [];
   for (let i = 0; i < words.length; i++) {
-    const word = words[i];
+    const word     = words[i];
+    const nextWord = words[i + 1] ?? '';
     if (/^[A-Z][A-Z+.\-/]{2,}$/.test(word)) {
-      // Короткий ALL-CAPS токен після зібраного бренду + наступне слово — число → префікс артикулу
-      if (brandWords.length > 0 && word.length <= 4 && /^\d/.test(words[i + 1] ?? '')) break;
+      // ALL-CAPS токен перед "(" — код моделі авто ("GLC (C/X253)") → пропустити
+      if (/^\(/.test(nextWord)) continue;
+      // Короткий токен після зібраної марки + далі число → префікс артикулу → зупинитись
+      if (brandWords.length > 0 && word.length <= 4 && /^\d/.test(nextWord)) break;
       brandWords.push(word);
     } else {
       if (brandWords.length > 0) break;

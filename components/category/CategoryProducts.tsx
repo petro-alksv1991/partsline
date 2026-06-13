@@ -61,16 +61,15 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   const [error, setError]       = useState<string | null>(null);
   const [sortOrder,     setSortOrder]     = useState<'none' | 'asc' | 'desc'>('none');
   const [brandFilters,  setBrandFilters]  = useState<string[]>([]);
-  const [pendingBrands, setPendingBrands] = useState<string[]>([]);
-  const [brandsOpen,    setBrandsOpen]    = useState(false);
-  const [mobileSortOpen, setMobileSortOpen] = useState(false);
+  const [brandsOpen,       setBrandsOpen]       = useState(false);
+  const [mobileSortOpen,   setMobileSortOpen]   = useState(false);
+  const [desktopBrandsOpen, setDesktopBrandsOpen] = useState(false);
 
   useEffect(() => {
     if (!sub) return; // вид індексу — не завантажувати продукти без підкатегорії
 
     setSortOrder('none');
     setBrandFilters([]);
-    setPendingBrands([]);
     setLoading(true);
     setError(null);
 
@@ -170,14 +169,102 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
 
       {!loading && data && (
         <>
-          <div className="flex items-center gap-3 text-sm text-gray-600">
-            <span>Nombre d'articles trouvés :</span>
-            <span className="font-semibold">{data.totalCount}</span>
-            {selectedVehicle && data.filtered !== false && (
-              <span className="text-orange-600 font-medium">
-                — compatibles avec votre véhicule
-              </span>
-            )}
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            {/* Compteur */}
+            <div className="flex items-center gap-3 text-sm text-gray-600">
+              <span>Nombre d&apos;articles trouvés :</span>
+              <span className="font-semibold">{data.totalCount}</span>
+              {selectedVehicle && data.filtered !== false && (
+                <span className="text-orange-600 font-medium">
+                  — compatibles avec votre véhicule
+                </span>
+              )}
+            </div>
+
+            {/* Desktop: tri + filtre marque */}
+            <div className="hidden md:flex items-center gap-2">
+              {/* Boutons de tri */}
+              <div className="flex items-center gap-1 border border-gray-200 rounded-xl p-1">
+                {(['none', 'asc', 'desc'] as const).map(opt => (
+                  <button
+                    key={opt}
+                    onClick={() => setSortOrder(opt)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                      sortOrder === opt
+                        ? 'text-white'
+                        : 'text-gray-600 hover:bg-gray-100'
+                    }`}
+                    style={sortOrder === opt ? { backgroundColor: ORANGE } : {}}
+                  >
+                    {opt === 'none' ? 'Par défaut' : opt === 'asc' ? 'Prix ↑' : 'Prix ↓'}
+                  </button>
+                ))}
+              </div>
+
+              {/* Dropdown filtre par marque */}
+              {allBrands.length > 0 && (
+                <div className="relative">
+                  <button
+                    onClick={() => setDesktopBrandsOpen(v => !v)}
+                    className={`flex items-center gap-2 px-3 py-2 border rounded-xl text-xs font-medium transition-colors ${
+                      brandFilters.length > 0
+                        ? 'bg-orange-50 text-[#FF6B00]'
+                        : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                    }`}
+                    style={brandFilters.length > 0 ? { borderColor: ORANGE } : {}}
+                  >
+                    Marque
+                    {brandFilters.length > 0 && (
+                      <span className="text-white rounded-full text-xs font-bold w-4 h-4 flex items-center justify-center"
+                        style={{ backgroundColor: ORANGE }}>
+                        {brandFilters.length}
+                      </span>
+                    )}
+                    <svg className={`w-3 h-3 transition-transform duration-150 ${desktopBrandsOpen ? 'rotate-180' : ''}`}
+                      fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+
+                  {desktopBrandsOpen && (
+                    <>
+                      <div className="fixed inset-0 z-10" onClick={() => setDesktopBrandsOpen(false)} />
+                      <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-20 min-w-[180px] max-h-60 overflow-y-auto">
+                        {allBrands.map(brand => {
+                          const checked = brandFilters.includes(brand);
+                          return (
+                            <label key={brand}
+                              className="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setBrandFilters(prev =>
+                                    checked ? prev.filter(b => b !== brand) : [...prev, brand]
+                                  )
+                                }
+                                className="w-4 h-4 rounded accent-[#FF6B00] cursor-pointer"
+                              />
+                              <span className="text-sm text-gray-800">{brand}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Réinitialiser */}
+              {(sortOrder !== 'none' || brandFilters.length > 0) && (
+                <button
+                  onClick={() => { setSortOrder('none'); setBrandFilters([]); }}
+                  className="text-xs text-red-500 hover:text-red-700 transition-colors"
+                >
+                  Réinitialiser
+                </button>
+              )}
+            </div>
           </div>
 
           {selectedVehicle && data.filtered === false && (
@@ -320,57 +407,59 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
       {data && (
         <div className="md:hidden fixed left-0 right-0 flex justify-center z-30 pointer-events-none" style={{ bottom: '1.5rem' }}>
           <button
-            onClick={() => { setPendingBrands(brandFilters); setBrandsOpen(brandFilters.length > 0); setMobileSortOpen(true); }}
+            onClick={() => { setBrandsOpen(brandFilters.length > 0); setMobileSortOpen(true); }}
             className="pointer-events-auto flex items-center gap-2 px-5 py-3 rounded-full text-white font-semibold text-sm shadow-xl active:scale-95 transition-transform"
             style={{ backgroundColor: ORANGE }}
           >
             <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18M7 10h10M11 16h2" />
             </svg>
-            Trier / Filtrer
-            {(sortOrder !== 'none' || brandFilters.length > 0) && (
+            Filtrer
+            {brandFilters.length > 0 && (
               <span className="bg-white text-[#FF6B00] rounded-full text-xs font-bold w-5 h-5 flex items-center justify-center ml-0.5">
-                {(sortOrder !== 'none' ? 1 : 0) + (brandFilters.length > 0 ? 1 : 0)}
+                {brandFilters.length}
               </span>
             )}
           </button>
         </div>
       )}
 
-      {/* Мобільна версія: bottom sheet сортування / фільтра */}
+      {/* Мобільна версія: bottom sheet фільтра */}
       {mobileSortOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileSortOpen(false)} />
           <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl max-h-[80vh] flex flex-col">
 
             <div className="px-5 py-4 border-b flex items-center justify-between shrink-0">
-              <span className="font-semibold">Trier / Filtrer</span>
+              <span className="font-semibold">Filtrer</span>
               <button onClick={() => setMobileSortOpen(false)} className="text-gray-400 hover:text-black text-2xl leading-none">×</button>
             </div>
 
             <div className="overflow-y-auto flex-1 px-5 py-4 space-y-5">
 
-              {/* Сортування за ціною */}
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Trier par prix</p>
-                <div className="flex flex-col gap-2">
-                  {(['none', 'asc', 'desc'] as const).map(opt => (
-                    <button
-                      key={opt}
-                      onClick={() => setSortOrder(opt)}
-                      className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium border transition-colors ${
-                        sortOrder === opt
-                          ? 'border-[#FF6B00] bg-orange-50 text-[#FF6B00]'
-                          : 'border-gray-200 text-gray-700 hover:bg-gray-50'
-                      }`}
-                    >
-                      {opt === 'none' && 'Par défaut'}
-                      {opt === 'asc'  && 'Prix croissant ↑'}
-                      {opt === 'desc' && 'Prix décroissant ↓'}
-                    </button>
-                  ))}
+              {/* Навігація по підкатегоріях */}
+              {subcategories && subcategories.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">Sous-catégories</p>
+                  <div className="flex flex-col gap-1">
+                    {subcategories.map(cat => (
+                      <Link
+                        key={cat.slug}
+                        href={`/category/${slug}?sub=${cat.slug}`}
+                        onClick={() => setMobileSortOpen(false)}
+                        className={`px-4 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                          cat.slug === sub
+                            ? 'bg-orange-50 font-semibold'
+                            : 'text-gray-700 hover:bg-gray-50'
+                        }`}
+                        style={cat.slug === sub ? { color: ORANGE } : {}}
+                      >
+                        {cat.name}
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Фільтр за брендом */}
               {allBrands.length > 0 && (
@@ -380,10 +469,10 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                     className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold bg-gray-50 hover:bg-gray-100 transition-colors"
                   >
                     <span className="flex items-center gap-2">
-                      Filtrer par marque
-                      {pendingBrands.length > 0 && (
+                      Marque
+                      {brandFilters.length > 0 && (
                         <span className="text-xs font-bold rounded-full px-2 py-0.5 text-white" style={{ backgroundColor: ORANGE }}>
-                          {pendingBrands.length}
+                          {brandFilters.length}
                         </span>
                       )}
                     </span>
@@ -398,7 +487,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                   {brandsOpen && (
                     <div className="divide-y divide-gray-100 max-h-52 overflow-y-auto">
                       {allBrands.map(brand => {
-                        const checked = pendingBrands.includes(brand);
+                        const checked = brandFilters.includes(brand);
                         return (
                           <label
                             key={brand}
@@ -408,7 +497,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                               type="checkbox"
                               checked={checked}
                               onChange={() =>
-                                setPendingBrands(prev =>
+                                setBrandFilters(prev =>
                                   checked ? prev.filter(b => b !== brand) : [...prev, brand]
                                 )
                               }
@@ -428,18 +517,18 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
             {/* Кнопки підтвердження та скидання */}
             <div className="px-5 pb-6 pt-3 border-t shrink-0 flex flex-col gap-2">
               <button
-                onClick={() => { setBrandFilters(pendingBrands); setMobileSortOpen(false); }}
-                className="w-full py-3.5 rounded-xl text-white font-semibold text-sm transition-colors"
+                onClick={() => setMobileSortOpen(false)}
+                className="w-full py-3.5 rounded-xl text-white font-semibold text-sm"
                 style={{ backgroundColor: ORANGE }}
               >
                 Valider
               </button>
-              {(sortOrder !== 'none' || brandFilters.length > 0 || pendingBrands.length > 0) && (
+              {brandFilters.length > 0 && (
                 <button
-                  onClick={() => { setSortOrder('none'); setBrandFilters([]); setPendingBrands([]); }}
+                  onClick={() => setBrandFilters([])}
                   className="w-full py-3 text-sm text-red-500 hover:text-red-700 border border-red-200 rounded-xl transition-colors"
                 >
-                  Réinitialiser
+                  Réinitialiser les filtres
                 </button>
               )}
             </div>
