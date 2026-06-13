@@ -7,7 +7,6 @@ import { PriceUtils } from "@/utils/common/price.utils";
 import { getUserRoleFromSession } from "@/actions/user.action";
 import { getDiscountPercent } from "@/actions/discount.action";
 import InStock from "@/components/category/InStock";
-import { PAGE_SIZE } from "@/utils/app-constants";
 import {
   Pagination,
   PaginationContent,
@@ -20,7 +19,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
-// Поля для шаблону — уникаємо SELECT *
+const SEARCH_PAGE_SIZE = 20;
+
 const SEARCH_SELECT = {
   id: true, slug: true, title: true, description: true,
   sku: true, code: true, price: true,
@@ -37,7 +37,6 @@ type SearchProduct = {
   category: { name: string } | null;
 };
 
-// Score de pertinence : 3 = exact, 2 = préfixe, 1 = contient + boost marque ALL-CAPS
 function scoreProduct(p: SearchProduct, q: string): number {
   const qLow = q.toLowerCase();
   const t    = (p.title ?? "").toLowerCase();
@@ -52,7 +51,6 @@ function scoreProduct(p: SearchProduct, q: string): number {
   else
     score = 1;
 
-  // Boost si q correspond exactement à un mot ALL-CAPS dans le titre (marque)
   const qUp = q.toUpperCase();
   if ((p.title ?? "").split(/\s+/).some(w => w === qUp)) score += 1;
 
@@ -90,6 +88,7 @@ export default async function SearchPage(props: {
   let products: SearchProduct[] = [];
   let totalCount = 0;
   let totalPages = 1;
+  let capped = false;
   let errorMsg = "";
 
   const [userRole, discountPercent] = await Promise.all([
@@ -99,7 +98,6 @@ export default async function SearchPage(props: {
 
   try {
     if (hasQuery) {
-      // Одна запита Prisma — fetch 100, сортуємо по релевантності в пам'яті
       const rows = await prisma.product.findMany({
         where: {
           isActive: true,
@@ -118,8 +116,9 @@ export default async function SearchPage(props: {
       rows.sort((a, b) => scoreProduct(b, q) - scoreProduct(a, q));
 
       totalCount = rows.length;
-      totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-      products   = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+      capped     = rows.length === 100;
+      totalPages = Math.max(1, Math.ceil(totalCount / SEARCH_PAGE_SIZE));
+      products   = rows.slice((currentPage - 1) * SEARCH_PAGE_SIZE, currentPage * SEARCH_PAGE_SIZE);
     }
   } catch (e: unknown) {
     errorMsg = e instanceof Error ? e.message : "Erreur de recherche.";
@@ -150,10 +149,18 @@ export default async function SearchPage(props: {
 
       {products.length > 0 && (
         <section className="mt-8">
-          <div className="flex items-center gap-3 text-sm text-gray-600">
-            <span>Nombre d&apos;articles trouvés :</span>
-            <span className="font-semibold">{totalCount}</span>
+          <div className="flex flex-col gap-1 text-sm text-gray-600">
+            <div className="flex items-center gap-2">
+              <span>Nombre d&apos;articles trouvés :</span>
+              <span className="font-semibold">{totalCount}</span>
+            </div>
+            {capped && (
+              <p className="text-xs text-amber-600">
+                Affichage des 100 premiers résultats — affinez votre recherche pour de meilleurs résultats.
+              </p>
+            )}
           </div>
+
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {products.map((p) => {
               const price = PriceUtils.getPrice(p.price, discountPercent, userRole);
