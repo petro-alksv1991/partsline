@@ -2,7 +2,11 @@
 
 import { prisma } from "@/lib/prisma"
 import { PAGE_SIZE } from "@/utils/app-constants"
-import type { DossiersData, DossierWithMaintenances } from "@/types/dossier.type"
+import type {
+  DossierAutocompleteItem,
+  DossiersData,
+  DossierWithMaintenances,
+} from "@/types/dossier.type"
 import { dossierSchema, type DossierFormValues } from "@/validators/dossier.schema"
 import { StatusAction } from "@/utils/common/status-action.utils"
 import { HandleError } from "@/utils/common/handle-error.utils"
@@ -50,6 +54,26 @@ export async function getDossiers(
     totalPages: Math.ceil(total / PAGE_SIZE),
     pageSize: PAGE_SIZE,
   }
+}
+
+export async function searchDossiersForAutocomplete(
+  query: string,
+  field: "carNumber" | "phone",
+): Promise<DossierAutocompleteItem[]> {
+  const trimmed = query.trim()
+  if (trimmed.length < 2) return []
+
+  const where =
+    field === "carNumber"
+      ? { carNumber: { contains: trimmed, mode: "insensitive" as const } }
+      : { phone: { contains: trimmed, mode: "insensitive" as const } }
+
+  return prisma.dossier.findMany({
+    where,
+    select: { id: true, carBrand: true, carNumber: true, phone: true },
+    orderBy: { updatedAt: "desc" },
+    take: 8,
+  })
 }
 
 export async function getDossierById(

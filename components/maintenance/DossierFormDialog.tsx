@@ -1,7 +1,8 @@
 'use client';
 
 import { useTransition } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
+import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { Dossier } from '@prisma/client';
 import { toast } from 'sonner';
@@ -15,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useModal } from '@/context/ModalContext';
 import { createDossier, updateDossier } from '@/actions/admin/dossier.action';
+import { DossierAutocompleteField } from '@/components/maintenance/DossierAutocompleteField';
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { Status } from '@/utils/common/status-action.utils';
 import {
@@ -29,11 +31,13 @@ type DossierFormProps = {
 
 function DossierForm({ dossier, onSuccess }: DossierFormProps) {
   const isEditing = !!dossier;
+  const router = useRouter();
   const { closeModal } = useModal();
   const [isPending, startTransition] = useTransition();
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isValid },
   } = useForm<DossierFormInputValues>({
@@ -73,6 +77,11 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
     });
   }
 
+  function handleSelectExistingDossier(dossierId: number) {
+    closeModal();
+    router.push(`/admin/maintenance/${dossierId}/maintenance-work`);
+  }
+
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate autoComplete="off">
       <FieldGroup>
@@ -86,30 +95,70 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
           <FieldError>{errors.carBrand?.message}</FieldError>
         </Field>
 
-        <Field>
+        <Field data-invalid={!!errors.carNumber || undefined}>
           <FieldLabel htmlFor="carNumber">
             Номер машини<span className="text-destructive">*</span>
           </FieldLabel>
-          <Input
-            id="carNumber"
-            placeholder="AA 1234 BB"
-            {...register('carNumber')}
-          />
+          {isEditing ? (
+            <Input
+              id="carNumber"
+              placeholder="AA 1234 BB"
+              aria-invalid={!!errors.carNumber || undefined}
+              {...register('carNumber')}
+            />
+          ) : (
+            <Controller
+              control={control}
+              name="carNumber"
+              render={({ field }) => (
+                <DossierAutocompleteField
+                  id="carNumber"
+                  field="carNumber"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  placeholder="AA 1234 BB"
+                  invalid={!!errors.carNumber}
+                  onSelectExisting={handleSelectExistingDossier}
+                />
+              )}
+            />
+          )}
           <FieldError>{errors.carNumber?.message}</FieldError>
         </Field>
 
-        <Field>
+        <Field data-invalid={!!errors.customer_phone || undefined}>
           <FieldLabel htmlFor="customer_phone">
             Контакти(тел)<span className="text-destructive">*</span>
           </FieldLabel>
-          <Input
-            id="customer_phone"
-            type="text"
-            inputMode="tel"
-            placeholder="+380 XX XXX XX XX"
-            {...register('customer_phone')}
-            autoComplete="off"
-          />
+          {isEditing ? (
+            <Input
+              id="customer_phone"
+              type="text"
+              inputMode="tel"
+              placeholder="+380 XX XXX XX XX"
+              aria-invalid={!!errors.customer_phone || undefined}
+              autoComplete="off"
+              {...register('customer_phone')}
+            />
+          ) : (
+            <Controller
+              control={control}
+              name="customer_phone"
+              render={({ field }) => (
+                <DossierAutocompleteField
+                  id="customer_phone"
+                  field="phone"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  placeholder="+380 XX XXX XX XX"
+                  invalid={!!errors.customer_phone}
+                  onSelectExisting={handleSelectExistingDossier}
+                />
+              )}
+            />
+          )}
           <FieldError>{errors.customer_phone?.message}</FieldError>
         </Field>
 
