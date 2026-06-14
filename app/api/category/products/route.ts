@@ -17,20 +17,30 @@ const UNIVERSAL_CATEGORIES = [
   'pneus-jantes-et-accessoires',
 ];
 
+// Поля продукту, потрібні для DTO — уникаємо SELECT *
+const PRODUCT_SELECT = {
+  id:            true,
+  slug:          true,
+  title:         true,
+  code:          true,
+  sku:           true,
+  description:   true,
+  price:         true,
+  quantityStore: true,
+  quantityStock: true,
+  crossCode:     true,
+  images: { select: { url: true }, take: 1, orderBy: { position: 'asc' as const } },
+} as const;
+
 export async function GET(req: NextRequest) {
-  const sp   = req.nextUrl.searchParams;
-  const slug = sp.get('slug') ?? '';
-  const sub  = sp.get('sub')  ?? '';
-  const page = Math.max(1, parseInt(sp.get('page') ?? '1', 10) || 1);
+  const sp    = req.nextUrl.searchParams;
+  const slug  = sp.get('slug') ?? '';
+  const sub   = sp.get('sub')  ?? '';
+  const page  = Math.max(1, parseInt(sp.get('page') ?? '1', 10) || 1);
   const ktypeRaw = sp.get('ktype');
   const ktype    = ktypeRaw ? Number(ktypeRaw) : null;
 
   if (!slug) return NextResponse.json({ ok: false, error: 'slug requis' }, { status: 400 });
-
-  const session       = await getServerSession(authOptions);
-  const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
-  const discount      = await prisma.discount.findFirst();
-  const discountPct   = discount?.percent ?? 0;
 
   const categoryWhere = sub
     ? { category: { slug: sub } }
@@ -39,29 +49,37 @@ export async function GET(req: NextRequest) {
   const isUniversal =
     UNIVERSAL_CATEGORIES.includes(slug) || (sub ? UNIVERSAL_CATEGORIES.includes(sub) : false);
 
+  // ── Шлях з OEM-фільтром (ktype + не-universal) ──────────────────────────
   if (ktype && !isUniversal) {
-    const articlesResult = await getArticlesByVehicle({
-      kTypeNumber:    ktype,
-      articleCountry: 'FR',
-      lang:           'fr',
-      page:           1,
-      perPage:        100,
-    }).catch(() => ({ articles: [], totalMatchingArticles: 0 }));
+    // Сесія, знижка і TecDoc запускаються паралельно
+    const [session, discount, articlesResult] = await Promise.all([
+      getServerSession(authOptions),
+      prisma.discount.findFirst(),
+      getArticlesByVehicle({
+        kTypeNumber:    ktype,
+        articleCountry: 'FR',
+        lang:           'fr',
+        page:           1,
+        perPage:        100,
+      }).catch(() => ({ articles: [], totalMatchingArticles: 0 })),
+    ]);
 
-    const oemSet = buildOemSet(articlesResult.articles);
+    const userRole: Role  = (session?.user?.role as Role) ?? Role.USER;
+    const discountPct     = discount?.percent ?? 0;
+    const oemSet          = buildOemSet(articlesResult.articles);
 
     const allInCategory = await prisma.product.findMany({
       where: {
         ...categoryWhere,
         OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
       },
-      include: { images: { take: 1, orderBy: { position: 'asc' } } },
+      select:  PRODUCT_SELECT,
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    const matched      = allInCategory.filter(p => matchesOemSet(p, oemSet));
+    const matched       = allInCategory.filter(p => matchesOemSet(p, oemSet));
     const filteredByOem = matched.length > 0;
-    const products     = filteredByOem ? matched : allInCategory;
+    const products      = filteredByOem ? matched : allInCategory;
 
     const totalCount = products.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -77,17 +95,25 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // Немає ktype або категорія без прив'язки до авто — повернути всі продукти без OEM-фільтра
-  const [rawProducts, totalCount] = await Promise.all([
-    prisma.product.findMany({
-      where:    categoryWhere,
-      orderBy:  [{ createdAt: 'desc' }],
-      include:  { images: { take: 1, orderBy: { position: 'asc' } } },
-      skip:     (page - 1) * PAGE_SIZE,
-      take:     PAGE_SIZE,
-    }),
-    prisma.product.count({ where: categoryWhere }),
+  // ── Шлях без OEM-фільтра ─────────────────────────────────────────────────
+
+  const [session, discount, [rawProducts, totalCount]] = await Promise.all([
+    getServerSession(authOptions),
+    prisma.discount.findFirst(),
+    Promise.all([
+      prisma.product.findMany({
+        where:   categoryWhere,
+        orderBy: [{ createdAt: 'desc' }],
+        select:  PRODUCT_SELECT,
+        skip:    (page - 1) * PAGE_SIZE,
+        take:    PAGE_SIZE,
+      }),
+      prisma.product.count({ where: categoryWhere }),
+    ]),
   ]);
+
+  const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
+  const discountPct    = discount?.percent ?? 0;
 
   return NextResponse.json({
     ok: true,
@@ -97,6 +123,50 @@ export async function GET(req: NextRequest) {
     currentPage: page,
     filtered:    true,
   });
+}
+
+// Визначає бренд продукту за назвою.
+//
+// Формати назв у БД:
+//   "SAK1161 Shafer MB C (A/C/S/W205)..."  → Pattern 1: код + марка в Title Case
+//   "52-00159-SX STELLOX lower ball joint" → Pattern 2: ALL-CAPS після коду
+//   "Filtre à carburant BOSCH F 026 402 082" → Pattern 2: ALL-CAPS в середині
+//   "Silent bloc FEBI BILSTEIN 07200"        → Pattern 2: ALL-CAPS (кілька слів)
+//   "Compresseur NISSENS NIS 890044"         → Pattern 2: зупинка перед prefix артикулу
+//
+// Pattern 1: перше слово — код (є і цифри, і букви), друге — марка в Title Case
+//   "SAK1161 Shafer MB C..." → "Shafer"
+// Pattern 2: ALL-CAPS слово, але НЕ код моделі авто (ALL-CAPS + "(" = ігнорувати)
+//   "GLC (C/X253)" → ігнорується; "BOSCH F026..." → "BOSCH"
+function extractProductBrand(title: string): string | null {
+  const words = title.split(/\s+/);
+
+  // Pattern 1 — код статті (є і цифри, і великі літери) → наступне слово Title Case = марка
+  if (words.length >= 2) {
+    const first  = words[0];
+    const second = words[1];
+    if (/\d/.test(first) && /[A-Z]/.test(first) && /^[A-Z][a-z]{2,}/.test(second)) {
+      return second;
+    }
+  }
+
+  // Pattern 2 — ALL-CAPS марка будь-де в назві
+  const brandWords: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const word     = words[i];
+    const nextWord = words[i + 1] ?? '';
+    if (/^[A-Z][A-Z+.\-/]{2,}$/.test(word)) {
+      // ALL-CAPS токен перед "(" — код моделі авто ("GLC (C/X253)") → пропустити
+      if (/^\(/.test(nextWord)) continue;
+      // Короткий токен після зібраної марки + далі число → префікс артикулу → зупинитись
+      if (brandWords.length > 0 && word.length <= 4 && /^\d/.test(nextWord)) break;
+      brandWords.push(word);
+    } else {
+      if (brandWords.length > 0) break;
+    }
+  }
+
+  return brandWords.length > 0 ? brandWords.join(' ') : null;
 }
 
 function toDTO(
@@ -119,5 +189,6 @@ function toDTO(
     quantityStore: p.quantityStore,
     quantityStock: p.quantityStock,
     images:        p.images.map(i => ({ url: i.url })),
+    brand:         extractProductBrand(p.title),
   };
 }
