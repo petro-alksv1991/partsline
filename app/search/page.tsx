@@ -133,7 +133,6 @@ export default async function SearchPage(props: {
               })),
             },
             select: SEARCH_SELECT,
-            take:   100,
           }) as SearchProduct[]
         : await prisma.product.findMany({
             where: {
@@ -147,7 +146,6 @@ export default async function SearchPage(props: {
               ],
             },
             select: SEARCH_SELECT,
-            take:   100,
           }) as SearchProduct[];
 
       rows.sort((a, b) => scoreProduct(b, q) - scoreProduct(a, q));
