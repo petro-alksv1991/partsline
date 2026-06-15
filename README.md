@@ -1,6 +1,6 @@
 # Partsline — Технічна документація
 
-> Останнє оновлення: червень 2026 — perf optimizations, /search relevance scoring + pagination, mobile UX
+> Останнє оновлення: червень 2026 — /search scoring + пагінація, кеш VIS plaques 30 днів, mobile UX
 
 ---
 
@@ -23,8 +23,9 @@
 | Універсальні категорії (без OEM-фільтру) | `app/api/search/results/route.ts` + `app/api/category/products/route.ts` | ✅ |
 | Фільтрація товарів категорії за ktype | `app/api/category/products/route.ts` | ✅ |
 | Fallback при 0 OEM-збігах у категорії | `app/api/category/products/route.ts` | ✅ |
-| `/search` — pure Prisma `contains`, scoring in-memory, pagination top-100 | `app/search/page.tsx` | ✅ |
+| `/search` — 1 запит Prisma (findMany без ліміту), scoring in-memory на всіх результатах, пагінація 20/сторінку, реальний totalCount | `app/search/page.tsx` | ✅ |
 | Cache `Map` в пам'яті для `getVehicleDetails` + `getAssemblyGroupFacets` | `lib/tecdoc.ts` | ✅ |
+| Кеш VIS plaques (`VehicleLookupCache`) — TTL 30 днів, 0 кредитів при cache HIT, запис без await | `app/api/vehicles/resolve/route.ts` + `prisma/schema.prisma` | ✅ |
 | Mobile bottom sheet (сортування / фільтр / марка) | `components/category/CategoryProducts.tsx` + `app/search/results/page.tsx` | ✅ |
 
 ---
@@ -138,7 +139,7 @@ JSON → app/search/results/page.tsx
 | `lib/vis.ts` | resolvePlate() + resolveVin() — номер/VIN → kTypeNumber + cross-display |
 | `lib/tecdoc.ts` | Всі TecDoc запити: артикули, деталі авто, марки, моделі, двигуни |
 | `lib/tecdoc-category-map.ts` | TECDOC_TO_DB_CATEGORY, DB_PARENT_CATEGORIES, DB_CATEGORY_NAMES |
-| `app/api/vehicles/resolve/route.ts` | POST — розшифровка номера/VIN → kTypeNumber (використовується VehicleSearchForms) |
+| `app/api/vehicles/resolve/route.ts` | GET — розшифровка номера/VIN → kTypeNumber; для type=plate: перевірка `VehicleLookupCache` перед викликом VIS (TTL 30 днів) |
 | `app/api/vehicles/details/route.ts` | GET `?ktype=N` → VehicleDetails (використовується VehicleInfoCard) |
 | `app/api/vehicles/makes/route.ts` | GET `?q=search` → список марок TecDoc |
 | `app/api/vehicles/models/route.ts` | GET `?mfrId=N` → список моделей (автопагінація) |
@@ -148,7 +149,7 @@ JSON → app/search/results/page.tsx
 | `app/search/results/page.tsx` | Сторінка результатів — подвійна бічна панель |
 | `components/home/home-inner.tsx` | Головна сторінка — використовує VehicleSearchWidget |
 | `components/category/CategoryProducts.tsx` | Сторінка категорії — VehicleSearchWidget + фільтрований список товарів |
-| `app/search/page.tsx` | Глобальний пошук — `take: 100`, scoring in-memory (exact=3 / startsWith=2 / contains=1 + brand boost), пагінація `SEARCH_PAGE_SIZE=20` на відсортованих результатах, попередження якщо cap=100 досягнуто |
+| `app/search/page.tsx` | Глобальний пошук — 1 запит `findMany` (без ліміту), scoring in-memory на всіх результатах (exact=6 / startsWith=4 / brand ALL-CAPS в титулі +2 / brand у crossCode →2 / contains=1), мульти-слівний пошук (AND між токенами), пагінація `SEARCH_PAGE_SIZE=20` |
 
 **Структура відповіді POST /api/search/results:**
 
@@ -222,6 +223,56 @@ export async function resolveVin(vin: string, lang = 'fr'): Promise<VISVehicle[]
 // Сире поле VIS: ktype (нижній регістр!)
 // В коді після маппінгу: kTypeNumber
 { kTypeNumber: entry.vehicleInformation.ktype, carName: `${make} ${model}`, mfrName: make }
+```
+
+> **Кредит VIS НЕ витрачається, якщо результат є в кеші DB** — `resolvePlate()` не викликається.
+> `VIS_MOCK=true` в розробці → кеш ніколи не наповнюється (mock не робить реального виклику VIS).
+
+### Кеш VIS plaques — `app/api/vehicles/resolve/route.ts`
+
+Для `type=plate` маршрут перевіряє `VehicleLookupCache` перед кожним викликом VIS:
+
+```
+Клієнт → GET /api/vehicles/resolve?type=plate&q=DR-860-EY
+          │
+          ▼
+prisma.vehicleLookupCache.findUnique({ plate: "DR860EY" })   // ~2-5ms, @unique index
+          │
+          ├─ ЗНАЙДЕНО і вік < 30 днів
+          │    └─ повернути { kTypeNumber, carName, mfrName, vin }   // 0 кредит VIS ✅
+          │
+          └─ НЕ ЗНАЙДЕНО або застарілий
+               │
+               ▼
+          resolvePlate(normalizedPlate)   // 1 кредит VIS
+               │
+               ▼
+          prisma.vehicleLookupCache.upsert(...)   // без await — не блокує відповідь
+               │
+               ▼
+          повернути { kTypeNumber, carName, mfrName, vin }
+```
+
+```typescript
+// Нормалізація перед записом/пошуком в кеші
+const normalizedPlate = q.replace(/[\s\-]/g, '').toUpperCase(); // "DR-860-EY" → "DR860EY"
+```
+
+Модель Prisma (`prisma/schema.prisma`):
+
+```prisma
+model VehicleLookupCache {
+  id          Int      @id @default(autoincrement())
+  plate       String   @unique
+  kTypeNumber Int
+  carName     String
+  mfrName     String
+  vin         String?
+  createdAt   DateTime @default(now())
+
+  @@index([plate])
+  @@index([createdAt])
+}
 ```
 
 ### resolveVin — TecDoc `getVehiclesByVIN`
@@ -739,7 +790,8 @@ psql "$LOCAL" -c "SELECT COUNT(*) FROM \"Product\" WHERE \"isActive\" = true"
 - Сторінка результатів з подвійною бічною панеллю та OEM cross-matching ✅
 - Фільтрація товарів категорій за ktype з universal bypass і fallback ✅
 - Бейдж "Universel" у StockSidebar для universal категорій ✅
-- `/search` — `take: 100` + scoring in-memory (exact / startsWith / brand boost) + pagination `PAGE_SIZE=20`, note si cap atteint ✅
+- `/search` — scoring in-memory на всіх результатах (exact=6 / brand title +2 / crossCode →2), мульти-слівний пошук, пагінація 20/сторінку, реальний totalCount ✅
+- Кеш VIS plaques 30 днів (`VehicleLookupCache`) — 0 кредитів при cache HIT, запис без await ✅
 - Mobile bottom sheet: сортування + фільтр за марками на сторінках категорій і результатів ✅
 - VehicleInfoCard компактна — назва + бейджи завжди видні, решта в єдиному collapsible ✅
 
