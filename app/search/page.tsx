@@ -23,7 +23,7 @@ const SEARCH_PAGE_SIZE = 20;
 
 const SEARCH_SELECT = {
   id: true, slug: true, title: true, description: true,
-  sku: true, code: true, price: true,
+  sku: true, code: true, crossCode: true, price: true,
   quantityStore: true, quantityStock: true,
   images:   { select: { url: true }, take: 1, orderBy: { position: "asc" as const } },
   category: { select: { name: true } },
@@ -31,28 +31,47 @@ const SEARCH_SELECT = {
 
 type SearchProduct = {
   id: number; slug: string; title: string; description: string | null;
-  sku: string | null; code: string | null; price: unknown;
+  sku: string | null; code: string | null; crossCode: string | null; price: unknown;
   quantityStore: number; quantityStock: number;
   images: { url: string }[];
   category: { name: string } | null;
 };
 
+// Échelle de scores :
+//   6   = correspondance exacte (code/sku/titre === query)
+//   4   = titre/code/sku commence par la query
+//   1   = contient la query
+//   +2  = un token de q est un mot ALL-CAPS dans le titre (marque du produit)
+//   →2  = la marque est préfixe dans crossCode (compatible, pas la marque elle-même)
+// Garanti : produit DE la marque (score≥3) > compatible crossCode (score=2) > sans lien (score=1)
 function scoreProduct(p: SearchProduct, q: string): number {
-  const qLow = q.toLowerCase();
-  const t    = (p.title ?? "").toLowerCase();
-  const c    = (p.code  ?? "").toLowerCase();
-  const s    = (p.sku   ?? "").toLowerCase();
+  const qLow   = q.toLowerCase();
+  const tokens = qLow.split(/\s+/).filter(t => t.length > 1);
+  const t      = (p.title ?? "").toLowerCase();
+  const c      = (p.code  ?? "").toLowerCase();
+  const s      = (p.sku   ?? "").toLowerCase();
 
   let score: number;
   if (t === qLow || c === qLow || s === qLow)
-    score = 3;
+    score = 6;
   else if (t.startsWith(qLow) || c.startsWith(qLow) || s.startsWith(qLow))
-    score = 2;
+    score = 4;
   else
     score = 1;
 
-  const qUp = q.toUpperCase();
-  if ((p.title ?? "").split(/\s+/).some(w => w === qUp)) score += 1;
+  // +2 si un token de q est un mot ALL-CAPS dans le titre (produit de la marque)
+  const titleWords = (p.title ?? "").split(/\s+/);
+  if (tokens.some(tok => titleWords.some(w => w === tok.toUpperCase()))) score += 2;
+
+  // →2 si la marque est préfixe dans crossCode (produit compatible, priorité plus faible)
+  if (score < 3 && p.crossCode) {
+    const isBrandInCrossCode = tokens.some(tok =>
+      p.crossCode!
+        .split(/[,\r\n]+/)
+        .some(part => part.split(":")[0].trim().toLowerCase() === tok)
+    );
+    if (isBrandInCrossCode) score = 2;
+  }
 
   return score;
 }
@@ -98,20 +117,39 @@ export default async function SearchPage(props: {
 
   try {
     if (hasQuery) {
-      const rows = await prisma.product.findMany({
-        where: {
-          isActive: true,
-          OR: [
-            { title:       { contains: q, mode: "insensitive" as const } },
-            { code:        { contains: q, mode: "insensitive" as const } },
-            { sku:         { contains: q, mode: "insensitive" as const } },
-            { crossCode:   { contains: q, mode: "insensitive" as const } },
-            { description: { contains: q, mode: "insensitive" as const } },
-          ],
-        },
-        select: SEARCH_SELECT,
-        take:   100,
-      }) as SearchProduct[];
+      const tokens = q.trim().split(/\s+/).filter(t => t.length > 1);
+      const multiWord = tokens.length > 1;
+
+      const rows = multiWord
+        ? await prisma.product.findMany({
+            where: {
+              isActive: true,
+              AND: tokens.map(token => ({
+                OR: [
+                  { title:       { contains: token, mode: "insensitive" as const } },
+                  { code:        { contains: token, mode: "insensitive" as const } },
+                  { crossCode:   { contains: token, mode: "insensitive" as const } },
+                  { description: { contains: token, mode: "insensitive" as const } },
+                ],
+              })),
+            },
+            select: SEARCH_SELECT,
+            take:   100,
+          }) as SearchProduct[]
+        : await prisma.product.findMany({
+            where: {
+              isActive: true,
+              OR: [
+                { title:       { contains: q, mode: "insensitive" as const } },
+                { code:        { contains: q, mode: "insensitive" as const } },
+                { sku:         { contains: q, mode: "insensitive" as const } },
+                { crossCode:   { contains: q, mode: "insensitive" as const } },
+                { description: { contains: q, mode: "insensitive" as const } },
+              ],
+            },
+            select: SEARCH_SELECT,
+            take:   100,
+          }) as SearchProduct[];
 
       rows.sort((a, b) => scoreProduct(b, q) - scoreProduct(a, q));
 
