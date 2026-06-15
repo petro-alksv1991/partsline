@@ -770,7 +770,9 @@ psql "$LOCAL" -c "SELECT COUNT(*) FROM \"Product\" WHERE \"isActive\" = true"
 
 ---
 
-## 13. ПЕРЕДАЧА РОБОТИ — PULL REQUEST
+## 13. ПЕРЕДАЧА РОБОТИ
+
+> Поточний стан реалізації — дивись §1. Цей розділ: що зробити перед мержем і виходом у продакшн.
 
 **Гілка з інтеграцією:** `FreezyXV/partsline` → `feature/tecdoc-integration`
 
@@ -780,20 +782,6 @@ psql "$LOCAL" -c "SELECT COUNT(*) FROM \"Product\" WHERE \"isActive\" = true"
 2. Передати змінні середовища з §11 (особливо продакшн-ключі TecAlliance)
 3. Передати контакти TecAlliance (отримані при підписанні договору)
 4. `VIS_MOCK=false` — обов'язково в продакшн-середовищі
-
-**Що готово і працює зараз:**
-- Пошук за номером (FR) / VIN → вибір авто + cross-display номер ↔ VIN ✅
-- Каскадний пошук (Марка → Модель → Двигун) ✅
-- Стійкий контекст авто (localStorage) з іконною навігацією ✅
-- VehicleInfoCard V2 з CopyBadge, деталями, collapsible секцією ✅
-- VehicleSearchWidget на головній сторінці та сторінках категорій ✅
-- Сторінка результатів з подвійною бічною панеллю та OEM cross-matching ✅
-- Фільтрація товарів категорій за ktype з universal bypass і fallback ✅
-- Бейдж "Universel" у StockSidebar для universal категорій ✅
-- `/search` — scoring in-memory на всіх результатах (exact=6 / brand title +2 / crossCode →2), мульти-слівний пошук, пагінація 20/сторінку, реальний totalCount ✅
-- Кеш VIS plaques 30 днів (`VehicleLookupCache`) — 0 кредитів при cache HIT, запис без await ✅
-- Mobile bottom sheet: сортування + фільтр за марками на сторінках категорій і результатів ✅
-- VehicleInfoCard компактна — назва + бейджи завжди видні, решта в єдиному collapsible ✅
 
 **Що потрібно зробити перед виходом у продакшн:**
 - Отримати продакшн-ключі TecAlliance (sandbox закінчується кінець червня 2026)
