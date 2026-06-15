@@ -107,7 +107,6 @@ export default async function SearchPage(props: {
   let products: SearchProduct[] = [];
   let totalCount = 0;
   let totalPages = 1;
-  let capped = false;
   let errorMsg = "";
 
   const [userRole, discountPercent] = await Promise.all([
@@ -154,7 +153,6 @@ export default async function SearchPage(props: {
       rows.sort((a, b) => scoreProduct(b, q) - scoreProduct(a, q));
 
       totalCount = rows.length;
-      capped     = rows.length === 100;
       totalPages = Math.max(1, Math.ceil(totalCount / SEARCH_PAGE_SIZE));
       products   = rows.slice((currentPage - 1) * SEARCH_PAGE_SIZE, currentPage * SEARCH_PAGE_SIZE);
     }
@@ -187,17 +185,9 @@ export default async function SearchPage(props: {
 
       {products.length > 0 && (
         <section className="mt-8">
-          <div className="flex flex-col gap-1 text-sm text-gray-600">
-            <div className="flex items-center gap-2">
-              <span>Nombre d&apos;articles trouvés :</span>
-              <span className="font-semibold">{totalCount}</span>
-            </div>
-            {capped && (
-              <p className="text-xs text-amber-600">
-                Affichage des 100 premiers résultats — affinez votre recherche pour de meilleurs résultats.
-              </p>
-            )}
-          </div>
+          <p className="text-sm text-gray-600">
+            <span className="font-semibold">{totalCount}</span> article{totalCount > 1 ? "s" : ""} trouvé{totalCount > 1 ? "s" : ""}
+          </p>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {products.map((p) => {
