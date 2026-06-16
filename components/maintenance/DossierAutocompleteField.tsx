@@ -62,6 +62,11 @@ export function DossierAutocompleteField({
       return;
     }
 
+    // Combobox clears input on blur/close when no item is selected — keep typed value.
+    if (reason !== 'input-change') {
+      return;
+    }
+
     onChange(nextValue);
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -75,7 +80,7 @@ export function DossierAutocompleteField({
     debounceRef.current = setTimeout(async () => {
       const results = await searchDossiersForAutocomplete(nextValue, field);
       setSearchResults(results);
-      setOpen(results.length > 0);
+      setOpen(true);
     }, 300);
   }
 
