@@ -74,7 +74,6 @@ export async function GET(req: NextRequest) {
       where: {
         ...categoryWhere,
         OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
-        isActive: true,
       },
       select:  PRODUCT_SELECT,
       orderBy: [{ createdAt: 'desc' }],
@@ -112,7 +111,10 @@ export async function GET(req: NextRequest) {
     }
 
     scored.sort((a, b) => b.score - a.score);
-    const matched       = scored.map(x => x.p);
+    // N'affiche les score=0 (moteur incompatible) que si aucun score≥1 n'existe
+    const hasConfirmed  = scored.some(x => x.score >= 1);
+    const finalScored   = hasConfirmed ? scored.filter(x => x.score >= 1) : scored;
+    const matched       = finalScored.map(x => x.p);
     const filteredByOem = matched.length > 0;
     const products      = filteredByOem ? matched : allInCategory;
 
