@@ -333,15 +333,21 @@ export async function POST(req: Request) {
 
     let scoredSpecific = scoreSpecific(oemSet);
 
-    // OEM fallback: якщо збігів немає і відомий код двигуна — шукаємо TecDoc за
-    // підтвердженим OEM двигуна, додаємо нові cross-ref в oemSet і перераховуємо.
-    if (scoredSpecific.length === 0 && enginePrefix && engineFamilyOems.length > 0) {
-      const fallbackArticles = await searchArticlesByOem(engineFamilyOems[0], {
+    // OEM fallback: якщо немає підтверджених збігів (score ≥ 1) і відомий код двигуна —
+    // шукаємо TecDoc за OEM двигуна (з кешу або з префіксу), додаємо нові cross-ref і перераховуємо.
+    // Тригер: або нема жодного збігу, або всі збіги — несумісний двигун (score === 0).
+    const noConfirmedMatch = scoredSpecific.length === 0 || scoredSpecific.every(x => x.score === 0);
+    // Якщо engineFamilyOems порожній (TecDoc не повернув OEM з префіксом двигуна),
+    // будуємо пошуковий OEM з префіксу двигуна напряму.
+    const fallbackOem = engineFamilyOems[0] ?? (enginePrefix ? `A${enginePrefix}` : null);
+
+    if (noConfirmedMatch && enginePrefix && fallbackOem) {
+      const fallbackArticles = await searchArticlesByOem(fallbackOem, {
         kTypeNumber,
         assemblyGroupNodeIds: assemblyGroupNodeId,
       }).catch((err: unknown) => {
         log.warn(
-          { error: err instanceof Error ? err.message : err, engineFamilyOem: engineFamilyOems[0] },
+          { error: err instanceof Error ? err.message : err, fallbackOem },
           'OEM fallback search failed',
         );
         return [] as TecDocArticle[];
@@ -352,7 +358,7 @@ export async function POST(req: Request) {
         if (!oemSet.has(oem)) { oemSet.add(oem); newOemsAdded++; }
       }
       log.info(
-        { kTypeNumber, enginePrefix, engineFamilyOem: engineFamilyOems[0], newOemsAdded },
+        { kTypeNumber, enginePrefix, fallbackOem, newOemsAdded, noConfirmedMatch },
         'OEM fallback triggered',
       );
 
