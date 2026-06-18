@@ -1,5 +1,5 @@
 import BreadCrumbs from "@/components/common/BreadCrumbs";
-import { prisma } from "@/lib/prisma";
+import { rawSearchProducts } from "@/lib/crosscodes";
 import Image from "next/image";
 import Link from "next/link";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
@@ -19,15 +19,6 @@ import {
 import { PAGE_SIZE } from "@/utils/app-constants";
 
 export const dynamic = "force-dynamic";
-
-// Поля для шаблону — уникаємо SELECT *
-const SEARCH_SELECT = {
-  id: true, slug: true, title: true, description: true,
-  sku: true, code: true, price: true,
-  quantityStore: true, quantityStock: true,
-  images:   { select: { url: true }, take: 1, orderBy: { position: "asc" as const } },
-  category: { select: { name: true } },
-} as const;
 
 export default async function SearchPage(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -62,25 +53,21 @@ export default async function SearchPage(props: {
 
   try {
     if (hasQuery) {
-      const searchWhere = {
-        OR: [
-          { title:       { contains: q, mode: "insensitive" as const } },
-          { description: { contains: q, mode: "insensitive" as const } },
-          { sku:         { contains: q, mode: "insensitive" as const } },
-          { code:        { contains: q, mode: "insensitive" as const } },
-          { crossCode:   { contains: q, mode: "insensitive" as const } },
-        ],
-      };
-      [products, totalCount] = await Promise.all([
-        prisma.product.findMany({
-          where:   searchWhere,
-          select:  SEARCH_SELECT,
-          skip,
-          take:    PAGE_SIZE,
-          orderBy: { title: "asc" },
-        }),
-        prisma.product.count({ where: searchWhere }),
-      ]);
+      const { rows, total } = await rawSearchProducts(q, skip, PAGE_SIZE);
+      products = rows.map((r) => ({
+        id: Number(r.id),
+        slug: r.slug,
+        title: r.title,
+        description: r.description,
+        sku: r.sku,
+        code: r.code,
+        price: r.price,
+        quantityStore: Number(r.quantityStore),
+        quantityStock: Number(r.quantityStock),
+        images: r.image_url ? [{ url: r.image_url }] : [],
+        category: r.category_name ? { name: r.category_name } : null,
+      }));
+      totalCount = total;
     }
   } catch (e: unknown) {
     errorMsg = e instanceof Error ? e.message : "Erreur de recherche.";
