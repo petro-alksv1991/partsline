@@ -5,8 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
-import { getArticlesByVehicle } from '@/lib/tecdoc';
-import { buildOemSet, matchesOemSet } from '@/lib/oem-match';
+import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem } from '@/lib/tecdoc';
+import { buildOemSet, matchAndScoreOemSet, normalize } from '@/lib/oem-match';
 
 export const runtime = 'nodejs';
 
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
   // ── Шлях з OEM-фільтром (ktype + не-universal) ──────────────────────────
   if (ktype && !isUniversal) {
     // Сесія, знижка і TecDoc запускаються паралельно
-    const [session, discount, articlesResult] = await Promise.all([
+    const [session, discount, articlesResult, vehicleDetails] = await Promise.all([
       getServerSession(authOptions),
       prisma.discount.findFirst(),
       getArticlesByVehicle({
@@ -62,22 +62,57 @@ export async function GET(req: NextRequest) {
         page:           1,
         perPage:        100,
       }).catch(() => ({ articles: [], totalMatchingArticles: 0 })),
+      getVehicleDetails(ktype).catch(() => null),
     ]);
 
     const userRole: Role  = (session?.user?.role as Role) ?? Role.USER;
     const discountPct     = discount?.percent ?? 0;
+    const enginePrefix    = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
     const oemSet          = buildOemSet(articlesResult.articles);
 
     const allInCategory = await prisma.product.findMany({
       where: {
         ...categoryWhere,
         OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
+        isActive: true,
       },
       select:  PRODUCT_SELECT,
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    const matched       = allInCategory.filter(p => matchesOemSet(p, oemSet));
+    const scoreAll = (set: Set<string>) =>
+      allInCategory
+        .map(p => ({ p, score: matchAndScoreOemSet(p, set, enginePrefix) }))
+        .filter(x => x.score >= 0);
+
+    let scored = scoreAll(oemSet);
+
+    // Step C: якщо немає підтверджених збігів (лише score=0 або порожньо) —
+    // шукаємо за OEM двигуна напряму, щоб знайти правильні cross-ref.
+    const noConfirmedMatch = scored.length === 0 || scored.every(x => x.score === 0);
+    if (noConfirmedMatch && enginePrefix) {
+      const engineFamilyOems: string[] = [];
+      for (const a of articlesResult.articles) {
+        for (const o of a.oemNumbers) {
+          const n = normalize(o.articleNumber);
+          if (n.includes(enginePrefix) && !engineFamilyOems.includes(n)) {
+            engineFamilyOems.push(n);
+            if (engineFamilyOems.length >= 5) break;
+          }
+        }
+        if (engineFamilyOems.length >= 5) break;
+      }
+      const fallbackOem = engineFamilyOems[0] ?? `A${enginePrefix}`;
+      const fallbackArticles = await searchArticlesByOem(fallbackOem, { kTypeNumber: ktype })
+        .catch(() => []);
+      for (const oem of buildOemSet(fallbackArticles)) {
+        oemSet.add(oem);
+      }
+      scored = scoreAll(oemSet);
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    const matched       = scored.map(x => x.p);
     const filteredByOem = matched.length > 0;
     const products      = filteredByOem ? matched : allInCategory;
 
