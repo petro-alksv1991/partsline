@@ -225,6 +225,14 @@ export async function POST(req: Request) {
       'TecDoc parallel fetch done',
     );
 
+    log.info({
+      assemblyGroupNodeId,
+      kTypeNumber,
+      totalFromTecDoc,
+      totalTecDocArticles: tecDocArticles.length,
+      fullFetchTriggered: assemblyGroupNodeId !== undefined && totalFromTecDoc > 50 && totalFromTecDoc <= 200,
+    }, 'PROD_DIAG: fetch params');
+
   } catch (err) {
     if (err instanceof TecDocError) {
       log.warn({ error: err.message, kTypeNumber }, 'TecDoc fetch failed');
