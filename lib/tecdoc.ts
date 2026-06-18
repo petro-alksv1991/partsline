@@ -198,17 +198,35 @@ async function tecDocPost<T>(
 const str = (v: unknown): string => (v != null ? String(v) : '');
 const num = (v: unknown): number => (v != null ? Number(v) : 0);
 
+// ─── Маппінг сирого артикула TecDoc у публічний тип ─────────────────────────
+// Спільна логіка для getArticlesByVehicle та searchArticlesByOem.
+function mapRawArticles(rawArticles: RawArticle[]): TecDocArticle[] {
+  return rawArticles.map((a) => {
+    const generic = a.genericArticles?.[0];
+    const image   = a.images?.[0]?.docURL;
+    return {
+      dataSupplierId:            a.dataSupplierId,
+      articleNumber:             a.articleNumber,
+      mfrId:                     a.mfrId,
+      mfrName:                   a.mfrName,
+      genericArticleDescription: generic?.genericArticleDescription ?? '',
+      genericArticleId:          generic?.genericArticleId ?? 0,
+      legacyArticleId:           generic?.legacyArticleId ?? 0,
+      ...(image && { imageUrl: image }),
+      oemNumbers: (a.oemNumbers ?? []).map(o => ({
+        articleNumber: o.articleNumber,
+        brandName:     o.brandName ?? o.mfrName,
+      })),
+    };
+  });
+}
+
 // ─── Публічний API ────────────────────────────────────────────────────────────
 
 /**
- * Отримати артикули (запчастини) для автомобіля за kTypeNumber.
- *
- * Внутрішній флоу:
- *  1. getArticles з linkageTargetId → assemblyGroupFacets (якщо nodeId не вказано)
- *  2. getArticles з assemblyGroupNodeIds → повний список артикулів
- *
- * Для флоу Partsline — викликати з конкретним assemblyGroupNodeIds для
- * безпосереднього cross-match зі складом PostgreSQL.
+ * Артикули TecDoc для автомобіля. Коли передано assemblyGroupNodeIds і
+ * total ≤ 200 — підвантажує всі сторінки паралельно, щоб OEM set містив
+ * усі cross-ref (важливо для правильного зіставлення зі складом).
  */
 export async function getArticlesByVehicle(
   params: GetArticlesParams,
@@ -225,21 +243,25 @@ export async function getArticlesByVehicle(
     perPage = 100,
   } = params;
 
-  const requestBody: Record<string, unknown> = {
+  // Максимальний total для повного fetch при фільтрі по категорії.
+  // Вище цього — повертаємо тільки запитану сторінку (стандартна пагінація).
+  const FULL_FETCH_LIMIT = 200;
+
+  const buildBody = (p: number, pp: number): Record<string, unknown> => ({
     getArticles: {
       articleCountry,
       provider: providerId,
       lang,
-      perPage,
-      page,
+      perPage: pp,
+      page:    p,
       includeAll: true,
       linkageTargetId: kTypeNumber,
       linkageTargetType,
       ...(assemblyGroupNodeIds !== undefined && { assemblyGroupNodeIds }),
     },
-  };
+  });
 
-  const raw = await tecDocPost<RawGetArticlesResponse>(TECDOC_ENDPOINT, requestBody);
+  const raw = await tecDocPost<RawGetArticlesResponse>(TECDOC_ENDPOINT, buildBody(page, perPage));
 
   if (!raw.articles) {
     throw new TecDocError(
@@ -248,29 +270,31 @@ export async function getArticlesByVehicle(
     );
   }
 
-  const articles: TecDocArticle[] = raw.articles.map((a) => {
-    const generic = a.genericArticles?.[0];
-    const image   = a.images?.[0]?.docURL;
+  const total = raw.totalMatchingArticles ?? raw.articles.length;
+
+  // Повний fetch: тільки коли задана категорія і всі статті влазять у ліміт
+  if (assemblyGroupNodeIds !== undefined && total > perPage && total <= FULL_FETCH_LIMIT) {
+    const extraPages = Math.ceil((total - perPage) / perPage);
+    const extraResults = await Promise.all(
+      Array.from({ length: extraPages }, (_, i) =>
+        tecDocPost<RawGetArticlesResponse>(TECDOC_ENDPOINT, buildBody(page + i + 1, perPage)),
+      ),
+    );
+
+    const allRaw = [
+      ...raw.articles,
+      ...extraResults.flatMap(r => r.articles ?? []),
+    ];
 
     return {
-      dataSupplierId:            a.dataSupplierId,
-      articleNumber:             a.articleNumber,
-      mfrId:                     a.mfrId,
-      mfrName:                   a.mfrName,
-      genericArticleDescription: generic?.genericArticleDescription ?? '',
-      genericArticleId:          generic?.genericArticleId ?? 0,
-      legacyArticleId:           generic?.legacyArticleId ?? 0,
-      ...(image && { imageUrl: image }),
-      oemNumbers: (a.oemNumbers ?? []).map(o => ({
-        articleNumber: o.articleNumber,
-        brandName:     o.brandName ?? o.mfrName,
-      })),
+      totalMatchingArticles: total,
+      articles:              mapRawArticles(allRaw),
     };
-  });
+  }
 
   return {
-    totalMatchingArticles: raw.totalMatchingArticles ?? articles.length,
-    articles,
+    totalMatchingArticles: total,
+    articles:              mapRawArticles(raw.articles),
   };
 }
 
@@ -624,4 +648,42 @@ export async function getVehiclesByVIN(vin: string): Promise<VISVehicle[]> {
       };
     })
     .filter((v): v is VISVehicle => v !== null);
+}
+
+// OEM text search (searchType=1) — fallback коли vehicle linkage не покриває всі cross-ref.
+export async function searchArticlesByOem(
+  oemNumber: string,
+  options: {
+    kTypeNumber?:         number;
+    assemblyGroupNodeIds?: number;
+    lang?:                string;
+    articleCountry?:      string;
+    perPage?:             number;
+  } = {},
+): Promise<TecDocArticle[]> {
+  const { providerId } = getConfig();
+  const {
+    kTypeNumber,
+    assemblyGroupNodeIds,
+    lang           = 'fr',
+    articleCountry = 'FR',
+    perPage        = 50,
+  } = options;
+
+  const raw = await tecDocPost<RawGetArticlesResponse>(TECDOC_ENDPOINT, {
+    getArticles: {
+      articleCountry,
+      provider:    providerId,
+      lang,
+      perPage,
+      page:        1,
+      includeAll:  true,
+      searchQuery: oemNumber,
+      searchType:  1,
+      ...(kTypeNumber           !== undefined && { linkageTargetId: kTypeNumber, linkageTargetType: 'P' }),
+      ...(assemblyGroupNodeIds  !== undefined && { assemblyGroupNodeIds }),
+    },
+  });
+
+  return mapRawArticles(raw.articles ?? []);
 }
