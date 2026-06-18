@@ -151,15 +151,21 @@ export default function SearchResultsPage() {
   const [activeDbChildId,  setActiveDbChildId]  = useState<number | null>(null);
   const [expandedDbGroups, setExpandedDbGroups] = useState<Set<number>>(new Set());
 
+  // kType résolu après le premier appel — évite de re-appeler VIS à chaque changement de catégorie
+  const [resolvedKType, setResolvedKType] = useState<number | null>(null);
+
   // ── Fetch-хелпер ─────────────────────────────────────────────────────────
   const doFetch = useCallback(
     async (opts: { assemblyGroupNodeId?: number; page?: number } = {}) => {
+      // Si kType déjà résolu (plate/vin), utilise ktype directement — 0 crédit VIS
+      const fetchType = resolvedKType != null && (type === 'plate' || type === 'vin') ? 'ktype' : type;
+      const fetchQ    = resolvedKType != null && (type === 'plate' || type === 'vin') ? String(resolvedKType) : q;
       const res = await fetch("/api/search/results", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          type,
-          q,
+          type: fetchType,
+          q:    fetchQ,
           page: opts.page ?? 1,
           perPage: 50,
           ...(opts.assemblyGroupNodeId != null && { assemblyGroupNodeId: opts.assemblyGroupNodeId }),
@@ -167,7 +173,7 @@ export default function SearchResultsPage() {
       });
       return res.json() as Promise<SearchResult | { ok: false; error: string }>;
     },
-    [type, q],
+    [type, q, resolvedKType],
   );
 
   // ── Початкове завантаження ────────────────────────────────────────────────
@@ -201,6 +207,7 @@ export default function SearchResultsPage() {
             setCachedGroups(data.assemblyGroups ?? []);
             setBaseStockResults(data.stockResults ?? []);
             setCachedTotal(data.totalFromTecDoc);
+            setResolvedKType(data.kTypeNumber);
             setLoading(false);
             return;
           } catch {}
@@ -216,6 +223,7 @@ export default function SearchResultsPage() {
           setCachedGroups(sr.assemblyGroups ?? []);
           setBaseStockResults(sr.stockResults ?? []);
           setCachedTotal(sr.totalFromTecDoc);
+          setResolvedKType(sr.kTypeNumber);
         }
       } catch {
         setError("Erreur de connexion au serveur");

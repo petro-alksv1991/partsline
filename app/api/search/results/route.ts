@@ -128,18 +128,37 @@ export async function POST(req: Request) {
       }
       allVehicles = [{ kTypeNumber, carName, mfrName, firstCountry: 'FR' }];
     } else if (type === 'plate') {
-      const meta        = await resolvePlateWithMeta(q.trim());
-      allVehicles       = meta.vehicles;
-      visQuotaRemaining = meta.visQuotaRemaining;
-      if (allVehicles.length === 0) {
-        return NextResponse.json(
-          { ok: false, error: 'Véhicule non trouvé pour cette plaque' },
-          { status: 404 },
-        );
+      const CACHE_TTL_DAYS  = 30;
+      const normalizedPlate = q.trim().replace(/[\s\-]/g, '').toUpperCase();
+
+      // Перевіряємо кеш DB перед викликом VIS (економія квоти)
+      const cached = await prisma.vehicleLookupCache.findUnique({ where: { plate: normalizedPlate } });
+      if (cached && (Date.now() - cached.createdAt.getTime()) / 86_400_000 < CACHE_TTL_DAYS) {
+        kTypeNumber = cached.kTypeNumber;
+        carName     = cached.carName;
+        mfrName     = cached.mfrName;
+        allVehicles = [{ kTypeNumber, carName, mfrName, firstCountry: 'FR' }];
+        log.info({ kTypeNumber, carName, source: 'cache' }, 'Vehicle resolved from cache');
+      } else {
+        const meta        = await resolvePlateWithMeta(normalizedPlate);
+        allVehicles       = meta.vehicles;
+        visQuotaRemaining = meta.visQuotaRemaining;
+        if (allVehicles.length === 0) {
+          return NextResponse.json(
+            { ok: false, error: 'Véhicule non trouvé pour cette plaque' },
+            { status: 404 },
+          );
+        }
+        kTypeNumber = allVehicles[0].kTypeNumber;
+        carName     = allVehicles[0].carName;
+        mfrName     = allVehicles[0].mfrName;
+        // Écriture non-bloquante dans le cache
+        prisma.vehicleLookupCache.upsert({
+          where:  { plate: normalizedPlate },
+          update: { kTypeNumber, carName, mfrName, vin: null, createdAt: new Date() },
+          create: { plate: normalizedPlate, kTypeNumber, carName, mfrName, vin: null },
+        }).catch(err => log.warn({ err }, 'VIS cache write failed'));
       }
-      kTypeNumber = allVehicles[0].kTypeNumber;
-      carName     = allVehicles[0].carName;
-      mfrName     = allVehicles[0].mfrName;
     } else if (type === 'vin') {
       allVehicles = await resolveVin(q.trim());
       if (allVehicles.length === 0) {
