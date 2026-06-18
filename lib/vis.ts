@@ -23,6 +23,9 @@
 export type { VISVehicle } from '@/lib/tecdoc';
 import type { VISVehicle } from '@/lib/tecdoc';
 import { getVehiclesByVIN } from '@/lib/tecdoc';
+import logger from '@/lib/logger';
+
+const log = logger.child({ module: 'vis' });
 
 export class VISError extends Error {
   constructor(
@@ -76,8 +79,9 @@ interface VISRawVehicleEntry {
 }
 
 interface VISRawResponse {
-  vehicles?: VISRawVehicleEntry[];
-  status?: number;
+  vehicles?:       VISRawVehicleEntry[];
+  status?:         number;
+  lastClickCount?: number;
 }
 
 // ─── Mock-дані ────────────────────────────────────────────────────────────────
@@ -86,6 +90,14 @@ const MOCK_DATA: Record<string, VISVehicle> = {
   'AA229TQ': { kTypeNumber: 23486,  carName: 'RENAULT TWINGO II',  mfrName: 'RENAULT',       firstCountry: 'FR' },
   'DR860EY': { kTypeNumber: 108006, carName: 'MERCEDES-BENZ C S205', mfrName: 'MERCEDES-BENZ', firstCountry: 'FR' },
   'DB925NC': { kTypeNumber: 32161,  carName: 'MERCEDES-BENZ E W212', mfrName: 'MERCEDES-BENZ', firstCountry: 'FR' },
+  'EP700EH': {
+    kTypeNumber:  100829,
+    carName:      'MERCEDES-BENZ V-Klasse (W447) V 220 CDI/d',
+    mfrName:      'MERCEDES-BENZ',
+    firstCountry: 'FR',
+    vin:          'WDF4478131337473',
+    vrm:          'EP700EH',
+  },
 };
 
 // Mercedes C S205 обраний як DEFAULT_MOCK — повертає повні OEM-номери з TecDoc,
@@ -101,7 +113,7 @@ const DEFAULT_MOCK: VISVehicle = {
 
 // Витягнутий патерн: resolvePlate і resolveVin мають ідентичний fetch → перевірка статусу
 // → парсинг JSON → map/filter. Різниця тільки в URL.
-async function visGet(url: string, apiKey: string): Promise<VISVehicle[]> {
+async function visGet(url: string, apiKey: string): Promise<{ vehicles: VISVehicle[]; lastClickCount?: number }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8_000);
 
@@ -134,7 +146,11 @@ async function visGet(url: string, apiKey: string): Promise<VISVehicle[]> {
     );
   }
 
-  const raw     = (await response.json()) as VISRawResponse;
+  const raw            = (await response.json()) as VISRawResponse;
+  const lastClickCount = raw.lastClickCount;
+  if (lastClickCount !== undefined) {
+    log.info({ lastClickCount }, 'VIS quota remaining');
+  }
   const entries = raw?.vehicles ?? [];
 
   const result: VISVehicle[] = [];
@@ -152,22 +168,22 @@ async function visGet(url: string, apiKey: string): Promise<VISVehicle[]> {
     };
     result.push(vehicle);
   }
-  return result;
+  return { vehicles: result, lastClickCount };
 }
 
 // ─── resolvePlate ─────────────────────────────────────────────────────────────
 
 /**
- * Розшифровує номерний знак у список ідентифікаторів TecDoc.
+ * Розшифровує номерний знак — повертає список авто і залишок квоти VIS.
  *
  * @param plate  Сирий номер, напр. "AB-123-CD" або "AB123CD"
  * @param lang   Мова для назв автомобілів (за замовчуванням: "fr")
- * @returns      Масив знайдених автомобілів з kTypeNumber
+ * @returns      Масив знайдених авто + visQuotaRemaining (залишок із 2500)
  */
-export async function resolvePlate(
+export async function resolvePlateWithMeta(
   plate: string,
   lang  = 'fr',
-): Promise<VISVehicle[]> {
+): Promise<{ vehicles: VISVehicle[]; visQuotaRemaining?: number }> {
   // Нормалізація: видалити розділювачі, привести до верхнього регістру — VIS очікує чистий рядок
   const normalisedPlate = plate.replace(/[\s\-_.]/g, '').toUpperCase();
 
@@ -176,19 +192,31 @@ export async function resolvePlate(
   }
 
   if (process.env.VIS_MOCK === 'true') {
-    return [MOCK_DATA[normalisedPlate] ?? DEFAULT_MOCK];
+    return { vehicles: [MOCK_DATA[normalisedPlate] ?? DEFAULT_MOCK] };
   }
 
   const { baseUrl, apiKey } = getConfig();
   // Автентифікація тільки через X-Api-Key — X-Provider non requis (confirmé sandbox)
   const url = `${baseUrl}/api/v1/vrm/fr/${encodeURIComponent(normalisedPlate)}?lang=${lang}`;
 
-  const vehicles = await visGet(url, apiKey);
+  const { vehicles, lastClickCount } = await visGet(url, apiKey);
 
   if (vehicles.length === 0) {
     throw new VISError(`Aucun véhicule trouvé pour la plaque: ${normalisedPlate}`, 404);
   }
 
+  return { vehicles, visQuotaRemaining: lastClickCount };
+}
+
+/**
+ * Розшифровує номерний знак у список ідентифікаторів TecDoc.
+ * Делегує до resolvePlateWithMeta — зовнішній тип не змінюється.
+ */
+export async function resolvePlate(
+  plate: string,
+  lang  = 'fr',
+): Promise<VISVehicle[]> {
+  const { vehicles } = await resolvePlateWithMeta(plate, lang);
   return vehicles;
 }
 

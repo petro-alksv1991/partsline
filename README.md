@@ -1,6 +1,6 @@
 # Partsline — Технічна документація
 
-> Останнє оновлення: червень 2026 — perf optimizations, /search pure Prisma, mobile UX
+> Останнє оновлення: червень 2026 — OEM scoring + двигунний fallback, повна пагінація TecDoc, VIS quota моніторинг
 
 ---
 
@@ -8,7 +8,8 @@
 
 | Функціональність | Головний файл | Статус |
 |---|---|---|
-| Пошук за номером (FR, hardcoded) | `lib/vis.ts → resolvePlate()` | ✅ |
+| Пошук за номером (FR, hardcoded) | `lib/vis.ts → resolvePlateWithMeta()` | ✅ |
+| VIS quota моніторинг (`lastClickCount`) — pino info + поле `visQuotaRemaining` у відповіді API | `lib/vis.ts` + `app/api/search/results/route.ts` | ✅ |
 | Пошук за VIN (17 символів) | `lib/vis.ts → resolveVin()` | ✅ |
 | Cross-display номер ↔ VIN з відповіді VIS | `lib/vis.ts → VISVehicle.vin / .vrm` | ✅ |
 | Каскадний пошук авто (Марка→Модель→Двигун) | `components/search/VehicleSearchForms.tsx` | ✅ |
@@ -19,12 +20,16 @@
 | Технічна картка автомобіля | `lib/tecdoc.ts → getVehicleDetails()` | ✅ |
 | Подвійна бічна панель (склад DB + каталог TecDoc) | `app/search/results/page.tsx` | ✅ |
 | 360+ маппінгів TecDoc → категорії DB | `lib/tecdoc-category-map.ts` | ✅ |
-| Cross-matching OEM зі складом | `app/api/search/results/route.ts` | ✅ |
+| Cross-matching OEM зі складом + scored sort (-1/0/1/2) | `app/api/search/results/route.ts` + `lib/oem-match.ts` | ✅ |
+| Повна пагінація TecDoc при фільтрі по категорії (total ≤ 200) | `lib/tecdoc.ts → getArticlesByVehicle()` | ✅ |
+| OEM text search fallback за кодом двигуна | `lib/tecdoc.ts → searchArticlesByOem()` | ✅ |
+| Моніторинг хибного TecDoc linkage (OEM↔двигун mismatch) | `app/api/search/results/route.ts` | ✅ |
 | Універсальні категорії (без OEM-фільтру) | `app/api/search/results/route.ts` + `app/api/category/products/route.ts` | ✅ |
 | Фільтрація товарів категорії за ktype | `app/api/category/products/route.ts` | ✅ |
 | Fallback при 0 OEM-збігах у категорії | `app/api/category/products/route.ts` | ✅ |
-| `/search` — pure Prisma `contains`, без TecDoc | `app/search/page.tsx` | ✅ |
+| `/search` — 1 запит Prisma (findMany без ліміту), scoring in-memory на всіх результатах, пагінація 20/сторінку, реальний totalCount | `app/search/page.tsx` | ✅ |
 | Cache `Map` в пам'яті для `getVehicleDetails` + `getAssemblyGroupFacets` | `lib/tecdoc.ts` | ✅ |
+| Кеш VIS plaques (`VehicleLookupCache`) — TTL 30 днів, 0 кредитів при cache HIT, запис без await | `app/api/vehicles/resolve/route.ts` + `prisma/schema.prisma` | ✅ |
 | Mobile bottom sheet (сортування / фільтр / марка) | `components/category/CategoryProducts.tsx` + `app/search/results/page.tsx` | ✅ |
 
 ---
@@ -107,7 +112,7 @@ CategoryProducts читає selectedVehicle.kTypeNumber
 
 ```
 POST /api/search/results { type, q }
-  ├─ type=plate → VIS resolvePlate() → kTypeNumber
+  ├─ type=plate → VIS resolvePlateWithMeta() → { kTypeNumber, visQuotaRemaining }
   ├─ type=vin   → TecDoc getVehiclesByVIN() → kTypeNumber
   └─ type=ktype → parseInt(q)
         │
@@ -120,8 +125,9 @@ Promise.all([
         │
         ▼
 Prisma.product.findMany({ isActive, qty > 0 })
-  → OEM cross-match (+ universal categories bypass)
-  → stockResults
+  → matchAndScoreOemSet() — scored OEM cross-match (-1/0/1/2)
+  → OEM fallback via searchArticlesByOem() якщо 0 збігів
+  → sort DESC за score → stockResults
         │
         ▼
 JSON → app/search/results/page.tsx
@@ -135,10 +141,11 @@ JSON → app/search/results/page.tsx
 | `context/VehicleContext.tsx` | React Context + localStorage (`partsline_vehicle`) — стійкий вибір авто |
 | `components/search/VehicleSearchForms.tsx` | PlateSearch, VehicleSearch, VinSearch, RefSearch, VehicleSearchWidget |
 | `components/VehicleInfoCard.tsx` | V2-картка авто (білий/оранжевий), `naked` prop, CopyBadge, деталі |
-| `lib/vis.ts` | resolvePlate() + resolveVin() — номер/VIN → kTypeNumber + cross-display |
-| `lib/tecdoc.ts` | Всі TecDoc запити: артикули, деталі авто, марки, моделі, двигуни |
+| `lib/vis.ts` | `resolvePlateWithMeta()` + `resolveVin()` — номер/VIN → kTypeNumber + quota |
+| `lib/tecdoc.ts` | Всі TecDoc запити: артикули, деталі авто, марки, моделі, двигуни, OEM search |
+| `lib/oem-match.ts` | `buildOemSet`, `matchAndScoreOemSet`, `scoreArticleOemMatch`, `ENGINE_FAMILIES` |
 | `lib/tecdoc-category-map.ts` | TECDOC_TO_DB_CATEGORY, DB_PARENT_CATEGORIES, DB_CATEGORY_NAMES |
-| `app/api/vehicles/resolve/route.ts` | POST — розшифровка номера/VIN → kTypeNumber (використовується VehicleSearchForms) |
+| `app/api/vehicles/resolve/route.ts` | GET — розшифровка номера/VIN → kTypeNumber; для type=plate: перевірка `VehicleLookupCache` перед викликом VIS (TTL 30 днів) |
 | `app/api/vehicles/details/route.ts` | GET `?ktype=N` → VehicleDetails (використовується VehicleInfoCard) |
 | `app/api/vehicles/makes/route.ts` | GET `?q=search` → список марок TecDoc |
 | `app/api/vehicles/models/route.ts` | GET `?mfrId=N` → список моделей (автопагінація) |
@@ -148,7 +155,7 @@ JSON → app/search/results/page.tsx
 | `app/search/results/page.tsx` | Сторінка результатів — подвійна бічна панель |
 | `components/home/home-inner.tsx` | Головна сторінка — використовує VehicleSearchWidget |
 | `components/category/CategoryProducts.tsx` | Сторінка категорії — VehicleSearchWidget + фільтрований список товарів |
-| `app/search/page.tsx` | Глобальний пошук за референцією — `prisma.product.findMany` з `contains` на `title/sku/code/crossCode/description`, без TecDoc |
+| `app/search/page.tsx` | Глобальний пошук — 1 запит `findMany` (без ліміту), scoring in-memory на всіх результатах (exact=6 / startsWith=4 / brand ALL-CAPS в титулі +2 / brand у crossCode →2 / contains=1), мульти-слівний пошук (AND між токенами), пагінація `SEARCH_PAGE_SIZE=20` |
 
 **Структура відповіді POST /api/search/results:**
 
@@ -166,7 +173,8 @@ JSON → app/search/results/page.tsx
   assemblyGroups: AssemblyGroup[],
   totalFromTecDoc: number,
   catalogResults: CatalogArticle[],
-  stockResults: StockProduct[],    // включає universal + OEM-matched specific
+  stockResults: StockProduct[],    // universal + OEM-matched specific, sorted by score DESC
+  visQuotaRemaining?: number,      // lastClickCount VIS (тільки при type=plate, VIS_MOCK=false)
 }
 ```
 
@@ -191,11 +199,28 @@ JSON → app/search/results/page.tsx
 
 ```typescript
 // lib/vis.ts
-export async function resolvePlate(plate: string, lang = 'fr'): Promise<VISVehicle[]>
+export async function resolvePlateWithMeta(plate: string, lang = 'fr'): Promise<{ vehicles: VISVehicle[]; visQuotaRemaining?: number }>
+export async function resolvePlate(plate: string, lang = 'fr'): Promise<VISVehicle[]>  // делегує до resolvePlateWithMeta
 export async function resolveVin(vin: string, lang = 'fr'): Promise<VISVehicle[]>
 ```
 
-> **`VISVehicle` визначений у `lib/tecdoc.ts`** і ре-експортується з `lib/vis.ts` — щоб уникнути циклічного імпорту між двома файлами.
+`resolvePlateWithMeta()` — основна функція: повертає список авто + залишок квоти VIS.
+`resolvePlate()` залишається для зворотної сумісності — просто делегує і відкидає `visQuotaRemaining`.
+
+### VIS quota — `lastClickCount`
+
+VIS API повертає поле `lastClickCount` (з 2500 всього) у кожній відповіді.
+`resolvePlateWithMeta()` логує його через pino і прокидає в API як `visQuotaRemaining`:
+
+```typescript
+// Автоматично — pino info при кожному реальному VIS-виклику
+{ lastClickCount: 68 } "VIS quota remaining"
+
+// В тілі відповіді POST /api/search/results (тільки VIS_MOCK=false)
+{ visQuotaRemaining: 68 }
+```
+
+> `VISVehicle` визначений у `lib/tecdoc.ts` і ре-експортується з `lib/vis.ts` — щоб уникнути циклічного імпорту.
 
 ### Cross-display номер ↔ VIN
 
@@ -222,6 +247,56 @@ export async function resolveVin(vin: string, lang = 'fr'): Promise<VISVehicle[]
 // Сире поле VIS: ktype (нижній регістр!)
 // В коді після маппінгу: kTypeNumber
 { kTypeNumber: entry.vehicleInformation.ktype, carName: `${make} ${model}`, mfrName: make }
+```
+
+> **Кредит VIS НЕ витрачається, якщо результат є в кеші DB** — `resolvePlate()` не викликається.
+> `VIS_MOCK=true` в розробці → кеш ніколи не наповнюється (mock не робить реального виклику VIS).
+
+### Кеш VIS plaques — `app/api/vehicles/resolve/route.ts`
+
+Для `type=plate` маршрут перевіряє `VehicleLookupCache` перед кожним викликом VIS:
+
+```
+Клієнт → GET /api/vehicles/resolve?type=plate&q=DR-860-EY
+          │
+          ▼
+prisma.vehicleLookupCache.findUnique({ plate: "DR860EY" })   // ~2-5ms, @unique index
+          │
+          ├─ ЗНАЙДЕНО і вік < 30 днів
+          │    └─ повернути { kTypeNumber, carName, mfrName, vin }   // 0 кредит VIS ✅
+          │
+          └─ НЕ ЗНАЙДЕНО або застарілий
+               │
+               ▼
+          resolvePlate(normalizedPlate)   // 1 кредит VIS
+               │
+               ▼
+          prisma.vehicleLookupCache.upsert(...)   // без await — не блокує відповідь
+               │
+               ▼
+          повернути { kTypeNumber, carName, mfrName, vin }
+```
+
+```typescript
+// Нормалізація перед записом/пошуком в кеші
+const normalizedPlate = q.replace(/[\s\-]/g, '').toUpperCase(); // "DR-860-EY" → "DR860EY"
+```
+
+Модель Prisma (`prisma/schema.prisma`):
+
+```prisma
+model VehicleLookupCache {
+  id          Int      @id @default(autoincrement())
+  plate       String   @unique
+  kTypeNumber Int
+  carName     String
+  mfrName     String
+  vin         String?
+  createdAt   DateTime @default(now())
+
+  @@index([plate])
+  @@index([createdAt])
+}
 ```
 
 ### resolveVin — TecDoc `getVehiclesByVIN`
@@ -271,16 +346,33 @@ VIS `/api/v1/vin/` повертає **403** на sandbox (endpoint non activé p
 {
   getArticles: {
     linkageTargetType: 'P',          // P = легкові + LCV + мотоцикли
-    linkageTargetIds: [kTypeNumber],
+    linkageTargetId: kTypeNumber,
     articleCountry: 'FR',
     lang: 'fr',
     provider: providerId,
     assemblyGroupNodeIds: nodeId,    // опціонально — фільтр категорії TecDoc
-    perPage: 50,
+    perPage: 100,
     page: 1,
   }
 }
 ```
+
+**Повна пагінація при фільтрі по категорії:** коли `assemblyGroupNodeIds` задано і `total ≤ 200` (`FULL_FETCH_LIMIT`), функція підвантажує всі сторінки паралельно через `Promise.all`. Це гарантує, що `oemSet` містить усі cross-ref категорії — без цього OEM-збіги зі складом можуть бути пропущені (наприклад 9 артикулів фільтра палива в 1137 → сторінка 1 з 50 їх не містить).
+
+Поза фільтром категорії (без `assemblyGroupNodeIds`) або при `total > 200` — стандартна пагінація без змін.
+
+### searchArticlesByOem()
+
+OEM text search (searchType=1) — fallback коли vehicle linkage не покриває всі cross-ref:
+
+```typescript
+export async function searchArticlesByOem(
+  oemNumber: string,
+  options?: { kTypeNumber?, assemblyGroupNodeIds?, lang?, articleCountry?, perPage? }
+): Promise<TecDocArticle[]>
+```
+
+Використовується в `route.ts` коли після повного fetch TecDoc + OEM matching зі складом дає 0 збігів, але відомий числовий код двигуна (наприклад "651" для OM651). Дивись §6.
 
 ### getAssemblyGroupFacets()
 
@@ -359,72 +451,80 @@ const BODY_STYLE_MAP: Record<string, string> = {
 
 ## 6. OEM MATCHING — ЗІСТАВЛЕННЯ ЗІ СКЛАДОМ
 
+Уся логіка зіставлення і скорингу знаходиться в `lib/oem-match.ts`.
+
 ```typescript
+// Нормалізація — видалення пробілів та дефісів, upper case
 const normalize = (ref: string) => ref.replace(/[\s\-]/g, '').toUpperCase();
 
-// 1. Побудова set з усіх номерів TecDoc
-const oemSet = new Set<string>();
-for (const article of tecDocArticles) {
-  oemSet.add(normalize(article.articleNumber));
-  for (const oe of article.oemNumbers) oemSet.add(normalize(oe.articleNumber));
-}
+// buildOemSet — будує Set з articleNumber + oemNumbers усіх TecDoc артикулів
+const oemSet = buildOemSet(tecDocArticles);
 
-// 2. Завантаження всіх активних товарів зі складу
-const allStock = await prisma.product.findMany({
-  where: { isActive: true, OR: [{ quantityStore: { gt: 0 } }, { quantityStock: { gt: 0 } }] },
-  select: { id: true, sku: true, code: true, crossCode: true, categoryId: true, ... },
-});
+// matchAndScoreOemSet — перевіряє product.sku / .code / .crossCode проти oemSet
+// повертає числовий score замість boolean
+matchAndScoreOemSet(product, oemSet, enginePrefix)
+// -1 → немає збігу
+//  0 → збіг, але OEM вказує на несумісний двигун (напр. A642xxx для OM651)
+//  1 → збіг, двигун нейтральний (артикул без специфічного коду двигуна)
+//  2 → збіг, OEM підтверджує правильний двигун (містить enginePrefix)
+```
 
-// 3. Зіставлення за sku, code, crossCode
-function matchesOem(product: StockRow, oemSet: Set<string>): boolean {
-  const refs = [product.sku, product.code].filter(Boolean) as string[];
+`crossCode` може містити брендові префікси (`"BOSCH: 0261..., NGK: 5678"`) — вони видаляються перед порівнянням через `replace(/^[A-Z][A-Z\s\.\+\-]*:\s*/, '')`.
 
-  if (product.crossCode) {
-    // crossCode може мати префікс "BOSCH: 0261210170, NGK: 5678"
-    const crossRefs = product.crossCode
-      .split(/[,\r\n]+/)
-      .map(r => r.replace(/^[A-Z][A-Z\s\.\+\-]*:\s*/, '').trim())
-      .filter(Boolean);
-    refs.push(...crossRefs);
-  }
+### ENGINE_FAMILIES — родини двигунів Mercedes
 
-  return refs.some(r => oemSet.has(normalize(r)));
-}
+```typescript
+// lib/oem-match.ts
+export const ENGINE_FAMILIES: Record<string, string[]> = {
+  '651': ['651'],  // OM651 — дизель 2.2
+  '642': ['642'],  // OM642 — дизель 3.0
+  '271': ['271'],  // M271  — бензин 1.8
+  '272': ['272'],  // M272  — бензин V6
+};
+```
+
+`enginePrefix` витягується з `vehicleDetails.engineCode` регексом `/\d{3}/` ("OM 651.955" → "651").
+Якщо OEM-номер містить код іншої родини (напр. "642" для авто з OM651) → score=0 (несумісний).
+
+### Повний флоу зіставлення в route.ts
+
+```
+1. buildOemSet(tecDocArticles) → oemSet
+
+2. enginePrefix ← vehicleDetails.engineCode.match(/\d{3}/)?.[0]
+
+3. Моніторинг mismatch: якщо жоден TecDoc артикул не містить enginePrefix у своїх
+   OEM-номерах → pino warn (можливий хибний linkage TecDoc, напр. A642 для OM651 kType)
+
+4. engineFamilyOems ← до 10 OEM з oemSet, що містять enginePrefix
+   (використовуються як "насіння" для fallback)
+
+5. scored = allStocked
+     .filter(non-universal)
+     .map(p => ({ p, score: matchAndScoreOemSet(p, oemSet, enginePrefix) }))
+     .filter(x => x.score >= 0)   // відкинути -1
+
+6. Якщо scored.length === 0 і engineFamilyOems не порожній → OEM fallback:
+     a. searchArticlesByOem(engineFamilyOems[0], { kTypeNumber, assemblyGroupNodeIds })
+     b. buildOemSet(fallbackArticles) → додати нові OEM в існуючий oemSet
+     c. перерахувати scored з розширеним oemSet
+
+7. scored.sort((a, b) => b.score - a.score)  // engine-confirmed першими
+
+8. stockResults = [...universalStock, ...scored.map(toStockProduct)]
+   (якщо scored порожній після fallback → весь non-universal склад)
 ```
 
 ### Універсальні категорії — bypass OEM-фільтру
 
-Деякі категорії незалежні від транспортного засобу (мастила, рідини, щітки, кузов) і завжди повертають повний склад:
-
-**`app/api/search/results/route.ts`:**
+Категорії незалежні від авто (мастила, щітки, кузов) завжди повертають повний склад:
 
 ```typescript
 const UNIVERSAL_CATEGORY_IDS = new Set([
-  40,                               // Lubrifiants (батьківська)
-  41, 42, 43, 44, 45, 46, 47, 127, 128, 129, // дочірні Lubrifiants
-  98,                               // Essuie-glaces (батьківська)
-  99, 100, 101,                     // дочірні Essuie-glaces
-  104,                              // Carrosserie (батьківська)
-  105, 106, 107,                    // дочірні Carrosserie
+  40, 41, 42, 43, 44, 45, 46, 47, 127, 128, 129,  // Lubrifiants
+  98, 99, 100, 101,                                  // Essuie-glaces
+  104, 105, 106, 107,                                // Carrosserie
 ]);
-
-// Universal: повний склад без OEM-фільтру
-const universalStock = allStocked
-  .filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
-  .map(toStockProduct);
-
-// Specific: OEM-відфільтровані
-const specificFiltered = allStocked
-  .filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
-  .filter(p => matchesOemSet(p, oemSet))
-  .map(toStockProduct);
-
-// Fallback: якщо 0 OEM-збігів → весь non-universal склад
-const matchedSpecific = specificFiltered.length > 0
-  ? specificFiltered
-  : allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(toStockProduct);
-
-stockResults = [...universalStock, ...matchedSpecific];
 ```
 
 **`app/api/category/products/route.ts`:**
@@ -647,7 +747,7 @@ Dropdown у компоненті згрупований за пальним че
 | Обмеження | Деталь | Що робити |
 |---|---|---|
 | Тільки 7–9 марок доступних | Оціночний акаунт TecAlliance | Потрібна повна підписка |
-| VIS: 100 кліків всього | Закінчується кінець червня 2026 | `VIS_MOCK=true` в розробці — завжди |
+| VIS: 2500 кліків всього | `lastClickCount` логується при кожному реальному виклику | `VIS_MOCK=true` в розробці — завжди; перевіряти `visQuotaRemaining` у відповіді API |
 | `getVehicleDetails()` → null | Неповні дані sandbox для деяких kType | Обгорнуто в try/catch — не критично |
 | `getAssemblyGroupFacets()` → 400 | Scope акаунта provider для деяких kType | Обгорнуто в `.catch(() => [])` |
 | 0 OEM-збігів зі складом | TecDoc sandbox не завжди повертає oemNumbers | Fallback: universal + весь non-universal склад |
@@ -719,7 +819,9 @@ psql "$LOCAL" -c "SELECT COUNT(*) FROM \"Product\" WHERE \"isActive\" = true"
 
 ---
 
-## 13. ПЕРЕДАЧА РОБОТИ — PULL REQUEST
+## 13. ПЕРЕДАЧА РОБОТИ
+
+> Поточний стан реалізації — дивись §1. Цей розділ: що зробити перед мержем і виходом у продакшн.
 
 **Гілка з інтеграцією:** `FreezyXV/partsline` → `feature/tecdoc-integration`
 
@@ -729,19 +831,6 @@ psql "$LOCAL" -c "SELECT COUNT(*) FROM \"Product\" WHERE \"isActive\" = true"
 2. Передати змінні середовища з §11 (особливо продакшн-ключі TecAlliance)
 3. Передати контакти TecAlliance (отримані при підписанні договору)
 4. `VIS_MOCK=false` — обов'язково в продакшн-середовищі
-
-**Що готово і працює зараз:**
-- Пошук за номером (FR) / VIN → вибір авто + cross-display номер ↔ VIN ✅
-- Каскадний пошук (Марка → Модель → Двигун) ✅
-- Стійкий контекст авто (localStorage) з іконною навігацією ✅
-- VehicleInfoCard V2 з CopyBadge, деталями, collapsible секцією ✅
-- VehicleSearchWidget на головній сторінці та сторінках категорій ✅
-- Сторінка результатів з подвійною бічною панеллю та OEM cross-matching ✅
-- Фільтрація товарів категорій за ktype з universal bypass і fallback ✅
-- Бейдж "Universel" у StockSidebar для universal категорій ✅
-- `/search` — pure Prisma `contains`, без TecDoc, без `REGEXP_REPLACE` ✅
-- Mobile bottom sheet: сортування + фільтр за марками на сторінках категорій і результатів ✅
-- VehicleInfoCard компактна — назва + бейджи завжди видні, решта в єдиному collapsible ✅
 
 **Що потрібно зробити перед виходом у продакшн:**
 - Отримати продакшн-ключі TecAlliance (sandbox закінчується кінець червня 2026)

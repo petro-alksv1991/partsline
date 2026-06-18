@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolvePlate, resolveVin, VISError } from '@/lib/vis';
+import { prisma } from '@/lib/prisma';
 
 export const runtime = 'nodejs';
+
+const CACHE_TTL_DAYS = 30;
 
 export async function GET(req: NextRequest) {
   const sp   = req.nextUrl.searchParams;
@@ -15,8 +18,53 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'type doit être plate ou vin' }, { status: 400 });
     }
 
-    const vehicles = type === 'plate' ? await resolvePlate(q) : await resolveVin(q);
+    // Cache DB uniquement pour les plaques (quota VIS limité à 100 clics)
+    if (type === 'plate') {
+      const normalizedPlate = q.replace(/[\s\-]/g, '').toUpperCase();
 
+      const cached = await prisma.vehicleLookupCache.findUnique({
+        where: { plate: normalizedPlate },
+      });
+
+      if (cached) {
+        const ageDays = (Date.now() - cached.createdAt.getTime()) / (1000 * 60 * 60 * 24);
+        if (ageDays < CACHE_TTL_DAYS) {
+          return NextResponse.json({
+            ok:          true,
+            kTypeNumber: cached.kTypeNumber,
+            carName:     cached.carName,
+            mfrName:     cached.mfrName,
+            ...(cached.vin ? { vin: cached.vin } : {}),
+          });
+        }
+      }
+
+      const vehicles = await resolvePlate(normalizedPlate);
+      if (vehicles.length === 0) {
+        return NextResponse.json({ ok: false, error: 'Véhicule introuvable' }, { status: 404 });
+      }
+
+      const { kTypeNumber, carName, mfrName, vin, vrm } = vehicles[0];
+
+      // Écriture non-bloquante — ne retarde pas la réponse au client
+      prisma.vehicleLookupCache.upsert({
+        where:  { plate: normalizedPlate },
+        update: { kTypeNumber, carName, mfrName, vin: vin ?? null, createdAt: new Date() },
+        create: { plate: normalizedPlate, kTypeNumber, carName, mfrName, vin: vin ?? null },
+      }).catch(err => console.error('[VIS cache write error]', err));
+
+      return NextResponse.json({
+        ok: true,
+        kTypeNumber,
+        carName,
+        mfrName,
+        ...(vin ? { vin }        : {}),
+        ...(vrm ? { plate: vrm } : {}),
+      });
+    }
+
+    // VIN — pas de cache (quota non limité)
+    const vehicles = await resolveVin(q);
     if (vehicles.length === 0) {
       return NextResponse.json({ ok: false, error: 'Véhicule introuvable' }, { status: 404 });
     }
@@ -27,9 +75,10 @@ export async function GET(req: NextRequest) {
       kTypeNumber,
       carName,
       mfrName,
-      ...(vin  ? { vin }        : {}),
-      ...(vrm  ? { plate: vrm } : {}),
+      ...(vin ? { vin }        : {}),
+      ...(vrm ? { plate: vrm } : {}),
     });
+
   } catch (err) {
     if (err instanceof VISError) {
       const status = err.statusCode === 404 ? 404 : 502;

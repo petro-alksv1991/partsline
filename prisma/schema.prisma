@@ -327,3 +327,16 @@ enum OrderStatus {
   COMPLETED
 }
 
+model VehicleLookupCache {
+  id          Int      @id @default(autoincrement())
+  plate       String   @unique
+  kTypeNumber Int
+  carName     String
+  mfrName     String
+  vin         String?
+  createdAt   DateTime @default(now())
+
+  @@index([plate])
+  @@index([createdAt])
+}
+
