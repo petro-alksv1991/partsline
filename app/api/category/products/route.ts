@@ -7,6 +7,7 @@ import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem } from '@/lib/tecdoc';
 import { buildOemSet, matchAndScoreOemSet, normalize } from '@/lib/oem-match';
+import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
@@ -69,6 +70,20 @@ export async function GET(req: NextRequest) {
     const discountPct     = discount?.percent ?? 0;
     const enginePrefix    = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
     const oemSet          = buildOemSet(articlesResult.articles);
+
+    const log = logger.child({ handler: 'GET /api/category/products' });
+    log.info({
+      ktype,
+      slug,
+      sub,
+      enginePrefix,
+      totalArticlesFetched:   articlesResult.articles.length,
+      totalMatchingArticles:  articlesResult.totalMatchingArticles,
+      boschF026402838Present: articlesResult.articles.some(
+        a => a.articleNumber.replace(/\s/g, '') === 'F026402838'
+      ),
+      oemSetSize: oemSet.size,
+    }, 'PROD_DIAG: category route fetch check');
 
     const allInCategory = await prisma.product.findMany({
       where: {
