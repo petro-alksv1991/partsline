@@ -191,51 +191,30 @@ export async function GET(req: NextRequest) {
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    const diagOemSetSample906 = [...oemSet].filter(o => o.includes('9064210')).slice(0, 5);
-    const diagProductScores = allInCategory.slice(0, 20).map(p => ({
-      code:  p.code,
-      sku:   p.sku,
-      score: matchAndScoreOemSet(p, oemSet, enginePrefix),
-      crossSnippet: p.crossCode?.slice(0, 100),
-    }));
+    // Trace quelle ref a causé le match pour chaque produit — permet d'auditer
+    // les faux positifs (match via ref DENSO générique vs ref OEM constructeur réelle).
+    const diagMatchTrace = allInCategory.map(p => {
+      const refs       = getRefs(p);
+      const matchedRefs = refs.map(r => normalize(r)).filter(n => oemSet.has(n));
+      return {
+        sku:         p.sku,
+        score:       matchAndScoreOemSet(p, oemSet, enginePrefix),
+        matchedRefs: matchedRefs.slice(0, 6),
+      };
+    });
 
     log.info({
       ktype,
       slug,
       sub,
-      resolvedNodeId:         assemblyGroupNodeId,
+      resolvedNodeId:        assemblyGroupNodeId,
       enginePrefix,
-      totalArticlesFetched:   articlesResult.articles.length,
-      totalMatchingArticles:  articlesResult.totalMatchingArticles,
-      oemSetSize:             oemSet.size,
-      dbStockCount:           allInCategory.length,
-      oemA9064210400InSet:    oemSet.has('A9064210400'),
-      oemSetSample906:        diagOemSetSample906,
-      diagProductScores,
+      totalArticlesFetched:  articlesResult.articles.length,
+      totalMatchingArticles: articlesResult.totalMatchingArticles,
+      oemSetSize:            oemSet.size,
+      dbStockCount:          allInCategory.length,
+      diagMatchTrace,
     }, 'PROD_DIAG: category route fetch check');
-
-    // PROD_DIAG: trace détaillée du produit BRECK 291920070300
-    const breck = allInCategory.find(p => p.code === '291920070300' || p.sku === '291920070300');
-    if (breck) {
-      const refs     = getRefs(breck);
-      const normRefs = refs.map(r => normalize(r));
-      log.info({
-        found:            true,
-        code:             breck.code,
-        sku:              breck.sku,
-        crossCodeRaw:     breck.crossCode,
-        refsExtracted:    refs,
-        refsNormalized:   normRefs,
-        refsInOemSet:     normRefs.map(r => ({ ref: r, inSet: oemSet.has(r) })),
-        scoreResult:      matchAndScoreOemSet(breck, oemSet, enginePrefix),
-        oemSetSample906:  diagOemSetSample906,
-      }, 'PROD_DIAG: BRECK 291920070300 specific check');
-    } else {
-      log.info(
-        { found: false, dbStockCount: allInCategory.length },
-        'PROD_DIAG: BRECK 291920070300 not in allInCategory',
-      );
-    }
 
     const scoreAll = (set: Set<string>) =>
       allInCategory
