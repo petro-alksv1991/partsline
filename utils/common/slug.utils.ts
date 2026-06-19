@@ -1,12 +1,11 @@
 export function slugify(s: string) {
-  if (!s) {
-    return ''
-  }
+  if (!s) return '';
   return s
     .toLowerCase()
-    .replace(/[^a-zа-яіїє0-9\s-]/gi, "")
+    .replace(/['''`]/g, ' ')              // "d'embrayage" → "d embrayage" (not "dembrayage")
+    .replace(/[^a-zа-яіїє0-9\s-]/gi, '')
     .trim()
-    .replace(/\s+/g, "-");
+    .replace(/\s+/g, '-');
 }
 
 

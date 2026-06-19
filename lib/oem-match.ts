@@ -9,7 +9,7 @@ export const ENGINE_FAMILIES: Record<string, string[]> = {
   '272': ['272'],  // M272  — бензин V6
 };
 
-function getRefs(
+export function getRefs(
   p: { sku: string | null; code: string | null; crossCode: string | null },
 ): string[] {
   const refs: string[] = [];

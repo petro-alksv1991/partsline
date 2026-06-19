@@ -6,7 +6,7 @@ import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, getAssemblyGroupFacets } from '@/lib/tecdoc';
-import { buildOemSet, matchAndScoreOemSet, normalize } from '@/lib/oem-match';
+import { buildOemSet, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
@@ -161,8 +161,6 @@ export async function GET(req: NextRequest) {
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    // OEM-and-score trace pour diagnostic anomalie 3 (plaquettes avant)
-    // A 906 421 04 00 → normalize() → "A9064210400" (avec préfixe A Mercedes)
     const diagOemSetSample906 = [...oemSet].filter(o => o.includes('9064210')).slice(0, 5);
     const diagProductScores = allInCategory.slice(0, 20).map(p => ({
       code:  p.code,
@@ -185,6 +183,29 @@ export async function GET(req: NextRequest) {
       oemSetSample906:        diagOemSetSample906,
       diagProductScores,
     }, 'PROD_DIAG: category route fetch check');
+
+    // PROD_DIAG: trace détaillée du produit BRECK 291920070300
+    const breck = allInCategory.find(p => p.code === '291920070300' || p.sku === '291920070300');
+    if (breck) {
+      const refs     = getRefs(breck);
+      const normRefs = refs.map(r => normalize(r));
+      log.info({
+        found:            true,
+        code:             breck.code,
+        sku:              breck.sku,
+        crossCodeRaw:     breck.crossCode,
+        refsExtracted:    refs,
+        refsNormalized:   normRefs,
+        refsInOemSet:     normRefs.map(r => ({ ref: r, inSet: oemSet.has(r) })),
+        scoreResult:      matchAndScoreOemSet(breck, oemSet, enginePrefix),
+        oemSetSample906:  diagOemSetSample906,
+      }, 'PROD_DIAG: BRECK 291920070300 specific check');
+    } else {
+      log.info(
+        { found: false, dbStockCount: allInCategory.length },
+        'PROD_DIAG: BRECK 291920070300 not in allInCategory',
+      );
+    }
 
     const scoreAll = (set: Set<string>) =>
       allInCategory
