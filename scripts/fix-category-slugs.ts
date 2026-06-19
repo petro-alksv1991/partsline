@@ -9,9 +9,14 @@
  * Avec --apply  : applique les mises à jour en DB.
  */
 
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient();
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL!,
+  ssl: { rejectUnauthorized: false },
+});
+const prisma = new PrismaClient({ adapter });
 const DRY_RUN = !process.argv.includes('--apply');
 
 function slugifyOld(s: string): string {
