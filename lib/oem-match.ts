@@ -3,10 +3,16 @@ export const normalize = (ref: string) => ref.replace(/[\s\-]/g, '').toUpperCase
 // Числові префікси родин двигунів Mercedes у OEM-номерах (A651xxx, A642xxx…).
 // Використовується для виявлення несумісних статей та OEM-скорингу.
 export const ENGINE_FAMILIES: Record<string, string[]> = {
-  '651': ['651'],  // OM651 — дизель 2.2
-  '642': ['642'],  // OM642 — дизель 3.0
-  '271': ['271'],  // M271  — бензин 1.8
-  '272': ['272'],  // M272  — бензин V6
+  '651': ['651'],  // OM651 — diesel 2.2 (Sprinter W906/W907, Vito W447, C/E-Class)
+  '642': ['642'],  // OM642 — diesel 3.0 V6 (ML, GL, E-Class W211/W212)
+  '271': ['271'],  // M271  — essence 1.8 (C-Class W203/W204, E-Class W211)
+  '272': ['272'],  // M272  — essence V6 (E/S/CLS-Class)
+  '654': ['654'],  // OM654 — diesel 2.0 (C-Class W206, E-Class W213, GLC X253)
+  '646': ['646'],  // OM646 — diesel CDI 4-cyl (Sprinter W906, Vito W639, E-Class W211)
+  '611': ['611'],  // OM611 — diesel CDI 1ère gen (C/E-Class W202/W210, Sprinter W901)
+  '612': ['612'],  // OM612 — diesel CDI 5-cyl 1ère gen (E-Class W210, ML W163)
+  '639': ['639'],  // OM639 — diesel CDI V6 compact (Vito W639)
+  '661': ['661'],  // OM661/662 — diesel ancien (Sprinter pré-2000, Vito W638)
 };
 
 // Витягує код двигуна з анкерованої позиції OEM-номера:
@@ -34,7 +40,7 @@ export function getRefs(
   if (p.crossCode) {
     refs.push(
       ...p.crossCode
-        .split(/[,\r\n]+/)
+        .split(/[,;\r\n]+/)
         .map(r => r.trim())
         .filter(r => r.length > 0)
         // Видалення брендових префіксів типу "BOSCH: " перед нормалізацією
