@@ -94,20 +94,25 @@ export function matchAndScoreOemSet(
     ? Object.keys(ENGINE_FAMILIES).filter(k => k !== prefix)
     : [];
 
-  let bestScore = -1;
+  let hasMatch        = false;
+  let hasConfirmed    = false;
+  let hasIncompatible = false;
 
   for (const ref of getRefs(p)) {
     const n = normalize(ref);
     if (!oemSet.has(n)) continue;
 
-    const score = !prefix
-      ? 1
-      : n.includes(prefix)                         ? 2
-      : incompatibleCodes.some(c => n.includes(c)) ? 0
-      : 1;
+    hasMatch = true;
+    if (!prefix) continue;
 
-    bestScore = Math.max(bestScore, score);
+    if (n.includes(prefix))                         hasConfirmed    = true;
+    else if (incompatibleCodes.some(c => n.includes(c))) hasIncompatible = true;
   }
 
-  return bestScore;
+  if (!hasMatch)      return -1;
+  if (hasConfirmed)   return 2;
+  // Несумісний двигун перекриває нейтральний збіг (наприклад: code="108288" → нейтральний,
+  // але crossCode містить A642... → несумісний). Math.max(1, 0)=1 був хибним.
+  if (hasIncompatible) return 0;
+  return 1;
 }
