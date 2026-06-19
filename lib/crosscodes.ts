@@ -42,29 +42,35 @@ export type SearchProductRow = {
   total_count: bigint;
 };
 
-// ─── Shared SQL fragments ─────────────────────────────────────────────────────
+// ─── Strategy ─────────────────────────────────────────────────────────────────
 //
-// Strategy (two-phase CTE):
+//  fast        — ILIKE on trgm-indexed columns (title, sku, code, crossCode).
+//                Searches both the original user query and the normalised form
+//                so that "28.0002-1214.2" and "28000212142" both use the index.
 //
-//  fast        — ILIKE on the trgm-indexed columns (title, sku, code, crossCode).
-//                Uses both the original user query AND the normalised query so that
-//                "28.0002-1214.2" and "28000212142" both hit the same index.
+//  norm_search — uses normalize_code(col) LIKE '%...%' on sku/code/crossCode.
+//                normalize_code() is a PostgreSQL IMMUTABLE function defined in
+//                migration 20260620000000; GIN trgm expression indexes exist on
+//                it, so this path is index-backed and as fast as the ILIKE path.
+//                Handles "5425400" → "54.254.00", "MS6478C" → "MS-6478C", etc.
 //
-//  norm_search — regexp_replace full-table scan.  Guarded by
-//                NOT EXISTS (SELECT 1 FROM fast): PostgreSQL evaluates the predicate
-//                only once; if `fast` already has rows the guard is FALSE and the
-//                entire scan is skipped.  This fires only when the fast path returned
-//                nothing — e.g. user types "28000212142" and every DB row stores
-//                "28.0002-1214.2".
+//                *** NOT guarded by NOT EXISTS ***
+//                norm_search always runs; it only excludes IDs already found by
+//                fast (via `id NOT IN`).  This is critical: if fast finds product
+//                A (title contains "5425400"), norm_search must still find product
+//                B (crossCode = "54.254.00") — both belong in the result set.
 //
-// The GIN trigram indexes (migration 20260612200000_add_search_indexes) make the
-// ILIKE conditions fast even for large tables.
+// GIN trgm indexes (migrations 20260612200000 + 20260620000000) make both paths
+// fast on large tables.
 
 // ─── Autocomplete ─────────────────────────────────────────────────────────────
 
 /**
- * Returns up to 8 autocomplete suggestions as a single parameterised query.
- * Fast path uses indexed ILIKE; slow regexp path runs only when fast returns nothing.
+ * Returns up to 8 autocomplete suggestions using a single parameterised query.
+ *
+ * fast       → indexed ILIKE, always runs, LIMIT 8
+ * norm_search → regexp scan on rows NOT already in fast, LIMIT 8
+ * final result → UNION, re-sorted, LIMIT 8
  */
 export async function rawAutocomplete(q: string): Promise<AutocompleteRow[]> {
   const original = q.trim();
@@ -89,12 +95,12 @@ export async function rawAutocomplete(q: string): Promise<AutocompleteRow[]> {
     ),
     norm_search AS (
       SELECT id FROM "Product"
-      WHERE NOT EXISTS (SELECT 1 FROM fast)
-        AND "isActive" = true
+      WHERE "isActive" = true
+        AND id NOT IN (SELECT id FROM fast)
         AND (
-              regexp_replace(upper(COALESCE(sku,           '')), '[^A-Z0-9]', '', 'g') LIKE ${likeN}
-           OR regexp_replace(upper(COALESCE(code,          '')), '[^A-Z0-9]', '', 'g') LIKE ${likeN}
-           OR regexp_replace(upper(COALESCE("crossCode",   '')), '[^A-Z0-9]', '', 'g') LIKE ${likeN}
+              normalize_code(sku)           LIKE ${likeN}
+           OR normalize_code(code)          LIKE ${likeN}
+           OR normalize_code("crossCode")   LIKE ${likeN}
         )
       ORDER BY title ASC
       LIMIT 8
@@ -123,8 +129,8 @@ export async function rawAutocomplete(q: string): Promise<AutocompleteRow[]> {
 
 /**
  * Full product search with pagination.
- * Returns matching rows (with joined image + category) and the total match count.
- * Same two-phase CTE as autocomplete; regexp path is skipped when fast has results.
+ * Same two-phase CTE: fast (indexed) + norm_search (regexp on rows not in fast).
+ * COUNT(*) OVER() returns total matches without a separate count query.
  */
 export async function rawSearchProducts(
   q: string,
@@ -151,17 +157,17 @@ export async function rawSearchProducts(
     ),
     norm_search AS (
       SELECT id FROM "Product"
-      WHERE NOT EXISTS (SELECT 1 FROM fast)
-        AND "isActive" = true
+      WHERE "isActive" = true
+        AND id NOT IN (SELECT id FROM fast)
         AND (
-              regexp_replace(upper(COALESCE(sku,           '')), '[^A-Z0-9]', '', 'g') LIKE ${likeN}
-           OR regexp_replace(upper(COALESCE(code,          '')), '[^A-Z0-9]', '', 'g') LIKE ${likeN}
-           OR regexp_replace(upper(COALESCE("crossCode",   '')), '[^A-Z0-9]', '', 'g') LIKE ${likeN}
+              normalize_code(sku)           LIKE ${likeN}
+           OR normalize_code(code)          LIKE ${likeN}
+           OR normalize_code("crossCode")   LIKE ${likeN}
         )
     ),
     combined AS (
       SELECT id FROM fast
-      UNION
+      UNION ALL
       SELECT id FROM norm_search
     )
     SELECT
