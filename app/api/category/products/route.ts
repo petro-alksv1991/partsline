@@ -5,11 +5,62 @@ import { prisma } from '@/lib/prisma';
 import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
-import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem } from '@/lib/tecdoc';
+import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, getAssemblyGroupFacets } from '@/lib/tecdoc';
 import { buildOemSet, matchAndScoreOemSet, normalize } from '@/lib/oem-match';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
+
+// ── Резолюція assemblyGroupNodeId ────────────────────────────────────────────
+
+// Кеш рівня процесу: "${ktype}:${sub}" → nodeId | null
+// getAssemblyGroupFacets сам кешує TecDoc-відповідь → перший запит додає ~200ms,
+// кожен наступний — 0ms.
+const nodeIdCache = new Map<string, number | null>();
+
+// Нормалізує рядок у масив слів для нечіткого порівняння:
+// знімає акценти, lowercase, залишає слова > 1 символу, обрізає "s" (французькі множини).
+function normalizeWords(str: string): string[] {
+  return str
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(w => w.length > 1)
+    .map(w => w.replace(/s$/, ''));
+}
+
+// Частка спільних слів (0–1). Якщо ≥ 0.6 — вважаємо збігом.
+function wordMatchScore(a: string[], b: string[]): number {
+  const setB = new Set(b);
+  const matched = a.filter(w => setB.has(w)).length;
+  return matched / Math.max(a.length, b.length, 1);
+}
+
+// Динамічно визначає TecDoc assemblyGroupNodeId для підкатегорії за назвою slug.
+// Використовує getAssemblyGroupFacets (кешується в lib/tecdoc.ts), тому один TecDoc-виклик
+// на ktype для всього часу роботи процесу.
+async function resolveNodeId(ktype: number, sub: string): Promise<number | null> {
+  const key = `${ktype}:${sub}`;
+  if (nodeIdCache.has(key)) return nodeIdCache.get(key)!;
+
+  const facets = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
+  const subWords = normalizeWords(sub.replace(/-/g, ' '));
+
+  let bestNodeId: number | null = null;
+  let bestScore = 0;
+  for (const f of facets) {
+    const score = wordMatchScore(subWords, normalizeWords(f.assemblyGroupName));
+    if (score > bestScore) { bestScore = score; bestNodeId = f.assemblyGroupNodeId; }
+  }
+
+  const nodeId = bestScore >= 0.6 ? bestNodeId : null;
+  nodeIdCache.set(key, nodeId);
+  return nodeId;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 const UNIVERSAL_CATEGORIES = [
   'lubrifiants',
@@ -52,16 +103,31 @@ export async function GET(req: NextRequest) {
 
   // ── Шлях з OEM-фільтром (ktype + не-universal) ──────────────────────────
   if (ktype && !isUniversal) {
+    const log = logger.child({ handler: 'GET /api/category/products' });
+
+    // Визначаємо assemblyGroupNodeId динамічно: порівнюємо slug підкатегорії
+    // з назвами assembly groups TecDoc (кешується в пам'яті процесу).
+    // Без nodeId TecDoc повертає усі ~1000+ артикулів авто без фільтру категорії
+    // → тільки перші 100 → тихе відсікання потрібних артикулів.
+    const assemblyGroupNodeId = await resolveNodeId(ktype, sub || slug);
+    if (!assemblyGroupNodeId) {
+      log.warn(
+        { ktype, slug, sub },
+        'WARN: assemblyGroupNodeId не знайдено для цієї категорії — fetch TecDoc без фільтру, ризик трункації',
+      );
+    }
+
     // Сесія, знижка і TecDoc запускаються паралельно
     const [session, discount, articlesResult, vehicleDetails] = await Promise.all([
       getServerSession(authOptions),
       prisma.discount.findFirst(),
       getArticlesByVehicle({
-        kTypeNumber:    ktype,
-        articleCountry: 'FR',
-        lang:           'fr',
-        page:           1,
-        perPage:        100,
+        kTypeNumber:          ktype,
+        assemblyGroupNodeIds: assemblyGroupNodeId ?? undefined,
+        articleCountry:       'FR',
+        lang:                 'fr',
+        page:                 1,
+        perPage:              100,
       }).catch(() => ({ articles: [], totalMatchingArticles: 0 })),
       getVehicleDetails(ktype).catch(() => null),
     ]);
@@ -71,11 +137,11 @@ export async function GET(req: NextRequest) {
     const enginePrefix    = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
     const oemSet          = buildOemSet(articlesResult.articles);
 
-    const log = logger.child({ handler: 'GET /api/category/products' });
     log.info({
       ktype,
       slug,
       sub,
+      resolvedNodeId:         assemblyGroupNodeId,
       enginePrefix,
       totalArticlesFetched:   articlesResult.articles.length,
       totalMatchingArticles:  articlesResult.totalMatchingArticles,
@@ -117,8 +183,10 @@ export async function GET(req: NextRequest) {
         if (engineFamilyOems.length >= 5) break;
       }
       const fallbackOem = engineFamilyOems[0] ?? `A${enginePrefix}`;
-      const fallbackArticles = await searchArticlesByOem(fallbackOem, { kTypeNumber: ktype })
-        .catch(() => []);
+      const fallbackArticles = await searchArticlesByOem(fallbackOem, {
+        kTypeNumber:          ktype,
+        assemblyGroupNodeIds: assemblyGroupNodeId ?? undefined,
+      }).catch(() => []);
       for (const oem of buildOemSet(fallbackArticles)) {
         oemSet.add(oem);
       }
