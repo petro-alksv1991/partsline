@@ -1,29 +1,26 @@
 /**
  * POST /api/search/results
  *
- * Уніфікований пошуковий бекенд — обробляє пошуки за номерним знаком, VIN та ktype.
+ * Уніфікований пошуковий бекенд — plate / VIN / ktype.
+ * Тіло запиту: { type, q, page?, perPage?, assemblyGroupNodeId? }
  *
- * Тіло запиту: { type: 'plate'|'vin'|'ktype', q: string, page?, perPage?, assemblyGroupNodeId? }
- *
- * Флоу:
- *  1. Визначення kTypeNumber  — plate → VIS resolvePlate, vin → VIS resolveVin, ktype → parseInt
- *  2. Паралельний запит       — артикули TecDoc + фасети груп збірки + деталі авто
- *  3. Зіставлення зі складом  — Prisma in-memory OEM cross-match
- *  4. Повернення уніфікованого JSON
+ * Флоу: kTypeNumber → TecDoc + Prisma (паралельно) → OEM cross-match → JSON
  */
 
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import logger from '@/lib/logger';
-import { resolvePlate, resolveVin, VISError, type VISVehicle } from '@/lib/vis';
+import { resolvePlateWithMeta, resolveVin, VISError, type VISVehicle } from '@/lib/vis';
 import {
   getArticlesByVehicle,
   getAssemblyGroupFacets,
   getVehicleDetails,
+  searchArticlesByOem,
   TecDocError,
+  type TecDocArticle,
   type VehicleDetails,
 } from '@/lib/tecdoc';
-import { buildOemSet, matchesOemSet } from '@/lib/oem-match';
+import { buildOemSet, matchAndScoreOemSet, normalize } from '@/lib/oem-match';
 
 export const runtime = 'nodejs';
 
@@ -86,6 +83,7 @@ export interface UnifiedSearchResponse {
     imageUrl?: string;
   }>;
   stockResults: StockProduct[];
+  visQuotaRemaining?: number;
 }
 
 // ─── POST обробник ────────────────────────────────────────────────────────────
@@ -119,7 +117,8 @@ export async function POST(req: Request) {
   let kTypeNumber: number;
   let carName = '';
   let mfrName = '';
-  let allVehicles: VISVehicle[] = [];
+  let allVehicles: VISVehicle[]       = [];
+  let visQuotaRemaining: number | undefined;
 
   try {
     if (type === 'ktype') {
@@ -129,16 +128,37 @@ export async function POST(req: Request) {
       }
       allVehicles = [{ kTypeNumber, carName, mfrName, firstCountry: 'FR' }];
     } else if (type === 'plate') {
-      allVehicles = await resolvePlate(q.trim());
-      if (allVehicles.length === 0) {
-        return NextResponse.json(
-          { ok: false, error: 'Véhicule non trouvé pour cette plaque' },
-          { status: 404 },
-        );
+      const CACHE_TTL_DAYS  = 30;
+      const normalizedPlate = q.trim().replace(/[\s\-]/g, '').toUpperCase();
+
+      // Перевіряємо кеш DB перед викликом VIS (економія квоти)
+      const cached = await prisma.vehicleLookupCache.findUnique({ where: { plate: normalizedPlate } });
+      if (cached && (Date.now() - cached.createdAt.getTime()) / 86_400_000 < CACHE_TTL_DAYS) {
+        kTypeNumber = cached.kTypeNumber;
+        carName     = cached.carName;
+        mfrName     = cached.mfrName;
+        allVehicles = [{ kTypeNumber, carName, mfrName, firstCountry: 'FR' }];
+        log.info({ kTypeNumber, carName, source: 'cache' }, 'Vehicle resolved from cache');
+      } else {
+        const meta        = await resolvePlateWithMeta(normalizedPlate);
+        allVehicles       = meta.vehicles;
+        visQuotaRemaining = meta.visQuotaRemaining;
+        if (allVehicles.length === 0) {
+          return NextResponse.json(
+            { ok: false, error: 'Véhicule non trouvé pour cette plaque' },
+            { status: 404 },
+          );
+        }
+        kTypeNumber = allVehicles[0].kTypeNumber;
+        carName     = allVehicles[0].carName;
+        mfrName     = allVehicles[0].mfrName;
+        // Écriture non-bloquante dans le cache
+        prisma.vehicleLookupCache.upsert({
+          where:  { plate: normalizedPlate },
+          update: { kTypeNumber, carName, mfrName, vin: null, createdAt: new Date() },
+          create: { plate: normalizedPlate, kTypeNumber, carName, mfrName, vin: null },
+        }).catch(err => log.warn({ err }, 'VIS cache write failed'));
       }
-      kTypeNumber = allVehicles[0].kTypeNumber;
-      carName     = allVehicles[0].carName;
-      mfrName     = allVehicles[0].mfrName;
     } else if (type === 'vin') {
       allVehicles = await resolveVin(q.trim());
       if (allVehicles.length === 0) {
@@ -224,6 +244,14 @@ export async function POST(req: Request) {
       'TecDoc parallel fetch done',
     );
 
+    log.info({
+      assemblyGroupNodeId,
+      kTypeNumber,
+      totalFromTecDoc,
+      totalTecDocArticles: tecDocArticles.length,
+      fullFetchTriggered: assemblyGroupNodeId !== undefined && totalFromTecDoc > 50 && totalFromTecDoc <= 200,
+    }, 'PROD_DIAG: fetch params');
+
   } catch (err) {
     if (err instanceof TecDocError) {
       log.warn({ error: err.message, kTypeNumber }, 'TecDoc fetch failed');
@@ -240,6 +268,37 @@ export async function POST(req: Request) {
 
   const oemSet = buildOemSet(tecDocArticles);
   log.info({ totalOemSet: oemSet.size }, 'OEM set built');
+
+  // Числовий код двигуна ("OM 651.955" → "651") — основа для OEM-скорингу та моніторингу
+  const enginePrefix = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
+
+  // Моніторинг невідповідності OEM↔двигун: якщо жоден артикул не містить коду двигуна
+  // у своїх OEM-номерах — можливий хибний TecDoc linkage (напр. A642 для OM651 kType).
+  if (assemblyGroupNodeId !== undefined && enginePrefix) {
+    const allOems        = tecDocArticles.flatMap(a => a.oemNumbers.map(o => o.articleNumber));
+    const hasEngineMatch = allOems.some(o => normalize(o).includes(enginePrefix));
+    if (!hasEngineMatch) {
+      log.warn(
+        { kTypeNumber, assemblyGroupNodeId, engineCode: vehicleDetails!.engineCode, sampleOems: allOems.slice(0, 10) },
+        'OEM mismatch: жоден артикул TecDoc не містить коду двигуна — можливий хибний linkage',
+      );
+    }
+  }
+
+  // OEM з підтвердженим кодом двигуна із вже завантажених статей — "насіння" для fallback:
+  // якщо OEM set не дав збігів зі складом, шукаємо TecDoc за одним із цих номерів.
+  const engineFamilyOems: string[] = [];
+  if (enginePrefix) {
+    outer: for (const article of tecDocArticles) {
+      for (const oem of article.oemNumbers) {
+        const n = normalize(oem.articleNumber);
+        if (n.includes(enginePrefix) && !engineFamilyOems.includes(n)) {
+          engineFamilyOems.push(n);
+          if (engineFamilyOems.length >= 10) break outer;
+        }
+      }
+    }
+  }
 
   let stockResults: StockProduct[] = [];
 
@@ -266,21 +325,54 @@ export async function POST(req: Request) {
       .filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
       .map(toStockProduct);
 
-    // Категорії запчастин — фільтр по OEM-номерах
-    const specificFiltered = allStocked
-      .filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
-      .filter(p => matchesOemSet(p, oemSet))
-      .map(toStockProduct);
+    const scoreSpecific = (set: Set<string>) =>
+      allStocked
+        .filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
+        .map(p => ({ p, score: matchAndScoreOemSet(p, set, enginePrefix) }))
+        .filter(x => x.score >= 0); // -1 = немає збігу
 
-    // Fallback: немає OEM-збігів → повернути весь відповідний склад
-    const matchedSpecific = specificFiltered.length > 0
-      ? specificFiltered
-      : allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(toStockProduct);
+    let scoredSpecific = scoreSpecific(oemSet);
 
-    stockResults = [...universalStock, ...matchedSpecific];
+    // OEM fallback: якщо немає підтверджених збігів (score ≥ 1) і відомий код двигуна —
+    // шукаємо TecDoc за OEM двигуна (з кешу або з префіксу), додаємо нові cross-ref і перераховуємо.
+    // Тригер: або нема жодного збігу, або всі збіги — несумісний двигун (score === 0).
+    const noConfirmedMatch = scoredSpecific.length === 0 || scoredSpecific.every(x => x.score === 0);
+    // Якщо engineFamilyOems порожній (TecDoc не повернув OEM з префіксом двигуна),
+    // будуємо пошуковий OEM з префіксу двигуна напряму.
+    const fallbackOem = engineFamilyOems[0] ?? (enginePrefix ? `A${enginePrefix}` : null);
+
+    if (noConfirmedMatch && enginePrefix && fallbackOem) {
+      const fallbackArticles = await searchArticlesByOem(fallbackOem, {
+        kTypeNumber,
+        assemblyGroupNodeIds: assemblyGroupNodeId,
+      }).catch((err: unknown) => {
+        log.warn(
+          { error: err instanceof Error ? err.message : err, fallbackOem },
+          'OEM fallback search failed',
+        );
+        return [] as TecDocArticle[];
+      });
+
+      let newOemsAdded = 0;
+      for (const oem of buildOemSet(fallbackArticles)) {
+        if (!oemSet.has(oem)) { oemSet.add(oem); newOemsAdded++; }
+      }
+      log.info(
+        { kTypeNumber, enginePrefix, fallbackOem, newOemsAdded, noConfirmedMatch },
+        'OEM fallback triggered',
+      );
+
+      if (newOemsAdded > 0) scoredSpecific = scoreSpecific(oemSet);
+    }
+
+    // Тільки підтверджені OEM-збіги (score ≥ 1). Якщо TecDoc не знає зв'язку — 0 специфічних результатів.
+    scoredSpecific.sort((a, b) => b.score - a.score);
+    const specificFiltered = scoredSpecific.filter(x => x.score >= 1).map(x => toStockProduct(x.p));
+
+    stockResults = [...universalStock, ...specificFiltered];
 
     log.info(
-      { universalCount: universalStock.length, specificCount: matchedSpecific.length },
+      { universalCount: universalStock.length, specificCount: specificFiltered.length },
       'Stock split done',
     );
   } catch (err) {
@@ -311,6 +403,7 @@ export async function POST(req: Request) {
       imageUrl:                  a.imageUrl,
     })),
     stockResults,
+    visQuotaRemaining,
   };
 
   log.info(

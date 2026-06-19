@@ -5,10 +5,77 @@ import { prisma } from '@/lib/prisma';
 import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
-import { getArticlesByVehicle } from '@/lib/tecdoc';
-import { buildOemSet, matchesOemSet } from '@/lib/oem-match';
+import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, getAssemblyGroupFacets } from '@/lib/tecdoc';
+import { buildOemSet, matchAndScoreOemSet, normalize } from '@/lib/oem-match';
+import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
+
+// ── Резолюція assemblyGroupNodeId ────────────────────────────────────────────
+
+// Кеш рівня процесу: "${ktype}:${sub}" → nodeId | null
+// getAssemblyGroupFacets сам кешує TecDoc-відповідь → перший запит додає ~200ms,
+// кожен наступний — 0ms.
+const nodeIdCache = new Map<string, number | null>();
+
+// Нормалізує рядок у масив слів для нечіткого порівняння:
+// знімає акценти, lowercase, залишає слова > 1 символу, обрізає "s" (французькі множини).
+function normalizeWords(str: string): string[] {
+  return str
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(w => w.length > 1)
+    .map(w => w.replace(/s$/, ''));
+}
+
+// Частка спільних слів (0–1). Якщо ≥ 0.6 — вважаємо збігом.
+function wordMatchScore(a: string[], b: string[]): number {
+  const setB = new Set(b);
+  const matched = a.filter(w => setB.has(w)).length;
+  return matched / Math.max(a.length, b.length, 1);
+}
+
+// Динамічно визначає TecDoc assemblyGroupNodeId для підкатегорії за назвою slug.
+// Використовує getAssemblyGroupFacets (кешується в lib/tecdoc.ts), тому один TecDoc-виклик
+// на ktype для всього часу роботи процесу.
+async function resolveNodeId(ktype: number, sub: string): Promise<number | null> {
+  const key = `${ktype}:${sub}`;
+  if (nodeIdCache.has(key)) return nodeIdCache.get(key)!;
+
+  const facets = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
+  const subWords = normalizeWords(sub.replace(/-/g, ' '));
+
+  // PROD_DIAG: score всіх facets для цього slug
+  const allScores = facets
+    .map(f => ({
+      nodeId: f.assemblyGroupNodeId,
+      name:   f.assemblyGroupName,
+      score:  +wordMatchScore(subWords, normalizeWords(f.assemblyGroupName)).toFixed(3),
+    }))
+    .filter(x => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10);
+  console.info(JSON.stringify({
+    msg: 'PROD_DIAG: resolveNodeId scores',
+    ktype, sub, subWords, top10: allScores,
+  }));
+
+  let bestNodeId: number | null = null;
+  let bestScore = 0;
+  for (const f of facets) {
+    const score = wordMatchScore(subWords, normalizeWords(f.assemblyGroupName));
+    if (score > bestScore) { bestScore = score; bestNodeId = f.assemblyGroupNodeId; }
+  }
+
+  const nodeId = bestScore >= 0.6 ? bestNodeId : null;
+  nodeIdCache.set(key, nodeId);
+  return nodeId;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 const UNIVERSAL_CATEGORIES = [
   'lubrifiants',
@@ -51,21 +118,38 @@ export async function GET(req: NextRequest) {
 
   // ── Шлях з OEM-фільтром (ktype + не-universal) ──────────────────────────
   if (ktype && !isUniversal) {
+    const log = logger.child({ handler: 'GET /api/category/products' });
+
+    // Визначаємо assemblyGroupNodeId динамічно: порівнюємо slug підкатегорії
+    // з назвами assembly groups TecDoc (кешується в пам'яті процесу).
+    // Без nodeId TecDoc повертає усі ~1000+ артикулів авто без фільтру категорії
+    // → тільки перші 100 → тихе відсікання потрібних артикулів.
+    const assemblyGroupNodeId = await resolveNodeId(ktype, sub || slug);
+    if (!assemblyGroupNodeId) {
+      log.warn(
+        { ktype, slug, sub },
+        'WARN: assemblyGroupNodeId не знайдено для цієї категорії — fetch TecDoc без фільтру, ризик трункації',
+      );
+    }
+
     // Сесія, знижка і TecDoc запускаються паралельно
-    const [session, discount, articlesResult] = await Promise.all([
+    const [session, discount, articlesResult, vehicleDetails] = await Promise.all([
       getServerSession(authOptions),
       prisma.discount.findFirst(),
       getArticlesByVehicle({
-        kTypeNumber:    ktype,
-        articleCountry: 'FR',
-        lang:           'fr',
-        page:           1,
-        perPage:        100,
+        kTypeNumber:          ktype,
+        assemblyGroupNodeIds: assemblyGroupNodeId ?? undefined,
+        articleCountry:       'FR',
+        lang:                 'fr',
+        page:                 1,
+        perPage:              100,
       }).catch(() => ({ articles: [], totalMatchingArticles: 0 })),
+      getVehicleDetails(ktype).catch(() => null),
     ]);
 
     const userRole: Role  = (session?.user?.role as Role) ?? Role.USER;
     const discountPct     = discount?.percent ?? 0;
+    const enginePrefix    = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
     const oemSet          = buildOemSet(articlesResult.articles);
 
     const allInCategory = await prisma.product.findMany({
@@ -77,10 +161,69 @@ export async function GET(req: NextRequest) {
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    const matched       = allInCategory.filter(p => matchesOemSet(p, oemSet));
-    const filteredByOem = matched.length > 0;
-    const products      = filteredByOem ? matched : allInCategory;
+    // OEM-and-score trace pour diagnostic anomalie 3 (plaquettes avant)
+    // A 906 421 04 00 → normalize() → "A9064210400" (avec préfixe A Mercedes)
+    const diagOemSetSample906 = [...oemSet].filter(o => o.includes('9064210')).slice(0, 5);
+    const diagProductScores = allInCategory.slice(0, 20).map(p => ({
+      code:  p.code,
+      sku:   p.sku,
+      score: matchAndScoreOemSet(p, oemSet, enginePrefix),
+      crossSnippet: p.crossCode?.slice(0, 100),
+    }));
 
+    log.info({
+      ktype,
+      slug,
+      sub,
+      resolvedNodeId:         assemblyGroupNodeId,
+      enginePrefix,
+      totalArticlesFetched:   articlesResult.articles.length,
+      totalMatchingArticles:  articlesResult.totalMatchingArticles,
+      oemSetSize:             oemSet.size,
+      dbStockCount:           allInCategory.length,
+      oemA9064210400InSet:    oemSet.has('A9064210400'),
+      oemSetSample906:        diagOemSetSample906,
+      diagProductScores,
+    }, 'PROD_DIAG: category route fetch check');
+
+    const scoreAll = (set: Set<string>) =>
+      allInCategory
+        .map(p => ({ p, score: matchAndScoreOemSet(p, set, enginePrefix) }))
+        .filter(x => x.score >= 0);
+
+    let scored = scoreAll(oemSet);
+
+    // Step C: якщо немає підтверджених збігів (лише score=0 або порожньо) —
+    // шукаємо за OEM двигуна напряму, щоб знайти правильні cross-ref.
+    const noConfirmedMatch = scored.length === 0 || scored.every(x => x.score === 0);
+    if (noConfirmedMatch && enginePrefix) {
+      const engineFamilyOems: string[] = [];
+      for (const a of articlesResult.articles) {
+        for (const o of a.oemNumbers) {
+          const n = normalize(o.articleNumber);
+          if (n.includes(enginePrefix) && !engineFamilyOems.includes(n)) {
+            engineFamilyOems.push(n);
+            if (engineFamilyOems.length >= 5) break;
+          }
+        }
+        if (engineFamilyOems.length >= 5) break;
+      }
+      const fallbackOem = engineFamilyOems[0] ?? `A${enginePrefix}`;
+      const fallbackArticles = await searchArticlesByOem(fallbackOem, {
+        kTypeNumber:          ktype,
+        assemblyGroupNodeIds: assemblyGroupNodeId ?? undefined,
+      }).catch(() => []);
+      for (const oem of buildOemSet(fallbackArticles)) {
+        oemSet.add(oem);
+      }
+      scored = scoreAll(oemSet);
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    // Тільки підтверджені збіги (score ≥ 1). Score=0 (несумісний двигун) ніколи не відображається —
+    // якщо немає підтверджених збігів, повертаємо весь склад категорії без фільтру по авто.
+    // Тільки підтверджені OEM-збіги (score ≥ 1). Якщо TecDoc не знає зв'язку — 0 результатів.
+    const products   = scored.filter(x => x.score >= 1).map(x => x.p);
     const totalCount = products.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
     const paged      = products.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -91,7 +234,7 @@ export async function GET(req: NextRequest) {
       totalCount,
       totalPages,
       currentPage: page,
-      filtered:    filteredByOem,
+      filtered:    true,
     });
   }
 
