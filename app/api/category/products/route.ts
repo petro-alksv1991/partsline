@@ -48,6 +48,21 @@ async function resolveNodeId(ktype: number, sub: string): Promise<number | null>
   const facets = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
   const subWords = normalizeWords(sub.replace(/-/g, ' '));
 
+  // PROD_DIAG: score всіх facets для цього slug
+  const allScores = facets
+    .map(f => ({
+      nodeId: f.assemblyGroupNodeId,
+      name:   f.assemblyGroupName,
+      score:  +wordMatchScore(subWords, normalizeWords(f.assemblyGroupName)).toFixed(3),
+    }))
+    .filter(x => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10);
+  console.info(JSON.stringify({
+    msg: 'PROD_DIAG: resolveNodeId scores',
+    ktype, sub, subWords, top10: allScores,
+  }));
+
   let bestNodeId: number | null = null;
   let bestScore = 0;
   for (const f of facets) {
@@ -137,20 +152,6 @@ export async function GET(req: NextRequest) {
     const enginePrefix    = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
     const oemSet          = buildOemSet(articlesResult.articles);
 
-    log.info({
-      ktype,
-      slug,
-      sub,
-      resolvedNodeId:         assemblyGroupNodeId,
-      enginePrefix,
-      totalArticlesFetched:   articlesResult.articles.length,
-      totalMatchingArticles:  articlesResult.totalMatchingArticles,
-      boschF026402838Present: articlesResult.articles.some(
-        a => a.articleNumber.replace(/\s/g, '') === 'F026402838'
-      ),
-      oemSetSize: oemSet.size,
-    }, 'PROD_DIAG: category route fetch check');
-
     const allInCategory = await prisma.product.findMany({
       where: {
         ...categoryWhere,
@@ -159,6 +160,31 @@ export async function GET(req: NextRequest) {
       select:  PRODUCT_SELECT,
       orderBy: [{ createdAt: 'desc' }],
     });
+
+    // OEM-and-score trace pour diagnostic anomalie 3 (plaquettes avant)
+    // A 906 421 04 00 → normalize() → "A9064210400" (avec préfixe A Mercedes)
+    const diagOemSetSample906 = [...oemSet].filter(o => o.includes('9064210')).slice(0, 5);
+    const diagProductScores = allInCategory.slice(0, 20).map(p => ({
+      code:  p.code,
+      sku:   p.sku,
+      score: matchAndScoreOemSet(p, oemSet, enginePrefix),
+      crossSnippet: p.crossCode?.slice(0, 100),
+    }));
+
+    log.info({
+      ktype,
+      slug,
+      sub,
+      resolvedNodeId:         assemblyGroupNodeId,
+      enginePrefix,
+      totalArticlesFetched:   articlesResult.articles.length,
+      totalMatchingArticles:  articlesResult.totalMatchingArticles,
+      oemSetSize:             oemSet.size,
+      dbStockCount:           allInCategory.length,
+      oemA9064210400InSet:    oemSet.has('A9064210400'),
+      oemSetSample906:        diagOemSetSample906,
+      diagProductScores,
+    }, 'PROD_DIAG: category route fetch check');
 
     const scoreAll = (set: Set<string>) =>
       allInCategory
