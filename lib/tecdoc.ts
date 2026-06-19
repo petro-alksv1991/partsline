@@ -272,7 +272,27 @@ export async function getArticlesByVehicle(
 
   const total = raw.totalMatchingArticles ?? raw.articles.length;
 
-  // Повний fetch: тільки коли задана категорія і всі статті влазять у ліміт
+  // Без фільтру категорії → TecDoc повертає всі артикули авто → тихе відсікання.
+  // Це норма на сторінці пошуку (без вибору категорії), але помилка на сторінці категорії.
+  if (assemblyGroupNodeIds === undefined && total > perPage) {
+    console.warn(
+      `[TecDoc] getArticlesByVehicle без assemblyGroupNodeId: ` +
+      `totalMatchingArticles=${total} > perPage=${perPage} — тільки перші ${perPage} артикулів. ` +
+      `Передайте assemblyGroupNodeId для уникнення тихого відсікання.`,
+    );
+  }
+
+  // Ліміт безпеки: якщо категорія відома, але total перевищує FULL_FETCH_LIMIT —
+  // fetch залишається частковим. Не мовчимо про це.
+  if (assemblyGroupNodeIds !== undefined && total > FULL_FETCH_LIMIT) {
+    console.warn(
+      `[TecDoc] totalMatchingArticles=${total} > FULL_FETCH_LIMIT=${FULL_FETCH_LIMIT} ` +
+      `kType=${kTypeNumber} assemblyGroupNodeId=${JSON.stringify(assemblyGroupNodeIds)} — ` +
+      `fetch partiel ${perPage}/${total}. Категорія занадто широка або фільтр занадто загальний.`,
+    );
+  }
+
+  // Повний fetch: тільки коли задана категорія і всі статті влазять у ліміт безпеки
   if (assemblyGroupNodeIds !== undefined && total > perPage && total <= FULL_FETCH_LIMIT) {
     const extraPages = Math.ceil((total - perPage) / perPage);
     const extraResults = await Promise.all(
