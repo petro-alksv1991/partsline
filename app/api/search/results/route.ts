@@ -20,7 +20,7 @@ import {
   type TecDocArticle,
   type VehicleDetails,
 } from '@/lib/tecdoc';
-import { buildOemSet, matchAndScoreOemSet, normalize } from '@/lib/oem-match';
+import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize } from '@/lib/oem-match';
 
 export const runtime = 'nodejs';
 
@@ -276,7 +276,7 @@ export async function POST(req: Request) {
   // у своїх OEM-номерах — можливий хибний TecDoc linkage (напр. A642 для OM651 kType).
   if (assemblyGroupNodeId !== undefined && enginePrefix) {
     const allOems        = tecDocArticles.flatMap(a => a.oemNumbers.map(o => o.articleNumber));
-    const hasEngineMatch = allOems.some(o => normalize(o).includes(enginePrefix));
+    const hasEngineMatch = allOems.some(o => extractEngineCode(normalize(o)) === enginePrefix);
     if (!hasEngineMatch) {
       log.warn(
         { kTypeNumber, assemblyGroupNodeId, engineCode: vehicleDetails!.engineCode, sampleOems: allOems.slice(0, 10) },
@@ -292,7 +292,8 @@ export async function POST(req: Request) {
     outer: for (const article of tecDocArticles) {
       for (const oem of article.oemNumbers) {
         const n = normalize(oem.articleNumber);
-        if (n.includes(enginePrefix) && !engineFamilyOems.includes(n)) {
+        const code = extractEngineCode(n);
+        if (code === enginePrefix && !engineFamilyOems.includes(n)) {
           engineFamilyOems.push(n);
           if (engineFamilyOems.length >= 10) break outer;
         }

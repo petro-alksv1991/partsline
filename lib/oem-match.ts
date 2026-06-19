@@ -21,7 +21,7 @@ export const ENGINE_FAMILIES: Record<string, string[]> = {
 // Навіщо: include("642") на "9064210400" дає хибне спрацьовування —
 // "642" є на позиціях 3–5, але це збіг суфіксу, а не код двигуна.
 // Справжні OEM-номери Mercedes завжди кодують двигун у перших 3 цифрах після "A".
-function extractEngineCode(n: string): string | null {
+export function extractEngineCode(n: string): string | null {
   return n.match(/^A?(\d{3})/)?.[1] ?? null;
 }
 

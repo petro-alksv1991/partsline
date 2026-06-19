@@ -6,7 +6,7 @@ import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, getAssemblyGroupFacets } from '@/lib/tecdoc';
-import { buildOemSet, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
+import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
@@ -23,7 +23,7 @@ const nodeIdCache = new Map<string, number | null>();
 function normalizeWords(str: string): string[] {
   return str
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
@@ -80,8 +80,9 @@ async function resolveNodeId(ktype: number, sub: string): Promise<number | null>
 const UNIVERSAL_CATEGORIES = [
   'lubrifiants',
   'nettoyant-et-absorbant',
-  'climatisation',
   'pneus-jantes-et-accessoires',
+  // 'climatisation' retiré : compresseur/condenseur/pulseur sont véhicule-spécifiques.
+  // Les sous-catégories passent par resolveNodeId + OEM filter comme toutes les autres.
 ];
 
 // Поля продукту, потрібні для DTO — уникаємо SELECT *
@@ -222,7 +223,8 @@ export async function GET(req: NextRequest) {
       for (const a of articlesResult.articles) {
         for (const o of a.oemNumbers) {
           const n = normalize(o.articleNumber);
-          if (n.includes(enginePrefix) && !engineFamilyOems.includes(n)) {
+          const code = extractEngineCode(n);
+          if (code === enginePrefix && !engineFamilyOems.includes(n)) {
             engineFamilyOems.push(n);
             if (engineFamilyOems.length >= 5) break;
           }

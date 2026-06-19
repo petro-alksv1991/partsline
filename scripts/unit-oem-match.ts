@@ -4,7 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildOemSet, matchAndScoreOemSet, scoreArticleOemMatch } from '../lib/oem-match';
+import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, scoreArticleOemMatch } from '../lib/oem-match';
 
 let passed = 0;
 let failed = 0;
@@ -113,6 +113,48 @@ test('Article avec OEM 9064210400 (Sprinter chassis), enginePrefix=651 → 1 (ne
   const article = { oemNumbers: [{ articleNumber: '906 421 04 00' }] };
   assert.equal(scoreArticleOemMatch(article, '651'), 1,
     '"906" n\'est pas un code moteur — doit être neutre, pas incompatible');
+});
+
+// ─── extractEngineCode — régression Step C ───────────────────────────────────
+// Step C cherche des OEM à code moteur ancré pour seeder le fallback TecDoc.
+// Avant fix : n.includes("651") matchait "0986021651" (ref catalogue Bosch) → faux seed.
+// Après fix : extractEngineCode("0986021651") = "098" ≠ "651" → correctement exclu.
+
+console.log('\n─── extractEngineCode (ancrage Step C) ───');
+
+test('0986021651 (Bosch ref) → code="098", PAS "651" — exclu du seed Step C', () => {
+  const n = normalize('0986021651');
+  assert.equal(extractEngineCode(n), '098',
+    '"0986021651" s\'ancre sur "098" — l\'ancienne logique n.includes("651") était un faux positif');
+  assert.notEqual(extractEngineCode(n), '651');
+});
+
+test('1651073J00 (Renault ref) → code="165", PAS "651" — exclu du seed Step C', () => {
+  const n = normalize('1651073J00');
+  assert.equal(extractEngineCode(n), '165');
+  assert.notEqual(extractEngineCode(n), '651');
+});
+
+test('A6510903152 (vrai OEM OM651) → code="651" — inclus dans seed Step C', () => {
+  const n = normalize('A6510903152');
+  assert.equal(extractEngineCode(n), '651');
+});
+
+test('A6420923001 (vrai OEM OM642) → code="642" — inclus dans seed Step C moteur 642', () => {
+  const n = normalize('A6420923001');
+  assert.equal(extractEngineCode(n), '642');
+});
+
+test('F026402838 (Bosch filtre) → code=null — aucun seed Step C', () => {
+  const n = normalize('F026402838');
+  assert.equal(extractEngineCode(n), null,
+    '"F026402838" commence par une lettre non-A → extractEngineCode retourne null');
+});
+
+test('9064210400 (châssis Sprinter 906) → code="906", PAS "642" — exclu du seed moteur', () => {
+  const n = normalize('9064210400');
+  assert.equal(extractEngineCode(n), '906');
+  assert.notEqual(extractEngineCode(n), '642');
 });
 
 // ─── Résumé ───────────────────────────────────────────────────────────────────
