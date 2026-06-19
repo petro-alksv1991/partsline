@@ -74,17 +74,31 @@ async function resolveNodeId(ktype: number, sub: string): Promise<number | null>
   }
 
   // PROD_DIAG: groupes correspondants (top10 par score + tous ceux qui contiennent un mot-clé)
-  const top10     = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
-  const keyHits   = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
+  const top10   = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
+  const keyHits = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
   console.info(JSON.stringify({
     msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits,
   }));
 
   // Seuil normal : score ≥ 0.6 (matching global)
-  // Fallback : score de mots-clés ≥ 0.5 (au moins la moitié des mots importants matchent)
+  // Fallback : parmi les groupes à keyScore ≥ 0.5, préférer celui qui contient le 1er mot-clé
+  // (ex: "compresseur" > "climatisation" pour le slug "compresseur-de-climatisation").
+  // Évite de prendre le groupe parent générique ("Climatisation") au lieu du groupe spécifique
+  // ("Compresseur/composants") quand les deux ont le même keyScore.
   let nodeId: number | null = null;
-  if (bestScore >= 0.6)      nodeId = bestNodeId;
-  else if (keyBestScore >= 0.5) nodeId = keyBestNodeId;
+  if (bestScore >= 0.6) {
+    nodeId = bestNodeId;
+  } else if (keyBestScore >= 0.5) {
+    const candidates = keyHits.filter(x => x.keyScore >= 0.5);
+    const firstKw    = keyWords[0];
+    const preferred  = firstKw
+      ? candidates.find(c => {
+          const n = c.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+          return n.includes(firstKw);
+        })
+      : undefined;
+    nodeId = preferred?.nodeId ?? candidates[0]?.nodeId ?? null;
+  }
 
   nodeIdCache.set(key, nodeId);
   return nodeId;
@@ -177,51 +191,30 @@ export async function GET(req: NextRequest) {
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    const diagOemSetSample906 = [...oemSet].filter(o => o.includes('9064210')).slice(0, 5);
-    const diagProductScores = allInCategory.slice(0, 20).map(p => ({
-      code:  p.code,
-      sku:   p.sku,
-      score: matchAndScoreOemSet(p, oemSet, enginePrefix),
-      crossSnippet: p.crossCode?.slice(0, 100),
-    }));
+    // Trace quelle ref a causé le match pour chaque produit — permet d'auditer
+    // les faux positifs (match via ref DENSO générique vs ref OEM constructeur réelle).
+    const diagMatchTrace = allInCategory.map(p => {
+      const refs       = getRefs(p);
+      const matchedRefs = refs.map(r => normalize(r)).filter(n => oemSet.has(n));
+      return {
+        sku:         p.sku,
+        score:       matchAndScoreOemSet(p, oemSet, enginePrefix),
+        matchedRefs: matchedRefs.slice(0, 6),
+      };
+    });
 
     log.info({
       ktype,
       slug,
       sub,
-      resolvedNodeId:         assemblyGroupNodeId,
+      resolvedNodeId:        assemblyGroupNodeId,
       enginePrefix,
-      totalArticlesFetched:   articlesResult.articles.length,
-      totalMatchingArticles:  articlesResult.totalMatchingArticles,
-      oemSetSize:             oemSet.size,
-      dbStockCount:           allInCategory.length,
-      oemA9064210400InSet:    oemSet.has('A9064210400'),
-      oemSetSample906:        diagOemSetSample906,
-      diagProductScores,
+      totalArticlesFetched:  articlesResult.articles.length,
+      totalMatchingArticles: articlesResult.totalMatchingArticles,
+      oemSetSize:            oemSet.size,
+      dbStockCount:          allInCategory.length,
+      diagMatchTrace,
     }, 'PROD_DIAG: category route fetch check');
-
-    // PROD_DIAG: trace détaillée du produit BRECK 291920070300
-    const breck = allInCategory.find(p => p.code === '291920070300' || p.sku === '291920070300');
-    if (breck) {
-      const refs     = getRefs(breck);
-      const normRefs = refs.map(r => normalize(r));
-      log.info({
-        found:            true,
-        code:             breck.code,
-        sku:              breck.sku,
-        crossCodeRaw:     breck.crossCode,
-        refsExtracted:    refs,
-        refsNormalized:   normRefs,
-        refsInOemSet:     normRefs.map(r => ({ ref: r, inSet: oemSet.has(r) })),
-        scoreResult:      matchAndScoreOemSet(breck, oemSet, enginePrefix),
-        oemSetSample906:  diagOemSetSample906,
-      }, 'PROD_DIAG: BRECK 291920070300 specific check');
-    } else {
-      log.info(
-        { found: false, dbStockCount: allInCategory.length },
-        'PROD_DIAG: BRECK 291920070300 not in allInCategory',
-      );
-    }
 
     const scoreAll = (set: Set<string>) =>
       allInCategory
