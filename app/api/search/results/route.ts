@@ -365,12 +365,10 @@ export async function POST(req: Request) {
       if (newOemsAdded > 0) scoredSpecific = scoreSpecific(oemSet);
     }
 
-    // Сортування DESC за score: engine-confirmed (2) першими, несумісні (0) — в кінці
+    // Тільки підтверджені збіги (score ≥ 1). Score=0 (несумісний двигун) ніколи не відображається —
+    // якщо немає підтверджених збігів, повертаємо весь склад категорії без фільтру по авто.
     scoredSpecific.sort((a, b) => b.score - a.score);
-    // N'affiche les score=0 (moteur incompatible) que si aucun score≥1 n'existe
-    const hasConfirmed   = scoredSpecific.some(x => x.score >= 1);
-    const finalSpecific  = hasConfirmed ? scoredSpecific.filter(x => x.score >= 1) : scoredSpecific;
-    const specificFiltered = finalSpecific.map(x => toStockProduct(x.p));
+    const specificFiltered = scoredSpecific.filter(x => x.score >= 1).map(x => toStockProduct(x.p));
 
     // Fallback: немає OEM-збігів → повернути весь відповідний склад
     const matchedSpecific = specificFiltered.length > 0

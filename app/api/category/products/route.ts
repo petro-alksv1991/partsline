@@ -111,10 +111,9 @@ export async function GET(req: NextRequest) {
     }
 
     scored.sort((a, b) => b.score - a.score);
-    // N'affiche les score=0 (moteur incompatible) que si aucun score≥1 n'existe
-    const hasConfirmed  = scored.some(x => x.score >= 1);
-    const finalScored   = hasConfirmed ? scored.filter(x => x.score >= 1) : scored;
-    const matched       = finalScored.map(x => x.p);
+    // Тільки підтверджені збіги (score ≥ 1). Score=0 (несумісний двигун) ніколи не відображається —
+    // якщо немає підтверджених збігів, повертаємо весь склад категорії без фільтру по авто.
+    const matched       = scored.filter(x => x.score >= 1).map(x => x.p);
     const filteredByOem = matched.length > 0;
     const products      = filteredByOem ? matched : allInCategory;
 
