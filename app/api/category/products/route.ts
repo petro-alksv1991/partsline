@@ -41,36 +41,51 @@ function wordMatchScore(a: string[], b: string[]): number {
 // Динамічно визначає TecDoc assemblyGroupNodeId для підкатегорії за назвою slug.
 // Використовує getAssemblyGroupFacets (кешується в lib/tecdoc.ts), тому один TecDoc-виклик
 // на ktype для всього часу роботи процесу.
+// Mots vides français à ignorer dans le matching de catégorie
+const FR_STOPWORDS = new Set(['de','du','la','le','les','des','d','l','en','et','un','une','au','aux','par','sur','avec','pour','dans','a']);
+
 async function resolveNodeId(ktype: number, sub: string): Promise<number | null> {
   const key = `${ktype}:${sub}`;
   if (nodeIdCache.has(key)) return nodeIdCache.get(key)!;
 
   const facets = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
-  const subWords = normalizeWords(sub.replace(/-/g, ' '));
-
-  // PROD_DIAG: score всіх facets для цього slug
-  const allScores = facets
-    .map(f => ({
-      nodeId: f.assemblyGroupNodeId,
-      name:   f.assemblyGroupName,
-      score:  +wordMatchScore(subWords, normalizeWords(f.assemblyGroupName)).toFixed(3),
-    }))
-    .filter(x => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 10);
-  console.info(JSON.stringify({
-    msg: 'PROD_DIAG: resolveNodeId scores',
-    ktype, sub, subWords, top10: allScores,
-  }));
+  const subWords    = normalizeWords(sub.replace(/-/g, ' '));
+  // Mots-clés = mots longs (>=5 chars) et non stopwords — utilisés pour le fallback
+  const keyWords    = subWords.filter(w => w.length >= 5 && !FR_STOPWORDS.has(w));
 
   let bestNodeId: number | null = null;
   let bestScore = 0;
-  for (const f of facets) {
-    const score = wordMatchScore(subWords, normalizeWords(f.assemblyGroupName));
-    if (score > bestScore) { bestScore = score; bestNodeId = f.assemblyGroupNodeId; }
+  let keyBestNodeId: number | null = null;
+  let keyBestScore  = 0;
+
+  const scored = facets.map(f => {
+    const gWords  = normalizeWords(f.assemblyGroupName);
+    const score   = wordMatchScore(subWords, gWords);
+    // Score alternatif : proportion de mots-clés (hors stopwords) trouvés dans le nom du groupe
+    const gText   = f.assemblyGroupName.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const keyHits = keyWords.filter(kw => gText.includes(kw)).length;
+    const keyScore = keyWords.length > 0 ? keyHits / keyWords.length : 0;
+    return { nodeId: f.assemblyGroupNodeId, name: f.assemblyGroupName, score: +score.toFixed(3), keyScore: +keyScore.toFixed(3) };
+  });
+
+  for (const s of scored) {
+    if (s.score > bestScore) { bestScore = s.score; bestNodeId = s.nodeId; }
+    if (s.keyScore > keyBestScore) { keyBestScore = s.keyScore; keyBestNodeId = s.nodeId; }
   }
 
-  const nodeId = bestScore >= 0.6 ? bestNodeId : null;
+  // PROD_DIAG: groupes correspondants (top10 par score + tous ceux qui contiennent un mot-clé)
+  const top10     = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
+  const keyHits   = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
+  console.info(JSON.stringify({
+    msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits,
+  }));
+
+  // Seuil normal : score ≥ 0.6 (matching global)
+  // Fallback : score de mots-clés ≥ 0.5 (au moins la moitié des mots importants matchent)
+  let nodeId: number | null = null;
+  if (bestScore >= 0.6)      nodeId = bestNodeId;
+  else if (keyBestScore >= 0.5) nodeId = keyBestNodeId;
+
   nodeIdCache.set(key, nodeId);
   return nodeId;
 }
