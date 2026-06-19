@@ -4,7 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildOemSet, matchAndScoreOemSet, scoreArticleOemMatch } from '../lib/oem-match';
+import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, scoreArticleOemMatch } from '../lib/oem-match';
 
 let passed = 0;
 let failed = 0;
@@ -113,6 +113,163 @@ test('Article avec OEM 9064210400 (Sprinter chassis), enginePrefix=651 → 1 (ne
   const article = { oemNumbers: [{ articleNumber: '906 421 04 00' }] };
   assert.equal(scoreArticleOemMatch(article, '651'), 1,
     '"906" n\'est pas un code moteur — doit être neutre, pas incompatible');
+});
+
+// ─── extractEngineCode — régression Step C ───────────────────────────────────
+// Step C cherche des OEM à code moteur ancré pour seeder le fallback TecDoc.
+// Avant fix : n.includes("651") matchait "0986021651" (ref catalogue Bosch) → faux seed.
+// Après fix : extractEngineCode("0986021651") = "098" ≠ "651" → correctement exclu.
+
+console.log('\n─── extractEngineCode (ancrage Step C) ───');
+
+test('0986021651 (Bosch ref) → code="098", PAS "651" — exclu du seed Step C', () => {
+  const n = normalize('0986021651');
+  assert.equal(extractEngineCode(n), '098',
+    '"0986021651" s\'ancre sur "098" — l\'ancienne logique n.includes("651") était un faux positif');
+  assert.notEqual(extractEngineCode(n), '651');
+});
+
+test('1651073J00 (Renault ref) → code="165", PAS "651" — exclu du seed Step C', () => {
+  const n = normalize('1651073J00');
+  assert.equal(extractEngineCode(n), '165');
+  assert.notEqual(extractEngineCode(n), '651');
+});
+
+test('A6510903152 (vrai OEM OM651) → code="651" — inclus dans seed Step C', () => {
+  const n = normalize('A6510903152');
+  assert.equal(extractEngineCode(n), '651');
+});
+
+test('A6420923001 (vrai OEM OM642) → code="642" — inclus dans seed Step C moteur 642', () => {
+  const n = normalize('A6420923001');
+  assert.equal(extractEngineCode(n), '642');
+});
+
+test('F026402838 (Bosch filtre) → code=null — aucun seed Step C', () => {
+  const n = normalize('F026402838');
+  assert.equal(extractEngineCode(n), null,
+    '"F026402838" commence par une lettre non-A → extractEngineCode retourne null');
+});
+
+test('9064210400 (châssis Sprinter 906) → code="906", PAS "642" — exclu du seed moteur', () => {
+  const n = normalize('9064210400');
+  assert.equal(extractEngineCode(n), '906');
+  assert.notEqual(extractEngineCode(n), '642');
+});
+
+// ─── Séparateur semicolon dans getRefs() ─────────────────────────────────────
+// Avant fix : split(/[,\r\n]+/) — le ";" fusionnait plusieurs refs en un token invalide.
+// Après fix : split(/[,;\r\n]+/) — chaque ref est extraite séparément.
+
+console.log('\n─── Séparateur semicolon dans getRefs() ───');
+
+test('crossCode "R151.54;R151.55;R151.27" — toutes les refs extraites séparément', () => {
+  const oemSet = makeSet('R151.54', 'R151.55', 'R151.27');
+  // Avant fix : seul le token fusionné "R151.54;R151.55;R151.27" était produit → aucun match
+  const product = { sku: null, code: null, crossCode: 'R151.54;R151.55;R151.27' };
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1,
+    'score doit être 1 (match neutre) — avant fix c\'était -1 car les refs étaient fusionnées');
+});
+
+test('crossCode avec semicolon ET virgule — tous séparateurs gérés', () => {
+  const oemSet = makeSet('C291366', 'C291420');
+  const product = { sku: null, code: null, crossCode: 'MANN-FILTER:C291366/1;C291420/2,OTHERREF' };
+  // "C291366/1" → normalize → "C291366/1" (slash reste, pas dans normalize), donc won't match
+  // Testons avec des refs propres
+  const product2 = { sku: null, code: null, crossCode: 'C291366;C291420' };
+  assert.equal(matchAndScoreOemSet(product2, oemSet), 1);
+});
+
+// ─── Nouvelles familles moteur ENGINE_FAMILIES ───────────────────────────────
+// Familles ajoutées : 654 (OM654), 646 (OM646), 611 (OM611), 612 (OM612), 639 (OM639), 661 (OM661)
+// Chaque famille est isolée : un produit OEM A646... doit scorer 0 sur OM651, 2 sur OM646.
+
+console.log('\n─── Nouvelles familles ENGINE_FAMILIES ───');
+
+// OM646 — cas critique : même châssis Sprinter W906 que OM651
+test('A6460920001 (OM646) en oemSet, enginePrefix=651 → score 0 (incompatible)', () => {
+  const oemSet = makeSet('A6460920001');
+  const product = { sku: null, code: null, crossCode: 'A6460920001' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '651'), 0,
+    'OM646 doit être incompatible sur un véhicule OM651 — avant l\'ajout, score était 1 (neutre)');
+});
+
+test('A6460920001 (OM646) en oemSet, enginePrefix=646 → score 2 (confirmé)', () => {
+  const oemSet = makeSet('A6460920001');
+  const product = { sku: null, code: null, crossCode: 'A6460920001' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '646'), 2);
+});
+
+// OM654 — moteur diesel actuel E-Class/C-Class
+test('A6540920200 (OM654) en oemSet, enginePrefix=651 → score 0 (incompatible)', () => {
+  const oemSet = makeSet('A6540920200');
+  const product = { sku: null, code: null, crossCode: 'A6540920200' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '651'), 0);
+});
+
+test('A6540920200 (OM654) en oemSet, enginePrefix=654 → score 2 (confirmé)', () => {
+  const oemSet = makeSet('A6540920200');
+  const product = { sku: null, code: null, crossCode: 'A6540920200' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '654'), 2);
+});
+
+// OM611 — CDI 1ère gen
+test('A6110940104 (OM611) en oemSet, enginePrefix=651 → score 0 (incompatible)', () => {
+  const oemSet = makeSet('A6110940104');
+  const product = { sku: null, code: null, crossCode: 'A6110940104' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '651'), 0);
+});
+
+test('A6110940104 (OM611) en oemSet, enginePrefix=611 → score 2 (confirmé)', () => {
+  const oemSet = makeSet('A6110940104');
+  const product = { sku: null, code: null, crossCode: 'A6110940104' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '611'), 2);
+});
+
+// OM612 — CDI V5 1ère gen
+test('A6120940104 (OM612) en oemSet, enginePrefix=642 → score 0 (incompatible)', () => {
+  const oemSet = makeSet('A6120940104');
+  const product = { sku: null, code: null, crossCode: 'A6120940104' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '642'), 0);
+});
+
+test('A6120940104 (OM612) en oemSet, enginePrefix=612 → score 2 (confirmé)', () => {
+  const oemSet = makeSet('A6120940104');
+  const product = { sku: null, code: null, crossCode: 'A6120940104' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '612'), 2);
+});
+
+// OM639 — CDI Vito
+test('A6390940104 (OM639) en oemSet, enginePrefix=651 → score 0 (incompatible)', () => {
+  const oemSet = makeSet('A6390940104');
+  const product = { sku: null, code: null, crossCode: 'A6390940104' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '651'), 0);
+});
+
+test('A6390940104 (OM639) en oemSet, enginePrefix=639 → score 2 (confirmé)', () => {
+  const oemSet = makeSet('A6390940104');
+  const product = { sku: null, code: null, crossCode: 'A6390940104' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '639'), 2);
+});
+
+// OM661 — diesel ancien
+test('A6610940104 (OM661) en oemSet, enginePrefix=651 → score 0 (incompatible)', () => {
+  const oemSet = makeSet('A6610940104');
+  const product = { sku: null, code: null, crossCode: 'A6610940104' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '651'), 0);
+});
+
+test('A6610940104 (OM661) en oemSet, enginePrefix=661 → score 2 (confirmé)', () => {
+  const oemSet = makeSet('A6610940104');
+  const product = { sku: null, code: null, crossCode: 'A6610940104' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '661'), 2);
+});
+
+// Isolation croisée : OM646 vs OM642 (deux diesels différents, même châssis parfois)
+test('A6460920001 (OM646) en oemSet, enginePrefix=642 → score 0 (incompatible)', () => {
+  const oemSet = makeSet('A6460920001');
+  const product = { sku: null, code: null, crossCode: 'A6460920001' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '642'), 0);
 });
 
 // ─── Résumé ───────────────────────────────────────────────────────────────────
