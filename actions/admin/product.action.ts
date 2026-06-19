@@ -44,7 +44,7 @@ export async function buildProductSearchWhere(query: string) {
   if (!qTrim) return {};
 
   const qNorm = normalizePartCode(qTrim);
-  const qCrossSearch = qTrim.replace(/\s+/g, '').toUpperCase();
+  const qCrossSearch = qTrim;
 
   return {
     OR: [
