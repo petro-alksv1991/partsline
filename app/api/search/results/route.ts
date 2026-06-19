@@ -367,7 +367,10 @@ export async function POST(req: Request) {
 
     // Сортування DESC за score: engine-confirmed (2) першими, несумісні (0) — в кінці
     scoredSpecific.sort((a, b) => b.score - a.score);
-    const specificFiltered = scoredSpecific.map(x => toStockProduct(x.p));
+    // N'affiche les score=0 (moteur incompatible) que si aucun score≥1 n'existe
+    const hasConfirmed   = scoredSpecific.some(x => x.score >= 1);
+    const finalSpecific  = hasConfirmed ? scoredSpecific.filter(x => x.score >= 1) : scoredSpecific;
+    const specificFiltered = finalSpecific.map(x => toStockProduct(x.p));
 
     // Fallback: немає OEM-збігів → повернути весь відповідний склад
     const matchedSpecific = specificFiltered.length > 0
