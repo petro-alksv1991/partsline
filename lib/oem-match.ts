@@ -9,6 +9,22 @@ export const ENGINE_FAMILIES: Record<string, string[]> = {
   '272': ['272'],  // M272  — бензин V6
 };
 
+// Витягує код двигуна з анкерованої позиції OEM-номера:
+// перші 3 цифри після необов'язкового префіксу "A".
+//
+// Приклади:
+//   "A6420923001" → "642"   (OM642 — несумісний на OM651)
+//   "A6510903152" → "651"   (OM651 — підтверджений)
+//   "9064210400"  → "906"   (шасі Sprinter 906 — НЕ код двигуна, нейтральний)
+//   "F026402838"  → null    (не починається з цифри, нейтральний)
+//
+// Навіщо: include("642") на "9064210400" дає хибне спрацьовування —
+// "642" є на позиціях 3–5, але це збіг суфіксу, а не код двигуна.
+// Справжні OEM-номери Mercedes завжди кодують двигун у перших 3 цифрах після "A".
+function extractEngineCode(n: string): string | null {
+  return n.match(/^A?(\d{3})/)?.[1] ?? null;
+}
+
 export function getRefs(
   p: { sku: string | null; code: string | null; crossCode: string | null },
 ): string[] {
@@ -65,9 +81,10 @@ export function scoreArticleOemMatch(
   let hasIncompatible = false;
 
   for (const oem of article.oemNumbers) {
-    const n = normalize(oem.articleNumber);
-    if (n.includes(prefix))                         hasConfirmed    = true;
-    if (incompatibleCodes.some(c => n.includes(c))) hasIncompatible = true;
+    const n    = normalize(oem.articleNumber);
+    const code = extractEngineCode(n);
+    if (code === prefix)                            hasConfirmed    = true;
+    if (incompatibleCodes.some(c => code === c))   hasIncompatible = true;
   }
 
   if (hasConfirmed)    return 2;
@@ -105,8 +122,9 @@ export function matchAndScoreOemSet(
     hasMatch = true;
     if (!prefix) continue;
 
-    if (n.includes(prefix))                         hasConfirmed    = true;
-    else if (incompatibleCodes.some(c => n.includes(c))) hasIncompatible = true;
+    const code = extractEngineCode(n);
+    if (code === prefix)                              hasConfirmed    = true;
+    else if (incompatibleCodes.some(c => code === c)) hasIncompatible = true;
   }
 
   if (!hasMatch)      return -1;
