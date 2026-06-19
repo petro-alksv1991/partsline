@@ -365,20 +365,14 @@ export async function POST(req: Request) {
       if (newOemsAdded > 0) scoredSpecific = scoreSpecific(oemSet);
     }
 
-    // Тільки підтверджені збіги (score ≥ 1). Score=0 (несумісний двигун) ніколи не відображається —
-    // якщо немає підтверджених збігів, повертаємо весь склад категорії без фільтру по авто.
+    // Тільки підтверджені OEM-збіги (score ≥ 1). Якщо TecDoc не знає зв'язку — 0 специфічних результатів.
     scoredSpecific.sort((a, b) => b.score - a.score);
     const specificFiltered = scoredSpecific.filter(x => x.score >= 1).map(x => toStockProduct(x.p));
 
-    // Fallback: немає OEM-збігів → повернути весь відповідний склад
-    const matchedSpecific = specificFiltered.length > 0
-      ? specificFiltered
-      : allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(toStockProduct);
-
-    stockResults = [...universalStock, ...matchedSpecific];
+    stockResults = [...universalStock, ...specificFiltered];
 
     log.info(
-      { universalCount: universalStock.length, specificCount: matchedSpecific.length },
+      { universalCount: universalStock.length, specificCount: specificFiltered.length },
       'Stock split done',
     );
   } catch (err) {

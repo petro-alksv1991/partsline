@@ -113,10 +113,8 @@ export async function GET(req: NextRequest) {
     scored.sort((a, b) => b.score - a.score);
     // Тільки підтверджені збіги (score ≥ 1). Score=0 (несумісний двигун) ніколи не відображається —
     // якщо немає підтверджених збігів, повертаємо весь склад категорії без фільтру по авто.
-    const matched       = scored.filter(x => x.score >= 1).map(x => x.p);
-    const filteredByOem = matched.length > 0;
-    const products      = filteredByOem ? matched : allInCategory;
-
+    // Тільки підтверджені OEM-збіги (score ≥ 1). Якщо TecDoc не знає зв'язку — 0 результатів.
+    const products   = scored.filter(x => x.score >= 1).map(x => x.p);
     const totalCount = products.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
     const paged      = products.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -127,7 +125,7 @@ export async function GET(req: NextRequest) {
       totalCount,
       totalPages,
       currentPage: page,
-      filtered:    filteredByOem,
+      filtered:    true,
     });
   }
 
