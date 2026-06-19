@@ -13,10 +13,7 @@ export const runtime = 'nodejs';
 
 // ── Резолюція assemblyGroupNodeId ────────────────────────────────────────────
 
-// Кеш рівня процесу: "${ktype}:${sub}" → nodeId | null
-// getAssemblyGroupFacets сам кешує TecDoc-відповідь → перший запит додає ~200ms,
-// кожен наступний — 0ms.
-const nodeIdCache = new Map<string, number | null>();
+// Кеш рівня процесу видалено тут — перенесено в resolveNodeIds нижче.
 
 // Нормалізує рядок у масив слів для нечіткого порівняння:
 // знімає акценти, lowercase, залишає слова > 1 символу, обрізає "s" (французькі множини).
@@ -44,64 +41,76 @@ function wordMatchScore(a: string[], b: string[]): number {
 // Mots vides français à ignorer dans le matching de catégorie
 const FR_STOPWORDS = new Set(['de','du','la','le','les','des','d','l','en','et','un','une','au','aux','par','sur','avec','pour','dans','a']);
 
-async function resolveNodeId(ktype: number, sub: string): Promise<number | null> {
+// Préfixes de groupes TecDoc qui contiennent un mot-clé par sous-chaîne mais sont
+// mécaniquement sans rapport avec les catégories climatisation/compresseur.
+// ex: "Turbocompresseur" contient "compresseur" → faux positif.
+const FALSE_POSITIVE_PREFIXES = ['turbo', 'joint'];
+
+// Kеш stocke number[] — liste de tous les nodeIds pertinents pour un slug/ktype.
+// Plusieurs nodeIds → union des articles TecDoc → oemSet plus complet.
+const nodeIdCache = new Map<string, number[]>();
+
+// Retourne la liste des assemblyGroupNodeIds TecDoc pour un slug de catégorie.
+// Quand plusieurs groupes sont pertinents (ex: "Climatisation" + "Compresseur/composants"),
+// on les retourne TOUS → TecDoc reçoit un tableau → union des articles → oemSet maximal.
+async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
   const key = `${ktype}:${sub}`;
   if (nodeIdCache.has(key)) return nodeIdCache.get(key)!;
 
-  const facets = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
-  const subWords    = normalizeWords(sub.replace(/-/g, ' '));
-  // Mots-clés = mots longs (>=5 chars) et non stopwords — utilisés pour le fallback
-  const keyWords    = subWords.filter(w => w.length >= 5 && !FR_STOPWORDS.has(w));
+  const facets   = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
+  const subWords = normalizeWords(sub.replace(/-/g, ' '));
+  const keyWords = subWords.filter(w => w.length >= 5 && !FR_STOPWORDS.has(w));
 
   let bestNodeId: number | null = null;
   let bestScore = 0;
-  let keyBestNodeId: number | null = null;
-  let keyBestScore  = 0;
 
   const scored = facets.map(f => {
-    const gWords  = normalizeWords(f.assemblyGroupName);
-    const score   = wordMatchScore(subWords, gWords);
-    // Score alternatif : proportion de mots-clés (hors stopwords) trouvés dans le nom du groupe
-    const gText   = f.assemblyGroupName.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const keyHits = keyWords.filter(kw => gText.includes(kw)).length;
+    const gWords   = normalizeWords(f.assemblyGroupName);
+    const score    = wordMatchScore(subWords, gWords);
+    const gText    = f.assemblyGroupName.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const keyHits  = keyWords.filter(kw => gText.includes(kw)).length;
     const keyScore = keyWords.length > 0 ? keyHits / keyWords.length : 0;
     return { nodeId: f.assemblyGroupNodeId, name: f.assemblyGroupName, score: +score.toFixed(3), keyScore: +keyScore.toFixed(3) };
   });
 
   for (const s of scored) {
     if (s.score > bestScore) { bestScore = s.score; bestNodeId = s.nodeId; }
-    if (s.keyScore > keyBestScore) { keyBestScore = s.keyScore; keyBestNodeId = s.nodeId; }
   }
 
-  // PROD_DIAG: groupes correspondants (top10 par score + tous ceux qui contiennent un mot-clé)
   const top10   = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
   const keyHits = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
   console.info(JSON.stringify({
     msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits,
   }));
 
-  // Seuil normal : score ≥ 0.6 (matching global)
-  // Fallback : parmi les groupes à keyScore ≥ 0.5, préférer celui qui contient le 1er mot-clé
-  // (ex: "compresseur" > "climatisation" pour le slug "compresseur-de-climatisation").
-  // Évite de prendre le groupe parent générique ("Climatisation") au lieu du groupe spécifique
-  // ("Compresseur/composants") quand les deux ont le même keyScore.
-  let nodeId: number | null = null;
+  let nodeIds: number[];
+
   if (bestScore >= 0.6) {
-    nodeId = bestNodeId;
-  } else if (keyBestScore >= 0.5) {
-    const candidates = keyHits.filter(x => x.keyScore >= 0.5);
-    const firstKw    = keyWords[0];
-    const preferred  = firstKw
-      ? candidates.find(c => {
-          const n = c.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-          return n.includes(firstKw);
+    // Match exact : un seul groupe, suffisamment précis
+    nodeIds = bestNodeId ? [bestNodeId] : [];
+  } else {
+    // Fallback mot-clé : prendre TOUS les groupes pertinents (keyScore ≥ 0.5),
+    // en excluant les faux positifs (turbocompresseur…).
+    // On retourne plusieurs nodeIds → TecDoc interroge tous ces groupes en une seule
+    // requête → union des articles → oemSet maximal pour cette catégorie.
+    const keyBestScore = Math.max(0, ...scored.map(s => s.keyScore));
+    if (keyBestScore >= 0.5) {
+      nodeIds = scored
+        .filter(s => s.keyScore >= 0.5)
+        .filter(s => {
+          const n = s.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+          return !FALSE_POSITIVE_PREFIXES.some(fp => n.startsWith(fp) || n.includes(` ${fp}`));
         })
-      : undefined;
-    nodeId = preferred?.nodeId ?? candidates[0]?.nodeId ?? null;
+        .map(s => s.nodeId)
+        // Dédupliquer (TecDoc peut retourner le même nodeId deux fois)
+        .filter((id, i, arr) => arr.indexOf(id) === i);
+    } else {
+      nodeIds = [];
+    }
   }
 
-  nodeIdCache.set(key, nodeId);
-  return nodeId;
+  nodeIdCache.set(key, nodeIds);
+  return nodeIds;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -154,8 +163,8 @@ export async function GET(req: NextRequest) {
     // з назвами assembly groups TecDoc (кешується в пам'яті процесу).
     // Без nodeId TecDoc повертає усі ~1000+ артикулів авто без фільтру категорії
     // → тільки перші 100 → тихе відсікання потрібних артикулів.
-    const assemblyGroupNodeId = await resolveNodeId(ktype, sub || slug);
-    if (!assemblyGroupNodeId) {
+    const assemblyGroupNodeIds = await resolveNodeIds(ktype, sub || slug);
+    if (assemblyGroupNodeIds.length === 0) {
       log.warn(
         { ktype, slug, sub },
         'WARN: assemblyGroupNodeId не знайдено для цієї категорії — fetch TecDoc без фільтру, ризик трункації',
@@ -168,7 +177,9 @@ export async function GET(req: NextRequest) {
       prisma.discount.findFirst(),
       getArticlesByVehicle({
         kTypeNumber:          ktype,
-        assemblyGroupNodeIds: assemblyGroupNodeId ?? undefined,
+        // Tableau de nodeIds → TecDoc retourne l'union des articles de tous ces groupes.
+        // Vide → pas de filtre (risque troncature sur 1730+ articles, mais Step C compense).
+        assemblyGroupNodeIds: assemblyGroupNodeIds.length > 0 ? assemblyGroupNodeIds : undefined,
         articleCountry:       'FR',
         lang:                 'fr',
         page:                 1,
@@ -207,7 +218,7 @@ export async function GET(req: NextRequest) {
       ktype,
       slug,
       sub,
-      resolvedNodeId:        assemblyGroupNodeId,
+      resolvedNodeIds:       assemblyGroupNodeIds,
       enginePrefix,
       totalArticlesFetched:  articlesResult.articles.length,
       totalMatchingArticles: articlesResult.totalMatchingArticles,
@@ -242,7 +253,7 @@ export async function GET(req: NextRequest) {
       const fallbackOem = engineFamilyOems[0] ?? `A${enginePrefix}`;
       const fallbackArticles = await searchArticlesByOem(fallbackOem, {
         kTypeNumber:          ktype,
-        assemblyGroupNodeIds: assemblyGroupNodeId ?? undefined,
+        assemblyGroupNodeIds: assemblyGroupNodeIds[0],
       }).catch(() => []);
       for (const oem of buildOemSet(fallbackArticles)) {
         oemSet.add(oem);
