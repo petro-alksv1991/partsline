@@ -74,17 +74,31 @@ async function resolveNodeId(ktype: number, sub: string): Promise<number | null>
   }
 
   // PROD_DIAG: groupes correspondants (top10 par score + tous ceux qui contiennent un mot-clé)
-  const top10     = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
-  const keyHits   = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
+  const top10   = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
+  const keyHits = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
   console.info(JSON.stringify({
     msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits,
   }));
 
   // Seuil normal : score ≥ 0.6 (matching global)
-  // Fallback : score de mots-clés ≥ 0.5 (au moins la moitié des mots importants matchent)
+  // Fallback : parmi les groupes à keyScore ≥ 0.5, préférer celui qui contient le 1er mot-clé
+  // (ex: "compresseur" > "climatisation" pour le slug "compresseur-de-climatisation").
+  // Évite de prendre le groupe parent générique ("Climatisation") au lieu du groupe spécifique
+  // ("Compresseur/composants") quand les deux ont le même keyScore.
   let nodeId: number | null = null;
-  if (bestScore >= 0.6)      nodeId = bestNodeId;
-  else if (keyBestScore >= 0.5) nodeId = keyBestNodeId;
+  if (bestScore >= 0.6) {
+    nodeId = bestNodeId;
+  } else if (keyBestScore >= 0.5) {
+    const candidates = keyHits.filter(x => x.keyScore >= 0.5);
+    const firstKw    = keyWords[0];
+    const preferred  = firstKw
+      ? candidates.find(c => {
+          const n = c.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+          return n.includes(firstKw);
+        })
+      : undefined;
+    nodeId = preferred?.nodeId ?? candidates[0]?.nodeId ?? null;
+  }
 
   nodeIdCache.set(key, nodeId);
   return nodeId;
