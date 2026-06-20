@@ -57,12 +57,16 @@ const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   // "électriques" tronqué → "lectriques" ≠ "electriques" ; aucune facette
   // "composants électriques climatisation" dans TecDoc → catégorie générale.
   'composants-lectriques-de-la-climatisation':                                    [100243],
-  // "réservoir" tronqué → "rservoir" ; TecDoc n'a pas de facette "réservoir direction" →
-  // meilleur proxy disponible = "Crémaillère de direction/pompe".
-  'rservoir-de-liquide-de-direction-assiste':                                     [100199],
-  // "température" tronqué → "temprature" ET facette spécifique absente pour ces kTypes →
-  // "Module de refroidissement" est le groupe le plus proche disponible.
-  'capteur-de-temprature-de-liquide-de-refroidissement-et-sonde-de-temprature-de-liquide-de-refroidissement': [100874],
+  // "réservoir" tronqué → "rservoir" ; TecDoc n'a pas de facette "réservoir direction" pour
+  // ce kType. 100199=Crémaillère/pompe (11 articles) + 100012=Direction (30 articles).
+  // Note DB : le seul produit actif (MEYLE id=96) est en réalité une pompe hydraulique,
+  // mal catégorisée ici — à recatégoriser vers composants-de-direction (id=75) lors du
+  // prochain audit catégories. Pas un blocage pour ce fix.
+  'rservoir-de-liquide-de-direction-assiste':                                     [100199, 100012],
+  // "température" tronqué → "temprature" ; 100874 (Module refroidissement) était incorrect
+  // → remplacé par 100553 (Capteurs/Contact, 14 articles dont "Sonde, température du
+  // liquide de refroidissement" ×3). Vérifié sur kType=119579 — 2026-06-20.
+  'capteur-de-temprature-de-liquide-de-refroidissement-et-sonde-de-temprature-de-liquide-de-refroidissement': [100553],
 };
 
 // ── Synonymes ciblés : phrase alternative essayée quand le score original < 0.6.
