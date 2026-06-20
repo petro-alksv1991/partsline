@@ -20,7 +20,7 @@ import {
   type TecDocArticle,
   type VehicleDetails,
 } from '@/lib/tecdoc';
-import { buildOemSet, matchAndScoreOemSet, normalize } from '@/lib/oem-match';
+import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize } from '@/lib/oem-match';
 
 export const runtime = 'nodejs';
 
@@ -276,7 +276,7 @@ export async function POST(req: Request) {
   // у своїх OEM-номерах — можливий хибний TecDoc linkage (напр. A642 для OM651 kType).
   if (assemblyGroupNodeId !== undefined && enginePrefix) {
     const allOems        = tecDocArticles.flatMap(a => a.oemNumbers.map(o => o.articleNumber));
-    const hasEngineMatch = allOems.some(o => normalize(o).includes(enginePrefix));
+    const hasEngineMatch = allOems.some(o => extractEngineCode(normalize(o)) === enginePrefix);
     if (!hasEngineMatch) {
       log.warn(
         { kTypeNumber, assemblyGroupNodeId, engineCode: vehicleDetails!.engineCode, sampleOems: allOems.slice(0, 10) },
@@ -292,7 +292,8 @@ export async function POST(req: Request) {
     outer: for (const article of tecDocArticles) {
       for (const oem of article.oemNumbers) {
         const n = normalize(oem.articleNumber);
-        if (n.includes(enginePrefix) && !engineFamilyOems.includes(n)) {
+        const code = extractEngineCode(n);
+        if (code === enginePrefix && !engineFamilyOems.includes(n)) {
           engineFamilyOems.push(n);
           if (engineFamilyOems.length >= 10) break outer;
         }
@@ -303,7 +304,17 @@ export async function POST(req: Request) {
   let stockResults: StockProduct[] = [];
 
   // На цьому кроці Prisma вже виконалась паралельно з TecDoc
-  const allStocked = await prismaPromise;
+  const [allStocked, ktypeOverrides] = await Promise.all([
+    prismaPromise,
+    prisma.productKtypeOverride.findMany({
+      where:  { kTypeNumber },
+      select: { productId: true, status: true },
+    }),
+  ]);
+  const ktypeOverrideMap = new Map(ktypeOverrides.map(o => [o.productId, o.status]));
+  for (const ov of ktypeOverrides) {
+    log.info({ productId: ov.productId, kTypeNumber, status: ov.status }, 'KTYPE_OVERRIDE applied');
+  }
 
   try {
     log.info({ totalStocked: allStocked.length }, 'Stock products loaded');
@@ -365,9 +376,22 @@ export async function POST(req: Request) {
       if (newOemsAdded > 0) scoredSpecific = scoreSpecific(oemSet);
     }
 
-    // Тільки підтверджені OEM-збіги (score ≥ 1). Якщо TecDoc не знає зв'язку — 0 специфічних результатів.
+    // Overrides manuels — corrigent les gaps TecDoc sans toucher au flux OEM standard.
     scoredSpecific.sort((a, b) => b.score - a.score);
-    const specificFiltered = scoredSpecific.filter(x => x.score >= 1).map(x => toStockProduct(x.p));
+
+    const oemMatchedIds  = new Set(scoredSpecific.filter(x => x.score >= 1).map(x => x.p.id));
+    const stockedById    = new Map(allStocked.map(p => [p.id, p] as [number, typeof p]));
+
+    const specificFiltered = [
+      ...scoredSpecific
+        .filter(x => x.score >= 1 && ktypeOverrideMap.get(x.p.id) !== 'incompatible')
+        .map(x => toStockProduct(x.p)),
+      ...ktypeOverrides
+        .filter(o => o.status === 'compatible' && !oemMatchedIds.has(o.productId))
+        .map(o => stockedById.get(o.productId))
+        .filter((p): p is NonNullable<typeof p> => p !== undefined)
+        .map(toStockProduct),
+    ];
 
     stockResults = [...universalStock, ...specificFiltered];
 
