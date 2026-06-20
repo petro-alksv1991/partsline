@@ -1,100 +1,80 @@
-/**
- * Parser de requêtes de recherche pièces.
- *
- * Extrait (brand, oemRef, keywords) d'une requête libre de façon à permettre
- * des requêtes combinées : "bosch filtre à air", "NRF A0032309011", etc.
- *
- * Design : fonctions pures, testables sans DB.
- * La liste de marques est chargée une fois au démarrage via loadBrandSet().
- */
+// Парсер пошукових запитів — витягує (brand, oemRef, keywords) із довільного рядка.
+// Дозволяє комбіновані запити: "bosch filtre à air", "NRF A0032309011" тощо.
+// Чисті функції, тестуються без DB. Список марок завантажується через loadBrandSet().
 
 import logger from './logger';
 
-// ── Types ────────────────────────────────────────────────────────────────────
+// ── Типи ────────────────────────────────────────────────────────────────────
 
 export interface ParsedQuery {
-  brand:    string | null;   // nom canonique (MAJUSCULES, ex: "BOSCH")
-  oemRef:   string | null;   // référence normalisée (sans séparateurs, ex: "A6510903152")
-  keywords: string[];        // tokens texte résiduels (minuscules, ≥3 chars, sans chiffres seuls)
-  raw:      string;          // requête originale inchangée
+  brand:    string | null;   // канонічна назва (ВЕЛИКІ ЛІТЕРИ, напр. "BOSCH")
+  oemRef:   string | null;   // нормалізований код (без роздільників, напр. "A6510903152")
+  keywords: string[];        // залишкові текстові токени (рядки ≥3 символів, без чисел)
+  raw:      string;          // оригінальний запит без змін
 }
 
-// ── Aliases de marques ───────────────────────────────────────────────────────
+// ── Псевдоніми марок ─────────────────────────────────────────────────────────
 
-/**
- * Mappe un token détecté vers son nom canonique utilisé dans les titres produit.
- *
- * BILSTEIN → FEBI
- *   Dans ce catalogue, "BILSTEIN" seul apparaît uniquement en tant que partie
- *   de "FEBI BILSTEIN". Il n'existe aucun produit BILSTEIN indépendant
- *   (amortisseurs ThyssenKrupp absents du catalogue). Aliaser vers "FEBI"
- *   garantit que la condition titre (`ILIKE '%FEBI%'`) couvre l'ensemble des
- *   produits FEBI BILSTEIN.
- *
- * HENGST → HENGST FILTER
- *   Tous les produits HENGST ont "HENGST FILTER" dans leur titre. L'alias
- *   utilise la forme complète pour une correspondance plus précise.
- */
+// Маппінг виявленого токена на канонічну назву в заголовках продуктів.
+//
+// BILSTEIN → FEBI
+//   У каталозі "BILSTEIN" зустрічається лише як частина "FEBI BILSTEIN".
+//   Самостійних продуктів BILSTEIN (амортизатори ThyssenKrupp) немає.
+//   Псевдонім → FEBI гарантує, що умова ILIKE '%FEBI%' покриває всі FEBI BILSTEIN.
+//
+// HENGST → HENGST FILTER
+//   Усі продукти HENGST мають "HENGST FILTER" у заголовку. Повна форма — точніший збіг.
 export const BRAND_ALIASES: Record<string, string> = {
   'BILSTEIN':     'FEBI',
   'HENGST':       'HENGST FILTER',
 };
 
-// ── Règles positionnelles ────────────────────────────────────────────────────
+// ── Позиційні правила ─────────────────────────────────────────────────────────
 
-/**
- * Brands reconnues UNIQUEMENT en début ou fin de requête.
- * Ces tokens sont trop courts ou trop communs pour être détectés au milieu
- * d'une phrase descriptive sans risquer un faux positif.
- *
- * Exemples :
- *   "ina roulement"          → brand=INA  (position 0 = OK)
- *   "roulement de trans ina" → brand=null (position 3/5 = ambiguë → ignoré)
- *   "ate frein"              → brand=ATE  (position 0 = OK)
- *   "filtre ate huile"       → brand=null (position 1/2 = milieu = ignoré)
- */
+// Марки, розпізнавані ТІЛЬКИ на початку або в кінці запиту.
+// Ці токени занадто короткі або поширені — виявлення в середині фрази дає хибні спрацьовування.
+//
+//   "ina roulement"          → brand=INA  (позиція 0 = ОК)
+//   "roulement de trans ina" → brand=null (позиція 3/5 = неоднозначна → ігнор)
+//   "ate frein"              → brand=ATE  (позиція 0 = ОК)
+//   "filtre ate huile"       → brand=null (позиція 1/2 = середина = ігнор)
 export const POSITIONAL_BRANDS = new Set<string>([
   'INA', 'ATE', 'ABE', 'WAGNER',
-  'NK', 'ZF',   // 2 chars : trop courts pour matcher en milieu de phrase
+  'NK', 'ZF',   // 2 символи: занадто короткі для середини фрази
 ]);
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
+// ── Хелпери ──────────────────────────────────────────────────────────────────
 
-/** Strip séparateurs + uppercase : "651 090 31 52" → "6510903152" */
+// Видаляє роздільники + uppercase: "651 090 31 52" → "6510903152"
 function normalizeRef(t: string): string {
   return t.replace(/[\s\-\.]/g, '').toUpperCase();
 }
 
-/**
- * Un token est "OEM-ish" si sa présence dans la requête s'explique mieux
- * par un code de référence que par du texte descriptif :
- *   - contient au moins un chiffre (ex: "651", "A0032309011")
- *   - OU est une seule lettre (préfixe OEM : "A" dans "A 651 090 31 52")
- */
+// Токен "схожий на OEM", якщо він виглядає як код, а не описовий текст:
+//   - містить цифру (напр. "651", "A0032309011")
+//   - АБО одна літера (OEM-префікс: "A" у "A 651 090 31 52")
 function isOemishToken(t: string): boolean {
   return /\d/.test(t) || /^[A-Za-z]$/.test(t);
 }
 
-// ── Fonction principale ──────────────────────────────────────────────────────
+// ── Основна функція ───────────────────────────────────────────────────────────
 
-/**
- * Parse une requête libre en (brand, oemRef, keywords).
- *
- * @param raw      - Requête brute de l'utilisateur
- * @param brandSet - Set de marques connues (chargé depuis DB via loadBrandSet())
- *
- * Comportement :
- * - La marque est cherchée token par token (première trouvée gagne).
- * - Les refs OEM sont détectées par longueur + présence de chiffres,
- *   ou par jointure de tokens numériques adjacents.
- * - Les tokens résiduels (≥3 chars, pas de chiffres seuls) deviennent keywords.
- */
+// Парсить довільний запит у (brand, oemRef, keywords).
+//
+//   raw      — сирий рядок від користувача
+//   brandSet — Set відомих марок (завантажується з DB через loadBrandSet())
+//
+// Поведінка:
+//   - Марка шукається токен за токеном (перша знайдена виграє).
+//   - OEM-реф визначається за довжиною + наявністю цифр,
+//     або об'єднанням суміжних числових токенів.
+//   - Залишкові токени (≥3 символів, без чисел) стають keywords.
 export function parseQuery(raw: string, brandSet: Set<string>): ParsedQuery {
   const trimmed = raw.trim();
   const tokens  = trimmed.split(/\s+/).filter(t => t.length > 0);
   const n       = tokens.length;
 
-  // ── 1. Détection marque ───────────────────────────────────────────────────
+  // ── 1. Визначення марки ───────────────────────────────────────────────────
   let brand:    string | null = null;
   let brandIdx: number        = -1;
 
@@ -103,17 +83,16 @@ export function parseQuery(raw: string, brandSet: Set<string>): ParsedQuery {
     if (!brandSet.has(upper)) continue;
 
     if (POSITIONAL_BRANDS.has(upper)) {
-      // Marque positionnelle acceptée si :
-      //   - premier ou dernier token de la requête, OU
-      //   - requête courte (≤3 tokens) : usage volontaire et précis,
-      //     pas une phrase descriptive naturelle
-      // Au milieu d'une requête de 4+ mots → traité comme mot résiduel.
+      // Позиційна марка приймається якщо:
+      //   - перший або останній токен запиту, АБО
+      //   - короткий запит (≤3 токени): навмисне і точне використання, не описова фраза
+      // У середині запиту з 4+ слів → обробляється як залишковий токен.
       if (i === 0 || i === n - 1 || n <= 3) {
         brand    = upper;
         brandIdx = i;
         break;
       }
-      continue; // position ambiguë dans phrase longue → ignorer
+      continue; // неоднозначна позиція в довгій фразі → ігнорувати
     }
 
     brand    = upper;
@@ -121,20 +100,19 @@ export function parseQuery(raw: string, brandSet: Set<string>): ParsedQuery {
     break;
   }
 
-  // Appliquer l'alias : remplace le token détecté par le nom canonique du titre.
-  // Ex : BILSTEIN → FEBI, HENGST → HENGST FILTER
+  // Застосувати псевдонім — замінює виявлений токен на канонічну назву заголовка.
   if (brand !== null && brand in BRAND_ALIASES) {
     brand = BRAND_ALIASES[brand];
   }
 
-  // ── 2. Tokens résiduels (sans la marque) ─────────────────────────────────
+  // ── 2. Залишкові токени (без марки) ──────────────────────────────────────
   const rest = tokens.filter((_, i) => i !== brandIdx);
 
-  // ── 3. Détection ref OEM ─────────────────────────────────────────────────
+  // ── 3. Визначення OEM-реф ─────────────────────────────────────────────────
   let oemRef:     string | null   = null;
   const oemIdxs:  Set<number>     = new Set();
 
-  // Stratégie A : token unique suffisamment long (≥5 chars stripped) + chiffre
+  // Стратегія A: одиничний достатньо довгий токен (≥5 символів stripped) + цифра
   for (let i = 0; i < rest.length; i++) {
     const stripped = normalizeRef(rest[i]);
     if (stripped.length >= 5 && /\d/.test(stripped)) {
@@ -144,7 +122,7 @@ export function parseQuery(raw: string, brandSet: Set<string>): ParsedQuery {
     }
   }
 
-  // Stratégie B : joindre des tokens OEM-ish consécutifs (ex: "651 090 31 52")
+  // Стратегія B: об'єднати суміжні OEM-подібні токени (напр. "651 090 31 52")
   if (!oemRef) {
     let start = -1;
     for (let i = 0; i <= rest.length; i++) {
@@ -164,7 +142,7 @@ export function parseQuery(raw: string, brandSet: Set<string>): ParsedQuery {
     }
   }
 
-  // ── 4. Keywords : tokens résiduels textuels ───────────────────────────────
+  // ── 4. Keywords: залишкові описові токени ─────────────────────────────────
   const keywords = rest
     .filter((_, i) => !oemIdxs.has(i))
     .map(t => t.toLowerCase())
@@ -173,31 +151,25 @@ export function parseQuery(raw: string, brandSet: Set<string>): ParsedQuery {
   return { brand, oemRef, keywords, raw: trimmed };
 }
 
-// ── Chargement dynamique depuis DB ───────────────────────────────────────────
+// ── Динамічне завантаження з DB ───────────────────────────────────────────────
 
 let _brandCache: Set<string> | null = null;
 
-/**
- * Charge la liste de marques depuis les clés crossCode en DB.
- * Résultat mis en cache en mémoire pour toute la durée du process.
- *
- * Critères d'inclusion :
- *   - Clé crossCode en un seul "token" (pas d'espace, pas de virgule)
- *   - 3–20 chars, au moins 2 lettres consécutives, ne commence pas par un chiffre
- *   - ≥10 occurrences (évite les labels rares/corrompus)
- *   - Exclure les marques OEM véhicule (VW, MERCEDES, BMW…) — ne sont pas des
- *     fournisseurs de pièces détachées
- *   - Exclure les mots génériques (FILTER, BLUE, CLEAN, PARTS…)
- *
- * Log un warning si la liste dépasse 100 entrées.
- */
+// Завантажує список марок із ключів crossCode в DB.
+// Результат кешується в пам'яті на весь час роботи процесу.
+//
+// Критерії включення:
+//   - Ключ crossCode — один токен (без пробілів і ком)
+//   - 3–20 символів, щонайменше 2 букви підряд, не починається з цифри
+//   - ≥10 входжень (уникає рідкісних або пошкоджених міток)
+//   - Виключити OEM-марки авто (VW, MERCEDES, BMW…) — не є постачальниками запчастин
+//   - Виключити загальні слова (FILTER, BLUE, CLEAN, PARTS…)
 export async function loadBrandSet(): Promise<Set<string>> {
   if (_brandCache) return _brandCache;
 
   const { prisma } = await import('./prisma');
 
-  // Marques véhicule OEM — apparaissent dans crossCode comme labels de refs OEM,
-  // pas comme fournisseurs de pièces détachées aftermarket.
+  // OEM-марки авто — зустрічаються в crossCode як мітки OEM-реф, а не як aftermarket-постачальники
   const OEM_VEHICLE = new Set([
     'VOLKSWAGEN', 'MERCEDES', 'BMW', 'AUDI', 'SKODA', 'SEAT',
     'OPEL', 'VAUXHALL', 'PEUGEOT', 'FIAT', 'VOLVO', 'NISSAN',
@@ -207,7 +179,7 @@ export async function loadBrandSet(): Promise<Set<string>> {
     'OEMPARTS', 'AMAZON', 'GENERAL', 'FORD',
   ]);
 
-  // Tokens trop génériques pour identifier une marque de façon fiable
+  // Занадто загальні токени — не можна надійно ідентифікувати як марку
   const GENERIC = new Set([
     'FILTER', 'FILTERS', 'BLUE', 'PRINT', 'MEAT', 'DORIA', 'CLEAN',
     'CALIPER', 'HANS', 'PRIES', 'PAGID', 'BECK', 'HAZELL', 'MAGNETI',
@@ -229,7 +201,7 @@ export async function loadBrandSet(): Promise<Set<string>> {
       if (colon < 2) continue;
       const key = line.slice(0, colon).trim().toUpperCase();
 
-      // Single-word key (no space, no comma) — parser matches one token at a time
+      // Одне слово без пробілів і ком — парсер порівнює один токен за раз
       if (
         key.length >= 3 && key.length <= 20 &&
         !key.includes(' ') && !key.includes(',') &&
@@ -261,7 +233,7 @@ export async function loadBrandSet(): Promise<Set<string>> {
   return brands;
 }
 
-/** Vide le cache (tests / rechargement forcé) */
+// Очищає кеш (тести / примусове перезавантаження)
 export function clearBrandCache(): void {
   _brandCache = null;
 }

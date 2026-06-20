@@ -1,24 +1,13 @@
-/**
- * GET  /api/search?q=<plate|slug|title>
- *   Local Prisma full-text product search (existing behaviour).
- *
- * POST /api/search
- *   Full TecDoc flow: FR plate → VIS → kTypeNumber → TecDoc articles → stock merge.
- *
- * Request body (POST):
- * {
- *   plate: string;                 // e.g. "AB-123-CD"
- *   assemblyGroupNodeId?: number;  // optional TecDoc category filter
- *   page?: number;
- *   perPage?: number;
- * }
- */
+// GET  /api/search/plate?q=<рядок> — локальний текстовий пошук продуктів (Prisma)
+// POST /api/search/plate { plate, assemblyGroupNodeId?, page?, perPage? }
+//   — повний TecDoc флоу: FR номер → VIS → kTypeNumber → артикули → зіставлення складу
 
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import logger from '@/lib/logger';
 import { resolvePlate, VISError } from '@/lib/vis';
 import { getArticlesByVehicle, TecDocError } from '@/lib/tecdoc';
+import { normalize, getRefs, buildOemSet } from '@/lib/oem-match';
 
 export const runtime = 'nodejs';
 
@@ -204,91 +193,39 @@ export async function POST(req: Request) {
     );
   }
 
-  // 4. TWO-SOURCE APPROACH: Collect ALL OEM numbers from TecDoc AND find compatible DB products
+  // 4. Зіставлення зі складом — OEM set з TecDoc + Prisma паралельно
 
-  // Helper: normalize reference by removing spaces, dashes, converting to uppercase
-  const normalize = (ref: string) => ref.replace(/[\s\-]/g, '').toUpperCase();
-
-  // STEP 1: Collect all OEM numbers from TecDoc articles
-  log.info({
-    totalArticles: tecDocArticles.length,
-    articlesWithOemNumbers: tecDocArticles.filter(a => a.oemNumbers.length > 0).length,
-    sampleOemNumbers: tecDocArticles.slice(0, 3).map(a => ({
-      articleNumber: a.articleNumber,
-      mfrName: a.mfrName,
-      oemNumbers: a.oemNumbers.slice(0, 3),
-    })),
-  }, 'OEM numbers from TecDoc articles');
-
-  const allOemNumbers = new Set<string>();
-  tecDocArticles.forEach(article => {
-    allOemNumbers.add(normalize(article.articleNumber));
-    article.oemNumbers.forEach(oe => {
-      if (oe.articleNumber) {
-        allOemNumbers.add(normalize(oe.articleNumber));
-      }
-    });
-  });
+  const allOemNumbers = buildOemSet(tecDocArticles);
 
   log.info({
-    totalOemSet: allOemNumbers.size,
-    sampleOemSet: Array.from(allOemNumbers).slice(0, 10),
+    totalArticles:          tecDocArticles.length,
+    totalOemSet:            allOemNumbers.size,
+    sampleOemSet:           Array.from(allOemNumbers).slice(0, 10),
   }, 'OEM set built');
 
-  // STEP 2: Query DB for ALL products with stock (independently of TecDoc)
   let stockResults: StockProduct[] = [];
 
   try {
     const compatibleProducts = await prisma.product.findMany({
       where: {
         isActive: true,
-        OR: [
-          { quantityStore: { gt: 0 } },
-          { quantityStock: { gt: 0 } },
-        ],
+        OR: [{ quantityStore: { gt: 0 } }, { quantityStock: { gt: 0 } }],
       },
       select: {
-        id: true,
-        sku: true,
-        title: true,
-        price: true,
-        slug: true,
-        quantityStore: true,
-        quantityStock: true,
-        crossCode: true,
-        code: true,
+        id: true, sku: true, title: true, price: true, slug: true,
+        quantityStore: true, quantityStock: true,
+        crossCode: true, code: true,
         images: { select: { url: true }, take: 1 },
       },
     });
 
-    log.info({
-      totalProductsWithStock: compatibleProducts.length,
-    }, 'Products with stock retrieved');
+    log.info({ totalProductsWithStock: compatibleProducts.length }, 'Products with stock retrieved');
 
-    // STEP 3: Filter products - keep only those matching TecDoc OEM numbers
     stockResults = compatibleProducts
       .filter(product => {
-        const refs: string[] = [];
-
-        if (product.sku)  refs.push(product.sku);
-        if (product.code) refs.push(product.code);
-        if (product.crossCode) {
-          const crossRefs = product.crossCode
-            .split(/[,\r\n]+/)
-            .map(ref => ref.trim())
-            .filter(ref => ref.length > 0)
-            .map(ref => ref.replace(/^[A-Z][A-Z\s\.\+\-]*:\s*/, ''));
-          refs.push(...crossRefs);
-        }
-
-        for (const ref of refs) {
-          const normalized = normalize(ref);
-          if (allOemNumbers.has(normalized)) {
-            log.info({
-              productSku: product.sku,
-              matchedRef: ref,
-              normalizedRef: normalized,
-            }, 'STOCK MATCH FOUND');
+        for (const ref of getRefs(product)) {
+          if (allOemNumbers.has(normalize(ref))) {
+            log.info({ productSku: product.sku, matchedRef: ref }, 'STOCK MATCH FOUND');
             return true;
           }
         }

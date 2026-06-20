@@ -35,108 +35,95 @@ function wordMatchScore(a: string[], b: string[]): number {
   return matched / Math.max(a.length, b.length, 1);
 }
 
-// Динамічно визначає TecDoc assemblyGroupNodeId для підкатегорії за назвою slug.
-// Використовує getAssemblyGroupFacets (кешується в lib/tecdoc.ts), тому один TecDoc-виклик
-// на ktype для всього часу роботи процесу.
-// Mots vides français à ignorer dans le matching de catégorie
+// Стоп-слова французької мови — ігноруються при нечіткому порівнянні назв категорій
 const FR_STOPWORDS = new Set(['de','du','la','le','les','des','d','l','en','et','un','une','au','aux','par','sur','avec','pour','dans','a']);
 
-// Préfixes de groupes TecDoc qui contiennent un mot-clé par sous-chaîne mais sont
-// mécaniquement sans rapport avec les catégories climatisation/compresseur.
-// ex: "Turbocompresseur" contient "compresseur" → faux positif.
+// Префікси груп TecDoc, що містять ключове слово як підрядок, але механічно не пов'язані
+// з категоріями кліматизації/компресора (напр. "Turbocompresseur" ⊃ "compresseur")
 const FALSE_POSITIVE_PREFIXES = ['turbo', 'joint'];
 
-// Kеш stocke number[] — liste de tous les nodeIds pertinents pour un slug/ktype.
-// Plusieurs nodeIds → union des articles TecDoc → oemSet plus complet.
+// Кеш: number[] — усі релевантні nodeId для пари slug/ktype.
+// Кілька nodeId → об'єднання артикулів TecDoc → максимальний oemSet.
 const nodeIdCache = new Map<string, number[]>();
 
-// ── Mapping direct slug → nodeIds pour les catégories dont le vocabulaire TecDoc
-// est trop éloigné du slug pour que le scoring fuzzy atteigne 0.6, même avec synonyme.
-// Vérifié sur 449 facettes kType=119579 (Sprinter 214 CDI) — 2026-06-20.
+// ── Пряме відображення slug → nodeIds для категорій із нечітким скорингом < 0.6
+// навіть із синонімом. Перевірено на 449 фасетах kType=119579 (Sprinter 214 CDI) — 2026-06-20.
 const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
-  // "électriques" tronqué → "lectriques" ≠ "electriques" ; aucune facette
-  // "composants électriques climatisation" dans TecDoc → catégorie générale.
+  // "électriques" усічено → "lectriques" ≠ "electriques"; фасета TecDoc відсутня
   'composants-lectriques-de-la-climatisation':                                    [100243],
-  // "réservoir" tronqué → "rservoir" ; TecDoc n'a pas de facette "réservoir direction" pour
-  // ce kType. 100199=Crémaillère/pompe (11 articles) + 100012=Direction (30 articles).
-  // Note DB : le seul produit actif (MEYLE id=96) est en réalité une pompe hydraulique,
-  // mal catégorisée ici — à recatégoriser vers composants-de-direction (id=75) lors du
-  // prochain audit catégories. Pas un blocage pour ce fix.
+  // "réservoir" усічено → "rservoir"; TecDoc не має фасети "réservoir direction".
+  // 100199=Crémaillère/pompe (11 арт.) + 100012=Direction (30 арт.)
   'rservoir-de-liquide-de-direction-assiste':                                     [100199, 100012],
-  // "température" tronqué → "temprature" ; 100874 (Module refroidissement) était incorrect
-  // → remplacé par 100553 (Capteurs/Contact, 14 articles dont "Sonde, température du
-  // liquide de refroidissement" ×3). Vérifié sur kType=119579 — 2026-06-20.
+  // "température" усічено → "temprature"; 100874 (Module refroidissement) — помилковий →
+  // замінено на 100553 (Capteurs/Contact, 14 арт., "Sonde, température du liquide…" ×3)
   'capteur-de-temprature-de-liquide-de-refroidissement-et-sonde-de-temprature-de-liquide-de-refroidissement': [100553],
 };
 
-// ── Synonymes ciblés : phrase alternative essayée quand le score original < 0.6.
-// Deux causes principales :
-//   A) Slug mangled : accents érodés pendant la génération URL (é→vide, à→vide)
-//      → le slug normalisé ne matche pas le nom TecDoc normalisé.
-//   B) Vocabulaire divergent : anglicisme, raccourci ou terme différent de TecDoc FR.
-// Non-régression garantie : le synonyme n'est essayé QUE pour ce slug précis,
-// et UNIQUEMENT si le score original est < 0.6 (les catégories déjà résolues sont inchangées).
+// ── Цільові синоніми: альтернативна фраза для slug із нечітким скорингом < 0.6.
+// Дві причини:
+//   A) Slug спотворений: акценти зникли при генерації URL (é→пусто, à→пусто)
+//      → нормалізований slug не збігається з назвою TecDoc
+//   B) Різна термінологія: англіцизм або термін, відмінний від словника TecDoc FR
+// Гарантія незалежності: синонім перевіряється ТІЛЬКИ для цього slug
+// і ТІЛЬКИ якщо оригінальний score < 0.6 (вже вирішені категорії незмінні).
 const SLUG_SYNONYMS: Record<string, string> = {
-  // ── A) Accents érodés ────────────────────────────────────────────────────────
-  // "démarreur" → slug "dmarreur" (é→d-) ; TecDoc "Démarreur" → nw="demarreur"
+  // ── A) Спотворені акценти ─────────────────────────────────────────────────
+  // "démarreur" → slug "dmarreur" (é→d-); TecDoc "Démarreur" → nw="demarreur"
   'dmarreur':                                              'demarreur',
-  // "réservoirs" → slug "rservoirs" ; TecDoc "Réservoir de carburant/pièces détachées"
-  // → 3 nodeIds identiques (101760, 100216, 101763) retournés ensemble
+  // "réservoirs" → slug "rservoirs"; TecDoc "Réservoir de carburant/pièces détachées"
+  // → 3 однакових nodeId (101760, 100216, 101763) повертаються разом
   'rservoirs-de-carburant-et-composants-associs':          'reservoir carburant piece',
-  // "étanchéité" → slug "tanchit" ; TecDoc "Kit-/bague d'étanchéité d'arbre radial" (100521)
+  // "étanchéité" → slug "tanchit"; TecDoc "Kit-/bague d'étanchéité d'arbre radial" (100521)
   'joint-d-tanchit-vilebrequin':                           'bague etancheite arbre radial',
-  // idem pour joint arbre à cames
+  // те саме для joint arbre à cames
   'joint-d-tanchit-arbre-cames':                           'arbre came',
-  // "échappement" → slug "chappement" ; TecDoc "Recyclage des gaz d'échappement"
-  // → 2 nodeIds (100791, 100542) retournés ensemble
+  // "échappement" → slug "chappement"; TecDoc "Recyclage des gaz d'échappement"
+  // → 2 nodeId (100791, 100542) повертаються разом
   'composants-de-recirculation-des-gaz-d-chappement':      'recyclage gaz echappement',
-  // "d'expansion" → slug correct mais TecDoc "Vase d'expansion" (100112) score=0.4 original
+  // "d'expansion" → slug правильний, але TecDoc "Vase d'expansion" (100112) score=0.4 оригінал
   'vase-d-expansion-liquide-de-refroidissement':            'vase expansion',
-  // ── B) Vocabulaire divergent de TecDoc FR ────────────────────────────────────
-  // "cardan" = arbre homocinétique ; TecDoc dit "Arbre de transmission" (100062, 100703)
+  // ── B) Термінологія TecDoc FR відрізняється ───────────────────────────────
+  // "cardan" = homokinetische Welle; TecDoc: "Arbre de transmission" (100062, 100703)
   'cardan':                                                'arbre transmission',
-  // anglicisme ; TecDoc FR dit "Refroidisseur d'air de suralimentation" (100393)
+  // англіцизм; TecDoc FR: "Refroidisseur d'air de suralimentation" (100393)
   'intercooler':                                           'refroidisseur air suralimentation',
-  // culbuteur = rocker arm ; TecDoc classe sous "Réglage de soupape" (100424)
+  // culbuteur = коромисло клапана; TecDoc класифікує як "Réglage de soupape" (100424)
   'culbuteur':                                             'soupape reglage',
-  // "rotule" seul score 0.2 ; TecDoc "Rotule de suspension" (100581)
+  // "rotule" окремо score 0.2; TecDoc "Rotule de suspension" (100581)
   'joints-rotule-et-composants-associs':                   'rotule suspension',
-  // "arbre de transmission" capte "filtre" mais pas "automatique" ; "Boîte de vitesse automatique" (100240)
+  // "arbre de transmission" підхоплює "filtre" але не "automatique"; "Boîte de vitesse automatique" (100240)
   'filtre-de-transmission-automatique':                    'boite vitesse automatique',
-  // "bras oscillant" = terme TecDoc exact (100208) vs "bras de suspension" score 0.33
+  // "bras oscillant" = точний термін TecDoc (100208) vs "bras de suspension" score 0.33
   'bras-de-suspension-et-composants-associs':              'bras oscillant suspension',
-  // "volant moteur" dilue le score ; "Kit d'embrayage" (100051) suffit
+  // "volant moteur" розбавляє score; достатньо "Kit d'embrayage" (100051)
   'kit-d-embrayage-et-volant-moteur':                      'kit embrayage volant',
-  // TecDoc dit "Joint de couvre-culasse" (100227), pas "cache-culbuteurs"
+  // TecDoc: "Joint de couvre-culasse" (100227), не "cache-culbuteurs"
   'joint-de-cache-culbuteurs':                             'joint couvre culasse',
-  // "Jeu de pièces pour vidange" (103475) est le seul groupe vidange-AT dans TecDoc
+  // "Jeu de pièces pour vidange" (103475) — єдина група vidange-AT у TecDoc
   'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
 };
 
-// ── NODE_NULL résiduels connus (2026-06-20) — override par kType si du stock compatible
-// apparaît un jour pour ces véhicules précis. Pas de fix maintenant.
+// ── Залишкові NODE_NULL (2026-06-20) — override за kType, якщо з'явиться сумісний склад.
 //
-// Cause : les synonymes ci-dessus ont été validés sur kType=119579 (Sprinter 214 CDI).
-// Ces 3 kTypes ont des ensembles de facettes différents où le synonyme n'atteint pas 0.6.
+// Синоніми вище перевірено на kType=119579 (Sprinter 214 CDI). Ці 3 kType мають
+// інший набір фасет, де синонім не досягає 0.6.
 //
 //  'intercooler'                              → kType=32161 (E-Class W212 DB-925-NC)
-//     synonyme "refroidisseur air suralimentation" → score=0.00 (facette absente pour W212)
+//     синонім "refroidisseur air suralimentation" → score=0.00 (фасета відсутня для W212)
 //
 //  'rservoirs-de-carburant-et-composants-associs' → kType=32161 (E-Class W212 DB-925-NC)
-//     synonyme "reservoir carburant piece" → score=0.33 (aucune facette réservoir pour W212)
+//     синонім "reservoir carburant piece" → score=0.33 (фасета відсутня для W212)
 //
-//  'kit-d-embrayage-et-volant-moteur'         → kType=32161 (W212) + kType=108006 (C-Class W205 DR-860-EY)
-//     synonyme "kit embrayage volant" → score=0.20 (facette absente ; Mercedes ne publie
-//     pas de kit-embrayage dans TecDoc pour ces modèles)
+//  'kit-d-embrayage-et-volant-moteur'         → kType=32161 (W212) + kType=108006 (C-Class W205)
+//     синонім "kit embrayage volant" → score=0.20 (Mercedes не публікує kit-embrayage у TecDoc)
 
-// Retourne la liste des assemblyGroupNodeIds TecDoc pour un slug de catégorie.
-// Quand plusieurs groupes sont pertinents (ex: "Climatisation" + "Compresseur/composants"),
-// on les retourne TOUS → TecDoc reçoit un tableau → union des articles → oemSet maximal.
+// Повертає список assemblyGroupNodeIds для slug категорії. Коли кілька груп релевантні,
+// повертає ВСІ → TecDoc отримує масив → об'єднання артикулів → максимальний oemSet.
 async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
   const key = `${ktype}:${sub}`;
   if (nodeIdCache.has(key)) return nodeIdCache.get(key)!;
 
-  // Hardcode pour catégories dont TecDoc n'a aucune facette directement matchable (< 0.6 même avec synonyme)
+  // Пряме відображення для категорій, де жодна фасета TecDoc не досягає 0.6
   const override = SLUG_NODEID_OVERRIDE[sub];
   if (override) {
     nodeIdCache.set(key, override);
@@ -172,10 +159,10 @@ async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
   let nodeIds: number[];
 
   if (bestScore >= 0.6) {
-    // Match direct suffisamment précis : un seul groupe
+    // Пряме пряме зіставлення: одна група
     nodeIds = bestNodeId ? [bestNodeId] : [];
   } else {
-    // Synonyme ciblé : phrase alternative pour les slugs avec vocabulaire divergent de TecDoc
+    // Синонім: альтернативна фраза для slug із нестандартним словником TecDoc
     const syn = SLUG_SYNONYMS[sub];
     if (syn) {
       const synWords = normalizeWords(syn);
@@ -185,9 +172,8 @@ async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
         if (sc > synBestScore) synBestScore = sc;
       }
       if (synBestScore >= 0.6) {
-        // Collecte tous les nodeIds à ce score max (gère les cas multi-nœuds :
-        // EGR → [100791, 100542], réservoir carburant → [101760, 100216, 101763],
-        // arbre de transmission → [100062, 100703])
+        // Збираємо всі nodeId з максимальним score (EGR → [100791, 100542],
+        // réservoir carburant → [101760, 100216, 101763], arbre → [100062, 100703])
         nodeIds = facets
           .filter(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBestScore)
           .map(f => f.assemblyGroupNodeId)
@@ -197,10 +183,8 @@ async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
       }
     }
 
-    // Fallback mot-clé : prendre TOUS les groupes pertinents (keyScore ≥ 0.5),
-    // en excluant les faux positifs (turbocompresseur…).
-    // On retourne plusieurs nodeIds → TecDoc interroge tous ces groupes en une seule
-    // requête → union des articles → oemSet maximal pour cette catégorie.
+    // Ключовий fallback: усі релевантні групи (keyScore ≥ 0.5), без хибних позитивів.
+    // Кілька nodeId → TecDoc запит одним викликом → об'єднання артикулів → max oemSet.
     const keyBestScore = Math.max(0, ...scored.map(s => s.keyScore));
     if (keyBestScore >= 0.5) {
       nodeIds = scored
@@ -210,8 +194,7 @@ async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
           return !FALSE_POSITIVE_PREFIXES.some(fp => n.startsWith(fp) || n.includes(` ${fp}`));
         })
         .map(s => s.nodeId)
-        // Dédupliquer (TecDoc peut retourner le même nodeId deux fois)
-        .filter((id, i, arr) => arr.indexOf(id) === i);
+        .filter((id, i, arr) => arr.indexOf(id) === i); // дедуплікація
     } else {
       nodeIds = [];
     }
@@ -227,8 +210,8 @@ const UNIVERSAL_CATEGORIES = [
   'lubrifiants',
   'nettoyant-et-absorbant',
   'pneus-jantes-et-accessoires',
-  // 'climatisation' retiré : compresseur/condenseur/pulseur sont véhicule-spécifiques.
-  // Les sous-catégories passent par resolveNodeId + OEM filter comme toutes les autres.
+  // 'climatisation' видалено: компресор/конденсор/вентилятор — специфічні для авто,
+  // підкатегорії проходять resolveNodeId + OEM filter як усі інші.
 ];
 
 // Поля продукту, потрібні для DTO — уникаємо SELECT *
@@ -285,8 +268,8 @@ export async function GET(req: NextRequest) {
       prisma.discount.findFirst(),
       getArticlesByVehicle({
         kTypeNumber:          ktype,
-        // Tableau de nodeIds → TecDoc retourne l'union des articles de tous ces groupes.
-        // Vide → pas de filtre (risque troncature sur 1730+ articles, mais Step C compense).
+        // Масив nodeId → TecDoc повертає об'єднання артикулів усіх груп.
+        // Пусто → без фільтру (ризик трункації 1730+ арт., але Step C компенсує).
         assemblyGroupNodeIds: assemblyGroupNodeIds.length > 0 ? assemblyGroupNodeIds : undefined,
         articleCountry:       'FR',
         lang:                 'fr',
@@ -310,8 +293,8 @@ export async function GET(req: NextRequest) {
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    // Trace quelle ref a causé le match pour chaque produit — permet d'auditer
-    // les faux positifs (match via ref DENSO générique vs ref OEM constructeur réelle).
+    // Трасування: яка ref спричинила збіг — для аудиту хибних позитивів
+    // (напр. DENSO генерична ref vs справжня OEM-реф виробника авто).
     const diagMatchTrace = allInCategory.map(p => {
       const refs       = getRefs(p);
       const matchedRefs = refs.map(r => normalize(r)).filter(n => oemSet.has(n));
@@ -371,9 +354,9 @@ export async function GET(req: NextRequest) {
 
     scored.sort((a, b) => b.score - a.score);
 
-    // Overrides manuels — corrigent les gaps TecDoc sans toucher au flux OEM standard.
-    // 'compatible'   → inclus même sans match OEM (ex: gap FT56322/kType30942)
-    // 'incompatible' → exclus même si TecDoc le lie (faux positif confirmé)
+    // Ручні overrides — коригують gaps TecDoc без зміни основного OEM-флоу.
+    // 'compatible'   → включити навіть без OEM-збігу (напр. gap FT56322/kType30942)
+    // 'incompatible' → виключити навіть якщо TecDoc пов'язує (підтверджений хибний позитив)
     const overrides = await prisma.productKtypeOverride.findMany({
       where:  { kTypeNumber: ktype, productId: { in: allInCategory.map(p => p.id) } },
       select: { productId: true, status: true },

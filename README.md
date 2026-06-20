@@ -1,6 +1,6 @@
 # Partsline — Технічна документація
 
-> Останнє оновлення: червень 2026 — OEM scoring + двигунний fallback, повна пагінація TecDoc, VIS quota моніторинг
+> Останнє оновлення: червень 2026 — resolveNodeIds (SLUG_SYNONYMS + SLUG_NODEID_OVERRIDE), пошуковий парсер brand/OEM/keywords, ProductKtypeOverride, міграція Shafer, OEM scoring + двигунний fallback
 
 ---
 
@@ -27,6 +27,12 @@
 | Універсальні категорії (без OEM-фільтру) | `app/api/search/results/route.ts` + `app/api/category/products/route.ts` | ✅ |
 | Фільтрація товарів категорії за ktype | `app/api/category/products/route.ts` | ✅ |
 | Fallback при 0 OEM-збігах у категорії | `app/api/category/products/route.ts` | ✅ |
+| `resolveNodeIds` — fuzzy slug→nodeId (15 SLUG_SYNONYMS + 3 SLUG_NODEID_OVERRIDE, 3 шари) | `app/api/category/products/route.ts` | ✅ |
+| `ProductKtypeOverride` — ручні корекції сумісності vehicle↔product (compatible/incompatible) | `prisma/schema.prisma` + `scripts/seed-ktype-overrides.ts` | ✅ |
+| Пошуковий парсер brand+OEM+keywords — комбіновані запити | `lib/search-parser.ts` | ✅ |
+| Псевдоніми марок (BILSTEIN→FEBI, HENGST→HENGST FILTER) + позиційні правила | `lib/search-parser.ts` | ✅ |
+| Міграція Shafer — 3400 продуктів перекатегоризовано | `scripts/migrate-shafer.ts` | ✅ |
+| `extractProductBrand()` — витягування марки з заголовку (Pattern 1 + Pattern 2) | `app/api/category/products/route.ts` | ✅ |
 | `/search` — 1 запит Prisma (findMany без ліміту), scoring in-memory на всіх результатах, пагінація 20/сторінку, реальний totalCount | `app/search/page.tsx` | ✅ |
 | Cache `Map` в пам'яті для `getVehicleDetails` + `getAssemblyGroupFacets` | `lib/tecdoc.ts` | ✅ |
 | Кеш VIS plaques (`VehicleLookupCache`) — TTL 30 днів, 0 кредитів при cache HIT, запис без await | `app/api/vehicles/resolve/route.ts` + `prisma/schema.prisma` | ✅ |
@@ -552,6 +558,103 @@ if (ktype && !isUniversal) {
 > **Увага — регістр назв таблиць Prisma:** назви таблиць чутливі до регістру.
 > Правильно: `"Product"`, `"Category"`, `"ProductImage"`.
 > Модель `Image` у schema.prisma відповідає таблиці `ProductImage` — перевіряйте `schema.prisma` перед написанням COPY-команд.
+
+---
+
+## 6bis. РЕЗОЛЮЦІЯ SLUG → NODEID (`resolveNodeIds`)
+
+**Файл:** `app/api/category/products/route.ts`
+
+Функція `resolveNodeIds(ktype, sub)` визначає TecDoc `assemblyGroupNodeId[]` для slug підкатегорії. Без nodeId TecDoc повертає 1000+ артикулів без фільтру категорії → тихе відсікання.
+
+### 3-шарова архітектура
+
+```
+Шар 1 — SLUG_NODEID_OVERRIDE   (пряме відображення, 3 slug)
+    ↓ якщо не знайдено
+Шар 2 — нечіткий score ≥ 0.6  (порівняння з 449+ фасетами TecDoc)
+    ↓ якщо score < 0.6
+Шар 3 — SLUG_SYNONYMS ≥ 0.6   (15 альтернативних фраз)
+    ↓ якщо синонім не досягає 0.6
+Шар 4 — keyword fallback ≥ 0.5 (ключові слова, без FALSE_POSITIVE_PREFIXES)
+```
+
+### SLUG_NODEID_OVERRIDE — 3 записи
+
+| Slug | nodeId(s) | Причина |
+|---|---|---|
+| `composants-lectriques-de-la-climatisation` | [100243] | "électriques" → "lectriques" — фасета відсутня |
+| `rservoir-de-liquide-de-direction-assiste` | [100199, 100012] | "réservoir" → "rservoir" — фасета відсутня; proxy через crémaillère + direction |
+| `capteur-de-temprature-...` | [100553] | "température" → "temprature"; 100874 (Module refroidissement) — хибний |
+
+### SLUG_SYNONYMS — 15 записів
+
+**Причина A — спотворені акценти (é→пусто, à→пусто в URL):**
+`dmarreur`, `rservoirs-de-carburant-...`, `joint-d-tanchit-vilebrequin`, `joint-d-tanchit-arbre-cames`, `composants-de-recirculation-des-gaz-d-chappement`, `vase-d-expansion-...`
+
+**Причина B — різна термінологія TecDoc FR:**
+`cardan` → "arbre transmission", `intercooler` → "refroidisseur air suralimentation", `culbuteur` → "soupape reglage", і ще 6.
+
+### Залишкові NODE_NULL (kType-специфічні, задокументовано inline)
+
+| Slug | kType | Причина |
+|---|---|---|
+| `intercooler` | 32161 (E W212) | Фасета відсутня в TecDoc для цієї моделі |
+| `rservoirs-de-carburant-...` | 32161 (E W212) | Фасета відсутня |
+| `kit-d-embrayage-et-volant-moteur` | 32161 + 108006 | Mercedes не публікує kit-embrayage у TecDoc |
+
+### ProductKtypeOverride
+
+Ручні корекції gaps TecDoc без зміни OEM-флоу. Зберігаються в `ProductKtypeOverride`:
+
+```prisma
+model ProductKtypeOverride {
+  id          Int     @id @default(autoincrement())
+  productId   Int
+  kTypeNumber Int
+  status      String  // "compatible" | "incompatible"
+}
+```
+
+- `compatible` → включається навіть без OEM-збігу (заповнює gap TecDoc)
+- `incompatible` → виключається навіть якщо TecDoc пов'язує (підтверджений хибний позитив)
+
+Seed-скрипт: `scripts/seed-ktype-overrides.ts`
+
+---
+
+## 6ter. ПОШУКОВИЙ ПАРСЕР — `lib/search-parser.ts`
+
+Витягує `(brand, oemRef, keywords)` із довільного рядка. Підтримує комбіновані запити: `"bosch filtre à air"`, `"NRF A0032309011"`, `"651 090 31 52"`.
+
+### API
+
+```typescript
+// Завантажити марки з DB (кешується в пам'яті процесу)
+const brandSet = await loadBrandSet();
+
+// Розпарсити запит
+const result = parseQuery(rawQuery, brandSet);
+// → { brand: "BOSCH" | null, oemRef: "A6510903152" | null, keywords: ["filtre", "air"], raw }
+```
+
+### Виявлення марки
+
+1. Перебір токенів зліва направо — перша знайдена в `brandSet` виграє.
+2. `POSITIONAL_BRANDS` (INA, ATE, NK, ZF…) — прийняті ТІЛЬКИ на початку/кінці або в запиті ≤3 слів.
+3. Псевдоніми (`BRAND_ALIASES`): `BILSTEIN→FEBI`, `HENGST→HENGST FILTER`.
+
+### Виявлення OEM-реф
+
+- **Стратегія A:** одиничний токен ≥5 символів із цифрою (після strip роздільників).
+- **Стратегія B:** об'єднання суміжних OEM-подібних токенів (`"651 090 31 52"` → `"6510903152"`).
+
+### loadBrandSet() — критерії фільтрації
+
+- Однослівний ключ crossCode, 3–20 символів, ≥2 букви, не починається з цифри
+- ≥10 входжень у каталозі
+- Виключено: OEM-марки авто (MERCEDES, BMW, VW…), загальні слова (FILTER, BLUE…)
+- Результат кешується в пам'яті (`_brandCache`) — один DB-запит за весь час роботи процесу
 
 ---
 

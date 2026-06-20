@@ -101,7 +101,7 @@ Les ZERO_DISPLAY restants après Root Cause A ne sont PAS des bugs de code. Le s
 
 ## 4. Notes DB identifiées en cours de session
 
-- **MEYLE id=96** (`code=0146310015`) — Pompe hydraulique mal catégorisée dans `rservoir-de-liquide-de-direction-assiste` (id=91). À déplacer vers `composants-de-direction` (id=75) lors du prochain audit catégories.
+- **MEYLE id=96** (`code=0146310015`) — Pompe hydraulique déplacée de `rservoir-de-liquide-de-direction-assiste` (id=91) vers `composants-de-direction` (id=75). ✅ Exécuté le 2026-06-18 (`UPDATE "Product" SET "categoryId" = 75 WHERE id = 96`). Total composants-de-direction : 30 → 31 produits actifs.
 - **Catégorie `shafer` (id=143)** — 61 produits SCB/SL/SOP en revue manuelle pendante (migration partielle `42a358d`).
 
 ---
