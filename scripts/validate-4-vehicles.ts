@@ -45,12 +45,46 @@ function wordMatchScore(a: string[], b: string[]): number {
   return a.filter(w => setB.has(w)).length / Math.max(a.length, b.length, 1);
 }
 
+// ── Miroir exact de route.ts — SLUG_NODEID_OVERRIDE + SLUG_SYNONYMS ─────────
+// Maintenir en sync avec app/api/category/products/route.ts
+
+const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
+  'composants-lectriques-de-la-climatisation':                                    [100243],
+  'rservoir-de-liquide-de-direction-assiste':                                     [100199, 100012],
+  'capteur-de-temprature-de-liquide-de-refroidissement-et-sonde-de-temprature-de-liquide-de-refroidissement': [100553],
+};
+
+const SLUG_SYNONYMS: Record<string, string> = {
+  'dmarreur':                                              'demarreur',
+  'rservoirs-de-carburant-et-composants-associs':          'reservoir carburant piece',
+  'joint-d-tanchit-vilebrequin':                           'bague etancheite arbre radial',
+  'joint-d-tanchit-arbre-cames':                           'arbre came',
+  'composants-de-recirculation-des-gaz-d-chappement':      'recyclage gaz echappement',
+  'vase-d-expansion-liquide-de-refroidissement':            'vase expansion',
+  'cardan':                                                'arbre transmission',
+  'intercooler':                                           'refroidisseur air suralimentation',
+  'culbuteur':                                             'soupape reglage',
+  'joints-rotule-et-composants-associs':                   'rotule suspension',
+  'filtre-de-transmission-automatique':                    'boite vitesse automatique',
+  'bras-de-suspension-et-composants-associs':              'bras oscillant suspension',
+  'kit-d-embrayage-et-volant-moteur':                      'kit embrayage volant',
+  'joint-de-cache-culbuteurs':                             'joint couvre culasse',
+  'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
+};
+
 const facetCache  = new Map<number, Array<{ assemblyGroupNodeId: number; assemblyGroupName: string }>>();
 const nodeIdCache = new Map<string, number[]>();
 
-async function resolveNodeIds(kType: number, sub: string): Promise<{ nodeIds: number[]; bestMatch: string; bestScore: number }> {
+async function resolveNodeIds(kType: number, sub: string): Promise<{ nodeIds: number[]; bestMatch: string; bestScore: number; via: string }> {
   const key = `${kType}:${sub}`;
-  if (nodeIdCache.has(key)) return { nodeIds: nodeIdCache.get(key)!, bestMatch: '(cached)', bestScore: 0 };
+  if (nodeIdCache.has(key)) return { nodeIds: nodeIdCache.get(key)!, bestMatch: '(cached)', bestScore: 0, via: 'cache' };
+
+  // Layer 1 — hardcode override
+  const override = SLUG_NODEID_OVERRIDE[sub];
+  if (override) {
+    nodeIdCache.set(key, override);
+    return { nodeIds: override, bestMatch: '(OVERRIDE)', bestScore: 1.0, via: 'override' };
+  }
 
   let facets = facetCache.get(kType);
   if (!facets) {
@@ -79,9 +113,34 @@ async function resolveNodeIds(kType: number, sub: string): Promise<{ nodeIds: nu
   }
 
   let nodeIds: number[];
+  let via = 'direct';
+
   if (bestScore >= 0.6) {
     nodeIds = bestNodeId ? [bestNodeId] : [];
   } else {
+    // Layer 2 — synonym fallback
+    const syn = SLUG_SYNONYMS[sub];
+    if (syn) {
+      const synWords = normalizeWords(syn);
+      let synBestScore = 0;
+      for (const f of facets) {
+        const sc = wordMatchScore(synWords, normalizeWords(f.assemblyGroupName));
+        if (sc > synBestScore) synBestScore = sc;
+      }
+      if (synBestScore >= 0.6) {
+        nodeIds = facets
+          .filter(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBestScore)
+          .map(f => f.assemblyGroupNodeId)
+          .filter((id, i, arr) => arr.indexOf(id) === i);
+        bestName  = facets.find(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBestScore)?.assemblyGroupName ?? syn;
+        bestScore = synBestScore;
+        via       = `synonym(${syn})`;
+        nodeIdCache.set(key, nodeIds);
+        return { nodeIds, bestMatch: bestName, bestScore, via };
+      }
+    }
+
+    // keyword fallback
     const keyBestScore = Math.max(0, ...scored.map(s => s.keyScore));
     if (keyBestScore >= 0.5) {
       nodeIds = scored
@@ -93,13 +152,15 @@ async function resolveNodeIds(kType: number, sub: string): Promise<{ nodeIds: nu
         .map(s => s.nodeId)
         .filter((id, i, arr) => arr.indexOf(id) === i);
       if (nodeIds.length > 0) bestName = scored.filter(s => s.keyScore >= 0.5).map(s => s.name).join(', ');
+      via = 'keyword';
     } else {
       nodeIds = [];
+      via = 'FAILED';
     }
   }
 
   nodeIdCache.set(key, nodeIds);
-  return { nodeIds, bestMatch: bestName, bestScore };
+  return { nodeIds, bestMatch: bestName, bestScore, via };
 }
 
 // ── Types résultat ────────────────────────────────────────────────────────────
@@ -181,7 +242,7 @@ async function simulateCategory(
   }
 
   const subLabel = cat.slug;
-  const { nodeIds, bestMatch, bestScore } = await resolveNodeIds(v.kType, subLabel);
+  const { nodeIds, bestMatch, bestScore, via } = await resolveNodeIds(v.kType, subLabel);
 
   if (nodeIds.length === 0 && cat.stock > 5) {
     anomalies.push(`WARN: nodeId=null pour catégorie "${cat.slug}" (stock=${cat.stock}) — risque troncature`);
@@ -236,7 +297,7 @@ async function simulateCategory(
     anomalies.push(`SURCOUNT: displayed=${displayed} > dbStock=${cat.stock} (override ?)`);
   }
   if (nodeIds.length === 0 && cat.stock > 0) {
-    anomalies.push(`NODE_NULL: résolution échouée pour "${cat.slug}" (${bestMatch || '–'} score=${bestScore.toFixed(2)})`);
+    anomalies.push(`NODE_NULL: résolution échouée pour "${cat.slug}" (${bestMatch || '–'} score=${bestScore.toFixed(2)} via=${via})`);
   }
 
   return {

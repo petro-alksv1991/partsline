@@ -113,6 +113,22 @@ const SLUG_SYNONYMS: Record<string, string> = {
   'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
 };
 
+// ── NODE_NULL résiduels connus (2026-06-20) — override par kType si du stock compatible
+// apparaît un jour pour ces véhicules précis. Pas de fix maintenant.
+//
+// Cause : les synonymes ci-dessus ont été validés sur kType=119579 (Sprinter 214 CDI).
+// Ces 3 kTypes ont des ensembles de facettes différents où le synonyme n'atteint pas 0.6.
+//
+//  'intercooler'                              → kType=32161 (E-Class W212 DB-925-NC)
+//     synonyme "refroidisseur air suralimentation" → score=0.00 (facette absente pour W212)
+//
+//  'rservoirs-de-carburant-et-composants-associs' → kType=32161 (E-Class W212 DB-925-NC)
+//     synonyme "reservoir carburant piece" → score=0.33 (aucune facette réservoir pour W212)
+//
+//  'kit-d-embrayage-et-volant-moteur'         → kType=32161 (W212) + kType=108006 (C-Class W205 DR-860-EY)
+//     synonyme "kit embrayage volant" → score=0.20 (facette absente ; Mercedes ne publie
+//     pas de kit-embrayage dans TecDoc pour ces modèles)
+
 // Retourne la liste des assemblyGroupNodeIds TecDoc pour un slug de catégorie.
 // Quand plusieurs groupes sont pertinents (ex: "Climatisation" + "Compresseur/composants"),
 // on les retourne TOUS → TecDoc reçoit un tableau → union des articles → oemSet maximal.
