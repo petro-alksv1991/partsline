@@ -19,6 +19,27 @@ export interface ParsedQuery {
   raw:      string;          // requête originale inchangée
 }
 
+// ── Aliases de marques ───────────────────────────────────────────────────────
+
+/**
+ * Mappe un token détecté vers son nom canonique utilisé dans les titres produit.
+ *
+ * BILSTEIN → FEBI
+ *   Dans ce catalogue, "BILSTEIN" seul apparaît uniquement en tant que partie
+ *   de "FEBI BILSTEIN". Il n'existe aucun produit BILSTEIN indépendant
+ *   (amortisseurs ThyssenKrupp absents du catalogue). Aliaser vers "FEBI"
+ *   garantit que la condition titre (`ILIKE '%FEBI%'`) couvre l'ensemble des
+ *   produits FEBI BILSTEIN.
+ *
+ * HENGST → HENGST FILTER
+ *   Tous les produits HENGST ont "HENGST FILTER" dans leur titre. L'alias
+ *   utilise la forme complète pour une correspondance plus précise.
+ */
+export const BRAND_ALIASES: Record<string, string> = {
+  'BILSTEIN':     'FEBI',
+  'HENGST':       'HENGST FILTER',
+};
+
 // ── Règles positionnelles ────────────────────────────────────────────────────
 
 /**
@@ -94,6 +115,12 @@ export function parseQuery(raw: string, brandSet: Set<string>): ParsedQuery {
     brand    = upper;
     brandIdx = i;
     break;
+  }
+
+  // Appliquer l'alias : remplace le token détecté par le nom canonique du titre.
+  // Ex : BILSTEIN → FEBI, HENGST → HENGST FILTER
+  if (brand !== null && brand in BRAND_ALIASES) {
+    brand = BRAND_ALIASES[brand];
   }
 
   // ── 2. Tokens résiduels (sans la marque) ─────────────────────────────────

@@ -6,7 +6,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { parseQuery, POSITIONAL_BRANDS, type ParsedQuery } from '../lib/search-parser';
+import { parseQuery, POSITIONAL_BRANDS, BRAND_ALIASES, type ParsedQuery } from '../lib/search-parser';
 
 // ── brandSet de test ─────────────────────────────────────────────────────────
 // Reprend les marques des cas de test, suffisamment représentatif
@@ -16,7 +16,7 @@ const TEST_BRANDS = new Set<string>([
   // Grandes marques (non-positionnelles)
   'BOSCH', 'FEBI', 'NRF', 'TRW', 'MEYLE', 'CONTINENTAL', 'MANN-FILTER',
   'TEXTAR', 'GATES', 'SWAG', 'DELPHI', 'BREMBO', 'NISSENS', 'SACHS', 'KYB',
-  'BILSTEIN',
+  'BILSTEIN', 'HENGST',  // alias targets — BILSTEIN→FEBI, HENGST→HENGST FILTER
   // Marques positionnelles (≤3 chars ou ambiguës)
   ...POSITIONAL_BRANDS,  // INA, ATE, ABE, WAGNER, NK, ZF
 ]);
@@ -260,8 +260,9 @@ test('E7 : marque en fin après ref OEM complète → brand + oemRef', () => {
   assertParsed('1457429135 BOSCH', { brand: 'BOSCH', oemRef: '1457429135', keywords: [] });
 });
 
-test('E8 : BILSTEIN seul → brand (non-positional dans test set)', () => {
-  assertParsed('BILSTEIN amortisseur', { brand: 'BILSTEIN', oemRef: null, keywords: ['amortisseur'] });
+test('E8 : BILSTEIN → alias vers FEBI (pas de produits BILSTEIN standalone dans ce catalogue)', () => {
+  // BILSTEIN dans notre catalogue = toujours FEBI BILSTEIN → alias vers FEBI
+  assertParsed('BILSTEIN amortisseur', { brand: 'FEBI', oemRef: null, keywords: ['amortisseur'] });
 });
 
 test('E9 : deux marques dans query → première trouvée gagne', () => {
@@ -272,6 +273,59 @@ test('E9 : deux marques dans query → première trouvée gagne', () => {
 test('E10 : brand + keywords avec token court filtré', () => {
   // "TRW de frein" → "de" < 3 chars → keyword "frein" seulement
   assertParsed('TRW de frein', { brand: 'TRW', oemRef: null, keywords: ['frein'] });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// BLOC AL — Aliases de marques
+// ════════════════════════════════════════════════════════════════════════════
+
+console.log('\n─── Bloc AL : Aliases de marques ───\n');
+
+test('AL1 : BRAND_ALIASES contient BILSTEIN→FEBI et HENGST→HENGST FILTER', () => {
+  assert.equal(BRAND_ALIASES['BILSTEIN'], 'FEBI',          'BILSTEIN doit aliaser vers FEBI');
+  assert.equal(BRAND_ALIASES['HENGST'],   'HENGST FILTER', 'HENGST doit aliaser vers HENGST FILTER');
+});
+
+test('AL2 : "bilstein filtre huile" → brand canonique = FEBI (pas BILSTEIN)', () => {
+  // BILSTEIN est dans TEST_BRANDS, alias → FEBI
+  // Condition titre sera ILIKE '%FEBI%', capture tous les produits FEBI BILSTEIN
+  assertParsed('bilstein filtre huile', { brand: 'FEBI', oemRef: null, keywords: ['filtre', 'huile'] });
+});
+
+test('AL3 : "filtre huile bilstein" → brand=FEBI (alias appliqué en fin de query)', () => {
+  assertParsed('filtre huile bilstein', { brand: 'FEBI', oemRef: null, keywords: ['filtre', 'huile'] });
+});
+
+test('AL4 : "febi bilstein filtre" → brand=FEBI (febi détecté en position 0, bilstein→keyword)', () => {
+  // "febi" est le premier token → brand=FEBI (direct, pas via alias)
+  // "bilstein" et "filtre" → keywords
+  assertParsed('febi bilstein filtre', { brand: 'FEBI', oemRef: null, keywords: ['bilstein', 'filtre'] });
+});
+
+test('AL5 : "hengst filtre air" → brand canonique = HENGST FILTER', () => {
+  // Condition titre sera ILIKE '%HENGST FILTER%', plus précis que '%HENGST%'
+  assertParsed('hengst filtre air', { brand: 'HENGST FILTER', oemRef: null, keywords: ['filtre', 'air'] });
+});
+
+test('AL6 : "filtre hengst" → brand=HENGST FILTER (alias en fin)', () => {
+  assertParsed('filtre hengst', { brand: 'HENGST FILTER', oemRef: null, keywords: ['filtre'] });
+});
+
+test('AL7 : "FEBI" seul → brand=FEBI, isCombined=false (seul=pas de keywords/oemRef)', () => {
+  // La query "FEBI" seule ne passe pas par le chemin combiné —
+  // le comportement existant (3735 résultats avec scoring) est préservé.
+  const r = parse('FEBI');
+  assert.equal(r.brand, 'FEBI');
+  const isCombined = r.brand !== null && (r.keywords.length > 0 || r.oemRef !== null);
+  assert.equal(isCombined, false, '"FEBI" seul ne doit PAS déclencher le chemin combiné');
+});
+
+test('AL8 : alias ne crée pas de double détection — BILSTEIN dans keywords supprimé', () => {
+  // "febi bilstein" → brand=FEBI (direct), "bilstein" va en keyword
+  // "bilstein" = 8 chars, pas de chiffre → keyword
+  const r = parse('febi bilstein');
+  assert.equal(r.brand, 'FEBI');
+  assert.ok(r.keywords.includes('bilstein'), '"bilstein" doit rester en keyword');
 });
 
 // ── Résumé ───────────────────────────────────────────────────────────────────
