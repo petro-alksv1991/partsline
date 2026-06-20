@@ -238,21 +238,20 @@ export async function loadBrandSet(): Promise<Set<string>> {
   }
 
   const brands = new Set<string>();
+  let excludedOem = 0;
+  let excludedGeneric = 0;
   for (const [key, count] of counts) {
     if (count < 10)               continue;
-    if (OEM_VEHICLE.has(key))     continue;
-    if (GENERIC.has(key))         continue;
+    if (OEM_VEHICLE.has(key))     { excludedOem++;     continue; }
+    if (GENERIC.has(key))         { excludedGeneric++; continue; }
     brands.add(key);
   }
 
-  if (brands.size > 100) {
-    logger.warn(
-      { size: brands.size },
-      'BRAND_CACHE: brand list exceeds 100 entries — validate for false positives',
-    );
-  } else {
-    logger.info({ size: brands.size }, 'BRAND_CACHE: loaded');
-  }
+  const logFn = brands.size > 100 ? logger.warn.bind(logger) : logger.info.bind(logger);
+  logFn(
+    { size: brands.size },
+    `BRAND_CACHE: loaded ${brands.size} brands (excluded: ${excludedOem} OEM vehicle brands, ${excludedGeneric} generic tokens)`,
+  );
 
   _brandCache = brands;
   return brands;
