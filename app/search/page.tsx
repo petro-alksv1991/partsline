@@ -37,11 +37,32 @@ type SearchProduct = {
   category: { name: string } | null;
 };
 
+// Détecte si la query ressemble à une référence pièce/OEM saisie avec espaces :
+// "651 090 31 52", "A 651 090 31 52", "8FK 351 007 081" → true
+// "13.0460-4877.2", "6510903152", "plaquette frein" → false
+//
+// On ne normalise QUE les queries avec espaces : c'est la présence d'espaces
+// qui déclenche le mode multi-mots (AND par token) et produit des résultats
+// bruités. Les refs avec tirets/points sans espaces ("13.0460-4877.2") sont
+// déjà correctement recherchées en un seul terme — les normaliser casserait
+// les matches crossCode qui stockent ces refs avec leurs séparateurs.
+function isOemQuery(q: string): boolean {
+  if (!/\s/.test(q)) return false;                  // doit contenir au moins un espace
+  const stripped = q.replace(/[\s\-\.]/g, "");
+  return stripped.length >= 5 && /\d/.test(stripped);
+}
+
+// Normalise une query OEM : strip séparateurs + majuscules.
+// "651 090 31 52" → "6510903152", "A 651 090 31 52" → "A6510903152"
+function normalizeOemQuery(q: string): string {
+  return q.replace(/[\s\-\.]/g, "").toUpperCase();
+}
+
 // Échelle de scores :
 //   6   = correspondance exacte (code/sku/titre === query)
 //   4   = titre/code/sku commence par la query
 //   1   = contient la query
-//   +2  = un token de q est un mot ALL-CAPS dans le titre (marque du produit)
+//   +2  = un token de q est un mot ALL-CAPS dans le titre (produit DE la marque)
 //   →2  = la marque est préfixe dans crossCode (compatible, pas la marque elle-même)
 // Garanti : produit DE la marque (score≥3) > compatible crossCode (score=2) > sans lien (score=1)
 function scoreProduct(p: SearchProduct, q: string): number {
@@ -59,11 +80,13 @@ function scoreProduct(p: SearchProduct, q: string): number {
   else
     score = 1;
 
-  // +2 si un token de q est un mot ALL-CAPS dans le titre (produit de la marque)
+  // +2 si un token de q est un mot ALL-CAPS dans le titre (produit DE la marque)
+  // Pour une query marque seule ("FEBI") : score = 1+2 = 3 pour les produits FEBI,
+  // vs 2 pour les compatibles, vs 1 pour les autres — tri correct garanti.
   const titleWords = (p.title ?? "").split(/\s+/);
   if (tokens.some(tok => titleWords.some(w => w === tok.toUpperCase()))) score += 2;
 
-  // →2 si la marque est préfixe dans crossCode (produit compatible, priorité plus faible)
+  // →2 si la marque est préfixe dans crossCode (compatible, priorité moindre que produit DE la marque)
   if (score < 3 && p.crossCode) {
     const isBrandInCrossCode = tokens.some(tok =>
       p.crossCode!
@@ -102,7 +125,7 @@ export default async function SearchPage(props: {
     parseInt(typeof searchParams.page === "string" ? searchParams.page : "1", 10) || 1,
   );
 
-  const hasQuery = q.length >= 2;
+  const hasQuery = q.length >= 3;
 
   let products: SearchProduct[] = [];
   let totalCount = 0;
@@ -116,8 +139,13 @@ export default async function SearchPage(props: {
 
   try {
     if (hasQuery) {
-      const tokens = q.trim().split(/\s+/).filter(t => t.length > 1);
-      const multiWord = tokens.length > 1;
+      // Si la query ressemble à une référence OEM (chiffres + séparateurs),
+      // on la normalise et on bypass le mode multi-mots — évite le AND croisé
+      // qui produit des résultats aléatoires pour "651 090 31 52".
+      const oemLike   = isOemQuery(q);
+      const searchQ   = oemLike ? normalizeOemQuery(q) : q;
+      const tokens    = q.trim().split(/\s+/).filter(t => t.length > 1);
+      const multiWord = !oemLike && tokens.length > 1;
 
       const rows = multiWord
         ? await prisma.product.findMany({
@@ -138,17 +166,23 @@ export default async function SearchPage(props: {
             where: {
               isActive: true,
               OR: [
-                { title:       { contains: q, mode: "insensitive" as const } },
-                { code:        { contains: q, mode: "insensitive" as const } },
-                { sku:         { contains: q, mode: "insensitive" as const } },
-                { crossCode:   { contains: q, mode: "insensitive" as const } },
-                { description: { contains: q, mode: "insensitive" as const } },
+                { title:       { contains: searchQ, mode: "insensitive" as const } },
+                { code:        { contains: searchQ, mode: "insensitive" as const } },
+                { sku:         { contains: searchQ, mode: "insensitive" as const } },
+                { crossCode:   { contains: searchQ, mode: "insensitive" as const } },
+                { description: { contains: searchQ, mode: "insensitive" as const } },
               ],
             },
             select: SEARCH_SELECT,
           }) as SearchProduct[];
 
-      rows.sort((a, b) => scoreProduct(b, q) - scoreProduct(a, q));
+      // Pour les OEM, scorer avec la forme normalisée ; sinon avec q original.
+      // Tri secondaire par titre pour les ex-æquo (stable, prévisible).
+      const scoreQ = oemLike ? searchQ : q;
+      rows.sort((a, b) => {
+        const diff = scoreProduct(b, scoreQ) - scoreProduct(a, scoreQ);
+        return diff !== 0 ? diff : (a.title ?? "").localeCompare(b.title ?? "");
+      });
 
       totalCount = rows.length;
       totalPages = Math.max(1, Math.ceil(totalCount / SEARCH_PAGE_SIZE));
