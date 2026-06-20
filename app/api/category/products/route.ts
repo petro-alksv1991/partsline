@@ -262,10 +262,31 @@ export async function GET(req: NextRequest) {
     }
 
     scored.sort((a, b) => b.score - a.score);
-    // Тільки підтверджені збіги (score ≥ 1). Score=0 (несумісний двигун) ніколи не відображається —
-    // якщо немає підтверджених збігів, повертаємо весь склад категорії без фільтру по авто.
-    // Тільки підтверджені OEM-збіги (score ≥ 1). Якщо TecDoc не знає зв'язку — 0 результатів.
-    const products   = scored.filter(x => x.score >= 1).map(x => x.p);
+
+    // Overrides manuels — corrigent les gaps TecDoc sans toucher au flux OEM standard.
+    // 'compatible'   → inclus même sans match OEM (ex: gap FT56322/kType30942)
+    // 'incompatible' → exclus même si TecDoc le lie (faux positif confirmé)
+    const overrides = await prisma.productKtypeOverride.findMany({
+      where:  { kTypeNumber: ktype, productId: { in: allInCategory.map(p => p.id) } },
+      select: { productId: true, status: true },
+    });
+    const overrideMap = new Map(overrides.map(o => [o.productId, o.status]));
+    for (const ov of overrides) {
+      log.info({ productId: ov.productId, kType: ktype, status: ov.status }, 'KTYPE_OVERRIDE applied');
+    }
+
+    const productById  = new Map(allInCategory.map(p => [p.id, p]));
+    const oemMatched   = new Set(scored.filter(x => x.score >= 1).map(x => x.p.id));
+
+    const products = [
+      ...scored
+        .filter(x => x.score >= 1 && overrideMap.get(x.p.id) !== 'incompatible')
+        .map(x => x.p),
+      ...overrides
+        .filter(o => o.status === 'compatible' && !oemMatched.has(o.productId))
+        .map(o => productById.get(o.productId))
+        .filter((p): p is NonNullable<typeof p> => p !== undefined),
+    ];
     const totalCount = products.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
     const paged      = products.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);

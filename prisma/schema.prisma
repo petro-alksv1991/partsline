@@ -40,10 +40,11 @@ model Product {
   category         Category @relation(fields: [categoryId], references: [id])
   categoryId       Int
   images           ProductImage[]
-  orderItems       OrderItem[]        @relation("ProductToOrderItems")
+  orderItems       OrderItem[]          @relation("ProductToOrderItems")
   cartItems        CartItem[]
   invoiceItems     InvoiceItem[]
   repairOrderParts RepairOrderPart[]
+  ktypeOverrides   ProductKtypeOverride[]
 }
 
 model ProductImage {
@@ -302,6 +303,11 @@ model DossierWork {
 }
 
 
+enum KtypeOverrideStatus {
+  compatible
+  incompatible
+}
+
 enum PaymentMethod {
   COD
   CARD
@@ -338,5 +344,22 @@ model VehicleLookupCache {
 
   @@index([plate])
   @@index([createdAt])
+}
+
+// Override manuel de compatibilité véhicule↔produit.
+// Utilisé pour corriger les gaps de données TecDoc (ex : FT56322/kType30942)
+// sans modifier le flux OEM standard. Chaque ligne tracée dans les logs.
+model ProductKtypeOverride {
+  id          Int                 @id @default(autoincrement())
+  productId   Int
+  kTypeNumber Int
+  status      KtypeOverrideStatus
+  note        String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  product     Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, kTypeNumber])
+  @@index([kTypeNumber])
 }
 
