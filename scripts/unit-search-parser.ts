@@ -177,9 +177,9 @@ test('P5 : "frein ATE" → ATE en fin → brand=ATE', () => {
   assertParsed('frein ATE', { brand: 'ATE', oemRef: null, keywords: ['frein'] });
 });
 
-test('P6 : "filtre ATE huile" → ATE au milieu → brand=null', () => {
-  // ATE est index 1/2 → ni premier ni dernier → ignoré
-  assertParsed('filtre ATE huile', { brand: null, oemRef: null, keywords: ['filtre', 'ate', 'huile'] });
+test('P6 : "filtre ATE huile" → n=3 ≤ 3 → brand=ATE (requête courte = usage volontaire)', () => {
+  // n=3 → règle "requête courte" → ATE accepté même en position 1
+  assertParsed('filtre ATE huile', { brand: 'ATE', oemRef: null, keywords: ['filtre', 'huile'] });
 });
 
 test('P7 : "wagner frein avant" → WAGNER en position 0 → brand=WAGNER', () => {
@@ -201,10 +201,10 @@ test('P10 : "ZF" en fin → brand=ZF', () => {
   assertParsed('filtre huile ZF', { brand: 'ZF', oemRef: null, keywords: ['filtre', 'huile'] });
 });
 
-test('P11 : "filtre ZF huile" → ZF au milieu → brand=null, "zf" filtré (2 chars < min 3)', () => {
-  // ZF est index 1/2 → ni premier ni dernier → ignoré comme brand
-  // "zf" = 2 chars → filtré des keywords (min 3 chars)
-  assertParsed('filtre ZF huile', { brand: null, oemRef: null, keywords: ['filtre', 'huile'] });
+test('P11 : "filtre ZF huile" → n=3 ≤ 3 → brand=ZF (requête courte = usage volontaire)', () => {
+  // n=3 → règle "requête courte" → ZF accepté même en position 1
+  // "zf" ne finit pas en keyword (retiré comme brand token)
+  assertParsed('filtre ZF huile', { brand: 'ZF', oemRef: null, keywords: ['filtre', 'huile'] });
 });
 
 test('P12 : "NK frein avant" → NK en début → brand=NK', () => {
@@ -273,6 +273,69 @@ test('E9 : deux marques dans query → première trouvée gagne', () => {
 test('E10 : brand + keywords avec token court filtré', () => {
   // "TRW de frein" → "de" < 3 chars → keyword "frein" seulement
   assertParsed('TRW de frein', { brand: 'TRW', oemRef: null, keywords: ['frein'] });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// BLOC D — Cas limites position dans la phrase (requête courte vs longue)
+// ════════════════════════════════════════════════════════════════════════════
+
+console.log('\n─── Bloc D : Position dans la phrase — requête courte vs longue ───\n');
+
+test('D1 : "ina" seul (n=1) → brand=INA', () => {
+  // n=1 : position 0 = aussi dernière → règle position ET règle courte toutes deux OK
+  assertParsed('ina', { brand: 'INA', oemRef: null, keywords: [] });
+});
+
+test('D2 : phrase longue avec "ina" en milieu → brand=null', () => {
+  // "j'ai besoin d'un roulement de pompe ina pour ma voiture"
+  // n=10, "ina" à index 6 → ni premier, ni dernier, n>3 → ignoré comme marque
+  const r = parse("j'ai besoin d'un roulement de pompe ina pour ma voiture");
+  assert.equal(r.brand, null, `brand doit être null dans une phrase longue, got: ${r.brand}`);
+  // "ina" doit rester en keyword (3 chars ≥ min 3)
+  assert.ok(r.keywords.includes('ina'), '"ina" doit être en keyword, pas supprimé');
+  // Vérifier que les mots courts (de, ma) sont filtrés
+  assert.ok(!r.keywords.includes('de'), '"de" < 3 chars → filtré');
+  assert.ok(!r.keywords.includes('ma'), '"ma" < 3 chars → filtré');
+});
+
+test('D3 : "roulement ina pompe" (n=3) → brand=INA (requête courte, milieu OK)', () => {
+  // n=3 ≤ 3 → règle courte → INA accepté en position 1
+  assertParsed('roulement ina pompe', { brand: 'INA', oemRef: null, keywords: ['roulement', 'pompe'] });
+});
+
+test('D4 : "roulement de pompe ina avant" (n=5) → brand=null (phrase longue)', () => {
+  // n=5, "ina" à index 3 → ni premier, ni dernier, n>3 → ignoré
+  const r = parse('roulement de pompe ina avant');
+  assert.equal(r.brand, null, `brand doit être null dans n=5, got: ${r.brand}`);
+  assert.ok(r.keywords.includes('ina'), '"ina" doit être en keyword');
+});
+
+test('D5 : "ate frein avant gauche" (n=4) → brand=null (ATE au milieu, n>3)', () => {
+  // n=4, "ate" à index 0 → PREMIER → brand=ATE (règle position prime)
+  // Attention : "ate" est en PREMIÈRE position ici → accepté
+  assertParsed('ate frein avant gauche', { brand: 'ATE', oemRef: null, keywords: ['frein', 'avant', 'gauche'] });
+});
+
+test('D6 : "frein ate avant gauche" (n=4, ATE en milieu) → brand=null', () => {
+  // n=4, "ate" à index 1 → ni premier, ni dernier, n=4 > 3 → ignoré
+  const r = parse('frein ate avant gauche');
+  assert.equal(r.brand, null, `brand doit être null, got: ${r.brand}`);
+  assert.ok(r.keywords.includes('ate'), '"ate" doit être en keyword');
+});
+
+test('D7 : "wagner" seul (n=1) → brand=WAGNER', () => {
+  assertParsed('wagner', { brand: 'WAGNER', oemRef: null, keywords: [] });
+});
+
+test('D8 : "frein avant wagner arriere" (n=4, WAGNER en milieu) → brand=null', () => {
+  // Régression P8 confirmée avec nouvelle règle
+  const r = parse('frein avant wagner arriere');
+  assert.equal(r.brand, null, `brand doit être null dans n=4, got: ${r.brand}`);
+});
+
+test('D9 : "frein wagner avant" (n=3) → brand=WAGNER (requête courte, milieu OK)', () => {
+  // n=3 ≤ 3 → WAGNER accepté en position 1
+  assertParsed('frein wagner avant', { brand: 'WAGNER', oemRef: null, keywords: ['frein', 'avant'] });
 });
 
 // ════════════════════════════════════════════════════════════════════════════

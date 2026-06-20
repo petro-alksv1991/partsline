@@ -103,13 +103,17 @@ export function parseQuery(raw: string, brandSet: Set<string>): ParsedQuery {
     if (!brandSet.has(upper)) continue;
 
     if (POSITIONAL_BRANDS.has(upper)) {
-      // Marque positionnelle : seulement si premier ou dernier token
-      if (i === 0 || i === n - 1) {
+      // Marque positionnelle acceptée si :
+      //   - premier ou dernier token de la requête, OU
+      //   - requête courte (≤3 tokens) : usage volontaire et précis,
+      //     pas une phrase descriptive naturelle
+      // Au milieu d'une requête de 4+ mots → traité comme mot résiduel.
+      if (i === 0 || i === n - 1 || n <= 3) {
         brand    = upper;
         brandIdx = i;
         break;
       }
-      continue; // position ambiguë → ignorer ce token, chercher d'autres marques
+      continue; // position ambiguë dans phrase longue → ignorer
     }
 
     brand    = upper;
