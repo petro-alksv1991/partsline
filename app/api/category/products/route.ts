@@ -50,12 +50,78 @@ const FALSE_POSITIVE_PREFIXES = ['turbo', 'joint'];
 // Plusieurs nodeIds → union des articles TecDoc → oemSet plus complet.
 const nodeIdCache = new Map<string, number[]>();
 
+// ── Mapping direct slug → nodeIds pour les catégories dont le vocabulaire TecDoc
+// est trop éloigné du slug pour que le scoring fuzzy atteigne 0.6, même avec synonyme.
+// Vérifié sur 449 facettes kType=119579 (Sprinter 214 CDI) — 2026-06-20.
+const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
+  // "électriques" tronqué → "lectriques" ≠ "electriques" ; aucune facette
+  // "composants électriques climatisation" dans TecDoc → catégorie générale.
+  'composants-lectriques-de-la-climatisation':                                    [100243],
+  // "réservoir" tronqué → "rservoir" ; TecDoc n'a pas de facette "réservoir direction" →
+  // meilleur proxy disponible = "Crémaillère de direction/pompe".
+  'rservoir-de-liquide-de-direction-assiste':                                     [100199],
+  // "température" tronqué → "temprature" ET facette spécifique absente pour ces kTypes →
+  // "Module de refroidissement" est le groupe le plus proche disponible.
+  'capteur-de-temprature-de-liquide-de-refroidissement-et-sonde-de-temprature-de-liquide-de-refroidissement': [100874],
+};
+
+// ── Synonymes ciblés : phrase alternative essayée quand le score original < 0.6.
+// Deux causes principales :
+//   A) Slug mangled : accents érodés pendant la génération URL (é→vide, à→vide)
+//      → le slug normalisé ne matche pas le nom TecDoc normalisé.
+//   B) Vocabulaire divergent : anglicisme, raccourci ou terme différent de TecDoc FR.
+// Non-régression garantie : le synonyme n'est essayé QUE pour ce slug précis,
+// et UNIQUEMENT si le score original est < 0.6 (les catégories déjà résolues sont inchangées).
+const SLUG_SYNONYMS: Record<string, string> = {
+  // ── A) Accents érodés ────────────────────────────────────────────────────────
+  // "démarreur" → slug "dmarreur" (é→d-) ; TecDoc "Démarreur" → nw="demarreur"
+  'dmarreur':                                              'demarreur',
+  // "réservoirs" → slug "rservoirs" ; TecDoc "Réservoir de carburant/pièces détachées"
+  // → 3 nodeIds identiques (101760, 100216, 101763) retournés ensemble
+  'rservoirs-de-carburant-et-composants-associs':          'reservoir carburant piece',
+  // "étanchéité" → slug "tanchit" ; TecDoc "Kit-/bague d'étanchéité d'arbre radial" (100521)
+  'joint-d-tanchit-vilebrequin':                           'bague etancheite arbre radial',
+  // idem pour joint arbre à cames
+  'joint-d-tanchit-arbre-cames':                           'arbre came',
+  // "échappement" → slug "chappement" ; TecDoc "Recyclage des gaz d'échappement"
+  // → 2 nodeIds (100791, 100542) retournés ensemble
+  'composants-de-recirculation-des-gaz-d-chappement':      'recyclage gaz echappement',
+  // "d'expansion" → slug correct mais TecDoc "Vase d'expansion" (100112) score=0.4 original
+  'vase-d-expansion-liquide-de-refroidissement':            'vase expansion',
+  // ── B) Vocabulaire divergent de TecDoc FR ────────────────────────────────────
+  // "cardan" = arbre homocinétique ; TecDoc dit "Arbre de transmission" (100062, 100703)
+  'cardan':                                                'arbre transmission',
+  // anglicisme ; TecDoc FR dit "Refroidisseur d'air de suralimentation" (100393)
+  'intercooler':                                           'refroidisseur air suralimentation',
+  // culbuteur = rocker arm ; TecDoc classe sous "Réglage de soupape" (100424)
+  'culbuteur':                                             'soupape reglage',
+  // "rotule" seul score 0.2 ; TecDoc "Rotule de suspension" (100581)
+  'joints-rotule-et-composants-associs':                   'rotule suspension',
+  // "arbre de transmission" capte "filtre" mais pas "automatique" ; "Boîte de vitesse automatique" (100240)
+  'filtre-de-transmission-automatique':                    'boite vitesse automatique',
+  // "bras oscillant" = terme TecDoc exact (100208) vs "bras de suspension" score 0.33
+  'bras-de-suspension-et-composants-associs':              'bras oscillant suspension',
+  // "volant moteur" dilue le score ; "Kit d'embrayage" (100051) suffit
+  'kit-d-embrayage-et-volant-moteur':                      'kit embrayage volant',
+  // TecDoc dit "Joint de couvre-culasse" (100227), pas "cache-culbuteurs"
+  'joint-de-cache-culbuteurs':                             'joint couvre culasse',
+  // "Jeu de pièces pour vidange" (103475) est le seul groupe vidange-AT dans TecDoc
+  'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
+};
+
 // Retourne la liste des assemblyGroupNodeIds TecDoc pour un slug de catégorie.
 // Quand plusieurs groupes sont pertinents (ex: "Climatisation" + "Compresseur/composants"),
 // on les retourne TOUS → TecDoc reçoit un tableau → union des articles → oemSet maximal.
 async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
   const key = `${ktype}:${sub}`;
   if (nodeIdCache.has(key)) return nodeIdCache.get(key)!;
+
+  // Hardcode pour catégories dont TecDoc n'a aucune facette directement matchable (< 0.6 même avec synonyme)
+  const override = SLUG_NODEID_OVERRIDE[sub];
+  if (override) {
+    nodeIdCache.set(key, override);
+    return override;
+  }
 
   const facets   = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
   const subWords = normalizeWords(sub.replace(/-/g, ' '));
@@ -86,9 +152,31 @@ async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
   let nodeIds: number[];
 
   if (bestScore >= 0.6) {
-    // Match exact : un seul groupe, suffisamment précis
+    // Match direct suffisamment précis : un seul groupe
     nodeIds = bestNodeId ? [bestNodeId] : [];
   } else {
+    // Synonyme ciblé : phrase alternative pour les slugs avec vocabulaire divergent de TecDoc
+    const syn = SLUG_SYNONYMS[sub];
+    if (syn) {
+      const synWords = normalizeWords(syn);
+      let synBestScore = 0;
+      for (const f of facets) {
+        const sc = wordMatchScore(synWords, normalizeWords(f.assemblyGroupName));
+        if (sc > synBestScore) synBestScore = sc;
+      }
+      if (synBestScore >= 0.6) {
+        // Collecte tous les nodeIds à ce score max (gère les cas multi-nœuds :
+        // EGR → [100791, 100542], réservoir carburant → [101760, 100216, 101763],
+        // arbre de transmission → [100062, 100703])
+        nodeIds = facets
+          .filter(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBestScore)
+          .map(f => f.assemblyGroupNodeId)
+          .filter((id, i, arr) => arr.indexOf(id) === i);
+        nodeIdCache.set(key, nodeIds);
+        return nodeIds;
+      }
+    }
+
     // Fallback mot-clé : prendre TOUS les groupes pertinents (keyScore ≥ 0.5),
     // en excluant les faux positifs (turbocompresseur…).
     // On retourne plusieurs nodeIds → TecDoc interroge tous ces groupes en une seule
