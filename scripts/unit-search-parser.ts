@@ -1,0 +1,284 @@
+/**
+ * Tests unitaires — lib/search-parser.ts
+ * Usage : npx tsx scripts/unit-search-parser.ts
+ *
+ * Aucune connexion DB requise : le brandSet est fourni statiquement.
+ */
+
+import assert from 'node:assert/strict';
+import { parseQuery, POSITIONAL_BRANDS, type ParsedQuery } from '../lib/search-parser';
+
+// ── brandSet de test ─────────────────────────────────────────────────────────
+// Reprend les marques des cas de test, suffisamment représentatif
+// sans charger la DB.
+
+const TEST_BRANDS = new Set<string>([
+  // Grandes marques (non-positionnelles)
+  'BOSCH', 'FEBI', 'NRF', 'TRW', 'MEYLE', 'CONTINENTAL', 'MANN-FILTER',
+  'TEXTAR', 'GATES', 'SWAG', 'DELPHI', 'BREMBO', 'NISSENS', 'SACHS', 'KYB',
+  'BILSTEIN',
+  // Marques positionnelles (≤3 chars ou ambiguës)
+  ...POSITIONAL_BRANDS,  // INA, ATE, ABE, WAGNER, NK, ZF
+]);
+
+// ── Infra de test ────────────────────────────────────────────────────────────
+let passed = 0;
+let failed = 0;
+
+function test(name: string, fn: () => void) {
+  try {
+    fn();
+    console.log(`  ✅ ${name}`);
+    passed++;
+  } catch (e: unknown) {
+    console.log(`  ❌ ${name} — ${e instanceof Error ? e.message : String(e)}`);
+    failed++;
+  }
+}
+
+function parse(q: string): ParsedQuery {
+  return parseQuery(q, TEST_BRANDS);
+}
+
+function assertParsed(
+  q: string,
+  expected: { brand?: string | null; oemRef?: string | null; keywords?: string[] },
+) {
+  const result = parse(q);
+  if ('brand' in expected)    assert.equal(result.brand,            expected.brand    ?? null,  `brand mismatch for "${q}"`);
+  if ('oemRef' in expected)   assert.equal(result.oemRef,           expected.oemRef   ?? null,  `oemRef mismatch for "${q}"`);
+  if ('keywords' in expected) assert.deepEqual(result.keywords,     expected.keywords ?? [],    `keywords mismatch for "${q}"`);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// BLOC A — Régressions : cas existants qui doivent rester identiques
+// ════════════════════════════════════════════════════════════════════════════
+
+console.log('\n─── Bloc A : Régressions (comportement existant préservé) ───\n');
+
+test('A1 : OEM avec espaces → oemRef joint, brand=null', () => {
+  assertParsed('651 090 31 52', { brand: null, oemRef: '6510903152', keywords: [] });
+});
+
+test('A2 : OEM sans espaces → oemRef direct, brand=null', () => {
+  assertParsed('6510903152', { brand: null, oemRef: '6510903152', keywords: [] });
+});
+
+test('A3 : texte descriptif → keywords, brand=null, oemRef=null', () => {
+  assertParsed('plaquette frein avant', { brand: null, oemRef: null, keywords: ['plaquette', 'frein', 'avant'] });
+});
+
+test('A4 : marque seule → brand détectée, keywords vides', () => {
+  assertParsed('FEBI', { brand: 'FEBI', oemRef: null, keywords: [] });
+});
+
+test('A4b : marque seule minuscules → même résultat', () => {
+  assertParsed('febi', { brand: 'FEBI', oemRef: null, keywords: [] });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// BLOC B — Cas combinés (nouveaux comportements Phase 5)
+// ════════════════════════════════════════════════════════════════════════════
+
+console.log('\n─── Bloc B : Requêtes combinées (nouveaux cas Phase 5) ───\n');
+
+test('B1 : brand en premier + texte → brand + keywords', () => {
+  // "bosch filtre à air" : "à" a 1 char → filtré
+  assertParsed('bosch filtre à air', { brand: 'BOSCH', oemRef: null, keywords: ['filtre', 'air'] });
+});
+
+test('B2 : texte + brand en dernier → même résultat que B1', () => {
+  assertParsed('filtre à air bosch', { brand: 'BOSCH', oemRef: null, keywords: ['filtre', 'air'] });
+});
+
+test('B3 : OEM puis brand → brand + oemRef', () => {
+  assertParsed('A0032309011 NRF', { brand: 'NRF', oemRef: 'A0032309011', keywords: [] });
+});
+
+test('B4 : brand puis OEM → même résultat que B3', () => {
+  assertParsed('NRF A0032309011', { brand: 'NRF', oemRef: 'A0032309011', keywords: [] });
+});
+
+test('B5 : brand + catégorie → brand + keywords', () => {
+  assertParsed('FEBI filtre huile', { brand: 'FEBI', oemRef: null, keywords: ['filtre', 'huile'] });
+});
+
+test('B6 : catégorie + brand → brand + keywords', () => {
+  assertParsed('compresseur climatisation bosch', { brand: 'BOSCH', oemRef: null, keywords: ['compresseur', 'climatisation'] });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// BLOC C — Cas ambigus identifiés comme risques
+// ════════════════════════════════════════════════════════════════════════════
+
+console.log('\n─── Bloc C : Cas ambigus / risques de faux positifs ───\n');
+
+test('C1 : CONTINENTAL + keyword → détecté comme brand (contexte pièces auto)', () => {
+  assertParsed('continental freins', { brand: 'CONTINENTAL', oemRef: null, keywords: ['freins'] });
+});
+
+test('C2 : INA en début → détecté (positional OK)', () => {
+  assertParsed('INA roulement', { brand: 'INA', oemRef: null, keywords: ['roulement'] });
+});
+
+test('C3 : GATES + keyword → détecté comme brand', () => {
+  assertParsed('gates distribution', { brand: 'GATES', oemRef: null, keywords: ['distribution'] });
+});
+
+test('C4 : BLUE seul (non-brand) + PRINT → keywords, pas de brand (BLUE exclu du brandSet)', () => {
+  // "BLUE" n'est pas dans TEST_BRANDS → pas de brand détectée
+  assertParsed('blue print filtre', { brand: null, oemRef: null, keywords: ['blue', 'print', 'filtre'] });
+});
+
+test('C5 : MANN-FILTER (token avec tiret) → détecté comme brand', () => {
+  assertParsed('filtre mann-filter', { brand: 'MANN-FILTER', oemRef: null, keywords: ['filtre'] });
+});
+
+test('C6 : brand + ref en 3 tokens numériques → oemRef joint', () => {
+  // "meyle 100 610 0044" → MEYLE=brand, ["100","610","0044"] → join → "1006100044"
+  assertParsed('meyle 100 610 0044', { brand: 'MEYLE', oemRef: '1006100044', keywords: [] });
+});
+
+test('C7 : SWAG + ref numérique fragmentée → brand + oemRef', () => {
+  assertParsed('swag 50 10 7234', { brand: 'SWAG', oemRef: '50107234', keywords: [] });
+});
+
+test('C8 : "filtre blue" → BLUE pas dans brandSet → keywords uniquement', () => {
+  assertParsed('filtre blue', { brand: null, oemRef: null, keywords: ['filtre', 'blue'] });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// BLOC P — Règle positionnelle (INA, ATE, ABE, WAGNER, NK, ZF)
+// ════════════════════════════════════════════════════════════════════════════
+
+console.log('\n─── Bloc P : Règle positionnelle (tokens ambigus) ───\n');
+
+test('P1 : "ina roulement" → INA en position 0 → brand=INA', () => {
+  assertParsed('ina roulement', { brand: 'INA', oemRef: null, keywords: ['roulement'] });
+});
+
+test('P2 : "roulement INA" → INA en position last → brand=INA', () => {
+  assertParsed('roulement INA', { brand: 'INA', oemRef: null, keywords: ['roulement'] });
+});
+
+test('P3 : "roulement de transmission ina pour avant" → INA en milieu → brand=null', () => {
+  // "ina" est au milieu (index 3/5) → ignoré ; "de" < 3 chars filtré
+  const r = parse('roulement de transmission ina pour avant');
+  assert.equal(r.brand, null, `brand devrait être null, got: ${r.brand}`);
+  assert.ok(r.keywords.includes('roulement'), 'doit contenir "roulement"');
+  assert.ok(!r.keywords.includes('de'), '"de" trop court → filtré');
+});
+
+test('P4 : "ate frein" → ATE en début → brand=ATE', () => {
+  assertParsed('ate frein', { brand: 'ATE', oemRef: null, keywords: ['frein'] });
+});
+
+test('P5 : "frein ATE" → ATE en fin → brand=ATE', () => {
+  assertParsed('frein ATE', { brand: 'ATE', oemRef: null, keywords: ['frein'] });
+});
+
+test('P6 : "filtre ATE huile" → ATE au milieu → brand=null', () => {
+  // ATE est index 1/2 → ni premier ni dernier → ignoré
+  assertParsed('filtre ATE huile', { brand: null, oemRef: null, keywords: ['filtre', 'ate', 'huile'] });
+});
+
+test('P7 : "wagner frein avant" → WAGNER en position 0 → brand=WAGNER', () => {
+  assertParsed('wagner frein avant', { brand: 'WAGNER', oemRef: null, keywords: ['frein', 'avant'] });
+});
+
+test('P8 : "frein avant wagner arriere" → WAGNER en milieu → brand=null', () => {
+  // WAGNER est index 2/3 → ni premier ni dernier → ignoré
+  const r = parse('frein avant wagner arriere');
+  assert.equal(r.brand, null, `brand devrait être null, got: ${r.brand}`);
+});
+
+test('P9 : "ABE" seul → marque positionnelle seule (n=1, position=0=last) → brand=ABE', () => {
+  // n=1 : index 0 = aussi dernier → accepté
+  assertParsed('ABE', { brand: 'ABE', oemRef: null, keywords: [] });
+});
+
+test('P10 : "ZF" en fin → brand=ZF', () => {
+  assertParsed('filtre huile ZF', { brand: 'ZF', oemRef: null, keywords: ['filtre', 'huile'] });
+});
+
+test('P11 : "filtre ZF huile" → ZF au milieu → brand=null, "zf" filtré (2 chars < min 3)', () => {
+  // ZF est index 1/2 → ni premier ni dernier → ignoré comme brand
+  // "zf" = 2 chars → filtré des keywords (min 3 chars)
+  assertParsed('filtre ZF huile', { brand: null, oemRef: null, keywords: ['filtre', 'huile'] });
+});
+
+test('P12 : "NK frein avant" → NK en début → brand=NK', () => {
+  assertParsed('NK frein avant', { brand: 'NK', oemRef: null, keywords: ['frein', 'avant'] });
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// BLOC E — Cas limites / edge cases
+// ════════════════════════════════════════════════════════════════════════════
+
+console.log('\n─── Bloc E : Cas limites ───\n');
+
+test('E1 : requête vide → tout null, keywords vides', () => {
+  assertParsed('', { brand: null, oemRef: null, keywords: [] });
+});
+
+test('E2 : requête un mot inconnu → pas de brand, pas de ref', () => {
+  assertParsed('plaquette', { brand: null, oemRef: null, keywords: ['plaquette'] });
+});
+
+test('E3 : OEM avec préfixe A séparé → ref joint avec le A', () => {
+  // "A 651 090 31 52" : "A" = single letter (OEM-ish) + ["651","090","31","52"] numériques
+  // → group = ["A","651","090","31","52"] → joint = "A6510903152"
+  assertParsed('A 651 090 31 52', { brand: null, oemRef: 'A6510903152', keywords: [] });
+});
+
+test('E4 : brand + OEM avec A séparé → les deux détectés', () => {
+  // "meyle A 651 090 31 52"
+  assertParsed('meyle A 651 090 31 52', { brand: 'MEYLE', oemRef: 'A6510903152', keywords: [] });
+});
+
+test('E5 : tokens courts (<3 chars) non numériques → filtrés des keywords', () => {
+  // "à" (1 char), "de" (2 chars) → exclus des keywords
+  assertParsed('filtre à huile de moteur', {
+    brand: null,
+    oemRef: null,
+    keywords: ['filtre', 'huile', 'moteur'],
+  });
+});
+
+test('E6 : ref OEM avec tirets inline → normalisée sans tirets', () => {
+  // "13.0460-4877.2" → stripped = "1304604877.2" → "13046048772"... wait
+  // "13.0460-4877.2" → replace /[\s\-\.]/g = "1304604877" + "2" = "13046048772"
+  // length = 11 ≥ 5, has digit → oemRef
+  const r = parse('13.0460-4877.2');
+  assert.equal(r.oemRef, '130460-48772'.replace(/[\-]/g,''), `oemRef incorrect: ${r.oemRef}`);
+  // Expected: "13046048772" (dots+dash stripped)
+  assert.equal(r.oemRef, '13046048772');
+  assert.equal(r.brand, null);
+});
+
+test('E7 : marque en fin après ref OEM complète → brand + oemRef', () => {
+  assertParsed('1457429135 BOSCH', { brand: 'BOSCH', oemRef: '1457429135', keywords: [] });
+});
+
+test('E8 : BILSTEIN seul → brand (non-positional dans test set)', () => {
+  assertParsed('BILSTEIN amortisseur', { brand: 'BILSTEIN', oemRef: null, keywords: ['amortisseur'] });
+});
+
+test('E9 : deux marques dans query → première trouvée gagne', () => {
+  // "bosch textar frein" → BOSCH trouvé en premier (index 0)
+  assertParsed('bosch textar frein', { brand: 'BOSCH', oemRef: null, keywords: ['textar', 'frein'] });
+});
+
+test('E10 : brand + keywords avec token court filtré', () => {
+  // "TRW de frein" → "de" < 3 chars → keyword "frein" seulement
+  assertParsed('TRW de frein', { brand: 'TRW', oemRef: null, keywords: ['frein'] });
+});
+
+// ── Résumé ───────────────────────────────────────────────────────────────────
+
+const total = passed + failed;
+console.log(`\n${'═'.repeat(50)}`);
+console.log(`PASS: ${passed}   FAIL: ${failed}   TOTAL: ${total}`);
+console.log('═'.repeat(50));
+
+process.exit(failed > 0 ? 1 : 0);

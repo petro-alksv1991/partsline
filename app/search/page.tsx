@@ -1,5 +1,6 @@
 import BreadCrumbs from "@/components/common/BreadCrumbs";
 import { prisma } from "@/lib/prisma";
+import { loadBrandSet, parseQuery } from "@/lib/search-parser";
 import Image from "next/image";
 import Link from "next/link";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
@@ -139,48 +140,95 @@ export default async function SearchPage(props: {
 
   try {
     if (hasQuery) {
-      // Si la query ressemble à une référence OEM (chiffres + séparateurs),
-      // on la normalise et on bypass le mode multi-mots — évite le AND croisé
-      // qui produit des résultats aléatoires pour "651 090 31 52".
-      const oemLike   = isOemQuery(q);
-      const searchQ   = oemLike ? normalizeOemQuery(q) : q;
-      const tokens    = q.trim().split(/\s+/).filter(t => t.length > 1);
-      const multiWord = !oemLike && tokens.length > 1;
+      // ── Phase 5 : parser de requête combinée ──────────────────────────────
+      // Détecte brand / oemRef / keywords dans la query libre.
+      // Ex : "bosch filtre à air" → {brand:"BOSCH", keywords:["filtre","air"]}
+      //      "NRF A0032309011"    → {brand:"NRF", oemRef:"A0032309011"}
+      // La liste de marques est chargée une fois au démarrage (cache mémoire).
+      const brandSet = await loadBrandSet();
+      const parsed   = parseQuery(q, brandSet);
 
-      const rows = multiWord
-        ? await prisma.product.findMany({
+      let rows: SearchProduct[];
+
+      if (parsed.brand && (parsed.keywords.length > 0 || parsed.oemRef !== null)) {
+        // ── Chemin combiné : brand + (keywords | oemRef) ──────────────────
+        // La marque doit apparaître dans le titre (produits DE la marque).
+        // Keywords et/ou oemRef affinent dans les champs appropriés.
+        const brandCond = { title: { contains: parsed.brand, mode: "insensitive" as const } };
+
+        if (parsed.oemRef) {
+          rows = await prisma.product.findMany({
             where: {
               isActive: true,
-              AND: tokens.map(token => ({
-                OR: [
-                  { title:       { contains: token, mode: "insensitive" as const } },
-                  { code:        { contains: token, mode: "insensitive" as const } },
-                  { crossCode:   { contains: token, mode: "insensitive" as const } },
-                  { description: { contains: token, mode: "insensitive" as const } },
-                ],
-              })),
-            },
-            select: SEARCH_SELECT,
-          }) as SearchProduct[]
-        : await prisma.product.findMany({
-            where: {
-              isActive: true,
-              OR: [
-                { title:       { contains: searchQ, mode: "insensitive" as const } },
-                { code:        { contains: searchQ, mode: "insensitive" as const } },
-                { sku:         { contains: searchQ, mode: "insensitive" as const } },
-                { crossCode:   { contains: searchQ, mode: "insensitive" as const } },
-                { description: { contains: searchQ, mode: "insensitive" as const } },
+              AND: [
+                brandCond,
+                {
+                  OR: [
+                    { title:     { contains: parsed.oemRef, mode: "insensitive" as const } },
+                    { code:      { contains: parsed.oemRef, mode: "insensitive" as const } },
+                    { sku:       { contains: parsed.oemRef, mode: "insensitive" as const } },
+                    { crossCode: { contains: parsed.oemRef, mode: "insensitive" as const } },
+                  ],
+                },
               ],
             },
             select: SEARCH_SELECT,
           }) as SearchProduct[];
+        } else {
+          rows = await prisma.product.findMany({
+            where: {
+              isActive: true,
+              AND: [
+                brandCond,
+                ...parsed.keywords.map(kw => ({
+                  title: { contains: kw, mode: "insensitive" as const },
+                })),
+              ],
+            },
+            select: SEARCH_SELECT,
+          }) as SearchProduct[];
+        }
+      } else {
+        // ── Chemin existant : OEM, multi-mots, ou terme seul ─────────────
+        // Inchangé — les 4 cas de régression (A1-A4) passent ici.
+        const oemLike   = isOemQuery(q);
+        const searchQ   = oemLike ? normalizeOemQuery(q) : q;
+        const tokens    = q.trim().split(/\s+/).filter(t => t.length > 1);
+        const multiWord = !oemLike && tokens.length > 1;
 
-      // Pour les OEM, scorer avec la forme normalisée ; sinon avec q original.
-      // Tri secondaire par titre pour les ex-æquo (stable, prévisible).
-      const scoreQ = oemLike ? searchQ : q;
+        rows = multiWord
+          ? await prisma.product.findMany({
+              where: {
+                isActive: true,
+                AND: tokens.map(token => ({
+                  OR: [
+                    { title:       { contains: token, mode: "insensitive" as const } },
+                    { code:        { contains: token, mode: "insensitive" as const } },
+                    { crossCode:   { contains: token, mode: "insensitive" as const } },
+                    { description: { contains: token, mode: "insensitive" as const } },
+                  ],
+                })),
+              },
+              select: SEARCH_SELECT,
+            }) as SearchProduct[]
+          : await prisma.product.findMany({
+              where: {
+                isActive: true,
+                OR: [
+                  { title:       { contains: searchQ, mode: "insensitive" as const } },
+                  { code:        { contains: searchQ, mode: "insensitive" as const } },
+                  { sku:         { contains: searchQ, mode: "insensitive" as const } },
+                  { crossCode:   { contains: searchQ, mode: "insensitive" as const } },
+                  { description: { contains: searchQ, mode: "insensitive" as const } },
+                ],
+              },
+              select: SEARCH_SELECT,
+            }) as SearchProduct[];
+      }
+
+      // Tri : score décroissant, puis titre alphabétique pour les ex-æquo.
       rows.sort((a, b) => {
-        const diff = scoreProduct(b, scoreQ) - scoreProduct(a, scoreQ);
+        const diff = scoreProduct(b, q) - scoreProduct(a, q);
         return diff !== 0 ? diff : (a.title ?? "").localeCompare(b.title ?? "");
       });
 
