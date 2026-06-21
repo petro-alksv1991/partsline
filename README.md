@@ -37,6 +37,7 @@
 | Cache `Map` в пам'яті для `getVehicleDetails` + `getAssemblyGroupFacets` | `lib/tecdoc.ts` | ✅ |
 | Кеш VIS plaques (`VehicleLookupCache`) — TTL 30 днів, 0 кредитів при cache HIT, запис без await | `app/api/vehicles/resolve/route.ts` + `prisma/schema.prisma` | ✅ |
 | Mobile bottom sheet (сортування / фільтр / марка) | `components/category/CategoryProducts.tsx` + `app/search/results/page.tsx` | ✅ |
+| Titre sous-catégorie sous VehicleSearchWidget (при `sub` встановленому) | `components/category/CategoryProducts.tsx` | ✅ |
 
 ---
 
@@ -680,7 +681,7 @@ displayedStock = baseStockResults.filter(p => activeDbCategoryIds.includes(p.cat
 
 ### Зелені бейджи в бічній панелі каталогу
 
-```
+```continue
 Filtre à huile  [4 en stock]  ← клік перемикає на "En stock" з фільтром categoryId=39
 ```
 
@@ -1036,4 +1037,5 @@ Client component. Будує URL `GET /api/category/products?slug=X&sub=Y&ktype=
 - `VehicleSearchWidget` вбудований вгорі — користувач може змінити авто прямо зі сторінки категорії
 - При `filtered === false` показує amber-банер із поясненням fallback
 - При `filtered !== false && selectedVehicle` — текст "— compatibles avec votre véhicule"
+- При виборі підкатегорії (`sub` встановлений) — заголовок `<h2>` відображається між `VehicleSearchWidget` та списком товарів; ім'я береться з `subcategories.find(s => s.slug === sub)?.name`
 - Universal categories (lubrifiants, nettoyant-et-absorbant, climatisation, pneus-jantes-et-accessoires) ніколи не фільтруються — `ktype` ігнорується в API
