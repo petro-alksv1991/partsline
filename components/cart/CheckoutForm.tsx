@@ -136,9 +136,9 @@ export function CheckoutForm({
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="checkout-country" className="mb-1 block text-sm text-gray-600">
+              <span className="mb-1 block text-sm text-gray-600">
                 Pays
-              </label>
+              </span>
               <input
                 id="checkout-country"
                 name="customer_country"
@@ -149,10 +149,10 @@ export function CheckoutForm({
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm text-gray-600">Ville</label>
+              <span className="mb-1 block text-sm text-gray-600">Ville</span>
               <input
                 required
-                autoComplete="new-password"
+                autoComplete="none"
                 className="w-full rounded-md border px-3 py-2 text-sm sm:text-base"
                 {...field("city")}
               />
@@ -182,7 +182,7 @@ export function CheckoutForm({
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-gray-600">Code postal</label>
+            <span className="mb-1 block text-sm text-gray-600">Code postal</span>
             <input
               inputMode="numeric"
               required
