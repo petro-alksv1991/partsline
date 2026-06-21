@@ -5,6 +5,8 @@ import BreadCrumbs from "@/components/common/BreadCrumbs";
 import CategorySidebar from "@/components/category/CategorySidebar";
 import CategoryProducts from "@/components/category/CategoryProducts";
 
+export const dynamic = 'force-dynamic';
+
 export async function generateMetadata(
   props: {
     params: Promise<{ slug: string }>;
