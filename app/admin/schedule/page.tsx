@@ -26,7 +26,7 @@ export default function SchedulePage() {
   const [isPending, startTransition] = useTransition()
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [date, setDate] = useState(today)
-  const [view, setView] = useState(Views.MONTH)
+  const [view, setView] = useState(Views.WEEK)
 
   useEffect(() => {
     fetchEvents()
