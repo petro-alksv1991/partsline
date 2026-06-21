@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
@@ -9,6 +9,7 @@ import { CartStep1 } from "@/components/cart/CartStep1";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
 import { CartStep3 } from "@/components/cart/CartStep3";
 import type { CartItemRow, Customer, CreatedOrder } from "@/types/cart.type";
+import { DeliveryType, emptyCustomerAddress, isPickupDelivery } from "@/utils/cart/delivery.utils";
 
 applyGoogleTranslateFix();
 
@@ -27,17 +28,24 @@ export default function CartPage() {
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<CartItemRow | null>(null);
 
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>(DeliveryType.HOME);
+  const deliveryTypeRef = useRef(deliveryType);
+  deliveryTypeRef.current = deliveryType;
+
   const [customer, setCustomer] = useState<Customer>({
     firstName: "",
     lastName: "",
     phone: "",
     email: "",
-    country: "",
-    city: "",
-    street: "",
-    house: "",
-    zip: "",
+    ...emptyCustomerAddress(),
   });
+
+  function handleDeliveryTypeChange(type: DeliveryType) {
+    setDeliveryType(type);
+    if (isPickupDelivery(type)) {
+      setCustomer((s) => ({ ...s, ...emptyCustomerAddress() }));
+    }
+  }
 
   useEffect(() => {
     (async () => {
@@ -78,6 +86,7 @@ export default function CartPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          deliveryType,
           items: items.map((it) => ({
             productId: it?.id ?? null,
             title: it?.title,
@@ -91,11 +100,15 @@ export default function CartPage() {
               "Client",
             phone: customer.phone,
             email: customer.email || "",
-            country: customer.country,
-            city: customer.city,
-            street: customer.street,
-            house: Number(customer.house),
-            zip: customer.zip,
+            ...(isPickupDelivery(deliveryType)
+              ? {}
+              : {
+                  country: customer.country,
+                  city: customer.city,
+                  street: customer.street,
+                  house: Number(customer.house),
+                  zip: customer.zip,
+                }),
           },
         }),
       });
@@ -149,6 +162,8 @@ export default function CartPage() {
         <CheckoutForm
           customer={customer}
           setCustomer={setCustomer}
+          deliveryType={deliveryType}
+          setDeliveryType={handleDeliveryTypeChange}
           submitting={submitting}
           error={error}
           onSubmit={submitOrder}

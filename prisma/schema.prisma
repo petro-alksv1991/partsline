@@ -88,6 +88,7 @@ model Order {
   userId          String?
   items           OrderItem[]
   deliveryPrice   Decimal       @db.Decimal(10, 2) @default(0)
+  deliveryType    DeliveryType  @default(HOME)
 }
 
 model ContactInfo {
@@ -331,6 +332,11 @@ enum OrderStatus {
   CANCELLED
   PROCESSING
   COMPLETED
+}
+
+enum DeliveryType {
+  PICKUP
+  HOME
 }
 
 model VehicleLookupCache {

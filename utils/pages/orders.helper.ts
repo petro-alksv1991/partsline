@@ -1,4 +1,4 @@
-import { OrderStatus, PaymentStatus } from "@prisma/client";
+import { OrderStatus, PaymentStatus, DeliveryType } from "@prisma/client";
 
 export function getStatusOrder(orderStatus: OrderStatus) {
   const status = {
@@ -21,6 +21,15 @@ export function getStatusPayment(paymentStatus: PaymentStatus) {
 
     return status[paymentStatus];
 
+}
+
+export function getDeliveryTypeLabel(deliveryType: DeliveryType) {
+  const labels = {
+    [DeliveryType.PICKUP]: "Самовивіз",
+    [DeliveryType.HOME]: "Доставка додому",
+  };
+
+  return labels[deliveryType];
 }
 
 export function fmtMoney(x: string | number) {
