@@ -153,9 +153,15 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
 
   return (
     <div className="md:col-span-9 pb-24 md:pb-0">
-      <div className="mb-6">
+      <div className="mb-4">
         <VehicleSearchWidget />
       </div>
+
+      {sub && (
+        <h2 className="text-xl font-semibold mb-4">
+          {subcategories?.find(s => s.slug === sub)?.name ?? sub}
+        </h2>
+      )}
 
       {loading && (
         <div className="py-16 text-center text-gray-400 animate-pulse">
