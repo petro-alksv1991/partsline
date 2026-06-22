@@ -26,6 +26,17 @@ const nextConfig = {
       },
     ],
   },
+  // Редирект 301 після перейменування slug direction1 → direction (T2 P5).
+  // Зберігає вже проіндексовані посилання /category/direction1.
+  async redirects() {
+    return [
+      {
+        source: '/category/direction1',
+        destination: '/category/direction',
+        statusCode: 301,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

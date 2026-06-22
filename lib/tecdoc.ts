@@ -8,6 +8,8 @@
  *   TECDOC_BASE_URL     — за замовчуванням https://webservice.tecalliance.services/pegasus-3-0
  */
 
+import logger from './logger';
+
 // ─── Типи ────────────────────────────────────────────────────────────────────
 
 // Тип переміщений сюди з lib/vis.ts — getVehiclesByVIN тепер живе в tecdoc.ts,
@@ -123,10 +125,10 @@ interface RawGetArticlesResponse {
   status?: number;
 }
 
-// ─── Cache en mémoire process ────────────────────────────────────────────────
-// getVehicleDetails et getAssemblyGroupFacets retournent toujours le même résultat
-// pour un ktype donné → on cache pour la durée de vie du process Node.js.
-// Clé : kTypeNumber (number). Valeur : résultat ou null.
+// ─── Кеш у пам'яті процесу ────────────────────────────────────────────────────
+// getVehicleDetails і getAssemblyGroupFacets завжди повертають той самий результат
+// для заданого ktype → кешуємо на час життя процесу Node.js.
+// Ключ: kTypeNumber (number). Значення: результат або null.
 const vehicleDetailsCache  = new Map<number, VehicleDetails | null>();
 const assemblyGroupCache   = new Map<string, Array<{ assemblyGroupNodeId: number; assemblyGroupName: string; count: number }>>();
 
@@ -275,7 +277,7 @@ export async function getArticlesByVehicle(
   // Без фільтру категорії → TecDoc повертає всі артикули авто → тихе відсікання.
   // Це норма на сторінці пошуку (без вибору категорії), але помилка на сторінці категорії.
   if (assemblyGroupNodeIds === undefined && total > perPage) {
-    console.warn(
+    logger.warn(
       `[TecDoc] getArticlesByVehicle без assemblyGroupNodeId: ` +
       `totalMatchingArticles=${total} > perPage=${perPage} — тільки перші ${perPage} артикулів. ` +
       `Передайте assemblyGroupNodeId для уникнення тихого відсікання.`,
@@ -285,7 +287,7 @@ export async function getArticlesByVehicle(
   // Ліміт безпеки: якщо категорія відома, але total перевищує FULL_FETCH_LIMIT —
   // fetch залишається частковим. Не мовчимо про це.
   if (assemblyGroupNodeIds !== undefined && total > FULL_FETCH_LIMIT) {
-    console.warn(
+    logger.warn(
       `[TecDoc] totalMatchingArticles=${total} > FULL_FETCH_LIMIT=${FULL_FETCH_LIMIT} ` +
       `kType=${kTypeNumber} assemblyGroupNodeId=${JSON.stringify(assemblyGroupNodeIds)} — ` +
       `fetch partiel ${perPage}/${total}. Категорія занадто широка або фільтр занадто загальний.`,
@@ -455,7 +457,7 @@ export async function getVehicleDetails(
     vehicleDetailsCache.set(kTypeNumber, details);
     return details;
   } catch (err) {
-    console.warn('[TecDoc] getVehicleDetails помилка:', err instanceof Error ? err.message : err);
+    logger.warn({ err: err instanceof Error ? err.message : err }, '[TecDoc] getVehicleDetails помилка');
     vehicleDetailsCache.set(kTypeNumber, null);
     return null;
   }

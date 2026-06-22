@@ -7,6 +7,10 @@ import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, getAssemblyGroupFacets } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
+import {
+  normalizeWords, wordMatchScore, FR_STOPWORDS, FALSE_POSITIVE_PREFIXES,
+  SLUG_NODEID_OVERRIDE, SLUG_SYNONYMS,
+} from '@/lib/category-match';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
@@ -15,93 +19,11 @@ export const runtime = 'nodejs';
 
 // Кеш рівня процесу видалено тут — перенесено в resolveNodeIds нижче.
 
-// Нормалізує рядок у масив слів для нечіткого порівняння:
-// знімає акценти, lowercase, залишає слова > 1 символу, обрізає "s" (французькі множини).
-function normalizeWords(str: string): string[] {
-  return str
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter(w => w.length > 1)
-    .map(w => w.replace(/s$/, ''));
-}
-
-// Частка спільних слів (0–1). Якщо ≥ 0.6 — вважаємо збігом.
-function wordMatchScore(a: string[], b: string[]): number {
-  const setB = new Set(b);
-  const matched = a.filter(w => setB.has(w)).length;
-  return matched / Math.max(a.length, b.length, 1);
-}
-
-// Стоп-слова французької мови — ігноруються при нечіткому порівнянні назв категорій
-const FR_STOPWORDS = new Set(['de','du','la','le','les','des','d','l','en','et','un','une','au','aux','par','sur','avec','pour','dans','a']);
-
-// Префікси груп TecDoc, що містять ключове слово як підрядок, але механічно не пов'язані
-// з категоріями кліматизації/компресора (напр. "Turbocompresseur" ⊃ "compresseur")
-const FALSE_POSITIVE_PREFIXES = ['turbo', 'joint'];
 
 // Кеш: number[] — усі релевантні nodeId для пари slug/ktype.
 // Кілька nodeId → об'єднання артикулів TecDoc → максимальний oemSet.
 const nodeIdCache = new Map<string, number[]>();
 
-// ── Пряме відображення slug → nodeIds для категорій із нечітким скорингом < 0.6
-// навіть із синонімом. Перевірено на 449 фасетах kType=119579 (Sprinter 214 CDI) — 2026-06-20.
-const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
-  // "électriques" усічено → "lectriques" ≠ "electriques"; фасета TecDoc відсутня
-  'composants-lectriques-de-la-climatisation':                                    [100243],
-  // "réservoir" усічено → "rservoir"; TecDoc не має фасети "réservoir direction".
-  // 100199=Crémaillère/pompe (11 арт.) + 100012=Direction (30 арт.)
-  'rservoir-de-liquide-de-direction-assiste':                                     [100199, 100012],
-  // "température" усічено → "temprature"; 100874 (Module refroidissement) — помилковий →
-  // замінено на 100553 (Capteurs/Contact, 14 арт., "Sonde, température du liquide…" ×3)
-  'capteur-de-temprature-de-liquide-de-refroidissement-et-sonde-de-temprature-de-liquide-de-refroidissement': [100553],
-};
-
-// ── Цільові синоніми: альтернативна фраза для slug із нечітким скорингом < 0.6.
-// Дві причини:
-//   A) Slug спотворений: акценти зникли при генерації URL (é→пусто, à→пусто)
-//      → нормалізований slug не збігається з назвою TecDoc
-//   B) Різна термінологія: англіцизм або термін, відмінний від словника TecDoc FR
-// Гарантія незалежності: синонім перевіряється ТІЛЬКИ для цього slug
-// і ТІЛЬКИ якщо оригінальний score < 0.6 (вже вирішені категорії незмінні).
-const SLUG_SYNONYMS: Record<string, string> = {
-  // ── A) Спотворені акценти ─────────────────────────────────────────────────
-  // "démarreur" → slug "dmarreur" (é→d-); TecDoc "Démarreur" → nw="demarreur"
-  'dmarreur':                                              'demarreur',
-  // "réservoirs" → slug "rservoirs"; TecDoc "Réservoir de carburant/pièces détachées"
-  // → 3 однакових nodeId (101760, 100216, 101763) повертаються разом
-  'rservoirs-de-carburant-et-composants-associs':          'reservoir carburant piece',
-  // "étanchéité" → slug "tanchit"; TecDoc "Kit-/bague d'étanchéité d'arbre radial" (100521)
-  'joint-d-tanchit-vilebrequin':                           'bague etancheite arbre radial',
-  // те саме для joint arbre à cames
-  'joint-d-tanchit-arbre-cames':                           'arbre came',
-  // "échappement" → slug "chappement"; TecDoc "Recyclage des gaz d'échappement"
-  // → 2 nodeId (100791, 100542) повертаються разом
-  'composants-de-recirculation-des-gaz-d-chappement':      'recyclage gaz echappement',
-  // "d'expansion" → slug правильний, але TecDoc "Vase d'expansion" (100112) score=0.4 оригінал
-  'vase-d-expansion-liquide-de-refroidissement':            'vase expansion',
-  // ── B) Термінологія TecDoc FR відрізняється ───────────────────────────────
-  // "cardan" = homokinetische Welle; TecDoc: "Arbre de transmission" (100062, 100703)
-  'cardan':                                                'arbre transmission',
-  // англіцизм; TecDoc FR: "Refroidisseur d'air de suralimentation" (100393)
-  'intercooler':                                           'refroidisseur air suralimentation',
-  // culbuteur = коромисло клапана; TecDoc класифікує як "Réglage de soupape" (100424)
-  'culbuteur':                                             'soupape reglage',
-  // "rotule" окремо score 0.2; TecDoc "Rotule de suspension" (100581)
-  'joints-rotule-et-composants-associs':                   'rotule suspension',
-  // "arbre de transmission" підхоплює "filtre" але не "automatique"; "Boîte de vitesse automatique" (100240)
-  'filtre-de-transmission-automatique':                    'boite vitesse automatique',
-  // "bras oscillant" = точний термін TecDoc (100208) vs "bras de suspension" score 0.33
-  'bras-de-suspension-et-composants-associs':              'bras oscillant suspension',
-  // "volant moteur" розбавляє score; достатньо "Kit d'embrayage" (100051)
-  'kit-d-embrayage-et-volant-moteur':                      'kit embrayage volant',
-  // TecDoc: "Joint de couvre-culasse" (100227), не "cache-culbuteurs"
-  'joint-de-cache-culbuteurs':                             'joint couvre culasse',
-  // "Jeu de pièces pour vidange" (103475) — єдина група vidange-AT у TecDoc
-  'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
-};
 
 // ── Залишкові NODE_NULL (2026-06-20) — override за kType, якщо з'явиться сумісний склад.
 //
@@ -150,11 +72,13 @@ async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
     if (s.score > bestScore) { bestScore = s.score; bestNodeId = s.nodeId; }
   }
 
-  const top10   = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
-  const keyHits = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
-  console.info(JSON.stringify({
-    msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits,
-  }));
+  if (process.env.TECDOC_DIAG === '1') {
+    const top10   = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
+    const keyHits = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
+    console.info(JSON.stringify({
+      msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits,
+    }));
+  }
 
   let nodeIds: number[];
 
@@ -293,30 +217,32 @@ export async function GET(req: NextRequest) {
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    // Трасування: яка ref спричинила збіг — для аудиту хибних позитивів
-    // (напр. DENSO генерична ref vs справжня OEM-реф виробника авто).
-    const diagMatchTrace = allInCategory.map(p => {
-      const refs       = getRefs(p);
-      const matchedRefs = refs.map(r => normalize(r)).filter(n => oemSet.has(n));
-      return {
-        sku:         p.sku,
-        score:       matchAndScoreOemSet(p, oemSet, enginePrefix),
-        matchedRefs: matchedRefs.slice(0, 6),
-      };
-    });
+    if (process.env.TECDOC_DIAG === '1') {
+      // Трасування: яка ref спричинила збіг — для аудиту хибних позитивів
+      // (напр. DENSO генерична ref vs справжня OEM-реф виробника авто).
+      const diagMatchTrace = allInCategory.map(p => {
+        const refs        = getRefs(p);
+        const matchedRefs = refs.map(r => normalize(r)).filter(n => oemSet.has(n));
+        return {
+          sku:         p.sku,
+          score:       matchAndScoreOemSet(p, oemSet, enginePrefix),
+          matchedRefs: matchedRefs.slice(0, 6),
+        };
+      });
 
-    log.info({
-      ktype,
-      slug,
-      sub,
-      resolvedNodeIds:       assemblyGroupNodeIds,
-      enginePrefix,
-      totalArticlesFetched:  articlesResult.articles.length,
-      totalMatchingArticles: articlesResult.totalMatchingArticles,
-      oemSetSize:            oemSet.size,
-      dbStockCount:          allInCategory.length,
-      diagMatchTrace,
-    }, 'PROD_DIAG: category route fetch check');
+      log.info({
+        ktype,
+        slug,
+        sub,
+        resolvedNodeIds:       assemblyGroupNodeIds,
+        enginePrefix,
+        totalArticlesFetched:  articlesResult.articles.length,
+        totalMatchingArticles: articlesResult.totalMatchingArticles,
+        oemSetSize:            oemSet.size,
+        dbStockCount:          allInCategory.length,
+        diagMatchTrace,
+      }, 'PROD_DIAG: category route fetch check');
+    }
 
     const scoreAll = (set: Set<string>) =>
       allInCategory
