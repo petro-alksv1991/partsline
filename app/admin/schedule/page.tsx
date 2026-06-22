@@ -1,6 +1,7 @@
 'use client'
 
 import 'react-big-calendar/lib/css/react-big-calendar.css'
+import './calendar.css'
 import { Calendar, momentLocalizer, Views, SlotInfo } from 'react-big-calendar'
 import moment from 'moment'
 import 'moment/locale/uk'
@@ -247,7 +248,6 @@ export default function SchedulePage() {
             style: {
               backgroundColor: event.color ?? '#3b82f6',
               borderRadius: '6px',
-              border: 'none',
               color: '#fff',
               fontSize: '12px',
               padding: '2px 6px',
