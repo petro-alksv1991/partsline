@@ -248,6 +248,12 @@ async function simulateCategory(
     stepCFired = true;
   }
 
+  // SCORE0: продукти, що збіглися з OEM-set, але виключені через несумісну родину двигуна.
+  // Дамп для аудиту rigueur score=0 (FEBI 108288 — реальний linkage попри OEM "642").
+  for (const x of scored.filter(x => x.score === 0)) {
+    console.log(`SCORE0 kType=${v.kType} cat=${cat.slug} sku=${x.p.sku ?? '—'} title="${(x.p.title ?? '').slice(0, 50)}"`);
+  }
+
   // Overrides
   const compatOverrides = dbProducts.filter(p => overrideMap.get(p.id) === 'compatible');
   const oemMatchedIds   = new Set(scored.filter(x => x.score >= 1).map(x => x.p.id));
