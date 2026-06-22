@@ -1,6 +1,7 @@
 import BreadCrumbs from "@/components/common/BreadCrumbs";
 import { prisma } from "@/lib/prisma";
 import { loadBrandSet, parseQuery } from "@/lib/search-parser";
+import { fuzzyTokens, fuzzyTitleSearch, FUZZY_RESULT_THRESHOLD } from "@/lib/fuzzy-search";
 import Image from "next/image";
 import Link from "next/link";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
@@ -36,6 +37,7 @@ type SearchProduct = {
   quantityStore: number; quantityStock: number;
   images: { url: string }[];
   category: { name: string } | null;
+  _fuzzy?: boolean;   // résultat du fallback flou (toujours trié après les exacts)
 };
 
 // Détecte si la query ressemble à une référence pièce/OEM saisie avec espaces :
@@ -226,8 +228,36 @@ export default async function SearchPage(props: {
             }) as SearchProduct[];
       }
 
-      // Tri : score décroissant, puis titre alphabétique pour les ex-æquo.
+      // ── Fallback flou (pg_trgm) : UNIQUEMENT si l'exact est pauvre ───────────
+      // Ne s'active que si la recherche exacte ci-dessus a renvoyé < seuil résultats
+      // ET que la query a des tokens texte ≥4 lettres (pas une réf OEM). Les résultats
+      // flous sont AJOUTÉS (jamais en remplacement) et toujours triés après les exacts.
+      if (rows.length < FUZZY_RESULT_THRESHOLD) {
+        const tokens = fuzzyTokens(q);
+        if (tokens.length > 0) {
+          const fuzzyIds = await fuzzyTitleSearch(tokens);
+          const existing = new Set(rows.map(r => r.id));
+          const newIds   = fuzzyIds.filter(id => !existing.has(id));
+          if (newIds.length > 0) {
+            const fuzzyRows = await prisma.product.findMany({
+              where:  { id: { in: newIds }, isActive: true },
+              select: SEARCH_SELECT,
+            }) as SearchProduct[];
+            // Préserve l'ordre de pertinence flou renvoyé par fuzzyTitleSearch
+            const order = new Map(newIds.map((id, i) => [id, i]));
+            fuzzyRows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+            for (const fr of fuzzyRows) fr._fuzzy = true;
+            rows = [...rows, ...fuzzyRows];
+          }
+        }
+      }
+
+      // Tri : exacts d'abord (par score 1→6), puis flous (ordre de similarité préservé).
       rows.sort((a, b) => {
+        const fa = a._fuzzy ? 1 : 0;
+        const fb = b._fuzzy ? 1 : 0;
+        if (fa !== fb) return fa - fb;            // non-flou toujours avant flou
+        if (fa === 1) return 0;                   // flous : conserver l'ordre de similarité
         const diff = scoreProduct(b, q) - scoreProduct(a, q);
         return diff !== 0 ? diff : (a.title ?? "").localeCompare(b.title ?? "");
       });
