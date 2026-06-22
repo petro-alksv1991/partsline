@@ -16,18 +16,20 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useModal } from '@/context/ModalContext'
 import { TrashIcon } from 'lucide-react'
-import { eventSchema } from '@/validators/schedule.schema'
+import { eventSchema, DEFAULT_EVENT_DURATION } from '@/validators/schedule.schema'
 import { EventFormData } from '@/types/schedule.type'
 
 type EventModalProps = {
   initialData?: Partial<EventFormData>
+  durationMinutes?: number
   isEditing?: boolean
-  onSave: (data: EventFormData) => void
+  onSave: (data: EventFormData, durationMinutes: number) => void
   onDelete?: () => void
 }
 
 export function EventModal({
   initialData,
+  durationMinutes = DEFAULT_EVENT_DURATION,
   isEditing = false,
   onSave,
   onDelete,
@@ -53,7 +55,7 @@ export function EventModal({
   })
 
   function onSubmit(data: EventFormData) {
-    onSave(data)
+    onSave(data, durationMinutes)
     closeModal()
   }
 

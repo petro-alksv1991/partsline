@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 export const SCHEDULE_TIME_MIN = '08:00'
 export const SCHEDULE_TIME_MAX = '20:00'
+export const DEFAULT_EVENT_DURATION = 30
 
 export const eventSchema = z.object({
     date: z.date({ error: 'Оберіть дату' }),

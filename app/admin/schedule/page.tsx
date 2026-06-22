@@ -16,6 +16,7 @@ import {
   deleteSchedule,
 } from '@/actions/admin/schedule.action'
 import { type CalendarEvent, type EventFormData } from '@/types/schedule.type'
+import { DEFAULT_EVENT_DURATION } from '@/validators/schedule.schema'
 import { toast } from 'sonner'
 import { Status } from '@/utils/common/status-action.utils'
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
@@ -24,7 +25,7 @@ import { PlusIcon } from 'lucide-react'
 const today = new Date();
 const localizer = momentLocalizer(moment);
 
-function buildScheduleDates(date: Date, time: string) {
+function buildScheduleDates(date: Date, time: string, durationMinutes: number) {
   const [hours, minutes] = time.split(':').map(Number)
   const start = moment(date)
     .hour(hours)
@@ -32,7 +33,7 @@ function buildScheduleDates(date: Date, time: string) {
     .second(0)
     .millisecond(0)
     .toDate()
-  const end = moment(start).add(1, 'hour').toDate()
+  const end = moment(start).add(durationMinutes, 'minutes').toDate()
   return { start, end }
 }
 
@@ -49,13 +50,16 @@ function resolveSlotDateTime(slot: SlotInfo, view: (typeof Views)[keyof typeof V
     const diffDays = mEnd.diff(mStart, 'days')
     if (diffDays <= 1) {
       mStart = mStart.hour(now.hour()).minute(now.minute()).second(0)
-      mEnd = mStart.clone().add(1, 'hour')
+      mEnd = mStart.clone().add(DEFAULT_EVENT_DURATION, 'minutes')
     }
   }
+
+  const duration = Math.max(DEFAULT_EVENT_DURATION, mEnd.diff(mStart, 'minutes'))
 
   return {
     date: mStart.toDate(),
     time: mStart.format('HH:mm'),
+    duration,
     start: mStart.toDate(),
     end: mEnd.toDate(),
   }
@@ -108,8 +112,8 @@ export default function SchedulePage() {
   )
 
   const handleCreateEvent = useCallback(
-    (data: EventFormData) => {
-      const { start, end } = buildScheduleDates(data.date, data.time)
+    (data: EventFormData, durationMinutes: number) => {
+      const { start, end } = buildScheduleDates(data.date, data.time, durationMinutes)
 
       startTransition(async () => {
         const result = await createSchedule({
@@ -134,10 +138,11 @@ export default function SchedulePage() {
   )
 
   const openCreateModal = useCallback(
-    (initialDate: Date, initialTime: string) => {
+    (initialData: Partial<EventFormData>, durationMinutes = DEFAULT_EVENT_DURATION) => {
       openModal(
         <EventModal
-          initialData={{ date: initialDate, time: initialTime }}
+          initialData={initialData}
+          durationMinutes={durationMinutes}
           onSave={handleCreateEvent}
         />,
         { title: 'Створити запис' }
@@ -148,14 +153,14 @@ export default function SchedulePage() {
 
   const handleSelectSlot = useCallback(
     (slot: SlotInfo) => {
-      const { date: slotDate, time: slotTime } = resolveSlotDateTime(slot, view)
-      openCreateModal(slotDate, slotTime)
+      const { date: slotDate, time: slotTime, duration } = resolveSlotDateTime(slot, view)
+      openCreateModal({ date: slotDate, time: slotTime }, duration)
     },
     [openCreateModal, view]
   )
 
   const handleAddEvent = useCallback(() => {
-    openCreateModal(date, getDefaultTime())
+    openCreateModal({ date, time: getDefaultTime() })
   }, [openCreateModal, date])
 
   const handleSelectEvent = useCallback(
@@ -167,9 +172,10 @@ export default function SchedulePage() {
             date: event.start,
             time: moment(event.start).format('HH:mm'),
           }}
+          durationMinutes={moment(event.end).diff(moment(event.start), 'minutes')}
           isEditing
-          onSave={(data) => {
-            const { start, end } = buildScheduleDates(data.date, data.time)
+          onSave={(data, durationMinutes) => {
+            const { start, end } = buildScheduleDates(data.date, data.time, durationMinutes)
 
             startTransition(async () => {
               const result = await updateSchedule(event.id, {
