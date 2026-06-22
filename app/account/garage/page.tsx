@@ -185,7 +185,7 @@ export default function GaragePage() {
                           <div className="divide-y divide-gray-100">
                             {m.works.map((w) => (
                               <div key={w.id} className="px-4 py-3 space-y-2">
-                                <p className="text-sm text-gray-800 leading-relaxed">
+                                <p className="text-sm text-gray-800 leading-relaxed whitespace-pre-wrap">
                                   {w.description}
                                 </p>
                                 {w.images.length > 0 && (
