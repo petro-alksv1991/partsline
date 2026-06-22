@@ -331,20 +331,61 @@ export async function GET(req: NextRequest) {
 
   // ── Шлях без OEM-фільтра ─────────────────────────────────────────────────
 
-  const [session, discount, [rawProducts, totalCount]] = await Promise.all([
+  // Продукти-привиди: price=0 АБО повністю без складу (quantityStock=0 І quantityStore=0).
+  // Це плейсхолдери «під замовлення» (напр. гама SD-Shafer). Завжди в КІНЦІ списку,
+  // після всіх реальних товарів, незалежно від сортування — щоб не витісняти реальний
+  // стік на початок категорії (universal-шлях не фільтрує склад, на відміну від OEM-шляху).
+  const phantomFilter = {
+    OR: [
+      { price: 0 },
+      { quantityStock: 0, quantityStore: 0 },
+    ],
+  };
+  const realFilter = {
+    price: { gt: 0 },
+    OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
+  };
+  const realWhere    = { AND: [categoryWhere, realFilter] };
+  const phantomWhere = { AND: [categoryWhere, phantomFilter] };
+
+  const [session, discount, realCount, phantomCount] = await Promise.all([
     getServerSession(authOptions),
     prisma.discount.findFirst(),
-    Promise.all([
-      prisma.product.findMany({
-        where:   categoryWhere,
-        orderBy: [{ createdAt: 'desc' }],
-        select:  PRODUCT_SELECT,
-        skip:    (page - 1) * PAGE_SIZE,
-        take:    PAGE_SIZE,
-      }),
-      prisma.product.count({ where: categoryWhere }),
-    ]),
+    prisma.product.count({ where: realWhere }),
+    prisma.product.count({ where: phantomWhere }),
   ]);
+
+  const totalCount = realCount + phantomCount;
+
+  // Вікно пагінації над віртуальним списком [реальні… , привиди…].
+  // Реальні беруться першими; привиди добираються лише коли сторінка виходить за межі реальних.
+  const start       = (page - 1) * PAGE_SIZE;
+  const end         = start + PAGE_SIZE;
+  const realTake    = Math.max(0, Math.min(end, realCount) - start);
+  const phantomSkip = Math.max(0, start - realCount);
+  const phantomTake = Math.max(0, end - Math.max(start, realCount));
+
+  const [realRows, phantomRows] = await Promise.all([
+    realTake > 0
+      ? prisma.product.findMany({
+          where:   realWhere,
+          orderBy: [{ createdAt: 'desc' }],
+          select:  PRODUCT_SELECT,
+          skip:    start,
+          take:    realTake,
+        })
+      : Promise.resolve([]),
+    phantomTake > 0
+      ? prisma.product.findMany({
+          where:   phantomWhere,
+          orderBy: [{ createdAt: 'desc' }],
+          select:  PRODUCT_SELECT,
+          skip:    phantomSkip,
+          take:    phantomTake,
+        })
+      : Promise.resolve([]),
+  ]);
+  const rawProducts = [...realRows, ...phantomRows];
 
   const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
   const discountPct    = discount?.percent ?? 0;
