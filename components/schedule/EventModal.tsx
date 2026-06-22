@@ -1,8 +1,11 @@
 'use client'
 
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import moment from 'moment'
 import { Button } from '@/components/ui/button'
+import { DatePicker } from '@/components/ui/date-picker'
+import { TimePicker } from '@/components/ui/time-picker'
 import {
   Field,
   FieldError,
@@ -33,12 +36,15 @@ export function EventModal({
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isValid },
   } = useForm<EventFormData>({
     resolver: zodResolver(eventSchema),
     mode: 'onChange',
     defaultValues: {
+      date: initialData?.date ?? new Date(),
+      time: initialData?.time ?? moment().format('HH:mm'),
       carNumber: initialData?.carNumber ?? '',
       name: initialData?.name ?? '',
       customer_phone: initialData?.customer_phone ?? '',
@@ -59,6 +65,39 @@ export function EventModal({
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <FieldGroup>
+        <Field data-invalid={!!errors.date || undefined}>
+          <FieldLabel>Дата</FieldLabel>
+          <Controller
+            control={control}
+            name="date"
+            render={({ field }) => (
+              <DatePicker
+                value={field.value}
+                onChange={field.onChange}
+                aria-invalid={!!errors.date || undefined}
+              />
+            )}
+          />
+          <FieldError>{errors.date?.message}</FieldError>
+        </Field>
+
+        <Field data-invalid={!!errors.time || undefined}>
+          <FieldLabel htmlFor="time">Час</FieldLabel>
+          <Controller
+            control={control}
+            name="time"
+            render={({ field }) => (
+              <TimePicker
+                id="time"
+                value={field.value}
+                onChange={field.onChange}
+                aria-invalid={!!errors.time || undefined}
+              />
+            )}
+          />
+          <FieldError>{errors.time?.message}</FieldError>
+        </Field>
+
         <Field>
           <FieldLabel htmlFor="carNumber">Номер машини<span className="text-destructive">*</span></FieldLabel>
           <Input

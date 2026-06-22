@@ -7,19 +7,58 @@ import 'moment/locale/uk'
 import { useState, useCallback, useMemo, useEffect, useTransition } from 'react'
 import { useModal } from '@/context/ModalContext'
 import { EventModal } from '@/components/schedule/EventModal'
+import { Button } from '@/components/ui/button'
 import {
   getSchedules,
   createSchedule,
   updateSchedule,
   deleteSchedule,
 } from '@/actions/admin/schedule.action'
-import { type CalendarEvent } from '@/types/schedule.type'
+import { type CalendarEvent, type EventFormData } from '@/types/schedule.type'
 import { toast } from 'sonner'
 import { Status } from '@/utils/common/status-action.utils'
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
+import { PlusIcon } from 'lucide-react'
 
 const today = new Date();
 const localizer = momentLocalizer(moment);
+
+function buildScheduleDates(date: Date, time: string) {
+  const [hours, minutes] = time.split(':').map(Number)
+  const start = moment(date)
+    .hour(hours)
+    .minute(minutes)
+    .second(0)
+    .millisecond(0)
+    .toDate()
+  const end = moment(start).add(1, 'hour').toDate()
+  return { start, end }
+}
+
+function getDefaultTime() {
+  return moment().format('HH:mm')
+}
+
+function resolveSlotDateTime(slot: SlotInfo, view: (typeof Views)[keyof typeof Views]) {
+  const now = moment()
+  let mStart = moment(slot.start)
+  let mEnd = moment(slot.end)
+
+  if (view === Views.MONTH) {
+    const diffDays = mEnd.diff(mStart, 'days')
+    if (diffDays <= 1) {
+      mStart = mStart.hour(now.hour()).minute(now.minute()).second(0)
+      mEnd = mStart.clone().add(1, 'hour')
+    }
+  }
+
+  return {
+    date: mStart.toDate(),
+    time: mStart.format('HH:mm'),
+    start: mStart.toDate(),
+    end: mEnd.toDate(),
+  }
+}
 
 export default function SchedulePage() {
   const { openModal } = useModal()
@@ -67,66 +106,78 @@ export default function SchedulePage() {
     []
   )
 
-  const handleSelectSlot = useCallback(
-    (slot: SlotInfo) => {
+  const handleCreateEvent = useCallback(
+    (data: EventFormData) => {
+      const { start, end } = buildScheduleDates(data.date, data.time)
+
+      startTransition(async () => {
+        const result = await createSchedule({
+          carNumber: data.carNumber,
+          name: data.name,
+          phone: data.customer_phone,
+          description: data.description,
+          startDate: start,
+          endDate: end,
+        })
+
+        if (await handleAdminActionResult(result)) return
+
+        if (result.status === Status.ERROR) {
+          toast.error(result.message)
+          return
+        }
+        fetchEvents()
+      })
+    },
+    [startTransition, fetchEvents]
+  )
+
+  const openCreateModal = useCallback(
+    (initialDate: Date, initialTime: string) => {
       openModal(
         <EventModal
-          onSave={(data) => {
-            const currentHour = moment().hour()
-            let mStart = moment(slot.start)
-            let mEnd = moment(slot.end)
-            if (view === Views.MONTH) {
-              const diffDays = mEnd.diff(mStart, 'days')
-              if (diffDays <= 1) {
-                mStart = mStart.hour(currentHour).minute(0).second(0)
-                mEnd = mStart.clone().add(1, 'hour')
-              }
-            }
-
-            const start = mStart.toDate()
-            const end = mEnd.toDate()
-
-            startTransition(async () => {
-              const result = await createSchedule({
-                carNumber: data.carNumber,
-                name: data.name,
-                phone: data.customer_phone,
-                description: data.description,
-                startDate: start,
-                endDate: end,
-              })
-
-              if (await handleAdminActionResult(result)) return
-
-              if (result.status === Status.ERROR) {
-                toast.error(result.message)
-                return
-              }
-              fetchEvents()
-            })
-          }}
+          initialData={{ date: initialDate, time: initialTime }}
+          onSave={handleCreateEvent}
         />,
         { title: 'Створити запис' }
       )
     },
-    [openModal, startTransition, fetchEvents, view]
+    [openModal, handleCreateEvent]
   )
+
+  const handleSelectSlot = useCallback(
+    (slot: SlotInfo) => {
+      const { date: slotDate, time: slotTime } = resolveSlotDateTime(slot, view)
+      openCreateModal(slotDate, slotTime)
+    },
+    [openCreateModal, view]
+  )
+
+  const handleAddEvent = useCallback(() => {
+    openCreateModal(date, getDefaultTime())
+  }, [openCreateModal, date])
 
   const handleSelectEvent = useCallback(
     (event: CalendarEvent) => {
       openModal(
         <EventModal
-          initialData={event.data}
+          initialData={{
+            ...event.data,
+            date: event.start,
+            time: moment(event.start).format('HH:mm'),
+          }}
           isEditing
           onSave={(data) => {
+            const { start, end } = buildScheduleDates(data.date, data.time)
+
             startTransition(async () => {
               const result = await updateSchedule(event.id, {
                 carNumber: data.carNumber,
                 name: data.name,
                 phone: data.customer_phone,
                 description: data.description,
-                startDate: event.start,
-                endDate: event.end,
+                startDate: start,
+                endDate: end,
               })
               if (await handleAdminActionResult(result)) return
 
@@ -175,6 +226,10 @@ export default function SchedulePage() {
     <div className="flex flex-col gap-4 h-full">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-gray-900">Графік</h1>
+        <Button onClick={handleAddEvent} disabled={isPending}>
+          <PlusIcon data-icon="inline-start" />
+          Додати запис
+        </Button>
       </div>
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex-1 min-h-[600px]">
         <Calendar

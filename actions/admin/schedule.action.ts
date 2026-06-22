@@ -83,6 +83,8 @@ export async function updateSchedule(id: number, data: Omit<Schedule, "id">) {
         name: data.name,
         phone: data.phone,
         description: data.description,
+        startDate: data.startDate,
+        endDate: data.endDate,
       },
     });
     log.info({ result: { scheduleId: schedule.id } }, 'Schedule updated');
