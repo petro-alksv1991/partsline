@@ -148,9 +148,16 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
     const list = brandFilters.length > 0
       ? data.products.filter(p => p.brand !== null && brandFilters.includes(p.brand))
       : data.products;
-    if (sortOrder === 'asc')  return [...list].sort((a, b) => a.price - b.price);
-    if (sortOrder === 'desc') return [...list].sort((a, b) => b.price - a.price);
-    return list;
+    if (sortOrder === 'none') return list;
+    // Привиди (0 € або без складу) завжди в кінці, незалежно від напряму сортування ціни —
+    // інакше сортування «ціна зростає» виштовхнуло б плейсхолдери 0 € на початок.
+    const isPhantom = (p: ProductDTO) =>
+      p.price === 0 || (p.quantityStock === 0 && p.quantityStore === 0);
+    return [...list].sort((a, b) => {
+      const pa = isPhantom(a), pb = isPhantom(b);
+      if (pa !== pb) return pa ? 1 : -1;
+      return sortOrder === 'asc' ? a.price - b.price : b.price - a.price;
+    });
   })();
 
   return (
