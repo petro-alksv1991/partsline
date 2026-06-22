@@ -363,3 +363,12 @@ model ProductKtypeOverride {
   @@index([kTypeNumber])
 }
 
+// Знімок останнього відомого залишку квоти VIS. lastClickCount = залишок (підтверджено
+// емпірично — лічильник убуває). Один рядок (id=1), оновлюється при КОЖНОМУ реальному
+// виклику VIS (résolution plaque non cachée), не з кешу. Читається GET /api/vis-quota.
+model VisQuotaSnapshot {
+  id        Int      @id @default(1)
+  remaining Int
+  updatedAt DateTime @updatedAt
+}
+
