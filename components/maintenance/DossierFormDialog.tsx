@@ -26,7 +26,7 @@ import {
 
 type DossierFormProps = {
   dossier?: Dossier;
-  onSuccess: () => void;
+  onSuccess: (id: number) => void;
 };
 
 function DossierForm({ dossier, onSuccess }: DossierFormProps) {
@@ -73,7 +73,8 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
         result?.message ?? (isEditing ? 'Досьє оновлено' : 'Досьє створено'),
       );
       closeModal();
-      onSuccess();
+      const savedId = isEditing ? dossier!.id : (result as any)?.data?.id;
+      onSuccess(savedId);
     });
   }
 
@@ -194,7 +195,7 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
   );
 }
 
-export function useDossierCreateModal(onCreated: () => void) {
+export function useDossierCreateModal(onCreated: (id: number) => void) {
   const { openModal } = useModal();
 
   return () => {
@@ -205,7 +206,7 @@ export function useDossierCreateModal(onCreated: () => void) {
   };
 }
 
-export function useDossierEditModal(onUpdated: () => void) {
+export function useDossierEditModal(onUpdated: (id: number) => void) {
   const { openModal } = useModal();
 
   return (dossier: Dossier) => {

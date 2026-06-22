@@ -101,7 +101,7 @@ export async function createDossier(data: DossierFormValues) {
   }
 
   try {
-    await prisma.dossier.create({
+    const created = await prisma.dossier.create({
       data: {
         carBrand: parsed.data.carBrand,
         carNumber: parsed.data.carNumber,
@@ -110,7 +110,7 @@ export async function createDossier(data: DossierFormValues) {
       },
     })
 
-    return StatusAction.success("Досьє успішно створено")
+    return StatusAction.success("Досьє успішно створено", { id: created.id })
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message
     return StatusAction.error(message)

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type MouseEvent } from "react"
+import { useEffect, useState, type MouseEvent } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronRight } from "lucide-react"
 import type { DossierWithMaintenances } from "@/types/dossier.type"
@@ -34,6 +34,7 @@ type MaintenanceDossiersTableProps = {
   data: DossierWithMaintenances[]
   emptyMessage?: string
   pagination?: DataTablePagination
+  highlightedId?: number | null
   deletingId?: number | null
   deletingMaintenanceId?: number | null
   onEdit: (dossier: DossierWithMaintenances) => void
@@ -53,6 +54,7 @@ export function MaintenanceDossiersTable({
   data,
   emptyMessage = "Немає даних",
   pagination,
+  highlightedId,
   deletingId,
   deletingMaintenanceId,
   onEdit,
@@ -60,7 +62,29 @@ export function MaintenanceDossiersTable({
   onDeleteMaintenance,
 }: MaintenanceDossiersTableProps) {
   const router = useRouter()
-  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set())
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(
+    highlightedId != null ? new Set([highlightedId]) : new Set(),
+  )
+
+  useEffect(() => {
+    if (highlightedId != null) {
+      setExpandedIds((prev) => {
+        if (prev.has(highlightedId)) return prev
+        const next = new Set(prev)
+        next.add(highlightedId)
+        return next
+      })
+    }
+  }, [highlightedId])
+
+  const sortedData =
+    highlightedId != null
+      ? [...data].sort((a, b) => {
+          if (a.id === highlightedId) return -1
+          if (b.id === highlightedId) return 1
+          return 0
+        })
+      : data
 
   const toggleExpanded = (id: number, open: boolean) => {
     setExpandedIds((prev) => {
@@ -122,7 +146,7 @@ export function MaintenanceDossiersTable({
               </TableRow>
             </TableBody>
           ) : (
-            data.map((dossier) => {
+            sortedData.map((dossier) => {
               const isExpanded = expandedIds.has(dossier.id)
               const maintenanceCount = dossier.maintenances.length
 
