@@ -67,6 +67,9 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   useEffect(() => {
     if (!sub) return; // вид індексу — не завантажувати продукти без підкатегорії
 
+    // Скидання UI при зміні навігації (sub/page/véhicule). Це навмисний reset, не похідний стан:
+    // залежності ефекту не містять цих state → каскадний ререндер без ризику циклу.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSortOrder('none');
     setBrandFilters([]);
     setLoading(true);
@@ -142,7 +145,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
 
   const sortedProducts = (() => {
     if (!data) return [];
-    let list = brandFilters.length > 0
+    const list = brandFilters.length > 0
       ? data.products.filter(p => p.brand !== null && brandFilters.includes(p.brand))
       : data.products;
     if (sortOrder === 'asc')  return [...list].sort((a, b) => a.price - b.price);
