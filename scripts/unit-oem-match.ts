@@ -4,7 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, scoreArticleOemMatch } from '../lib/oem-match';
+import { buildOemSet, extractEngineCode, getRefs, matchAndScoreOemSet, normalize, scoreArticleOemMatch } from '../lib/oem-match';
 
 let passed = 0;
 let failed = 0;
@@ -270,6 +270,154 @@ test('A6460920001 (OM646) en oemSet, enginePrefix=642 → score 0 (incompatible)
   const oemSet = makeSet('A6460920001');
   const product = { sku: null, code: null, crossCode: 'A6460920001' };
   assert.equal(matchAndScoreOemSet(product, oemSet, '642'), 0);
+});
+
+// ─── P4(c) : normalize() aligné sur normalize_code SQL ───────────────────────
+// normalize() retire désormais TOUTE ponctuation interne (slash, point, deux-points),
+// pas seulement espaces/tirets. Objectif : matcher les refs crossCode à ponctuation
+// interne que TecDoc renvoie sans séparateur (faux négatifs de type (b) de l'audit).
+
+console.log('\n─── P4(c) normalize() — ponctuation interne ───');
+
+test('normalize("116 050 0165/HD") → "1160500165HD" (slash retiré)', () => {
+  assert.equal(normalize('116 050 0165/HD'), '1160500165HD');
+});
+
+test('MEYLE "116 050 0165/HD" matche oemSet "1160500165HD" (avant: slash bloquait)', () => {
+  const oemSet  = makeSet('1160500165HD');
+  const product = { sku: null, code: null, crossCode: 'MEYLE: 116 050 0165/HD' };
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1,
+    'le slash interne ne doit plus empêcher le match');
+});
+
+test('MANN "WK 820/16" → "WK82016" matche oemSet "WK82016" (slash + espace retirés)', () => {
+  const oemSet  = makeSet('WK 820/16');           // côté TecDoc : aussi normalisé
+  const product = { sku: 'WK82016', code: null, crossCode: null };
+  assert.equal(normalize('WK 820/16'), 'WK82016');
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1);
+});
+
+test('Ref terminée par ":" (anomalie F1, ex. "8K0 407 509 R:") matche "8K0407509R"', () => {
+  const oemSet  = makeSet('8K0407509R');
+  const product = { sku: null, code: null, crossCode: '8K0 407 509 R:' };
+  assert.equal(normalize('8K0 407 509 R:'), '8K0407509R');
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1,
+    'le deux-points résiduel ne doit plus bloquer le match');
+});
+
+test('Ref à point "R151.54" matche oemSet "R151.54" (point retiré des deux côtés)', () => {
+  const oemSet  = makeSet('R151.54');
+  const product = { sku: null, code: null, crossCode: 'R151.54' };
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1);
+});
+
+test('F1 id=38 réel — crossCode multi-lignes séparé par ":" → toutes les OE matchent', () => {
+  // Format réel du produit id=38 : chaque OE sur sa ligne, terminée par ":",
+  // entremêlée d'en-têtes constructeur ("VW") et de préfixes marque ("FEBI:\tcode").
+  const id38 = [
+    'VW', '8KD 407 509:', '8K0 407 509 R:', '4GD407509:', '8K0407509R:',
+    'DELPHI:\tTC2974', 'FEBI:\tFE103473', 'LEMFÖRDER:\t35687 01',
+  ].join('\n');
+  const product = { sku: null, code: null, crossCode: id38 };
+  const refs    = getRefs(product).map(normalize);
+  assert.ok(refs.every(r => !r.includes(':')), 'aucun ":" résiduel');
+  assert.ok(!refs.some(r => r.startsWith('FEBI') || r.startsWith('DELPHI') || r.startsWith('LEMF')),
+    'aucune marque collée au code');
+  // l'OE Audi 8K0407509R (que TecDoc renvoie sans séparateur) doit matcher
+  const oemSet = makeSet('8K0407509R');
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1);
+});
+
+// ─── F2 : strip de préfixe marque robuste dans getRefs() ─────────────────────
+// Le strip de préfixe "MARQUE: code" gère désormais les marques en casse mixte,
+// avec accents, &, parenthèses — pas seulement ALL-CAPS. normalize() seul NE
+// suffit PAS (la marque resterait collée au code : "BORGBECKBDL6824").
+
+console.log('\n─── F2 strip préfixe marque (getRefs) ───');
+
+test('BORG & BECK:BDL6824 — préfixe "&" strippé → matche "BDL6824" (cas réel audit F2)', () => {
+  const oemSet  = makeSet('BDL6824');
+  const product = { sku: null, code: null, crossCode: 'BORG & BECK:\tBDL6824' };
+  assert.deepEqual(getRefs(product), ['BDL6824'],
+    'le préfixe "BORG & BECK:" doit être retiré malgré le &');
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1);
+});
+
+test('Marque casse mixte "Bendix: 1234" — préfixe strippé → matche "1234"', () => {
+  const oemSet  = makeSet('1234');
+  const product = { sku: null, code: null, crossCode: 'Bendix: 1234' };
+  assert.deepEqual(getRefs(product), ['1234']);
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1);
+});
+
+test('Marque accentuée "AD KÜHNER: 5678" — préfixe strippé → matche "5678"', () => {
+  const oemSet  = makeSet('5678');
+  const product = { sku: null, code: null, crossCode: 'AD KÜHNER: 5678' };
+  assert.deepEqual(getRefs(product), ['5678']);
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1);
+});
+
+test('Label parasite "Numéro du fabricant: 100472" — strippé → matche "100472"', () => {
+  const oemSet  = makeSet('100472');
+  const product = { sku: null, code: null, crossCode: 'Numéro du fabricant: 100472' };
+  assert.deepEqual(getRefs(product), ['100472']);
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1);
+});
+
+test('NON-RÉGRESSION F1 : "8K0 407 509 R:" (": " final, pas de code après) PRÉSERVÉ', () => {
+  const oemSet  = makeSet('8K0407509R');
+  const product = { sku: null, code: null, crossCode: '8K0 407 509 R:' };
+  assert.deepEqual(getRefs(product), ['8K0 407 509 R:'],
+    'le ref ne doit PAS être zappé — le ":" final est géré par normalize, pas par le strip');
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1);
+});
+
+test('SÉCURITÉ : label purement numérique "1234567: 8901234" NON strippé (OE préservé)', () => {
+  // Pas de lettre avant le ":" → ce n'est pas une marque → on ne strippe pas,
+  // sinon on perdrait l'OE "1234567". Les deux refs doivent matcher.
+  const product = { sku: null, code: null, crossCode: '1234567: 8901234' };
+  assert.deepEqual(getRefs(product), ['1234567: 8901234']);
+  assert.equal(matchAndScoreOemSet(product, makeSet('1234567'), undefined), -1,
+    'collé → "12345678901234" ne matche pas "1234567" : aucun faux strip, mais aussi pas de faux match');
+});
+
+test('Préfixe ALL-CAPS classique "FEBI: 100472" — comportement inchangé', () => {
+  const oemSet  = makeSet('100472');
+  const product = { sku: null, code: null, crossCode: 'FEBI: 100472' };
+  assert.deepEqual(getRefs(product), ['100472']);
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1);
+});
+
+// ─── Non-régression : cas validés des sessions précédentes ───────────────────
+
+console.log('\n─── Non-régression cas historiques ───');
+
+test('FEBI 100472 en oemSet → match neutre (score 1)', () => {
+  const oemSet  = makeSet('100472');
+  const product = { sku: null, code: '100472', crossCode: 'FEBI: 100472' };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '651'), 1);
+});
+
+test('MANN WK820 (code propre) en oemSet → match neutre (score 1)', () => {
+  const oemSet  = makeSet('WK82016');
+  const product = { sku: 'WK82016', code: null, crossCode: null };
+  assert.equal(matchAndScoreOemSet(product, oemSet, '651'), 1);
+});
+
+test('BRECK 291920070300 → ancrage "291" ≠ 651, match neutre préservé (PAS faux 0)', () => {
+  const oemSet  = makeSet('291920070300');
+  const product = { sku: null, code: '29192007.0300', crossCode: null }; // point interne BRECK
+  assert.equal(normalize('29192007.0300'), '291920070300');
+  assert.equal(extractEngineCode(normalize('291920070300')), '291');
+  assert.equal(matchAndScoreOemSet(product, oemSet, '651'), 1,
+    'plaquette de frein BRECK — neutre, jamais incompatible');
+});
+
+test('NRF 32860 (sku) normalise proprement → "32860" (override route-level inchangé)', () => {
+  const oemSet  = makeSet('32860');
+  const product = { sku: '32860', code: null, crossCode: null };
+  assert.equal(normalize('32860'), '32860');
+  assert.equal(matchAndScoreOemSet(product, oemSet), 1);
 });
 
 // ─── Résumé ───────────────────────────────────────────────────────────────────
