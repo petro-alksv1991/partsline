@@ -2,6 +2,7 @@ import BreadCrumbs from "@/components/common/BreadCrumbs";
 import { prisma } from "@/lib/prisma";
 import { loadBrandSet, parseQuery } from "@/lib/search-parser";
 import { fuzzyTokens, fuzzyTitleSearch, FUZZY_RESULT_THRESHOLD } from "@/lib/fuzzy-search";
+import { loadCategoryLexicon, matchCategory, normalizeWords } from "@/lib/category-match";
 import Image from "next/image";
 import Link from "next/link";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
@@ -37,7 +38,8 @@ type SearchProduct = {
   quantityStore: number; quantityStock: number;
   images: { url: string }[];
   category: { name: string } | null;
-  _fuzzy?: boolean;   // résultat du fallback flou (toujours trié après les exacts)
+  _semantic?: boolean; // résultat du complément catégorie-sémantique (trié après exacts, avant flou)
+  _fuzzy?: boolean;    // résultat du fallback flou (toujours trié en dernier)
 };
 
 // Détecte si la query ressemble à une référence pièce/OEM saisie avec espaces :
@@ -228,6 +230,43 @@ export default async function SearchPage(props: {
             }) as SearchProduct[];
       }
 
+      // ── Complément catégorie-sémantique : keyword = nom de catégorie ─────────
+      // Ex : "bosch freinage" → titres « Disque de frein BOSCH » (mot "freinage"
+      // absent du titre). Priorité ABSOLUE au littéral : ne s'active que si
+      //   (a) l'exact a renvoyé < seuil, OU
+      //   (b) AUCUN résultat littéral ne contient le mot-catégorie dans son titre
+      // → le complément n'apporte que des produits que le littéral ne couvre pas.
+      {
+        const lexicon  = await loadCategoryLexicon();
+        const catMatch = matchCategory(parsed.keywords, lexicon);
+        if (catMatch) {
+          const literalCoversCategory = rows.some(r => {
+            const tw = new Set(normalizeWords(r.title ?? ""));
+            return catMatch.matchedWords.every(w => tw.has(w));
+          });
+          if (rows.length < FUZZY_RESULT_THRESHOLD || !literalCoversCategory) {
+            // AND logique : catégorie ET (marque si détectée) ET (réf si détectée)
+            const and: object[] = [{ categoryId: { in: catMatch.categoryIds } }];
+            if (parsed.brand) and.push({ title: { contains: parsed.brand, mode: "insensitive" as const } });
+            if (parsed.oemRef) and.push({
+              OR: [
+                { code:      { contains: parsed.oemRef, mode: "insensitive" as const } },
+                { sku:       { contains: parsed.oemRef, mode: "insensitive" as const } },
+                { crossCode: { contains: parsed.oemRef, mode: "insensitive" as const } },
+              ],
+            });
+            const semRows = await prisma.product.findMany({
+              where:  { isActive: true, AND: and },
+              select: SEARCH_SELECT,
+            }) as SearchProduct[];
+            const existing = new Set(rows.map(r => r.id));
+            const fresh = semRows.filter(r => !existing.has(r.id));
+            for (const sr of fresh) sr._semantic = true;
+            rows = [...rows, ...fresh];
+          }
+        }
+      }
+
       // ── Fallback flou (pg_trgm) : UNIQUEMENT si l'exact est pauvre ───────────
       // Ne s'active que si la recherche exacte ci-dessus a renvoyé < seuil résultats
       // ET que la query a des tokens texte ≥4 lettres (pas une réf OEM). Les résultats
@@ -252,14 +291,17 @@ export default async function SearchPage(props: {
         }
       }
 
-      // Tri : exacts d'abord (par score 1→6), puis flous (ordre de similarité préservé).
+      // Tri en 3 niveaux : littéral (0) < catégorie-sémantique (1) < flou (2).
+      // Le littéral garde son scoring 1→6 ; les compléments suivent, jamais devant.
+      const tier = (p: SearchProduct) => (p._fuzzy ? 2 : p._semantic ? 1 : 0);
       rows.sort((a, b) => {
-        const fa = a._fuzzy ? 1 : 0;
-        const fb = b._fuzzy ? 1 : 0;
-        if (fa !== fb) return fa - fb;            // non-flou toujours avant flou
-        if (fa === 1) return 0;                   // flous : conserver l'ordre de similarité
-        const diff = scoreProduct(b, q) - scoreProduct(a, q);
-        return diff !== 0 ? diff : (a.title ?? "").localeCompare(b.title ?? "");
+        const ta = tier(a), tb = tier(b);
+        if (ta !== tb) return ta - tb;
+        if (ta === 0) {                            // littéraux : score décroissant
+          const diff = scoreProduct(b, q) - scoreProduct(a, q);
+          return diff !== 0 ? diff : (a.title ?? "").localeCompare(b.title ?? "");
+        }
+        return (a.title ?? "").localeCompare(b.title ?? ""); // compléments : alpha stable
       });
 
       totalCount = rows.length;
