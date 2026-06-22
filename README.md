@@ -34,6 +34,8 @@
 | Міграція Shafer — 3400 продуктів перекатегоризовано | `scripts/migrate-shafer.ts` | ✅ |
 | `extractProductBrand()` — витягування марки з заголовку (Pattern 1 + Pattern 2) | `app/api/category/products/route.ts` | ✅ |
 | `/search` — 1 запит Prisma (findMany без ліміту), scoring in-memory на всіх результатах, пагінація 20/сторінку, реальний totalCount | `app/search/page.tsx` | ✅ |
+| Нечіткий fallback pg_trgm (word_similarity ≥0.5, тільки якщо точний < 3, з десакцентуванням) | `lib/fuzzy-search.ts` + `app/search/page.tsx` | ✅ |
+| `normalize()` зведено до SQL `normalize_code` (прибирає всю не-алфанумерику) + робастний strip марок у `getRefs` | `lib/oem-match.ts` | ✅ |
 | Cache `Map` в пам'яті для `getVehicleDetails` + `getAssemblyGroupFacets` | `lib/tecdoc.ts` | ✅ |
 | Кеш VIS plaques (`VehicleLookupCache`) — TTL 30 днів, 0 кредитів при cache HIT, запис без await | `app/api/vehicles/resolve/route.ts` + `prisma/schema.prisma` | ✅ |
 | Mobile bottom sheet (сортування / фільтр / марка) | `components/category/CategoryProducts.tsx` + `app/search/results/page.tsx` | ✅ |
@@ -656,6 +658,27 @@ const result = parseQuery(rawQuery, brandSet);
 - ≥10 входжень у каталозі
 - Виключено: OEM-марки авто (MERCEDES, BMW, VW…), загальні слова (FILTER, BLUE…)
 - Результат кешується в пам'яті (`_brandCache`) — один DB-запит за весь час роботи процесу
+
+---
+
+## 6quater. НЕЧІТКИЙ ПОШУК — `lib/fuzzy-search.ts`
+
+Доповнення до загального пошуку (`/search`) через pg_trgm `word_similarity`.
+Витягує BOSCH з "bosh", filtre з "filtr", démarreur з "demareur" (друкарські помилки).
+
+**Принцип — ДОПОВНЕННЯ, не заміна:**
+- Вмикається ТІЛЬКИ якщо точний пошук (ILIKE) дав < 3 результати (`FUZZY_RESULT_THRESHOLD`).
+- Точні результати завжди першими (score 1→6); нечіткі додаються після (флаг `_fuzzy`).
+- Поріг схожості 0.5 (`FUZZY_SIM_THRESHOLD`) — підібраний емпірично на prod:
+  bosh→BOSCH=0.60, filtr→filtre=0.83 проходять; шум (Boulon, boot) ≤0.40 відсікається.
+- Десакцентування (`deaccent` JS + `translate()` SQL, симетрично) — "demareur"→"démarreur".
+- Гарди: токени < 4 літер і OEM-рефи (з цифрою) виключені; запит ≥3 символи.
+
+**Інфраструктура:** розширення pg_trgm (1.6) + 3 GIN-індекси `normalize_code(sku/code/crossCode)`
+в prod. Індексу на title немає → seq scan ~60 мс на 4800 рядків (прийнятно для рідкісного fallback).
+
+**Документовані межі (трасуються в `scripts/test-fuzzy-search.ts`, 45 кейсів):**
+транспозиції літер (bsoch→bosch 0.20) і потрійні помилки (amrtiseur 0.47) — поза покриттям 0.5.
 
 ---
 

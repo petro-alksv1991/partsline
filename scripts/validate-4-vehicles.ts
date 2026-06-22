@@ -13,6 +13,10 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { getArticlesByVehicle, getAssemblyGroupFacets, getVehicleDetails } from '../lib/tecdoc';
 import { buildOemSet, matchAndScoreOemSet, getRefs, normalize, extractEngineCode } from '../lib/oem-match';
+import {
+  normalizeWords, wordMatchScore, FR_STOPWORDS, SLUG_NODEID_OVERRIDE, SLUG_SYNONYMS,
+  FALSE_POSITIVE_PREFIXES as FALSE_POSITIVE_PFX,
+} from '../lib/category-match';
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL!, ssl: { rejectUnauthorized: false } });
 const prisma  = new PrismaClient({ adapter });
@@ -32,45 +36,6 @@ const UNIVERSAL_PARENTS = new Set(['lubrifiants', 'nettoyant-et-absorbant', 'pne
 
 // ── Réplication du resolveNodeIds de route.ts ────────────────────────────────
 
-const FR_STOPWORDS       = new Set(['de','du','la','le','les','des','d','l','en','et','un','une','au','aux','par','sur','avec','pour','dans','a']);
-const FALSE_POSITIVE_PFX = ['turbo', 'joint'];
-
-function normalizeWords(str: string): string[] {
-  return str.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 1).map(w => w.replace(/s$/, ''));
-}
-
-function wordMatchScore(a: string[], b: string[]): number {
-  const setB = new Set(b);
-  return a.filter(w => setB.has(w)).length / Math.max(a.length, b.length, 1);
-}
-
-// ── Miroir exact de route.ts — SLUG_NODEID_OVERRIDE + SLUG_SYNONYMS ─────────
-// Maintenir en sync avec app/api/category/products/route.ts
-
-const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
-  'composants-lectriques-de-la-climatisation':                                    [100243],
-  'rservoir-de-liquide-de-direction-assiste':                                     [100199, 100012],
-  'capteur-de-temprature-de-liquide-de-refroidissement-et-sonde-de-temprature-de-liquide-de-refroidissement': [100553],
-};
-
-const SLUG_SYNONYMS: Record<string, string> = {
-  'dmarreur':                                              'demarreur',
-  'rservoirs-de-carburant-et-composants-associs':          'reservoir carburant piece',
-  'joint-d-tanchit-vilebrequin':                           'bague etancheite arbre radial',
-  'joint-d-tanchit-arbre-cames':                           'arbre came',
-  'composants-de-recirculation-des-gaz-d-chappement':      'recyclage gaz echappement',
-  'vase-d-expansion-liquide-de-refroidissement':            'vase expansion',
-  'cardan':                                                'arbre transmission',
-  'intercooler':                                           'refroidisseur air suralimentation',
-  'culbuteur':                                             'soupape reglage',
-  'joints-rotule-et-composants-associs':                   'rotule suspension',
-  'filtre-de-transmission-automatique':                    'boite vitesse automatique',
-  'bras-de-suspension-et-composants-associs':              'bras oscillant suspension',
-  'kit-d-embrayage-et-volant-moteur':                      'kit embrayage volant',
-  'joint-de-cache-culbuteurs':                             'joint couvre culasse',
-  'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
-};
 
 const facetCache  = new Map<number, Array<{ assemblyGroupNodeId: number; assemblyGroupName: string }>>();
 const nodeIdCache = new Map<string, number[]>();
@@ -243,6 +208,9 @@ async function simulateCategory(
 
   const subLabel = cat.slug;
   const { nodeIds, bestMatch, bestScore, via } = await resolveNodeIds(v.kType, subLabel);
+
+  // SIG: signature déterministe (kType+slug → nodeIds triés) pour diff refacto
+  console.log(`SIG kType=${v.kType} cat=${subLabel} via=${via} nodeIds=[${[...nodeIds].sort((a, b) => a - b).join(',')}]`);
 
   if (nodeIds.length === 0 && cat.stock > 5) {
     anomalies.push(`WARN: nodeId=null pour catégorie "${cat.slug}" (stock=${cat.stock}) — risque troncature`);

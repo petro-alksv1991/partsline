@@ -152,7 +152,7 @@ export async function POST(req: Request) {
         kTypeNumber = allVehicles[0].kTypeNumber;
         carName     = allVehicles[0].carName;
         mfrName     = allVehicles[0].mfrName;
-        // Écriture non-bloquante dans le cache
+        // Неблокуючий запис у кеш
         prisma.vehicleLookupCache.upsert({
           where:  { plate: normalizedPlate },
           update: { kTypeNumber, carName, mfrName, vin: null, createdAt: new Date() },
@@ -244,13 +244,15 @@ export async function POST(req: Request) {
       'TecDoc parallel fetch done',
     );
 
-    log.info({
-      assemblyGroupNodeId,
-      kTypeNumber,
-      totalFromTecDoc,
-      totalTecDocArticles: tecDocArticles.length,
-      fullFetchTriggered: assemblyGroupNodeId !== undefined && totalFromTecDoc > 50 && totalFromTecDoc <= 200,
-    }, 'PROD_DIAG: fetch params');
+    if (process.env.TECDOC_DIAG === '1') {
+      log.info({
+        assemblyGroupNodeId,
+        kTypeNumber,
+        totalFromTecDoc,
+        totalTecDocArticles: tecDocArticles.length,
+        fullFetchTriggered: assemblyGroupNodeId !== undefined && totalFromTecDoc > 50 && totalFromTecDoc <= 200,
+      }, 'PROD_DIAG: fetch params');
+    }
 
   } catch (err) {
     if (err instanceof TecDocError) {
@@ -376,7 +378,7 @@ export async function POST(req: Request) {
       if (newOemsAdded > 0) scoredSpecific = scoreSpecific(oemSet);
     }
 
-    // Overrides manuels — corrigent les gaps TecDoc sans toucher au flux OEM standard.
+    // Ручні override — виправляють прогалини TecDoc без зміни стандартного OEM-флоу.
     scoredSpecific.sort((a, b) => b.score - a.score);
 
     const oemMatchedIds  = new Set(scoredSpecific.filter(x => x.score >= 1).map(x => x.p.id));

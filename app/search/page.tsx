@@ -1,6 +1,8 @@
 import BreadCrumbs from "@/components/common/BreadCrumbs";
 import { prisma } from "@/lib/prisma";
 import { loadBrandSet, parseQuery } from "@/lib/search-parser";
+import { fuzzyTokens, fuzzyTitleSearch, FUZZY_RESULT_THRESHOLD } from "@/lib/fuzzy-search";
+import { loadCategoryLexicon, matchCategory, normalizeWords } from "@/lib/category-match";
 import Image from "next/image";
 import Link from "next/link";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
@@ -36,6 +38,8 @@ type SearchProduct = {
   quantityStore: number; quantityStock: number;
   images: { url: string }[];
   category: { name: string } | null;
+  _semantic?: boolean; // résultat du complément catégorie-sémantique (trié après exacts, avant flou)
+  _fuzzy?: boolean;    // résultat du fallback flou (toujours trié en dernier)
 };
 
 // Détecte si la query ressemble à une référence pièce/OEM saisie avec espaces :
@@ -53,8 +57,10 @@ function isOemQuery(q: string): boolean {
   return stripped.length >= 5 && /\d/.test(stripped);
 }
 
-// Normalise une query OEM : strip séparateurs + majuscules.
-// "651 090 31 52" → "6510903152", "A 651 090 31 52" → "A6510903152"
+// Нормалізація OEM-рядка запиту: прибирає роздільники (пробіли/дефіси/крапки) + uppercase.
+// "651 090 31 52" → "6510903152", "A 651 090 31 52" → "A6510903152".
+// Роль відмінна від normalize (oem-match) — тут нормалізуємо ввід користувача для ILIKE,
+// а не склад crossCode для OEM-set.
 function normalizeOemQuery(q: string): string {
   return q.replace(/[\s\-\.]/g, "").toUpperCase();
 }
@@ -226,10 +232,78 @@ export default async function SearchPage(props: {
             }) as SearchProduct[];
       }
 
-      // Tri : score décroissant, puis titre alphabétique pour les ex-æquo.
+      // ── Complément catégorie-sémantique : keyword = nom de catégorie ─────────
+      // Ex : "bosch freinage" → titres « Disque de frein BOSCH » (mot "freinage"
+      // absent du titre). Priorité ABSOLUE au littéral : ne s'active que si
+      //   (a) l'exact a renvoyé < seuil, OU
+      //   (b) AUCUN résultat littéral ne contient le mot-catégorie dans son titre
+      // → le complément n'apporte que des produits que le littéral ne couvre pas.
+      {
+        const lexicon  = await loadCategoryLexicon();
+        const catMatch = matchCategory(parsed.keywords, lexicon);
+        if (catMatch) {
+          const literalCoversCategory = rows.some(r => {
+            const tw = new Set(normalizeWords(r.title ?? ""));
+            return catMatch.matchedWords.every(w => tw.has(w));
+          });
+          if (rows.length < FUZZY_RESULT_THRESHOLD || !literalCoversCategory) {
+            // AND logique : catégorie ET (marque si détectée) ET (réf si détectée)
+            const and: object[] = [{ categoryId: { in: catMatch.categoryIds } }];
+            if (parsed.brand) and.push({ title: { contains: parsed.brand, mode: "insensitive" as const } });
+            if (parsed.oemRef) and.push({
+              OR: [
+                { code:      { contains: parsed.oemRef, mode: "insensitive" as const } },
+                { sku:       { contains: parsed.oemRef, mode: "insensitive" as const } },
+                { crossCode: { contains: parsed.oemRef, mode: "insensitive" as const } },
+              ],
+            });
+            const semRows = await prisma.product.findMany({
+              where:  { isActive: true, AND: and },
+              select: SEARCH_SELECT,
+            }) as SearchProduct[];
+            const existing = new Set(rows.map(r => r.id));
+            const fresh = semRows.filter(r => !existing.has(r.id));
+            for (const sr of fresh) sr._semantic = true;
+            rows = [...rows, ...fresh];
+          }
+        }
+      }
+
+      // ── Fallback flou (pg_trgm) : UNIQUEMENT si l'exact est pauvre ───────────
+      // Ne s'active que si la recherche exacte ci-dessus a renvoyé < seuil résultats
+      // ET que la query a des tokens texte ≥4 lettres (pas une réf OEM). Les résultats
+      // flous sont AJOUTÉS (jamais en remplacement) et toujours triés après les exacts.
+      if (rows.length < FUZZY_RESULT_THRESHOLD) {
+        const tokens = fuzzyTokens(q);
+        if (tokens.length > 0) {
+          const fuzzyIds = await fuzzyTitleSearch(tokens);
+          const existing = new Set(rows.map(r => r.id));
+          const newIds   = fuzzyIds.filter(id => !existing.has(id));
+          if (newIds.length > 0) {
+            const fuzzyRows = await prisma.product.findMany({
+              where:  { id: { in: newIds }, isActive: true },
+              select: SEARCH_SELECT,
+            }) as SearchProduct[];
+            // Préserve l'ordre de pertinence flou renvoyé par fuzzyTitleSearch
+            const order = new Map(newIds.map((id, i) => [id, i]));
+            fuzzyRows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+            for (const fr of fuzzyRows) fr._fuzzy = true;
+            rows = [...rows, ...fuzzyRows];
+          }
+        }
+      }
+
+      // Tri en 3 niveaux : littéral (0) < catégorie-sémantique (1) < flou (2).
+      // Le littéral garde son scoring 1→6 ; les compléments suivent, jamais devant.
+      const tier = (p: SearchProduct) => (p._fuzzy ? 2 : p._semantic ? 1 : 0);
       rows.sort((a, b) => {
-        const diff = scoreProduct(b, q) - scoreProduct(a, q);
-        return diff !== 0 ? diff : (a.title ?? "").localeCompare(b.title ?? "");
+        const ta = tier(a), tb = tier(b);
+        if (ta !== tb) return ta - tb;
+        if (ta === 0) {                            // littéraux : score décroissant
+          const diff = scoreProduct(b, q) - scoreProduct(a, q);
+          return diff !== 0 ? diff : (a.title ?? "").localeCompare(b.title ?? "");
+        }
+        return (a.title ?? "").localeCompare(b.title ?? ""); // compléments : alpha stable
       });
 
       totalCount = rows.length;
