@@ -188,7 +188,7 @@ async function simulateCategory(
   v: typeof VEHICLES[0],
   cat: { id: number; slug: string; parentSlug: string | null; stock: number },
   enginePrefix: string,
-  dbProducts: Array<{ id: number; sku: string | null; code: string | null; crossCode: string | null }>,
+  dbProducts: Array<{ id: number; sku: string | null; code: string | null; crossCode: string | null; title: string | null }>,
   overrideMap: Map<number, 'compatible' | 'incompatible'>,
 ): Promise<CatResult> {
   const isUniversal = UNIVERSAL_PARENTS.has(cat.slug) || UNIVERSAL_PARENTS.has(cat.parentSlug ?? '');
@@ -246,6 +246,12 @@ async function simulateCategory(
     oemSet = await stepCFallback(articlesResult.articles, oemSet, enginePrefix, v.kType, nodeIds);
     scored = scoreAll(oemSet);
     stepCFired = true;
+  }
+
+  // SCORE0: продукти, що збіглися з OEM-set, але виключені через несумісну родину двигуна.
+  // Дамп для аудиту rigueur score=0 (FEBI 108288 — реальний linkage попри OEM "642").
+  for (const x of scored.filter(x => x.score === 0)) {
+    console.log(`SCORE0 kType=${v.kType} cat=${cat.slug} sku=${x.p.sku ?? '—'} title="${(x.p.title ?? '').slice(0, 50)}"`);
   }
 
   // Overrides
@@ -330,7 +336,7 @@ async function main() {
 
   const allProducts = await prisma.product.findMany({
     where: { OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }], isActive: true },
-    select: { id: true, categoryId: true, sku: true, code: true, crossCode: true },
+    select: { id: true, categoryId: true, sku: true, code: true, crossCode: true, title: true },
   });
   const productsByCategory = new Map<number, typeof allProducts>();
   for (const p of allProducts) {
