@@ -303,6 +303,17 @@ export async function GET(req: NextRequest) {
         .filter(o => o.status === 'compatible' && !oemMatched.has(o.productId))
         .map(o => productById.get(o.productId))
         .filter((p): p is NonNullable<typeof p> => p !== undefined),
+      // Депріоритезація score=0 (OEM збігся, але інша родина двигуна) — показуємо В КІНЦІ,
+      // НЕ виключаємо. FEBI 108288 (OEM "642") = реальний linkage на 119579 попри код двигуна.
+      // Безпечно: жоден підтверджено сумісний продукт ніколи не ховається; 'incompatible' override
+      // лишається єдиним механізмом приховування.
+      // TODO(2026-06-22): рішення тимчасове, залежить від відповіді TecAlliance —
+      //   "чи декалаж OEM/kType (108288) частий чи поодинокий?". Якщо поодинокий →
+      //   повернути сувору ексклюзію (score>=1) + точковий override 'compatible' для 108288.
+      //   Якщо частий → депріоритезація стає остаточним рішенням. Переглянути після відповіді.
+      ...scored
+        .filter(x => x.score === 0 && overrideMap.get(x.p.id) !== 'incompatible')
+        .map(x => x.p),
     ];
     const totalCount = products.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
