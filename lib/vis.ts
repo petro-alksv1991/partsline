@@ -24,6 +24,7 @@ export type { VISVehicle } from '@/lib/tecdoc';
 import type { VISVehicle } from '@/lib/tecdoc';
 import { getVehiclesByVIN } from '@/lib/tecdoc';
 import logger from '@/lib/logger';
+import { prisma } from '@/lib/prisma';
 
 const log = logger.child({ module: 'vis' });
 
@@ -150,6 +151,13 @@ async function visGet(url: string, apiKey: string): Promise<{ vehicles: VISVehic
   const lastClickCount = raw.lastClickCount;
   if (lastClickCount !== undefined) {
     log.info({ lastClickCount }, 'VIS quota remaining');
+    // Персистимо останній відомий залишок (неблокуюче, не сповільнює відповідь) —
+    // для GET /api/vis-quota. Оновлюється лише при реальному виклику VIS, не з кешу.
+    prisma.visQuotaSnapshot.upsert({
+      where:  { id: 1 },
+      update: { remaining: lastClickCount },
+      create: { id: 1, remaining: lastClickCount },
+    }).catch(err => log.error({ err }, 'VIS quota snapshot write failed'));
   }
   const entries = raw?.vehicles ?? [];
 
