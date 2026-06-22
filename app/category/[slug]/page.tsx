@@ -60,14 +60,26 @@ export default async function CategoryPage(
   // Сайдбар: кореневі категорії з підкатегоріями
   const roots = await prisma.category.findMany({
     where: { parentId: null },
-    include: { children: { orderBy: [{ sort: "asc" }, { name: "asc" }] } },
+    include: {
+      children: {
+        orderBy: [{ sort: "asc" }, { name: "asc" }],
+        include: { _count: { select: { products: true, children: true } } },
+      },
+    },
     orderBy: [{ sort: "asc" }, { name: "asc" }],
   });
+
+  // T3: приховуємо порожні листові категорії (0 товарів і без дітей) з навігації.
+  // Оборотно: лічильник рахується при кожному запиті — щойно з'явиться товар,
+  // count > 0 і категорія автоматично повертається в навігацію.
+  const isVisible = (c: { _count: { products: number; children: number } }) =>
+    c._count.products > 0 || c._count.children > 0;
+  const visibleRoots = roots.map(r => ({ ...r, children: r.children.filter(isVisible) }));
 
   // Поточна root-категорія
   const cat = await prisma.category.findUnique({
     where: { slug: selectedCat },
-    include: { children: true },
+    include: { children: { include: { _count: { select: { products: true, children: true } } } } },
   });
 
   if (!cat) {
@@ -107,7 +119,7 @@ export default async function CategoryPage(
         <aside className="hidden md:block md:col-span-3 h-fit rounded-2xl border p-4 md:sticky md:top-4">
           <h3 className="text-base font-semibold">Catégories</h3>
           <CategorySidebar
-            roots={roots}
+            roots={visibleRoots}
             selectedCat={selectedCat}
             selectedSub={selectedSub}
           />
@@ -117,7 +129,7 @@ export default async function CategoryPage(
           slug={selectedCat}
           sub={selectedSub}
           currentPage={currentPage}
-          subcategories={cat.children.map(c => ({
+          subcategories={cat.children.filter(isVisible).map(c => ({
             slug:  c.slug,
             name:  c.name,
             image: (c as Record<string, unknown>).image as string | null ?? null,
