@@ -54,7 +54,7 @@ export function fuzzyTokens(q: string): string[] {
 export async function fuzzyTitleSearch(tokens: string[]): Promise<number[]> {
   if (tokens.length === 0) return [];
 
-  // title desaccentué (symétrique au token déjà desaccentué par fuzzyTokens)
+  // title десакцентований (симетрично до токена, вже десакцентованого fuzzyTokens)
   const conds   = tokens.map(t => Prisma.sql`word_similarity(${t}, ${titleDeaccent}) >= ${FUZZY_SIM_THRESHOLD}`);
   const simSum  = tokens.map(t => Prisma.sql`word_similarity(${t}, ${titleDeaccent})`);
 

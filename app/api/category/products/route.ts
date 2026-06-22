@@ -72,11 +72,13 @@ async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
     if (s.score > bestScore) { bestScore = s.score; bestNodeId = s.nodeId; }
   }
 
-  const top10   = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
-  const keyHits = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
-  console.info(JSON.stringify({
-    msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits,
-  }));
+  if (process.env.TECDOC_DIAG === '1') {
+    const top10   = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
+    const keyHits = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
+    console.info(JSON.stringify({
+      msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits,
+    }));
+  }
 
   let nodeIds: number[];
 
@@ -215,30 +217,32 @@ export async function GET(req: NextRequest) {
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    // Трасування: яка ref спричинила збіг — для аудиту хибних позитивів
-    // (напр. DENSO генерична ref vs справжня OEM-реф виробника авто).
-    const diagMatchTrace = allInCategory.map(p => {
-      const refs       = getRefs(p);
-      const matchedRefs = refs.map(r => normalize(r)).filter(n => oemSet.has(n));
-      return {
-        sku:         p.sku,
-        score:       matchAndScoreOemSet(p, oemSet, enginePrefix),
-        matchedRefs: matchedRefs.slice(0, 6),
-      };
-    });
+    if (process.env.TECDOC_DIAG === '1') {
+      // Трасування: яка ref спричинила збіг — для аудиту хибних позитивів
+      // (напр. DENSO генерична ref vs справжня OEM-реф виробника авто).
+      const diagMatchTrace = allInCategory.map(p => {
+        const refs        = getRefs(p);
+        const matchedRefs = refs.map(r => normalize(r)).filter(n => oemSet.has(n));
+        return {
+          sku:         p.sku,
+          score:       matchAndScoreOemSet(p, oemSet, enginePrefix),
+          matchedRefs: matchedRefs.slice(0, 6),
+        };
+      });
 
-    log.info({
-      ktype,
-      slug,
-      sub,
-      resolvedNodeIds:       assemblyGroupNodeIds,
-      enginePrefix,
-      totalArticlesFetched:  articlesResult.articles.length,
-      totalMatchingArticles: articlesResult.totalMatchingArticles,
-      oemSetSize:            oemSet.size,
-      dbStockCount:          allInCategory.length,
-      diagMatchTrace,
-    }, 'PROD_DIAG: category route fetch check');
+      log.info({
+        ktype,
+        slug,
+        sub,
+        resolvedNodeIds:       assemblyGroupNodeIds,
+        enginePrefix,
+        totalArticlesFetched:  articlesResult.articles.length,
+        totalMatchingArticles: articlesResult.totalMatchingArticles,
+        oemSetSize:            oemSet.size,
+        dbStockCount:          allInCategory.length,
+        diagMatchTrace,
+      }, 'PROD_DIAG: category route fetch check');
+    }
 
     const scoreAll = (set: Set<string>) =>
       allInCategory

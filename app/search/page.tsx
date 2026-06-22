@@ -57,8 +57,10 @@ function isOemQuery(q: string): boolean {
   return stripped.length >= 5 && /\d/.test(stripped);
 }
 
-// Normalise une query OEM : strip séparateurs + majuscules.
-// "651 090 31 52" → "6510903152", "A 651 090 31 52" → "A6510903152"
+// Нормалізація OEM-рядка запиту: прибирає роздільники (пробіли/дефіси/крапки) + uppercase.
+// "651 090 31 52" → "6510903152", "A 651 090 31 52" → "A6510903152".
+// Роль відмінна від normalize (oem-match) — тут нормалізуємо ввід користувача для ILIKE,
+// а не склад crossCode для OEM-set.
 function normalizeOemQuery(q: string): string {
   return q.replace(/[\s\-\.]/g, "").toUpperCase();
 }

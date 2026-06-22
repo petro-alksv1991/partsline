@@ -5,6 +5,9 @@ export const runtime = "nodejs";
 
 const MIN_CODE_LEN = 3;
 
+// Нормалізація коду для автокомпліту: бере частину після ":" (бренд-префікс), якщо є,
+// потім прибирає всю не-алфанумерику. Окрема роль від normalize (oem-match) — обробляє
+// сирий ввід користувача з можливим префіксом марки.
 function normalizePartCode(raw: string) {
   const s = (raw || "").toUpperCase().trim();
   const afterColon = s.includes(":") ? s.split(":").pop()! : s;
