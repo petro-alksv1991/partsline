@@ -167,6 +167,10 @@ export async function GET(req: NextRequest) {
     ? { category: { slug: sub } }
     : { OR: [{ category: { slug } }, { category: { parent: { slug } } }] };
 
+  // Неактивні товари (isActive=false) приховані скрізь — напр. плейсхолдери гами SD-Shafer
+  // (0 €/без складу), вимкнені до появи реальної ціни та складу.
+  const activeCategoryWhere = { AND: [categoryWhere, { isActive: true }] };
+
   const isUniversal =
     UNIVERSAL_CATEGORIES.includes(slug) || (sub ? UNIVERSAL_CATEGORIES.includes(sub) : false);
 
@@ -210,8 +214,10 @@ export async function GET(req: NextRequest) {
 
     const allInCategory = await prisma.product.findMany({
       where: {
-        ...categoryWhere,
-        OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
+        AND: [
+          activeCategoryWhere,
+          { OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }] },
+        ],
       },
       select:  PRODUCT_SELECT,
       orderBy: [{ createdAt: 'desc' }],
@@ -345,8 +351,8 @@ export async function GET(req: NextRequest) {
     price: { gt: 0 },
     OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
   };
-  const realWhere    = { AND: [categoryWhere, realFilter] };
-  const phantomWhere = { AND: [categoryWhere, phantomFilter] };
+  const realWhere    = { AND: [activeCategoryWhere, realFilter] };
+  const phantomWhere = { AND: [activeCategoryWhere, phantomFilter] };
 
   const [session, discount, realCount, phantomCount] = await Promise.all([
     getServerSession(authOptions),
