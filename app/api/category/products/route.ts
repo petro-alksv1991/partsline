@@ -5,146 +5,12 @@ import { prisma } from '@/lib/prisma';
 import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
-import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, getAssemblyGroupFacets } from '@/lib/tecdoc';
+import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import {
-  normalizeWords, wordMatchScore, FR_STOPWORDS, FALSE_POSITIVE_PREFIXES,
-  SLUG_NODEID_OVERRIDE, SLUG_SYNONYMS,
-} from '@/lib/category-match';
+import { resolveNodeIds } from '@/lib/category-match';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
-
-// ── Резолюція assemblyGroupNodeId ────────────────────────────────────────────
-
-// Кеш рівня процесу видалено тут — перенесено в resolveNodeIds нижче.
-
-
-// Кеш: number[] — усі релевантні nodeId для пари slug/ktype.
-// Кілька nodeId → об'єднання артикулів TecDoc → максимальний oemSet.
-const nodeIdCache = new Map<string, number[]>();
-
-
-// ── Залишкові NODE_NULL (2026-06-20) — override за kType, якщо з'явиться сумісний склад.
-//
-// Синоніми вище перевірено на kType=119579 (Sprinter 214 CDI). Ці 3 kType мають
-// інший набір фасет, де синонім не досягає 0.6.
-//
-//  'intercooler'                              → kType=32161 (E-Class W212 DB-925-NC)
-//     синонім "refroidisseur air suralimentation" → score=0.00 (фасета відсутня для W212)
-//
-//  'rservoirs-de-carburant-et-composants-associs' → kType=32161 (E-Class W212 DB-925-NC)
-//     синонім "reservoir carburant piece" → score=0.33 (фасета відсутня для W212)
-//
-//  'kit-d-embrayage-et-volant-moteur'         → kType=32161 (W212) + kType=108006 (C-Class W205)
-//     синонім "kit embrayage volant" → score=0.20 (Mercedes не публікує kit-embrayage у TecDoc)
-
-// Повертає список assemblyGroupNodeIds для slug категорії. Коли кілька груп релевантні,
-// повертає ВСІ → TecDoc отримує масив → об'єднання артикулів → максимальний oemSet.
-async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
-  const key = `${ktype}:${sub}`;
-  if (nodeIdCache.has(key)) return nodeIdCache.get(key)!;
-
-  // Пряме відображення для категорій, де жодна фасета TecDoc не досягає 0.6
-  const override = SLUG_NODEID_OVERRIDE[sub];
-  if (override) {
-    nodeIdCache.set(key, override);
-    return override;
-  }
-
-  const facets   = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
-  const subWords = normalizeWords(sub.replace(/-/g, ' '));
-  const keyWords = subWords.filter(w => w.length >= 5 && !FR_STOPWORDS.has(w));
-
-  let bestNodeId: number | null = null;
-  let bestScore = 0;
-
-  const scored = facets.map(f => {
-    const gWords   = normalizeWords(f.assemblyGroupName);
-    const score    = wordMatchScore(subWords, gWords);
-    const gText    = f.assemblyGroupName.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const keyHits  = keyWords.filter(kw => gText.includes(kw)).length;
-    const keyScore = keyWords.length > 0 ? keyHits / keyWords.length : 0;
-    return { nodeId: f.assemblyGroupNodeId, name: f.assemblyGroupName, score: +score.toFixed(3), keyScore: +keyScore.toFixed(3) };
-  });
-
-  for (const s of scored) {
-    if (s.score > bestScore) { bestScore = s.score; bestNodeId = s.nodeId; }
-  }
-
-  if (process.env.TECDOC_DIAG === '1') {
-    const top10   = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
-    const keyHits = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
-    console.info(JSON.stringify({
-      msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits,
-    }));
-  }
-
-  let nodeIds: number[];
-
-  if (bestScore >= 0.6) {
-    // Пряме пряме зіставлення: одна група
-    nodeIds = bestNodeId ? [bestNodeId] : [];
-  } else {
-    // Синонім: альтернативна фраза для slug із нестандартним словником TecDoc
-    const syn = SLUG_SYNONYMS[sub];
-    if (syn) {
-      const synWords = normalizeWords(syn);
-      let synBestScore = 0;
-      for (const f of facets) {
-        const sc = wordMatchScore(synWords, normalizeWords(f.assemblyGroupName));
-        if (sc > synBestScore) synBestScore = sc;
-      }
-      if (synBestScore >= 0.6) {
-        // Збираємо всі nodeId з максимальним score (EGR → [100791, 100542],
-        // réservoir carburant → [101760, 100216, 101763], arbre → [100062, 100703])
-        nodeIds = facets
-          .filter(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBestScore)
-          .map(f => f.assemblyGroupNodeId)
-          .filter((id, i, arr) => arr.indexOf(id) === i);
-        nodeIdCache.set(key, nodeIds);
-        return nodeIds;
-      }
-    }
-
-    // Ключовий fallback: усі релевантні групи (keyScore ≥ 0.5), без хибних позитивів.
-    // Кілька nodeId → TecDoc запит одним викликом → об'єднання артикулів → max oemSet.
-    const keyBestScore = Math.max(0, ...scored.map(s => s.keyScore));
-    if (keyBestScore >= 0.5) {
-      const deaccent = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-      let candidates = scored
-        .filter(s => s.keyScore >= 0.5)
-        .filter(s => !FALSE_POSITIVE_PREFIXES.some(fp => {
-          const n = deaccent(s.name);
-          return n.startsWith(fp) || n.includes(` ${fp}`);
-        }));
-
-      // Запобіжник проти загального слова: keyword-filler (напр. "composant" → 62 фасети
-      // "X/composants") роздуває резолюцію до десятків нерелевантних nodeId.
-      // Якщо резолюція аномально широка (>10 nodeId) і є ≥2 keyword'и,
-      // звужуємо до НАЙРОЗРІЗНЯЛЬНІШОГО слова (присутнє в найменшій кількості фасет).
-      if (candidates.length > 10 && keyWords.length > 1) {
-        const freq = (kw: string) => scored.filter(s => deaccent(s.name).includes(kw)).length;
-        const rarest = [...keyWords].sort((a, b) => freq(a) - freq(b))[0];
-        const before = candidates.length;
-        candidates = candidates.filter(s => deaccent(s.name).includes(rarest));
-        logger.warn(
-          { ktype, sub, before, after: candidates.length, rarest },
-          'resolveNodeId: fallback keyScore trop large → resserré sur le mot-clé distinctif',
-        );
-      }
-
-      nodeIds = candidates
-        .map(s => s.nodeId)
-        .filter((id, i, arr) => arr.indexOf(id) === i); // дедуплікація
-    } else {
-      nodeIds = [];
-    }
-  }
-
-  nodeIdCache.set(key, nodeIds);
-  return nodeIds;
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -200,7 +66,7 @@ export async function GET(req: NextRequest) {
     // з назвами assembly groups TecDoc (кешується в пам'яті процесу).
     // Без nodeId TecDoc повертає усі ~1000+ артикулів авто без фільтру категорії
     // → тільки перші 100 → тихе відсікання потрібних артикулів.
-    const assemblyGroupNodeIds = await resolveNodeIds(ktype, sub || slug);
+    const { nodeIds: assemblyGroupNodeIds } = await resolveNodeIds(ktype, sub || slug);
     if (assemblyGroupNodeIds.length === 0) {
       log.warn(
         { ktype, slug, sub },

@@ -11,12 +11,9 @@
 
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
-import { getArticlesByVehicle, getAssemblyGroupFacets, getVehicleDetails } from '../lib/tecdoc';
+import { getArticlesByVehicle, getVehicleDetails } from '../lib/tecdoc';
 import { buildOemSet, matchAndScoreOemSet, getRefs, normalize, extractEngineCode } from '../lib/oem-match';
-import {
-  normalizeWords, wordMatchScore, FR_STOPWORDS, SLUG_NODEID_OVERRIDE, SLUG_SYNONYMS,
-  FALSE_POSITIVE_PREFIXES as FALSE_POSITIVE_PFX,
-} from '../lib/category-match';
+import { resolveNodeIds } from '../lib/category-match';
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL!, ssl: { rejectUnauthorized: false } });
 const prisma  = new PrismaClient({ adapter });
@@ -33,100 +30,6 @@ const VEHICLES = [
 // ── Catégories universelles (skip TecDoc) ────────────────────────────────────
 
 const UNIVERSAL_PARENTS = new Set(['lubrifiants', 'nettoyant-et-absorbant', 'pneus-jantes-et-accessoires']);
-
-// ── Réplication du resolveNodeIds de route.ts ────────────────────────────────
-
-
-const facetCache  = new Map<number, Array<{ assemblyGroupNodeId: number; assemblyGroupName: string }>>();
-const nodeIdCache = new Map<string, number[]>();
-
-async function resolveNodeIds(kType: number, sub: string): Promise<{ nodeIds: number[]; bestMatch: string; bestScore: number; via: string }> {
-  const key = `${kType}:${sub}`;
-  if (nodeIdCache.has(key)) return { nodeIds: nodeIdCache.get(key)!, bestMatch: '(cached)', bestScore: 0, via: 'cache' };
-
-  // Layer 1 — hardcode override
-  const override = SLUG_NODEID_OVERRIDE[sub];
-  if (override) {
-    nodeIdCache.set(key, override);
-    return { nodeIds: override, bestMatch: '(OVERRIDE)', bestScore: 1.0, via: 'override' };
-  }
-
-  let facets = facetCache.get(kType);
-  if (!facets) {
-    const raw = await getAssemblyGroupFacets(kType, 'P', 'FR', 'fr').catch(() => []);
-    facets = raw;
-    facetCache.set(kType, facets);
-  }
-
-  const subWords = normalizeWords(sub.replace(/-/g, ' '));
-  const keyWords = subWords.filter(w => w.length >= 5 && !FR_STOPWORDS.has(w));
-  let bestNodeId: number | null = null;
-  let bestScore = 0;
-  let bestName  = '';
-
-  const scored = facets.map(f => {
-    const gWords   = normalizeWords(f.assemblyGroupName);
-    const score    = wordMatchScore(subWords, gWords);
-    const gText    = f.assemblyGroupName.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const keyHits  = keyWords.filter(kw => gText.includes(kw)).length;
-    const keyScore = keyWords.length > 0 ? keyHits / keyWords.length : 0;
-    return { nodeId: f.assemblyGroupNodeId, name: f.assemblyGroupName, score, keyScore };
-  });
-
-  for (const s of scored) {
-    if (s.score > bestScore) { bestScore = s.score; bestNodeId = s.nodeId; bestName = s.name; }
-  }
-
-  let nodeIds: number[];
-  let via = 'direct';
-
-  if (bestScore >= 0.6) {
-    nodeIds = bestNodeId ? [bestNodeId] : [];
-  } else {
-    // Layer 2 — synonym fallback
-    const syn = SLUG_SYNONYMS[sub];
-    if (syn) {
-      const synWords = normalizeWords(syn);
-      let synBestScore = 0;
-      for (const f of facets) {
-        const sc = wordMatchScore(synWords, normalizeWords(f.assemblyGroupName));
-        if (sc > synBestScore) synBestScore = sc;
-      }
-      if (synBestScore >= 0.6) {
-        nodeIds = facets
-          .filter(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBestScore)
-          .map(f => f.assemblyGroupNodeId)
-          .filter((id, i, arr) => arr.indexOf(id) === i);
-        bestName  = facets.find(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBestScore)?.assemblyGroupName ?? syn;
-        bestScore = synBestScore;
-        via       = `synonym(${syn})`;
-        nodeIdCache.set(key, nodeIds);
-        return { nodeIds, bestMatch: bestName, bestScore, via };
-      }
-    }
-
-    // keyword fallback
-    const keyBestScore = Math.max(0, ...scored.map(s => s.keyScore));
-    if (keyBestScore >= 0.5) {
-      nodeIds = scored
-        .filter(s => s.keyScore >= 0.5)
-        .filter(s => {
-          const n = s.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-          return !FALSE_POSITIVE_PFX.some(fp => n.startsWith(fp) || n.includes(` ${fp}`));
-        })
-        .map(s => s.nodeId)
-        .filter((id, i, arr) => arr.indexOf(id) === i);
-      if (nodeIds.length > 0) bestName = scored.filter(s => s.keyScore >= 0.5).map(s => s.name).join(', ');
-      via = 'keyword';
-    } else {
-      nodeIds = [];
-      via = 'FAILED';
-    }
-  }
-
-  nodeIdCache.set(key, nodeIds);
-  return { nodeIds, bestMatch: bestName, bestScore, via };
-}
 
 // ── Types résultat ────────────────────────────────────────────────────────────
 
@@ -447,9 +350,11 @@ async function main() {
   console.log(`  Appels > 2s          : ${slowCalls.length}`);
   for (const s of slowCalls) console.log(`    [${s.plate}] ${s.cat} → ${s.ms}ms`);
 
-  const uniqueKtypesFaceted = [...facetCache.keys()];
+  // resolveNodeIds (lib/category-match) s'appuie sur le cache interne de getAssemblyGroupFacets :
+  // 1 appel facettes par kType unique, mémorisé pour toutes ses catégories.
+  const uniqueKtypesFaceted = [...new Set(VEHICLES.map(v => v.kType))];
   console.log(`\n  Appels getAssemblyGroupFacets : ${uniqueKtypesFaceted.length} (un par kType unique)`);
-  console.log(`  kTypes mis en cache           : ${uniqueKtypesFaceted.join(', ')}`);
+  console.log(`  kTypes facettés               : ${uniqueKtypesFaceted.join(', ')}`);
   console.log(`  Appels getArticlesByVehicle   : ${apiCallCount}`);
   console.log(`  Appels redondants détectés    : 0 (cache nodeId par kType:slug)`);
 

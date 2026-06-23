@@ -4,6 +4,7 @@
 // Винесено сюди, щоб НЕ дублювати логіку між цими двома місцями.
 
 import logger from './logger';
+import { getAssemblyGroupFacets } from './tecdoc';
 
 // Нормалізує рядок у масив слів для нечіткого порівняння:
 // знімає акценти, lowercase, залишає слова > 1 символу, обрізає "s" (французькі множини).
@@ -218,4 +219,112 @@ export function matchCategory(keywords: string[], lexicon: CategoryEntry[]): Cat
     matchedWords: bestHits,
     score:        +bestRecall.toFixed(3),
   };
+}
+
+// ── Резолюція slug → assemblyGroupNodeId[] ────────────────────────────────────
+// Спільна для app/api/category/products/route.ts (matching véhicule) і
+// scripts/validate-4-vehicles.ts (тест) — щоб гарантувати ОДНАКОВУ логіку (зокрема запобіжник).
+
+export interface ResolveNodeIdsResult {
+  nodeIds:   number[];
+  bestMatch: string;   // назва(и) фасет TecDoc, на яких базується резолюція (для діагностики)
+  bestScore: number;
+  via:       string;   // 'cache' | 'override' | 'direct' | 'synonym(...)' | 'keyword' | 'FAILED'
+}
+
+// Кеш: number[] усіх релевантних nodeId для пари kType:slug.
+const nodeIdCache = new Map<string, number[]>();
+
+/**
+ * Визначає TecDoc assemblyGroupNodeId[] для slug підкатегорії. 4 шари:
+ *   1. SLUG_NODEID_OVERRIDE (пряме відображення)
+ *   2. нечіткий score ≥ 0.6
+ *   3. SLUG_SYNONYMS ≥ 0.6
+ *   4. keyword fallback ≥ 0.5 (із запобіжником проти загального слова: >10 nodeId → найрозрізняльніше)
+ * getAssemblyGroupFacets має власний кеш (assemblyGroupCache у lib/tecdoc) → фасети не перезавантажуються.
+ */
+export async function resolveNodeIds(ktype: number, sub: string): Promise<ResolveNodeIdsResult> {
+  const key = `${ktype}:${sub}`;
+  if (nodeIdCache.has(key)) return { nodeIds: nodeIdCache.get(key)!, bestMatch: '(cached)', bestScore: 0, via: 'cache' };
+
+  const override = SLUG_NODEID_OVERRIDE[sub];
+  if (override) {
+    nodeIdCache.set(key, override);
+    return { nodeIds: override, bestMatch: '(OVERRIDE)', bestScore: 1.0, via: 'override' };
+  }
+
+  const facets   = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
+  const subWords = normalizeWords(sub.replace(/-/g, ' '));
+  const keyWords = subWords.filter(w => w.length >= 5 && !FR_STOPWORDS.has(w));
+  const deaccent = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+  const scored = facets.map(f => {
+    const gWords   = normalizeWords(f.assemblyGroupName);
+    const score    = wordMatchScore(subWords, gWords);
+    const gText    = deaccent(f.assemblyGroupName);
+    const keyHits  = keyWords.filter(kw => gText.includes(kw)).length;
+    const keyScore = keyWords.length > 0 ? keyHits / keyWords.length : 0;
+    return { nodeId: f.assemblyGroupNodeId, name: f.assemblyGroupName, score: +score.toFixed(3), keyScore: +keyScore.toFixed(3) };
+  });
+
+  if (process.env.TECDOC_DIAG === '1') {
+    const top10   = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
+    const keyTop  = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
+    console.info(JSON.stringify({ msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits: keyTop }));
+  }
+
+  let bestNodeId: number | null = null, bestScore = 0, bestName = '';
+  for (const s of scored) if (s.score > bestScore) { bestScore = s.score; bestNodeId = s.nodeId; bestName = s.name; }
+
+  let nodeIds: number[];
+  let via = 'direct';
+
+  if (bestScore >= 0.6) {
+    nodeIds = bestNodeId ? [bestNodeId] : [];
+  } else {
+    const syn = SLUG_SYNONYMS[sub];
+    if (syn) {
+      const synWords = normalizeWords(syn);
+      let synBest = 0;
+      for (const f of facets) { const sc = wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)); if (sc > synBest) synBest = sc; }
+      if (synBest >= 0.6) {
+        nodeIds = facets
+          .filter(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBest)
+          .map(f => f.assemblyGroupNodeId)
+          .filter((id, i, arr) => arr.indexOf(id) === i);
+        bestName = facets.find(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBest)?.assemblyGroupName ?? syn;
+        nodeIdCache.set(key, nodeIds);
+        return { nodeIds, bestMatch: bestName, bestScore: synBest, via: `synonym(${syn})` };
+      }
+    }
+
+    const keyBestScore = Math.max(0, ...scored.map(s => s.keyScore));
+    if (keyBestScore >= 0.5) {
+      let candidates = scored
+        .filter(s => s.keyScore >= 0.5)
+        .filter(s => !FALSE_POSITIVE_PREFIXES.some(fp => { const n = deaccent(s.name); return n.startsWith(fp) || n.includes(` ${fp}`); }));
+
+      // Запобіжник проти загального слова: keyword-filler (напр. "composant" → 62 фасети
+      // "X/composants") роздуває резолюцію до десятків нерелевантних nodeId. Якщо >10 nodeId
+      // і є ≥2 keyword'и, звужуємо до НАЙРОЗРІЗНЯЛЬНІШОГО слова (присутнє в найменшій к-ті фасет).
+      if (candidates.length > 10 && keyWords.length > 1) {
+        const freq = (kw: string) => scored.filter(s => deaccent(s.name).includes(kw)).length;
+        const rarest = [...keyWords].sort((a, b) => freq(a) - freq(b))[0];
+        const before = candidates.length;
+        candidates = candidates.filter(s => deaccent(s.name).includes(rarest));
+        logger.warn({ ktype, sub, before, after: candidates.length, rarest },
+          'resolveNodeId: fallback keyScore trop large → resserré sur le mot-clé distinctif');
+      }
+
+      nodeIds = candidates.map(s => s.nodeId).filter((id, i, arr) => arr.indexOf(id) === i);
+      if (nodeIds.length > 0) bestName = candidates.map(s => s.name).join(', ');
+      via = 'keyword';
+    } else {
+      nodeIds = [];
+      via = 'FAILED';
+    }
+  }
+
+  nodeIdCache.set(key, nodeIds);
+  return { nodeIds, bestMatch: bestName, bestScore, via };
 }

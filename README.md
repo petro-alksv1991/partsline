@@ -568,7 +568,7 @@ if (ktype && !isUniversal) {
 
 ## 6bis. РЕЗОЛЮЦІЯ SLUG → NODEID (`resolveNodeIds`)
 
-**Файл:** `app/api/category/products/route.ts`
+**Файл:** `lib/category-match.ts` (спільна для route категорії та `scripts/validate-4-vehicles.ts`)
 
 Функція `resolveNodeIds(ktype, sub)` визначає TecDoc `assemblyGroupNodeId[]` для slug підкатегорії. Без nodeId TecDoc повертає 1000+ артикулів без фільтру категорії → тихе відсікання.
 
