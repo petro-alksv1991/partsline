@@ -111,12 +111,30 @@ async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
     // Кілька nodeId → TecDoc запит одним викликом → об'єднання артикулів → max oemSet.
     const keyBestScore = Math.max(0, ...scored.map(s => s.keyScore));
     if (keyBestScore >= 0.5) {
-      nodeIds = scored
+      const deaccent = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+      let candidates = scored
         .filter(s => s.keyScore >= 0.5)
-        .filter(s => {
-          const n = s.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-          return !FALSE_POSITIVE_PREFIXES.some(fp => n.startsWith(fp) || n.includes(` ${fp}`));
-        })
+        .filter(s => !FALSE_POSITIVE_PREFIXES.some(fp => {
+          const n = deaccent(s.name);
+          return n.startsWith(fp) || n.includes(` ${fp}`);
+        }));
+
+      // Garde-fou anti-mot-générique : un keyword filler (ex. "composant" → 62 facettes
+      // "X/composants") gonfle la résolution à des dizaines de nodeId sans rapport.
+      // Si la résolution est anormalement large (>10 nodeId) et qu'il y a ≥2 keywords,
+      // on resserre sur le mot-clé le PLUS DISTINCTIF (présent dans le moins de facettes).
+      if (candidates.length > 10 && keyWords.length > 1) {
+        const freq = (kw: string) => scored.filter(s => deaccent(s.name).includes(kw)).length;
+        const rarest = [...keyWords].sort((a, b) => freq(a) - freq(b))[0];
+        const before = candidates.length;
+        candidates = candidates.filter(s => deaccent(s.name).includes(rarest));
+        logger.warn(
+          { ktype, sub, before, after: candidates.length, rarest },
+          'resolveNodeId: fallback keyScore trop large → resserré sur le mot-clé distinctif',
+        );
+      }
+
+      nodeIds = candidates
         .map(s => s.nodeId)
         .filter((id, i, arr) => arr.indexOf(id) === i); // дедуплікація
     } else {
