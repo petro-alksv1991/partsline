@@ -119,10 +119,10 @@ async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
           return n.startsWith(fp) || n.includes(` ${fp}`);
         }));
 
-      // Garde-fou anti-mot-générique : un keyword filler (ex. "composant" → 62 facettes
-      // "X/composants") gonfle la résolution à des dizaines de nodeId sans rapport.
-      // Si la résolution est anormalement large (>10 nodeId) et qu'il y a ≥2 keywords,
-      // on resserre sur le mot-clé le PLUS DISTINCTIF (présent dans le moins de facettes).
+      // Запобіжник проти загального слова: keyword-filler (напр. "composant" → 62 фасети
+      // "X/composants") роздуває резолюцію до десятків нерелевантних nodeId.
+      // Якщо резолюція аномально широка (>10 nodeId) і є ≥2 keyword'и,
+      // звужуємо до НАЙРОЗРІЗНЯЛЬНІШОГО слова (присутнє в найменшій кількості фасет).
       if (candidates.length > 10 && keyWords.length > 1) {
         const freq = (kw: string) => scored.filter(s => deaccent(s.name).includes(kw)).length;
         const rarest = [...keyWords].sort((a, b) => freq(a) - freq(b))[0];
@@ -220,7 +220,7 @@ export async function GET(req: NextRequest) {
         articleCountry:       'FR',
         lang:                 'fr',
         page:                 1,
-        perPage:              1000, // 1 виклик = весь набір (без троункації >100, див. lib/tecdoc)
+        perPage:              1000, // 1 виклик = весь набір (без відсікання >100, див. lib/tecdoc)
       }).catch(() => ({ articles: [], totalMatchingArticles: 0 })),
       getVehicleDetails(ktype).catch(() => null),
     ]);

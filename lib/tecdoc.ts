@@ -260,7 +260,7 @@ export async function getArticlesByVehicle(
     },
   });
 
-  // Un seul appel : avec perPage=1000 TecDoc renvoie tout le набір артикулів за раз.
+  // Один виклик: із perPage=1000 TecDoc повертає весь набір артикулів за раз.
   const raw = await tecDocPost<RawGetArticlesResponse>(TECDOC_ENDPOINT, buildBody(page, perPage));
 
   if (!raw.articles) {
@@ -272,8 +272,8 @@ export async function getArticlesByVehicle(
 
   const total = raw.totalMatchingArticles ?? raw.articles.length;
 
-  // Троncature résiduelle : total > perPage → набір неповний (екстремальна категорія,
-  // або пошук без assemblyGroupNodeId). Не мовчимо — щоб дізнатися, якщо це колись станеться.
+  // Залишкове відсікання: total > perPage → набір неповний (екстремальна категорія
+  // або пошук без assemblyGroupNodeId). Не мовчимо — щоб знати, якщо це колись станеться.
   if (total > perPage) {
     logger.warn(
       `[TecDoc] totalMatchingArticles=${total} > perPage=${perPage} ` +
