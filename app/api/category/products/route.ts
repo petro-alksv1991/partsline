@@ -220,7 +220,7 @@ export async function GET(req: NextRequest) {
         articleCountry:       'FR',
         lang:                 'fr',
         page:                 1,
-        perPage:              100,
+        perPage:              1000, // 1 виклик = весь набір (без троункації >100, див. lib/tecdoc)
       }).catch(() => ({ articles: [], totalMatchingArticles: 0 })),
       getVehicleDetails(ktype).catch(() => null),
     ]);

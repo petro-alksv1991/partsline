@@ -224,7 +224,7 @@ async function simulateCategory(
       articleCountry:       'FR',
       lang:                 'fr',
       page:                 1,
-      perPage:              100,
+      perPage:              1000,
     });
   } catch {
     articlesResult = { articles: [], totalMatchingArticles: 0 };
@@ -491,7 +491,7 @@ async function phase2NonReg(
   const catFC = await prisma.category.findFirst({ where: { slug: 'filtres-carburant' }, select: { id: true } });
   if (catFC) {
     const { nodeIds } = await resolveNodeIds(KTYPE_EL, 'filtres-carburant');
-    const ar = await getArticlesByVehicle({ kTypeNumber: KTYPE_EL, assemblyGroupNodeIds: nodeIds.length ? nodeIds : undefined, articleCountry: 'FR', lang: 'fr', page: 1, perPage: 100 }).catch(() => ({ articles: [], totalMatchingArticles: 0 }));
+    const ar = await getArticlesByVehicle({ kTypeNumber: KTYPE_EL, assemblyGroupNodeIds: nodeIds.length ? nodeIds : undefined, articleCountry: 'FR', lang: 'fr', page: 1, perPage: 1000 }).catch(() => ({ articles: [], totalMatchingArticles: 0 }));
     const oemSet = buildOemSet(ar.articles);
     const prods  = productsByCategory.get(catFC.id) ?? [];
     const overMap = overrideByKtype.get(KTYPE_EL) ?? new Map<number, 'compatible' | 'incompatible'>();
@@ -520,7 +520,7 @@ async function phase2NonReg(
   const catPF = await prisma.category.findFirst({ where: { slug: 'plaquettes-de-frein' }, select: { id: true } });
   if (catPF) {
     const { nodeIds } = await resolveNodeIds(KTYPE_DT, 'plaquettes-de-frein');
-    const ar = await getArticlesByVehicle({ kTypeNumber: KTYPE_DT, assemblyGroupNodeIds: nodeIds.length ? nodeIds : undefined, articleCountry: 'FR', lang: 'fr', page: 1, perPage: 100 }).catch(() => ({ articles: [], totalMatchingArticles: 0 }));
+    const ar = await getArticlesByVehicle({ kTypeNumber: KTYPE_DT, assemblyGroupNodeIds: nodeIds.length ? nodeIds : undefined, articleCountry: 'FR', lang: 'fr', page: 1, perPage: 1000 }).catch(() => ({ articles: [], totalMatchingArticles: 0 }));
     const oemSet = buildOemSet(ar.articles);
     const prods  = productsByCategory.get(catPF.id) ?? [];
     const scored  = prods.map(p => ({ p, score: matchAndScoreOemSet(p, oemSet, ep_DT) }));
@@ -548,7 +548,7 @@ async function phase2NonReg(
     const p32860   = prods.find(p => p.sku === '32860');
 
     const { nodeIds } = await resolveNodeIds(KTYPE_DT, 'compresseur-de-climatisation');
-    const ar = await getArticlesByVehicle({ kTypeNumber: KTYPE_DT, assemblyGroupNodeIds: nodeIds.length ? nodeIds : undefined, articleCountry: 'FR', lang: 'fr', page: 1, perPage: 100 }).catch(() => ({ articles: [], totalMatchingArticles: 0 }));
+    const ar = await getArticlesByVehicle({ kTypeNumber: KTYPE_DT, assemblyGroupNodeIds: nodeIds.length ? nodeIds : undefined, articleCountry: 'FR', lang: 'fr', page: 1, perPage: 1000 }).catch(() => ({ articles: [], totalMatchingArticles: 0 }));
     const oemSet = buildOemSet(ar.articles);
     const scored  = prods.map(p => ({ p, score: matchAndScoreOemSet(p, oemSet, ep_DT) }));
     const oemMatchedIds = new Set(scored.filter(x => x.score >= 1).map(x => x.p.id));
@@ -576,7 +576,7 @@ async function phase2NonReg(
     console.log(`  nodeId résolu : ${nodeIds.length > 0 ? '✅ OUI' : '⚠️  NON — mais OK si 0 compatible en stock'}`);
     const prods = productsByCategory.get(catEmb.id) ?? [];
     if (nodeIds.length > 0) {
-      const ar = await getArticlesByVehicle({ kTypeNumber: KTYPE_DT, assemblyGroupNodeIds: nodeIds, articleCountry: 'FR', lang: 'fr', page: 1, perPage: 100 }).catch(() => ({ articles: [], totalMatchingArticles: 0 }));
+      const ar = await getArticlesByVehicle({ kTypeNumber: KTYPE_DT, assemblyGroupNodeIds: nodeIds, articleCountry: 'FR', lang: 'fr', page: 1, perPage: 1000 }).catch(() => ({ articles: [], totalMatchingArticles: 0 }));
       console.log(`  totalTecDoc=${ar.totalMatchingArticles} | stock DB=${prods.length}`);
     } else {
       console.log(`  stock DB=${prods.length} — résultat final 0 attendu (légitime si pas de compatible)`);
