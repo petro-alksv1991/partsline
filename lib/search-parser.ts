@@ -234,8 +234,3 @@ export async function loadBrandSet(): Promise<Set<string>> {
   _brandCache = brands;
   return brands;
 }
-
-// Очищає кеш (тести / примусове перезавантаження)
-export function clearBrandCache(): void {
-  _brandCache = null;
-}

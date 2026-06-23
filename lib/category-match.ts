@@ -136,8 +136,6 @@ export async function loadCategoryLexicon(): Promise<CategoryEntry[]> {
   return _lexicon;
 }
 
-export function clearCategoryLexicon(): void { _lexicon = null; }
-
 // Результат семантичного зіставлення: id категорії + її нащадки (для фільтра).
 export interface CategoryMatch {
   categoryIds: number[];   // [matched.id, ...childIds] — розширення parent → діти
