@@ -394,8 +394,8 @@ export async function POST(req: Request) {
         .filter((p): p is NonNullable<typeof p> => p !== undefined)
         .map(toStockProduct),
       // Депріоритезація score=0 — у кінці, не виключаємо (див. route catégorie для деталей).
-      // TODO(2026-06-22): тимчасово, залежить від відповіді TecAlliance щодо частоти
-      //   декалажу OEM/kType (108288). Поодинокий → сувора ексклюзія + override; частий → лишити.
+      // ОСТАТОЧНЕ: постійна поведінка. Patrik підтвердив, що TecAlliance не звіряє OEM поштучно
+      //   на боці постачальника → декалаж OEM/kType структурний, не поодинокий.
       ...scoredSpecific
         .filter(x => x.score === 0 && ktypeOverrideMap.get(x.p.id) !== 'incompatible')
         .map(x => toStockProduct(x.p)),

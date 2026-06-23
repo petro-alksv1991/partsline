@@ -83,13 +83,6 @@ export function buildOemSet(
   return set;
 }
 
-export function matchesOemSet(
-  p: { sku: string | null; code: string | null; crossCode: string | null },
-  oemSet: Set<string>,
-): boolean {
-  return matchAndScoreOemSet(p, oemSet) >= 0;
-}
-
 /**
  * Оцінює відповідність OEM-номерів TecDoc артикула коду двигуна.
  *  2 → OEM підтверджує двигун (містить enginePrefix)
@@ -119,7 +112,7 @@ export function scoreArticleOemMatch(
 }
 
 /**
- * Як matchesOemSet, але повертає числову оцінку для сортування результатів.
+ * Повертає числову оцінку збігу OEM для сортування результатів.
  * -1 → немає збігу
  *  0 → збіг, несумісний двигун
  *  1 → збіг, нейтральний

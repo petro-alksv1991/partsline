@@ -237,8 +237,8 @@ export async function resolvePlate(
  * Ті самі заголовки та форма відповіді, що й у resolvePlate.
  */
 export async function resolveVin(
-  vin:  string,
-  lang = 'fr',
+  vin:   string,
+  _lang = 'fr', // зарезервовано для симетрії з resolvePlate; resolveVin делегує в TecDoc без lang
 ): Promise<VISVehicle[]> {
   const normalised = vin.replace(/\s/g, '').toUpperCase();
 

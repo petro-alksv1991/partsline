@@ -226,9 +226,10 @@ function mapRawArticles(rawArticles: RawArticle[]): TecDocArticle[] {
 // ─── Публічний API ────────────────────────────────────────────────────────────
 
 /**
- * Артикули TecDoc для автомобіля. Коли передано assemblyGroupNodeIds і
- * total ≤ 200 — підвантажує всі сторінки паралельно, щоб OEM set містив
- * усі cross-ref (важливо для правильного зіставлення зі складом).
+ * Артикули TecDoc для автомобіля. Один виклик із великим perPage (1000 за замовч.):
+ * TecDoc повертає весь набір артикулів за раз — без пагінації й без тихого відсікання.
+ * Підтверджено емпірично: perPage=400 → 363 артикули в одному виклику (~330мс).
+ * Якщо total перевищує perPage (екстремальна категорія) — WARN, не мовчимо.
  */
 export async function getArticlesByVehicle(
   params: GetArticlesParams,
@@ -242,12 +243,8 @@ export async function getArticlesByVehicle(
     articleCountry = 'FR',
     lang = 'fr',
     page = 1,
-    perPage = 100,
+    perPage = 1000,
   } = params;
-
-  // Максимальний total для повного fetch при фільтрі по категорії.
-  // Вище цього — повертаємо тільки запитану сторінку (стандартна пагінація).
-  const FULL_FETCH_LIMIT = 200;
 
   const buildBody = (p: number, pp: number): Record<string, unknown> => ({
     getArticles: {
@@ -263,6 +260,7 @@ export async function getArticlesByVehicle(
     },
   });
 
+  // Один виклик: із perPage=1000 TecDoc повертає весь набір артикулів за раз.
   const raw = await tecDocPost<RawGetArticlesResponse>(TECDOC_ENDPOINT, buildBody(page, perPage));
 
   if (!raw.articles) {
@@ -274,44 +272,14 @@ export async function getArticlesByVehicle(
 
   const total = raw.totalMatchingArticles ?? raw.articles.length;
 
-  // Без фільтру категорії → TecDoc повертає всі артикули авто → тихе відсікання.
-  // Це норма на сторінці пошуку (без вибору категорії), але помилка на сторінці категорії.
-  if (assemblyGroupNodeIds === undefined && total > perPage) {
+  // Залишкове відсікання: total > perPage → набір неповний (екстремальна категорія
+  // або пошук без assemblyGroupNodeId). Не мовчимо — щоб знати, якщо це колись станеться.
+  if (total > perPage) {
     logger.warn(
-      `[TecDoc] getArticlesByVehicle без assemblyGroupNodeId: ` +
-      `totalMatchingArticles=${total} > perPage=${perPage} — тільки перші ${perPage} артикулів. ` +
-      `Передайте assemblyGroupNodeId для уникнення тихого відсікання.`,
+      `[TecDoc] totalMatchingArticles=${total} > perPage=${perPage} ` +
+      `(kType=${kTypeNumber}, assemblyGroupNodeIds=${JSON.stringify(assemblyGroupNodeIds)}) — ` +
+      `fetch partiel ${raw.articles.length}/${total}. Augmenter perPage ou affiner la catégorie.`,
     );
-  }
-
-  // Ліміт безпеки: якщо категорія відома, але total перевищує FULL_FETCH_LIMIT —
-  // fetch залишається частковим. Не мовчимо про це.
-  if (assemblyGroupNodeIds !== undefined && total > FULL_FETCH_LIMIT) {
-    logger.warn(
-      `[TecDoc] totalMatchingArticles=${total} > FULL_FETCH_LIMIT=${FULL_FETCH_LIMIT} ` +
-      `kType=${kTypeNumber} assemblyGroupNodeId=${JSON.stringify(assemblyGroupNodeIds)} — ` +
-      `fetch partiel ${perPage}/${total}. Категорія занадто широка або фільтр занадто загальний.`,
-    );
-  }
-
-  // Повний fetch: тільки коли задана категорія і всі статті влазять у ліміт безпеки
-  if (assemblyGroupNodeIds !== undefined && total > perPage && total <= FULL_FETCH_LIMIT) {
-    const extraPages = Math.ceil((total - perPage) / perPage);
-    const extraResults = await Promise.all(
-      Array.from({ length: extraPages }, (_, i) =>
-        tecDocPost<RawGetArticlesResponse>(TECDOC_ENDPOINT, buildBody(page + i + 1, perPage)),
-      ),
-    );
-
-    const allRaw = [
-      ...raw.articles,
-      ...extraResults.flatMap(r => r.articles ?? []),
-    ];
-
-    return {
-      totalMatchingArticles: total,
-      articles:              mapRawArticles(allRaw),
-    };
   }
 
   return {

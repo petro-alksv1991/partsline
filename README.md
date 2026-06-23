@@ -21,7 +21,7 @@
 | Подвійна бічна панель (склад DB + каталог TecDoc) | `app/search/results/page.tsx` | ✅ |
 | 360+ маппінгів TecDoc → категорії DB | `lib/tecdoc-category-map.ts` | ✅ |
 | Cross-matching OEM зі складом + scored sort (-1/0/1/2) | `app/api/search/results/route.ts` + `lib/oem-match.ts` | ✅ |
-| Повна пагінація TecDoc при фільтрі по категорії (total ≤ 200) | `lib/tecdoc.ts → getArticlesByVehicle()` | ✅ |
+| Отримання всіх артикулів категорії одним викликом (perPage=1000) | `lib/tecdoc.ts → getArticlesByVehicle()` | ✅ |
 | OEM text search fallback за кодом двигуна | `lib/tecdoc.ts → searchArticlesByOem()` | ✅ |
 | Моніторинг хибного TecDoc linkage (OEM↔двигун mismatch) | `app/api/search/results/route.ts` | ✅ |
 | Універсальні категорії (без OEM-фільтру) | `app/api/search/results/route.ts` + `app/api/category/products/route.ts` | ✅ |
@@ -360,15 +360,15 @@ VIS `/api/v1/vin/` повертає **403** на sandbox (endpoint non activé p
     lang: 'fr',
     provider: providerId,
     assemblyGroupNodeIds: nodeId,    // опціонально — фільтр категорії TecDoc
-    perPage: 100,
+    perPage: 1000,                   // один виклик = весь набір артикулів
     page: 1,
   }
 }
 ```
 
-**Повна пагінація при фільтрі по категорії:** коли `assemblyGroupNodeIds` задано і `total ≤ 200` (`FULL_FETCH_LIMIT`), функція підвантажує всі сторінки паралельно через `Promise.all`. Це гарантує, що `oemSet` містить усі cross-ref категорії — без цього OEM-збіги зі складом можуть бути пропущені (наприклад 9 артикулів фільтра палива в 1137 → сторінка 1 з 50 їх не містить).
+**Один виклик, perPage=1000:** TecDoc повертає весь набір артикулів категорії за один запит (підтверджено емпірично: perPage=400 → 363 артикули в одному виклику ~330мс; 660 → ~460мс). Це гарантує, що `oemSet` містить усі cross-ref — без цього OEM-збіги зі складом можуть бути пропущені. **Старий механізм `FULL_FETCH_LIMIT`/мультисторінкового `Promise.all` (≤200) видалено** — більше не потрібен з розширеним доступом prod.
 
-Поза фільтром категорії (без `assemblyGroupNodeIds`) або при `total > 200` — стандартна пагінація без змін.
+Якщо `total > perPage` (екстремальна категорія, >1000 артикулів) — лог `WARN` із частковим набором. Жодного тихого відсікання.
 
 ### searchArticlesByOem()
 
@@ -493,7 +493,7 @@ export const ENGINE_FAMILIES: Record<string, string[]> = {
 ```
 
 `enginePrefix` витягується з `vehicleDetails.engineCode` регексом `/\d{3}/` ("OM 651.955" → "651").
-Якщо OEM-номер містить код іншої родини (напр. "642" для авто з OM651) → score=0 (несумісний).
+Якщо OEM-номер містить код іншої родини (напр. "642" для авто з OM651) → score=0. **score=0 НЕ виключає** — продукт показується В КІНЦІ списку (депріоритезація). Остаточна поведінка: Patrik підтвердив, що TecAlliance не звіряє OEM поштучно на боці постачальника, тож такий декалаж структурний (FEBI 108288 = реальний linkage на 119579 попри код "642").
 
 ### Повний флоу зіставлення в route.ts
 
@@ -542,8 +542,8 @@ const UNIVERSAL_CATEGORY_IDS = new Set([
 const UNIVERSAL_CATEGORIES = [
   'lubrifiants',
   'nettoyant-et-absorbant',
-  'climatisation',
   'pneus-jantes-et-accessoires',
+  // 'climatisation' видалено — компресор/конденсор специфічні для авто
 ];
 
 // Якщо slug або sub у списку → ktype ігнорується
@@ -556,7 +556,9 @@ if (ktype && !isUniversal) {
 }
 ```
 
-**Fallback у категоріях:** якщо OEM-збігів 0 → повернути всі товари категорії + `filtered: false`. Клієнт `CategoryProducts.tsx` показує попередження: _"Aucune pièce compatible trouvée pour votre véhicule — affichage de tous les articles disponibles"_.
+**Поведінка route категорії — два уточнення:**
+- **Фільтр `isActive`:** неактивні товари (`isActive=false`) приховані скрізь (route категорії тепер це поважає; раніше — ні). Напр. плейсхолдери гами SD-Shafer (0 €/без складу), вимкнені до появи реальної ціни.
+- **Товари-привиди в кінці списку:** продукти `price=0` АБО без складу (`quantityStock=0` І `quantityStore=0`) завжди ПІСЛЯ реальних товарів, незалежно від сортування (сервер: пагінація реальні→привиди; клієнт: сорт за ціною не виштовхує 0 € на початок).
 
 > **Увага — регістр назв таблиць Prisma:** назви таблиць чутливі до регістру.
 > Правильно: `"Product"`, `"Category"`, `"ProductImage"`.
@@ -566,7 +568,7 @@ if (ktype && !isUniversal) {
 
 ## 6bis. РЕЗОЛЮЦІЯ SLUG → NODEID (`resolveNodeIds`)
 
-**Файл:** `app/api/category/products/route.ts`
+**Файл:** `lib/category-match.ts` (спільна для route категорії та `scripts/validate-4-vehicles.ts`)
 
 Функція `resolveNodeIds(ktype, sub)` визначає TecDoc `assemblyGroupNodeId[]` для slug підкатегорії. Без nodeId TecDoc повертає 1000+ артикулів без фільтру категорії → тихе відсікання.
 
@@ -580,7 +582,10 @@ if (ktype && !isUniversal) {
 Шар 3 — SLUG_SYNONYMS ≥ 0.6   (15 альтернативних фраз)
     ↓ якщо синонім не досягає 0.6
 Шар 4 — keyword fallback ≥ 0.5 (ключові слова, без FALSE_POSITIVE_PREFIXES)
+        + запобіжник: якщо >10 nodeId → звузити до найрозрізняльнішого слова
 ```
+
+**Запобіжник проти загального слова (Шар 4):** keyword-filler типу "composant" присутній у ~62 фасетах ("X/composants") → роздуває резолюцію до десятків нерелевантних nodeId. Якщо fallback дає **>10 nodeId** і є **≥2 keyword'и**, резолюція звужується до **найрозрізняльнішого keyword** (того, що зустрічається в найменшій кількості фасет). Приклад: `composants-de-direction` 65→3 nodeId (звужено на "direction"), total 1000→136 артикулів.
 
 ### SLUG_NODEID_OVERRIDE — 3 записи
 
@@ -878,7 +883,7 @@ Dropdown у компоненті згрупований за пальним че
 | `getVehicleDetails()` → null | Неповні дані sandbox для деяких kType | Обгорнуто в try/catch — не критично |
 | `getAssemblyGroupFacets()` → 400 | Scope акаунта provider для деяких kType | Обгорнуто в `.catch(() => [])` |
 | 0 OEM-збігів зі складом | TecDoc sandbox не завжди повертає oemNumbers | Fallback: universal + весь non-universal склад |
-| `perPage` > 100 → 400 | Hard-cap на стороні TecDoc | Завжди `perPage: 100` макс, пагінувати вручну |
+| ~~`perPage` > 100 → 400~~ | Було hard-cap лише в sandbox | **Знято з розширеним доступом prod** — `perPage: 1000` повертає весь набір одним викликом |
 | `linkageTargetCountry` відсутній → 400 | Поле обов'язкове у всіх getLinkageTargets | Завжди передавати `linkageTargetCountry: 'fr'` |
 | VIS повертає kType 108006 для будь-якого номера | `VIS_MOCK=true` активний | `VIS_MOCK=false` для реального тестування |
 | Sandbox марки: обмежений набір | Тільки sandbox-марки повертають артикули | Перевіряти актуальний список з TecAlliance |
@@ -942,7 +947,7 @@ psql "$LOCAL" -c "SELECT COUNT(*) FROM \"Product\" WHERE \"isActive\" = true"
 | `getEngines()` | `powerKw`, `powerHp`, `cylinderCapacityCcm` | Реальні поля: `kiloWattsFrom`, `horsePowerFrom`, `capacityCC` |
 | `getVehicleDetails()` | `linkageTargetIds: [{ linkageTargetId, type }]` | Правильно: `linkageTargetIds: { type: 'P', id: N }` (об'єкт, не масив) |
 | всі `getLinkageTargets` | поле `lgeTargetCountry` (typo) | Правильна назва: `linkageTargetCountry` — typo → 400 "Field country must be not null" |
-| будь-який запит | `perPage: 1000` | Hard-cap 100 → 400 "Field perPage must be > 0 and <= 100" |
+| ~~будь-який запит~~ | ~~`perPage: 1000`~~ | **Більше не актуально**: з доступом prod `perPage=1000` повертає весь набір (sandbox колись обмежував 100 → 400) |
 
 ---
 
