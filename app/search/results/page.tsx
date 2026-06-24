@@ -1171,6 +1171,14 @@ function StockProductCard({ product }: { product: StockProduct }) {
         <div className="flex-1">
           <h3 className="text-sm font-semibold line-clamp-2">{product.title}</h3>
           {product.sku && <p className="mt-1 text-xs text-gray-400">SKU: {product.sku}</p>}
+          {product.compatibilityUncertain && (
+            <span
+              title="Vérifiez la référence avant de commander — contactez-nous en cas de doute."
+              className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-200"
+            >
+              À confirmer avant achat
+            </span>
+          )}
           <p className="mt-2 text-xl font-bold text-black">{product.price.toFixed(2)} €</p>
         </div>
         <span className="mt-auto block text-center rounded-xl px-4 py-2 bg-[#FFE208] text-black group-hover:bg-[#c9b400] transition-colors font-semibold text-sm">
