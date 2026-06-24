@@ -54,6 +54,7 @@ export interface StockProduct {
   quantityStock: number;
   imageUrl?: string;
   categoryId: number;
+  compatibilityUncertain?: boolean; // score=0 : OEM збігся, але інша родина двигуна
 }
 
 export interface UnifiedSearchResponse {
@@ -321,7 +322,7 @@ export async function POST(req: Request) {
   try {
     log.info({ totalStocked: allStocked.length }, 'Stock products loaded');
 
-    const toStockProduct = (p: StockedRow): StockProduct => ({
+    const toStockProduct = (p: StockedRow, compatibilityUncertain = false): StockProduct => ({
       id: p.id,
       sku: p.sku,
       title: p.title,
@@ -331,12 +332,13 @@ export async function POST(req: Request) {
       quantityStock: p.quantityStock,
       imageUrl: p.images[0]?.url,
       categoryId: p.categoryId,
+      compatibilityUncertain,
     });
 
     // Категорії без прив'язки до авто — завжди повний склад
     const universalStock = allStocked
       .filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
-      .map(toStockProduct);
+      .map(p => toStockProduct(p));
 
     const scoreSpecific = (set: Set<string>) =>
       allStocked
@@ -392,13 +394,14 @@ export async function POST(req: Request) {
         .filter(o => o.status === 'compatible' && !oemMatchedIds.has(o.productId))
         .map(o => stockedById.get(o.productId))
         .filter((p): p is NonNullable<typeof p> => p !== undefined)
-        .map(toStockProduct),
+        .map(p => toStockProduct(p)),
       // Депріоритезація score=0 — у кінці, не виключаємо (див. route catégorie для деталей).
       // ОСТАТОЧНЕ: постійна поведінка. Patrik підтвердив, що TecAlliance не звіряє OEM поштучно
       //   на боці постачальника → декалаж OEM/kType структурний, не поодинокий.
+      // compatibilityUncertain=true → badge "compatibilité à vérifier" на фронті.
       ...scoredSpecific
         .filter(x => x.score === 0 && ktypeOverrideMap.get(x.p.id) !== 'incompatible')
-        .map(x => toStockProduct(x.p)),
+        .map(x => toStockProduct(x.p, true)),
     ];
 
     stockResults = [...universalStock, ...specificFiltered];

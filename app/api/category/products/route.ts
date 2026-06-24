@@ -184,6 +184,10 @@ export async function GET(req: NextRequest) {
 
     const productById  = new Map(allInCategory.map(p => [p.id, p]));
     const oemMatched   = new Set(scored.filter(x => x.score >= 1).map(x => x.p.id));
+    // score=0 = OEM збігся, але родина двигуна інша → "compatibilité à vérifier" (badge front).
+    const uncertainIds = new Set(
+      scored.filter(x => x.score === 0 && overrideMap.get(x.p.id) !== 'incompatible').map(x => x.p.id),
+    );
 
     const products = [
       ...scored
@@ -211,7 +215,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      products:    paged.map(p => toDTO(p, discountPct, userRole)),
+      products:    paged.map(p => toDTO(p, discountPct, userRole, uncertainIds.has(p.id))),
       totalCount,
       totalPages,
       currentPage: page,
@@ -343,6 +347,7 @@ function toDTO(
   },
   discountPct: number,
   role: Role,
+  compatibilityUncertain = false,
 ) {
   return {
     id:            p.id,
@@ -355,5 +360,6 @@ function toDTO(
     quantityStock: p.quantityStock,
     images:        p.images.map(i => ({ url: i.url })),
     brand:         extractProductBrand(p.title),
+    compatibilityUncertain,
   };
 }

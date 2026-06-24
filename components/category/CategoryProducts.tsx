@@ -28,6 +28,7 @@ interface ProductDTO {
   quantityStock: number;
   images:        { url: string }[];
   brand:         string | null;
+  compatibilityUncertain?: boolean; // score=0 : OEM lié au véhicule mais famille moteur différente
 }
 
 interface ApiResponse {
@@ -320,6 +321,14 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                     <Link href={`/product/${p.slug}`} className="text-base font-semibold hover:underline">
                       <h3 className="mt-1 text-lg font-semibold">{p.title}</h3>
                     </Link>
+                    {p.compatibilityUncertain && (
+                      <span
+                        title="Vérifiez la référence avant de commander — contactez-nous en cas de doute."
+                        className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-200"
+                      >
+                        À confirmer avant achat
+                      </span>
+                    )}
                     {p.description && (
                       <p className="mt-2 text-sm text-gray-600 line-clamp-2 break-words">
                         {p.description}
