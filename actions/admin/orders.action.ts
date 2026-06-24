@@ -2,22 +2,28 @@ import { prisma } from "@/lib/prisma";
 import { HandleError } from "@/utils/common/handle-error.utils";
 import { PriceUtils } from "@/utils/common/price.utils";
 import { StatusAction } from "@/utils/common/status-action.utils";
-import { OrderStatus, PaymentStatus } from "@prisma/client";
+import { DeliveryType, OrderStatus, PaymentStatus } from "@prisma/client";
+import { isPickupDelivery, parseDeliveryType } from "@/utils/cart/delivery.utils";
+import { deliveryPrice } from "@/utils/cart/cart.utils";
 import logger from "@/lib/logger";
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 import * as z from "zod";
 
-const schema = z.object({
-  customerName: z.string({ message: "Поле клієнт обовязкове" }).trim(),
-  customerPhone: z.string({ message: "Поле номер телефону обовязкове" }).trim(),
+const orderBaseSchema = z.object({
+  customerName: z.string({ message: "Поле клієнт обовязкове" }).trim().min(1),
+  customerPhone: z.string({ message: "Поле номер телефону обовязкове" }).trim().min(1),
   customerEmail: z.string().email({ message: "Не правильна пошта" }).optional(),
   status: z.string({ message: "Поле статус обовязкове" }).trim(),
   paymentStatus: z.string({ message: "Поле статус оплати обовязкове" }).trim(),
-  country: z.string({ message: "Поле країна обовязкове" }).trim(),
-  city: z.string({ message: "Поле місто обовязкове" }).trim(),
-  street: z.string({ message: "Поле вулиця обовязкове" }).trim(),
+  deliveryType: z.nativeEnum(DeliveryType, { message: "Поле тип доставки обовязкове" }),
+});
+
+const orderHomeAddressSchema = orderBaseSchema.extend({
+  country: z.string({ message: "Поле країна обовязкове" }).trim().min(1),
+  city: z.string({ message: "Поле місто обовязкове" }).trim().min(1),
+  street: z.string({ message: "Поле вулиця обовязкове" }).trim().min(1),
   house: z.number({ message: "Поле номер будинку обовязкове" }),
-  zip: z.string({ message: "Поле zip обовязкове" }).trim(),
+  zip: z.string({ message: "Поле zip обовязкове" }).trim().min(1),
 });
 
 
@@ -51,11 +57,13 @@ export async function updateOrder(order, formatDate: FormData) {
   const customerEmail = String(formatDate.get("customer-email")) || undefined;
   const status = String(formatDate.get("order-status")) as OrderStatus;
   const paymentStatus = String(formatDate.get("payment-status")) as PaymentStatus;
-  const country = String(formatDate.get("country")) || null;
-  const city = String(formatDate.get("city")) || null;
-  const street = String(formatDate.get("street")) || null;
-  const house = Number(formatDate.get("house")) || null;
-  const zip = String(formatDate.get("zip")) || null;
+  const deliveryType = parseDeliveryType(formatDate.get("delivery-type"));
+  const rawCountry = String(formatDate.get("customer-country") ?? "").trim();
+  const rawCity = String(formatDate.get("customer-city") ?? "").trim();
+  const rawStreet = String(formatDate.get("customer-street") ?? "").trim();
+  const rawHouse = String(formatDate.get("customer-house") ?? "").trim();
+  const rawZip = String(formatDate.get("customer-zip") ?? "").trim();
+  const isPickup = isPickupDelivery(deliveryType);
 
   log.info({
     params: {
@@ -67,24 +75,50 @@ export async function updateOrder(order, formatDate: FormData) {
     },
   }, 'Update order');
 
-  const validate = schema.safeParse({
-    customerName,
-    customerPhone,
-    customerEmail,
-    status,
-    paymentStatus,
-    country,
-    city,
-    street,
-    house,
-    zip,
-  });
+  const validate = isPickup
+    ? orderBaseSchema.safeParse({
+        customerName,
+        customerPhone,
+        customerEmail,
+        status,
+        paymentStatus,
+        deliveryType,
+      })
+    : orderHomeAddressSchema.safeParse({
+        customerName,
+        customerPhone,
+        customerEmail,
+        status,
+        paymentStatus,
+        deliveryType,
+        country: rawCountry,
+        city: rawCity,
+        street: rawStreet,
+        house: rawHouse === "" ? NaN : Number(rawHouse),
+        zip: rawZip,
+      });
 
   if (!validate.success) {
     const error = validate?.error?.issues[0]?.message;
     log.error({ error, params: { orderId: order.id } }, 'Validation failed');
     return StatusAction.error(error);
   }
+
+  const { country, city, street, house, zip } = isPickup
+    ? {
+        country: rawCountry,
+        city: rawCity,
+        street: rawStreet,
+        house: rawHouse === "" ? 0 : Number(rawHouse),
+        zip: rawZip,
+      }
+    : {
+        country: rawCountry,
+        city: rawCity,
+        street: rawStreet,
+        house: Number(rawHouse),
+        zip: rawZip,
+      };
 
   const alreadyCompleted =
     order.status === OrderStatus.COMPLETED &&
@@ -94,6 +128,10 @@ export async function updateOrder(order, formatDate: FormData) {
     status === OrderStatus.COMPLETED &&
     paymentStatus === PaymentStatus.PAID &&
     !alreadyCompleted;
+
+  const newDeliveryPrice = isPickupDelivery(deliveryType) ? 0 : deliveryPrice;
+  const totalNet = Number(order.totalNet);
+  const newTotalGross = +(totalNet + newDeliveryPrice).toFixed(2);
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -129,11 +167,20 @@ export async function updateOrder(order, formatDate: FormData) {
           customerStreet: street,
           customerHouse: house,
           customerZip: zip,
+          deliveryType,
+          deliveryPrice: newDeliveryPrice,
+          totalGross: newTotalGross,
         },
       });
     });
     log.info({ result: { orderId: order.id, status, paymentStatus, stockDeducted: shouldDeductStock } }, 'Order updated');
-    return StatusAction.success('Замовлення оновлено');
+    return StatusAction.success('Замовлення оновлено', {
+      deliveryType,
+      status,
+      paymentStatus,
+      deliveryPrice: newDeliveryPrice,
+      totalGross: newTotalGross,
+    });
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
     log.error({ error: message, params: { orderId: order.id } }, 'Update order failed');

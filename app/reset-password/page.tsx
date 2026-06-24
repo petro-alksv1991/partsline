@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, Suspense, use } from 'react';
 import Loading from '../loading';
+import { Button } from '@/components/ui/button';
 import { applyGoogleTranslateFix } from '@/utils/common/apply-google-translate';
 applyGoogleTranslateFix();
 
@@ -70,9 +71,9 @@ function ResetPasswordInnerPage({token}) {
         />
         {err && <p className="text-red-600">{err}</p>}
         {ok && <p className="text-green-700">Mot de passe mis à jour. Redirection vers la page de connexion…</p>}
-        <button className="w-full border rounded px-3 py-2" disabled={loading} type="submit">
+        <Button className="w-full" disabled={loading} size="lg" type="submit">
           {loading ? 'Mise à jour...' : 'Changer le mot de passe'}
-        </button>
+        </Button>
       </form>
     </div>
   );

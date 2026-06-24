@@ -14,3 +14,10 @@ export type DossierMaintenanceWithWorks = DossierMaintenance & {
 export type DossierWithMaintenances = Dossier & {
   maintenances: DossierMaintenanceWithWorks[]
 }
+
+export type DossierAutocompleteItem = {
+  id: number
+  carBrand: string
+  carNumber: string
+  phone: string
+}

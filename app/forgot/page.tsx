@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
 import { applyGoogleTranslateFix } from '@/utils/common/apply-google-translate';
 import { useState } from 'react';
 applyGoogleTranslateFix();
@@ -31,9 +32,9 @@ export default function ForgotPage() {
           onChange={(e) => setEmail(e.target.value)}
           required
         />
-        <button className="w-full border rounded px-3 py-2"  onClick={send}>
-            Envoyer
-        </button>
+        <Button className="w-full" onClick={send} size="lg" type="button">
+          Envoyer
+        </Button>
       </div>
     </div>
   );

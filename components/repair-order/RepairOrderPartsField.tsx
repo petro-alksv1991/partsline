@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useRef, useEffect } from "react"
+import { useVirtualizer } from "@tanstack/react-virtual"
 import { Minus, Plus, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -100,6 +101,14 @@ export function RepairOrderPartsField({
   )
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const tableScrollRef = useRef<HTMLDivElement>(null)
+
+  const virtualizer = useVirtualizer({
+    count: parts.length,
+    getScrollElement: () => tableScrollRef.current,
+    estimateSize: () => 49,
+    overscan: 5,
+  })
 
   useEffect(() => {
     onChange(
@@ -257,99 +266,121 @@ export function RepairOrderPartsField({
 
       {parts.length > 0 ? (
         <div className="overflow-hidden rounded-lg border border-border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-muted-foreground">Назва запчастини</TableHead>
-                <TableHead className="w-24 text-muted-foreground">Ціна</TableHead>
-                <TableHead className="w-36 text-muted-foreground">Кількість</TableHead>
-                <TableHead className="w-10" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {parts.map((part) => {
-                const outOfStock = isPartOutOfStock(part)
-                const highlighted = isPartHighlighted(part)
-                return (
-                  <TableRow key={part.uid} className={highlighted ? "bg-destructive/5" : undefined}>
-                    <TableCell className="font-medium">
-                      <div className="flex flex-col gap-0.5">
-                        <span className={cn(highlighted && "text-destructive")}>{part.title}</span>
-                        {part.productDeleted && (
-                          <span className="text-xs font-normal text-destructive">
-                            Товар було видалено зі складу
-                          </span>
-                        )}
-                        {outOfStock && (
-                          <span className="text-xs font-normal text-destructive">
-                            Немає на складі
-                          </span>
-                        )}
-                        {!part.productDeleted && !outOfStock && part.qty > part.quantityStore && (
-                          <span className="text-xs font-normal text-destructive">
-                            На складі лише {part.quantityStore} шт.
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="tabular-nums text-muted-foreground">
-                      {PriceUtils.formatPrice(part.price)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={part.qty <= 1 || part.productDeleted}
-                          onClick={() => updateQty(part.uid, part.qty - 1)}
-                          className={cn("size-7 p-0", highlighted && "border-destructive/40")}
-                        >
-                          <Minus data-icon className="size-3" />
-                        </Button>
-                        <Input
-                          type="number"
-                          min={1}
-                          max={outOfStock ? undefined : part.quantityStore}
-                          value={part.qty}
-                          disabled={part.productDeleted}
-                          onChange={(e) => updateQty(part.uid, parseInt(e.target.value) || 1)}
-                          className={cn(
-                            "h-7 w-12 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-                            highlighted && "border-destructive/60 text-destructive",
+          <div
+            ref={tableScrollRef}
+            className="overflow-y-auto"
+            style={{ maxHeight: "400px" }}
+          >
+            <Table>
+              <TableHeader className="sticky top-0 z-10 bg-background">
+                <TableRow>
+                  <TableHead className="text-muted-foreground">Назва запчастини</TableHead>
+                  <TableHead className="w-24 text-muted-foreground">Ціна</TableHead>
+                  <TableHead className="w-36 text-muted-foreground">Кількість</TableHead>
+                  <TableHead className="w-10" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {virtualizer.getVirtualItems().length > 0 && (
+                  <tr style={{ height: `${virtualizer.getVirtualItems()[0].start}px` }} />
+                )}
+                {virtualizer.getVirtualItems().map((virtualItem) => {
+                  const part = parts[virtualItem.index]
+                  const outOfStock = isPartOutOfStock(part)
+                  const highlighted = isPartHighlighted(part)
+                  return (
+                    <TableRow
+                      key={part.uid}
+                      data-index={virtualItem.index}
+                      ref={virtualizer.measureElement}
+                      className={highlighted ? "bg-destructive/5" : undefined}
+                    >
+                      <TableCell className="font-medium">
+                        <div className="flex flex-col gap-0.5">
+                          <span className={cn(highlighted && "text-destructive")}>{part.title}</span>
+                          {part.productDeleted && (
+                            <span className="text-xs font-normal text-destructive">
+                              Товар було видалено зі складу
+                            </span>
                           )}
-                        />
+                          {outOfStock && (
+                            <span className="text-xs font-normal text-destructive">
+                              Немає на складі
+                            </span>
+                          )}
+                          {!part.productDeleted && !outOfStock && part.qty > part.quantityStore && (
+                            <span className="text-xs font-normal text-destructive">
+                              На складі лише {part.quantityStore} шт.
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="tabular-nums text-muted-foreground">
+                        {PriceUtils.formatPrice(part.price)}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={part.qty <= 1 || part.productDeleted}
+                            onClick={() => updateQty(part.uid, part.qty - 1)}
+                            className={cn("size-7 p-0", highlighted && "border-destructive/40")}
+                          >
+                            <Minus data-icon className="size-3" />
+                          </Button>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={outOfStock ? undefined : part.quantityStore}
+                            value={part.qty}
+                            disabled={part.productDeleted}
+                            onChange={(e) => updateQty(part.uid, parseInt(e.target.value) || 1)}
+                            className={cn(
+                              "h-7 w-12 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+                              highlighted && "border-destructive/60 text-destructive",
+                            )}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={
+                              part.productDeleted ||
+                              (!outOfStock && part.qty >= part.quantityStore)
+                            }
+                            onClick={() => updateQty(part.uid, part.qty + 1)}
+                            className={cn("size-7 p-0", highlighted && "border-destructive/40")}
+                          >
+                            <Plus data-icon className="size-3" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                      <TableCell className="pr-3 text-right">
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          disabled={
-                            part.productDeleted ||
-                            (!outOfStock && part.qty >= part.quantityStore)
-                          }
-                          onClick={() => updateQty(part.uid, part.qty + 1)}
-                          className={cn("size-7 p-0", highlighted && "border-destructive/40")}
+                          onClick={() => removePart(part.uid)}
+                          className="size-7 p-0 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
                         >
-                          <Plus data-icon className="size-3" />
+                          <X data-icon className="size-3.5" />
                         </Button>
-                      </div>
-                    </TableCell>
-                    <TableCell className="pr-3 text-right">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => removePart(part.uid)}
-                        className="size-7 p-0 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-                      >
-                        <X data-icon className="size-3.5" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+                {virtualizer.getVirtualItems().length > 0 && (
+                  <tr
+                    style={{
+                      height: `${virtualizer.getTotalSize() - virtualizer.getVirtualItems().at(-1)!.end}px`,
+                    }}
+                  />
+                )}
+              </TableBody>
+            </Table>
+          </div>
 
           <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/30 px-4 py-3">
             <span className="text-sm text-muted-foreground">Загальна сума:</span>

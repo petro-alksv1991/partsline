@@ -1,18 +1,23 @@
 // app/api/orders/route.ts
 import { NextResponse } from "next/server";
 import { OrderStatus } from "@prisma/client";
+import { isPickupDelivery, parseDeliveryType } from "@/utils/cart/delivery.utils";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "./../../../lib/auth";
 import { prisma } from "@/lib/prisma";
 import logger from "@/lib/logger";
 
-const customerSchema = z.object({
+const customerBaseSchema = z.object({
   name: z.string().min(1, "Saisissez un nom"),
   phone: z
     .string()
     .min(1, "Saisissez votre numéro de téléphone")
     .regex(/^[0-9+]+$/, "Le numéro de téléphone ne peut contenir que des chiffres et le symbole +"),
+  email: z.string().optional(),
+});
+
+const customerHomeSchema = customerBaseSchema.extend({
   country: z.string().min(1, "Précisez le pays"),
   city: z.string().min(1, "Précisez la ville"),
   street: z.string().min(1, "Précisez la rue"),
@@ -24,8 +29,15 @@ const customerSchema = z.object({
     .string()
     .min(1, "Saisissez votre code postal")
     .regex(/^\d+$/, "Le code postal doit être composé de chiffres"),
-  email: z.string().optional(),
 });
+
+const EMPTY_PICKUP_ADDRESS = {
+  country: "",
+  city: "",
+  street: "",
+  house: "0",
+  zip: "",
+} as const;
 
 // безпечне округлення до 2 знаків (під Decimal(10,2))
 function toMoneyString(n: number): string {
@@ -54,6 +66,7 @@ function normalizeOrder(o: any) {
     customerStreet: o.customerStreet,
     customerHouse: o.customerHouse,
     customerZip: o.customerZip,
+    deliveryType: o.deliveryType,
     totalNet: toNum(o.totalNet),
     totalGross: toNum(o.totalGross),
     paymentStatus: o.paymentStatus,
@@ -72,16 +85,22 @@ function normalizeOrder(o: any) {
 
 export async function POST(req: Request) {
   const log = logger.child({ handler: 'POST /api/orders' });
-  const deliveryPrice = Number(process.env.NEXT_PUBLIC_DELIVERY_PRICE || 0);
   
   try {
     const body = await req.json();
+    const deliveryType = parseDeliveryType(body?.deliveryType);
+    const deliveryPrice = isPickupDelivery(deliveryType)
+      ? 0
+      : Number(process.env.NEXT_PUBLIC_DELIVERY_PRICE || 0);
 
     const session = await getServerSession(authOptions);
     const userId: string = session?.user?.id || null;
 
     const rawItems: any[] = Array.isArray(body?.items) ? body.items : [];
 
+    const customerSchema = isPickupDelivery(deliveryType)
+      ? customerBaseSchema
+      : customerHomeSchema;
     const parsed = customerSchema.safeParse(body?.customer ?? {});
 
     log.info({
@@ -100,6 +119,18 @@ export async function POST(req: Request) {
 
     const customer = parsed.data;
     const customerEmail = (customer.email ?? "").trim() || null;
+    const address = isPickupDelivery(deliveryType)
+      ? EMPTY_PICKUP_ADDRESS
+      : (() => {
+            const homeCustomer = customer as z.infer<typeof customerHomeSchema>;
+            return {
+              country: homeCustomer.country,
+              city: homeCustomer.city,
+              street: homeCustomer.street,
+              house: homeCustomer.house,
+              zip: homeCustomer.zip,
+            };
+          })();
 
     if (!rawItems.length) {
       log.error({ error: 'Empty cart', params: { userId } }, 'Validation failed');
@@ -170,11 +201,12 @@ export async function POST(req: Request) {
         totalNet,
         totalGross,
         deliveryPrice,
-        customerCountry: customer.country,
-        customerCity: customer.city,
-        customerStreet: customer.street,
-        customerHouse: Number(customer.house),
-        customerZip: customer.zip,
+        deliveryType,
+        customerCountry: address.country,
+        customerCity: address.city,
+        customerStreet: address.street,
+        customerHouse: Number(address.house),
+        customerZip: address.zip,
         items: {
           create: safeItems.map((it) => ({
             ...(it.includeProductId

@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
 import { applyGoogleTranslateFix } from '@/utils/common/apply-google-translate';
 import { loginSchema, type LoginInput } from '@/validators/login.schema';
 applyGoogleTranslateFix();
@@ -83,9 +84,9 @@ export default function LoginPage() {
 
         {error && <p className="text-red-500 text-sm">{error}</p>}
 
-        <button className="w-full border rounded px-3 py-2" disabled={loading} type="submit">
+        <Button className="w-full" disabled={loading} size="lg" type="submit">
           {loading ? 'Connexion...' : 'Se connecter'}
-        </button>
+        </Button>
       </form>
 
       <p className="mt-3 text-sm">

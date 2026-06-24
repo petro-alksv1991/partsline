@@ -78,7 +78,7 @@ export async function GET(req: Request) {
     }
 
     const items = await prisma.product.findMany({
-      where,
+      where: { isActive: true, ...where },
       take: 8,
       orderBy: { title: "asc" },
       select: {

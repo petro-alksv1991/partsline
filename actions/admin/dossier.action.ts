@@ -2,7 +2,11 @@
 
 import { prisma } from "@/lib/prisma"
 import { PAGE_SIZE } from "@/utils/app-constants"
-import type { DossiersData, DossierWithMaintenances } from "@/types/dossier.type"
+import type {
+  DossierAutocompleteItem,
+  DossiersData,
+  DossierWithMaintenances,
+} from "@/types/dossier.type"
 import { dossierSchema, type DossierFormValues } from "@/validators/dossier.schema"
 import { StatusAction } from "@/utils/common/status-action.utils"
 import { HandleError } from "@/utils/common/handle-error.utils"
@@ -52,6 +56,26 @@ export async function getDossiers(
   }
 }
 
+export async function searchDossiersForAutocomplete(
+  query: string,
+  field: "carNumber" | "phone",
+): Promise<DossierAutocompleteItem[]> {
+  const trimmed = query.trim()
+  if (trimmed.length < 2) return []
+
+  const where =
+    field === "carNumber"
+      ? { carNumber: { contains: trimmed, mode: "insensitive" as const } }
+      : { phone: { contains: trimmed, mode: "insensitive" as const } }
+
+  return prisma.dossier.findMany({
+    where,
+    select: { id: true, carBrand: true, carNumber: true, phone: true },
+    orderBy: { updatedAt: "desc" },
+    take: 8,
+  })
+}
+
 export async function getDossierById(
   id: number,
 ): Promise<DossierWithMaintenances | null> {
@@ -77,7 +101,7 @@ export async function createDossier(data: DossierFormValues) {
   }
 
   try {
-    await prisma.dossier.create({
+    const created = await prisma.dossier.create({
       data: {
         carBrand: parsed.data.carBrand,
         carNumber: parsed.data.carNumber,
@@ -86,7 +110,7 @@ export async function createDossier(data: DossierFormValues) {
       },
     })
 
-    return StatusAction.success("Досьє успішно створено")
+    return StatusAction.success("Досьє успішно створено", { id: created.id })
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message
     return StatusAction.error(message)

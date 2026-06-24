@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { registerSchema, type RegisterInput } from "@/validators/register.schema";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
+import { Button } from '@/components/ui/button';
 import { PhoneInput } from "@/components/ui/phone-input";
 applyGoogleTranslateFix();
 
@@ -132,9 +133,9 @@ export default function RegisterPage() {
 
         {error && <p className="text-red-500 text-sm">{error}</p>}
 
-        <button className="w-full border rounded px-3 py-2" disabled={loading} type="submit">
+        <Button className="w-full" disabled={loading} size="lg" type="submit">
           {loading ? "Inscription…" : "S'inscrire"}
-        </button>
+        </Button>
       </form>
       <p className="mt-4 text-sm">
         Vous avez déjà un compte? <a className="text-blue-600" href="/login">Se connecter</a>

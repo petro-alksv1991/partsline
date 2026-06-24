@@ -1,0 +1,10 @@
+.rbc-timeslot-group {
+  min-height: 55px;
+}
+
+.rbc-day-slot .rbc-event {
+  border-top: none;
+  border-bottom: none;
+  border-left: 2px solid rgba(255, 255, 255, 0.85);
+  border-right: 2px solid rgba(255, 255, 255, 0.85);
+}

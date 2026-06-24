@@ -3,28 +3,74 @@
 import "@/styles/admin/order-edit.css";
 import {
   fmtMoney,
+  getDeliveryTypeLabel,
   getStatusOrder,
   getStatusPayment,
 } from "@/utils/pages/orders.helper";
 import OrderItem from "./OrderItem";
 import { OrderStatus, PaymentStatus } from "@prisma/client";
-import { useState, useTransition } from "react";
+import { DeliveryType, isPickupDelivery } from "@/utils/cart/delivery.utils";
+import { FormEvent, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import Message from "../common/message/Message";
 import { runAdminAction } from "@/utils/admin/admin-action.client";
+import { Status } from "@/utils/common/status-action.utils";
 
+type SavedOrderFields = {
+  deliveryType: DeliveryType;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  deliveryPrice: number;
+  totalGross: number;
+};
 
 export default function OrderForm({ order, handleAction }) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [message, setMessage] = useState(null);
-  const orderStatus = Object.entries(OrderStatus);
-  const paymentStatus = Object.entries(PaymentStatus);
+  const orderStatusOptions = Object.values(OrderStatus);
+  const paymentStatusOptions = Object.values(PaymentStatus);
+  const deliveryTypeOptions = Object.values(DeliveryType);
 
-  function submit(formData: FormData) {
+  const [selectedDeliveryType, setSelectedDeliveryType] = useState(
+    order.deliveryType ?? DeliveryType.HOME,
+  );
+  const [selectedOrderStatus, setSelectedOrderStatus] = useState(
+    order.status ?? OrderStatus.PENDING,
+  );
+  const [selectedPaymentStatus, setSelectedPaymentStatus] = useState(
+    order.paymentStatus ?? PaymentStatus.PENDING,
+  );
+  const [deliveryPrice, setDeliveryPrice] = useState(order.deliveryPrice);
+  const [totalGross, setTotalGross] = useState(order.totalGross);
+  const isPickup = isPickupDelivery(selectedDeliveryType);
+  const addressRequired = !isPickup;
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
     setMessage(null);
+
     startTransition(async () => {
       const result = await runAdminAction(() => handleAction(formData));
       if (!result) return;
       setMessage(result);
+
+      if (result.status === Status.SUCCESS) {
+        const saved = result.data as SavedOrderFields | undefined;
+        if (saved) {
+          setSelectedDeliveryType(saved.deliveryType);
+          setSelectedOrderStatus(saved.status);
+          setSelectedPaymentStatus(saved.paymentStatus);
+          setDeliveryPrice(saved.deliveryPrice);
+          setTotalGross(saved.totalGross);
+        } else {
+          setSelectedDeliveryType(formData.get("delivery-type") as DeliveryType);
+          setSelectedOrderStatus(formData.get("order-status") as OrderStatus);
+          setSelectedPaymentStatus(formData.get("payment-status") as PaymentStatus);
+        }
+        router.refresh();
+      }
     });
   }
 
@@ -34,11 +80,12 @@ export default function OrderForm({ order, handleAction }) {
         {message && (
           <Message message={message?.message} severity={message?.status} />
         )}
-        <form action={submit} className="grid gap-4 md:grid-cols-2">
+        <form onSubmit={handleSubmit} autoComplete="off" className="grid gap-4 md:grid-cols-2">
           <div className="md:col-span-2">
             <label className="mb-1 block text-sm">Клієнт *</label>
             <input
               name="customer-name"
+              autoComplete="off"
               required
               className="w-full rounded border px-3 py-2"
               defaultValue={order.customerName ?? ""}
@@ -59,9 +106,27 @@ export default function OrderForm({ order, handleAction }) {
             <label className="mb-1 block text-sm">Пошта(еmail)</label>
             <input
               name="customer-email"
+              autoComplete="off"
               className="w-full rounded border px-3 py-2"
               defaultValue={order.customerEmail ?? ""}
             />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm">Тип доставки</label>
+            <select
+              name="delivery-type"
+              className="w-full rounded border px-3 py-2"
+              value={selectedDeliveryType}
+              onChange={(e) =>
+                setSelectedDeliveryType(e.target.value as DeliveryType)
+              }
+            >
+              {deliveryTypeOptions.map((type) => (
+                <option key={type} value={type}>
+                  {getDeliveryTypeLabel(type)}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="mb-1 block text-sm">Статус замовоення</label>
@@ -69,11 +134,14 @@ export default function OrderForm({ order, handleAction }) {
             <select
               name="order-status"
               className="w-full rounded border px-3 py-2"
-              defaultValue={order.status ?? ""}
+              value={selectedOrderStatus}
+              onChange={(e) =>
+                setSelectedOrderStatus(e.target.value as OrderStatus)
+              }
             >
-              {orderStatus.map((item, index) => (
-                <option key={index} value={item[1]}>
-                  {getStatusOrder(item[1])}
+              {orderStatusOptions.map((status) => (
+                <option key={status} value={status}>
+                  {getStatusOrder(status)}
                 </option>
               ))}
             </select>
@@ -83,56 +151,69 @@ export default function OrderForm({ order, handleAction }) {
             <select
               name="payment-status"
               className="w-full rounded border px-3 py-2"
-              defaultValue={order.paymentStatus ?? ""}
+              value={selectedPaymentStatus}
+              onChange={(e) =>
+                setSelectedPaymentStatus(e.target.value as PaymentStatus)
+              }
             >
-              {paymentStatus.map((item, index) => (
-                <option key={index} value={item[1]}>
-                  {getStatusPayment(item[1])}
+              {paymentStatusOptions.map((status) => (
+                <option key={status} value={status}>
+                  {getStatusPayment(status)}
                 </option>
               ))}
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-sm">Країна *</label>
+            <span className="mb-1 block text-sm">
+              Країна{addressRequired ? " *" : ""}
+            </span>
             <input
-              name="country"
-              required
+              name="customer-country"
+              required={addressRequired}
               className="w-full rounded border px-3 py-2"
               defaultValue={order.customerCountry ?? ""}
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm">Місто *</label>
+            <span className="mb-1 block text-sm">
+              Місто{addressRequired ? " *" : ""}
+            </span>
             <input
-              name="city"
-              required
+              name="customer-city"
+              required={addressRequired}
               className="w-full rounded border px-3 py-2"
               defaultValue={order.customerCity ?? ""}
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm">Вулиця *</label>
+            <span className="mb-1 block text-sm">
+              Вулиця{addressRequired ? " *" : ""}
+            </span>
             <input
-              name="street"
-              required
+              name="customer-street"
+              required={addressRequired}
               className="w-full rounded border px-3 py-2"
               defaultValue={order.customerStreet ?? ""}
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm">Номер будинку *</label>
+            <span className="mb-1 block text-sm">
+              Номер будинку{addressRequired ? " *" : ""}
+            </span>
             <input
-              name="house"
-              required
+              name="customer-house"
+              required={addressRequired}
               className="w-full rounded border px-3 py-2"
               defaultValue={order.customerHouse ?? ""}
             />
           </div>
           <div>
-            <label className="mb-1 block text-sm">Zip *</label>
+            <span className="mb-1 block text-sm">
+              Zip{addressRequired ? " *" : ""}
+            </span>
             <input
-              name="zip"
-              required
+              name="customer-zip"
+              required={addressRequired}
               className="w-full rounded border px-3 py-2"
               defaultValue={order.customerZip ?? ""}
             />
@@ -164,11 +245,11 @@ export default function OrderForm({ order, handleAction }) {
             </div>
             <div className="flex justify-between text-sm gap-4">
               <span>Доставка:</span>
-              <span>{fmtMoney(order.deliveryPrice)}</span>
+              <span>{fmtMoney(deliveryPrice)}</span>
             </div>
             <div className="flex justify-between font-semibold gap-4">
               <span>Разом:</span>
-              <span>{fmtMoney(order.totalGross)}</span>
+              <span>{fmtMoney(totalGross)}</span>
             </div>
           </div>
         </div>

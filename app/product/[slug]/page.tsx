@@ -177,8 +177,10 @@ export default async function ProductPage(
           </div>
           <div className="mt-6">
             <h2 className="text-lg font-semibold">Description</h2>
-            <div className="mt-2 grid sm:grid-cols-2 gap-x-10 gap-y-1 text-sm">
-              {product.description ?? (
+            <div className="mt-2 text-sm">
+              {product.description ? (
+                <p className="whitespace-pre-wrap">{product.description}</p>
+              ) : (
                 <span className="text-gray-500">Description indisponible.</span>
               )}
             </div>

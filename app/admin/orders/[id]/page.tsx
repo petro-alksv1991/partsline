@@ -28,6 +28,7 @@ export default async function OrderEditPage(
 
     if (result?.status !== Status.ERROR) {
       revalidatePath("/admin/orders");
+      revalidatePath(`/admin/orders/${orderId}`);
     }
 
     return result

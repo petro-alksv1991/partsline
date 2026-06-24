@@ -67,7 +67,7 @@ interface TecDocSearchResult {
 
 // ─── GET — local product search (unchanged) ───────────────────────────────────
 
-export async function GET(req: Request) {
+/*export async function GET(req: Request) {
   const log = logger.child({ handler: 'GET /api/search/plate' });
   const { searchParams } = new URL(req.url);
   const raw = searchParams.get('q') || searchParams.get('query') || '';
@@ -115,7 +115,7 @@ export async function GET(req: Request) {
     log.error({ error: message, params: { q } }, 'Plate search failed');
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
-}
+}*/
 
 // ─── POST — TecDoc full flow ──────────────────────────────────────────────────
 

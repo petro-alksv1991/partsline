@@ -44,23 +44,13 @@ export async function buildProductSearchWhere(query: string) {
   if (!qTrim) return {};
 
   const qNorm = normalizePartCode(qTrim);
-  const qCrossSearch = qTrim.replace(/\s+/g, '').toUpperCase();
-
-  let crossIds: number[] = [];
-  if (qCrossSearch) {
-    const rows = await prisma.$queryRaw<{ id: number }[]>`
-      SELECT id FROM "Product"
-      WHERE upper(regexp_replace(COALESCE("crossCode", ''), '[[:space:]]+', '', 'g'))
-        LIKE ${`%${qCrossSearch}%`}
-    `;
-    crossIds = rows.map((r) => r.id);
-  }
+  const qCrossSearch = qTrim;
 
   return {
     OR: [
       { title: { contains: qTrim, mode: 'insensitive' as const } },
       { code: { contains: qNorm, mode: 'insensitive' as const } },
-      ...(crossIds.length > 0 ? [{ id: { in: crossIds } }] : []),
+      { crossCode: { contains: qCrossSearch, mode: 'insensitive' as const } },
     ],
   };
 }
