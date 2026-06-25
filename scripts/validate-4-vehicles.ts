@@ -9,13 +9,16 @@
  *   npx tsx scripts/validate-4-vehicles.ts 2>&1 | tee /tmp/validate-4v.txt
  */
 
+import * as dotenv from 'dotenv';
+dotenv.config();
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { getArticlesByVehicle, getVehicleDetails } from '../lib/tecdoc';
 import { buildOemSet, matchAndScoreOemSet, getRefs, normalize, extractEngineCode } from '../lib/oem-match';
 import { resolveNodeIds } from '../lib/category-match';
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL!, ssl: { rejectUnauthorized: false } });
+const isLocal = (process.env.DATABASE_URL ?? '').includes('localhost');
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL!, ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }) });
 const prisma  = new PrismaClient({ adapter });
 
 // ── Véhicules ────────────────────────────────────────────────────────────────

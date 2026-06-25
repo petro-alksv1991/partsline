@@ -108,17 +108,32 @@ export async function GET(req: NextRequest) {
     });
 
     if (process.env.TECDOC_DIAG === '1') {
-      // Трасування: яка ref спричинила збіг — для аудиту хибних позитивів
-      // (напр. DENSO генерична ref vs справжня OEM-реф виробника авто).
-      const diagMatchTrace = allInCategory.map(p => {
-        const refs        = getRefs(p);
-        const matchedRefs = refs.map(r => normalize(r)).filter(n => oemSet.has(n));
-        return {
-          sku:         p.sku,
-          score:       matchAndScoreOemSet(p, oemSet, enginePrefix),
-          matchedRefs: matchedRefs.slice(0, 6),
-        };
-      });
+      // Deux sets séparés pour distinguer la provenance de chaque ref matchée :
+      // articleNumber = code aftermarket du fournisseur TecDoc
+      // oemNumber     = référence OEM constructeur véhicule
+      // 'both'        = collision : même chaîne normalisée dans les deux sets (risque max)
+      const articleNumberSet = new Set(
+        articlesResult.articles.map(a => normalize(a.articleNumber)),
+      );
+      const oemNumberSet = new Set(
+        articlesResult.articles.flatMap(a => a.oemNumbers.map(o => normalize(o.articleNumber))),
+      );
+      const diagMatchTrace = allInCategory
+        .map(p => {
+          const score = matchAndScoreOemSet(p, oemSet, enginePrefix);
+          if (score < 0) return null; // pas de match — non pertinent pour le diagnostic
+          const matchedRefs = getRefs(p)
+            .map(r => normalize(r))
+            .filter(n => oemSet.has(n))
+            .map(n => ({
+              ref:        n,
+              provenance: (articleNumberSet.has(n) && oemNumberSet.has(n)) ? 'both'
+                        : articleNumberSet.has(n) ? 'articleNumber'
+                        : 'oemNumber',
+            }));
+          return { id: p.id, sku: p.sku, score, matchedRefs: matchedRefs.slice(0, 6) };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
 
       log.info({
         ktype,
@@ -129,7 +144,10 @@ export async function GET(req: NextRequest) {
         totalArticlesFetched:  articlesResult.articles.length,
         totalMatchingArticles: articlesResult.totalMatchingArticles,
         oemSetSize:            oemSet.size,
+        articleNumberSetSize:  articleNumberSet.size,
+        oemNumberSetSize:      oemNumberSet.size,
         dbStockCount:          allInCategory.length,
+        matchedCount:          diagMatchTrace.length,
         diagMatchTrace,
       }, 'PROD_DIAG: category route fetch check');
     }

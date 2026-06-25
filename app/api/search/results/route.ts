@@ -20,7 +20,7 @@ import {
   type TecDocArticle,
   type VehicleDetails,
 } from '@/lib/tecdoc';
-import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize } from '@/lib/oem-match';
+import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 
 export const runtime = 'nodejs';
 
@@ -252,7 +252,7 @@ export async function POST(req: Request) {
         totalFromTecDoc,
         totalTecDocArticles: tecDocArticles.length,
         fullFetchTriggered: assemblyGroupNodeId !== undefined && totalFromTecDoc > 50 && totalFromTecDoc <= 200,
-      }, 'PROD_DIAG: fetch params');
+      }, 'PROD_DIAG: search fetch params');
     }
 
   } catch (err) {
@@ -405,6 +405,42 @@ export async function POST(req: Request) {
     ];
 
     stockResults = [...universalStock, ...specificFiltered];
+
+    if (process.env.TECDOC_DIAG === '1') {
+      const articleNumberSet = new Set(
+        tecDocArticles.map(a => normalize(a.articleNumber)),
+      );
+      const oemNumberSet = new Set(
+        tecDocArticles.flatMap(a => a.oemNumbers.map(o => normalize(o.articleNumber))),
+      );
+      const diagMatchTrace = scoredSpecific
+        .map(({ p, score }) => {
+          if (score < 0) return null;
+          const matchedRefs = getRefs(p)
+            .map(r => normalize(r))
+            .filter(n => oemSet.has(n))
+            .map(n => ({
+              ref:        n,
+              provenance: (articleNumberSet.has(n) && oemNumberSet.has(n)) ? 'both'
+                        : articleNumberSet.has(n) ? 'articleNumber'
+                        : 'oemNumber',
+            }));
+          return { id: p.id, sku: p.sku, score, matchedRefs: matchedRefs.slice(0, 6) };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      log.info({
+        kTypeNumber,
+        assemblyGroupNodeId,
+        enginePrefix,
+        oemSetSize:           oemSet.size,
+        articleNumberSetSize: articleNumberSet.size,
+        oemNumberSetSize:     oemNumberSet.size,
+        totalStocked:         allStocked.length,
+        matchedCount:         diagMatchTrace.length,
+        diagMatchTrace,
+      }, 'PROD_DIAG: search match trace');
+    }
 
     log.info(
       { universalCount: universalStock.length, specificCount: specificFiltered.length },

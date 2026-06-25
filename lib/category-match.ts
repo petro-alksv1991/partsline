@@ -44,6 +44,10 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   // "température" усічено → "temprature"; 100874 (Module refroidissement) — помилковий →
   // замінено на 100553 (Capteurs/Contact, 14 арт., "Sonde, température du liquide…" ×3)
   'capteur-de-temprature-de-liquide-de-refroidissement-et-sonde-de-temprature-de-liquide-de-refroidissement': [100553],
+  // VW: 101760 "Réservoir de carburant/pièces détachées"
+  // Mercedes: 103089 "Unité réservoir"
+  // Aucun synonyme unique couvre les deux familles → override explicite.
+  'rservoirs-de-carburant-et-composants-associs':                                 [101760, 103089],
 };
 
 // ── Цільові синоніми: альтернативна фраза для slug із нечітким скорингом < 0.6.
@@ -54,40 +58,46 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
 // Гарантія незалежності: синонім перевіряється ТІЛЬКИ для цього slug
 // і ТІЛЬКИ якщо оригінальний score < 0.6 (вже вирішені категорії незмінні).
 export const SLUG_SYNONYMS: Record<string, string> = {
-  // ── A) Спотворені акценти ─────────────────────────────────────────────────
+  // ── A) Contractions d' / l' dans les slugs ≠ TecDoc (clés corrigées 2026-06-25) ──
   // "démarreur" → slug "dmarreur" (é→d-); TecDoc "Démarreur" → nw="demarreur"
   'dmarreur':                                              'demarreur',
-  // "réservoirs" → slug "rservoirs"; TecDoc "Réservoir de carburant/pièces détachées"
-  // → 3 однакових nodeId (101760, 100216, 101763) повертаються разом
-  'rservoirs-de-carburant-et-composants-associs':          'reservoir carburant piece',
-  // "étanchéité" → slug "tanchit"; TecDoc "Kit-/bague d'étanchéité d'arbre radial" (100521)
-  'joint-d-tanchit-vilebrequin':                           'bague etancheite arbre radial',
-  // те саме для joint arbre à cames
-  'joint-d-tanchit-arbre-cames':                           'arbre came',
-  // "échappement" → slug "chappement"; TecDoc "Recyclage des gaz d'échappement"
-  // → 2 nodeId (100791, 100542) повертаються разом
-  'composants-de-recirculation-des-gaz-d-chappement':      'recyclage gaz echappement',
-  // "d'expansion" → slug правильний, але TecDoc "Vase d'expansion" (100112) score=0.4 оригінал
-  'vase-d-expansion-liquide-de-refroidissement':            'vase expansion',
-  // ── B) Термінологія TecDoc FR відрізняється ───────────────────────────────
+  // "étanchéité" → slug "dtanchit"; TecDoc "Kit-/bague d'étanchéité d'arbre radial" (100521)
+  'joint-dtanchit-vilebrequin':                            'bague etancheite arbre radial',
+  // même pour joint arbre à cames → TecDoc "Arbre à cames" (100397)
+  'joint-dtanchit-arbre-cames':                            'arbre came',
+  // "échappement" → slug "dchappement"; TecDoc "Recyclage des gaz d'échappement" (100791)
+  'composants-de-recirculation-des-gaz-dchappement':       'recyclage gaz echappement',
+  // "d'expansion" → slug "dexpansion"; TecDoc "Vase d'expansion" (100112)
+  'vase-dexpansion-liquide-de-refroidissement':             'vase expansion',
+  // "d'embrayage" → slug "dembrayage"; TecDoc "Kit d'embrayage" (100051)
+  'kit-dembrayage-et-volant-moteur':                       'kit embrayage volant',
+  // "d'huile" → slug "dhuile"; TecDoc "Jeu de pièces pour vidange" (103475)
+  'kit-de-vidange-dhuile-pour-transmission-automatique':   'jeu pieces vidange',
+  // "d'habitacle" → slug "dhabitacle"; TecDoc "Filtre d'habitacle" (100346)
+  'filtre-dhabitacle':                                     'filtre habitacle',
+  // "d'embrayage" → slug "dembrayage"; TecDoc "Embrayage/composants" (100050)
+  'composants-dembrayage':                                 'composants embrayage',
+  // "d'embrayage" → slug "dembrayage"; TecDoc "Commande d'embrayage" (100079)
+  'rcepteur-dembrayage':                                   'commande embrayage',
+  // "de l'admission" → slug "de-ladmission"; TecDoc "Collecteur d'admission/Tuyau" (100386)
+  'composants-de-ladmission':                              'collecteur admission',
+  // "d'amortisseur"+"élastique" → slug "damortisseur"+"lastique"; TecDoc "Coupelle de suspension/d'amortisseur" (100371)
+  'kit-de-protection-damortisseur-et-bute-lastique-de-suspension': 'coupelle suspension amortisseur',
+  // ── B) Terminologie TecDoc FR différente ─────────────────────────────────
   // "cardan" = homokinetische Welle; TecDoc: "Arbre de transmission" (100062, 100703)
   'cardan':                                                'arbre transmission',
-  // англіцизм; TecDoc FR: "Refroidisseur d'air de suralimentation" (100393)
+  // anglicisme; TecDoc FR: "Refroidisseur d'air de suralimentation" (100393)
   'intercooler':                                           'refroidisseur air suralimentation',
-  // culbuteur = коромисло клапана; TecDoc класифікує як "Réglage de soupape" (100424)
+  // culbuteur = culot de soupape; TecDoc: "Réglage de soupape" (100424)
   'culbuteur':                                             'soupape reglage',
-  // "rotule" окремо score 0.2; TecDoc "Rotule de suspension" (100581)
+  // "rotule" seul score 0.2; TecDoc "Rotule de suspension" (100581)
   'joints-rotule-et-composants-associs':                   'rotule suspension',
-  // "arbre de transmission" підхоплює "filtre" але не "automatique"; "Boîte de vitesse automatique" (100240)
+  // "arbre de transmission" capte "filtre" mais pas "automatique"; TecDoc "Boîte de vitesse automatique" (100240)
   'filtre-de-transmission-automatique':                    'boite vitesse automatique',
-  // "bras oscillant" = точний термін TecDoc (100208) vs "bras de suspension" score 0.33
+  // "bras oscillant" = terme exact TecDoc (100208) vs "bras de suspension" score 0.33
   'bras-de-suspension-et-composants-associs':              'bras oscillant suspension',
-  // "volant moteur" розбавляє score; достатньо "Kit d'embrayage" (100051)
-  'kit-d-embrayage-et-volant-moteur':                      'kit embrayage volant',
-  // TecDoc: "Joint de couvre-culasse" (100227), не "cache-culbuteurs"
+  // TecDoc: "Joint de couvre-culasse" (100227), pas "cache-culbuteurs"
   'joint-de-cache-culbuteurs':                             'joint couvre culasse',
-  // "Jeu de pièces pour vidange" (103475) — єдина група vidange-AT у TecDoc
-  'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
 };
 
 // ── Семантичне зіставлення keyword → categoryId (для /search) ─────────────────
