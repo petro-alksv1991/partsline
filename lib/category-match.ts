@@ -61,18 +61,18 @@ export const SLUG_SYNONYMS: Record<string, string> = {
   // ── A) Contractions d' / l' dans les slugs ≠ TecDoc (clés corrigées 2026-06-25) ──
   // "démarreur" → slug "dmarreur" (é→d-); TecDoc "Démarreur" → nw="demarreur"
   'dmarreur':                                              'demarreur',
-  // "étanchéité" → slug "dtanchit"; TecDoc "Kit-/bague d'étanchéité d'arbre radial" (100521)
-  'joint-dtanchit-vilebrequin':                            'bague etancheite arbre radial',
+  // "étanchéité" → slug "d-tanchit" (apostrophe → "-"); TecDoc "Kit-/bague d'étanchéité d'arbre radial" (100521)
+  'joint-d-tanchit-vilebrequin':                           'bague etancheite arbre radial',
   // même pour joint arbre à cames → TecDoc "Arbre à cames" (100397)
-  'joint-dtanchit-arbre-cames':                            'arbre came',
-  // "échappement" → slug "dchappement"; TecDoc "Recyclage des gaz d'échappement" (100791)
-  'composants-de-recirculation-des-gaz-dchappement':       'recyclage gaz echappement',
-  // "d'expansion" → slug "dexpansion"; TecDoc "Vase d'expansion" (100112)
-  'vase-dexpansion-liquide-de-refroidissement':             'vase expansion',
-  // "d'embrayage" → slug "dembrayage"; TecDoc "Kit d'embrayage" (100051)
-  'kit-dembrayage-et-volant-moteur':                       'kit embrayage volant',
-  // "d'huile" → slug "dhuile"; TecDoc "Jeu de pièces pour vidange" (103475)
-  'kit-de-vidange-dhuile-pour-transmission-automatique':   'jeu pieces vidange',
+  'joint-d-tanchit-arbre-cames':                           'arbre came',
+  // "échappement" → slug "d-chappement"; TecDoc "Recyclage des gaz d'échappement" (100791)
+  'composants-de-recirculation-des-gaz-d-chappement':      'recyclage gaz echappement',
+  // "d'expansion" → slug "d-expansion"; TecDoc "Vase d'expansion" (100112)
+  'vase-d-expansion-liquide-de-refroidissement':            'vase expansion',
+  // "d'embrayage" → slug "d-embrayage"; TecDoc "Kit d'embrayage" (100051)
+  'kit-d-embrayage-et-volant-moteur':                      'kit embrayage volant',
+  // "d'huile" → slug "d-huile"; TecDoc "Jeu de pièces pour vidange" (103475)
+  'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
   // "d'habitacle" → slug "dhabitacle"; TecDoc "Filtre d'habitacle" (100346)
   'filtre-dhabitacle':                                     'filtre habitacle',
   // "d'embrayage" → slug "dembrayage"; TecDoc "Embrayage/composants" (100050)
@@ -98,6 +98,8 @@ export const SLUG_SYNONYMS: Record<string, string> = {
   'bras-de-suspension-et-composants-associs':              'bras oscillant suspension',
   // TecDoc: "Joint de couvre-culasse" (100227), pas "cache-culbuteurs"
   'joint-de-cache-culbuteurs':                             'joint couvre culasse',
+  // slug "lave-phare" ≠ TecDoc "Nettoyage des phares" (100342) → score 0.33 via keyword
+  'pompe-lave-phare':                                      'nettoyage phare',
 };
 
 // ── Семантичне зіставлення keyword → categoryId (для /search) ─────────────────
