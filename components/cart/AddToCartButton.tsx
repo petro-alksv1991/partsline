@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { ShoppingCart } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 
 // util to merge class names without extra deps
@@ -73,6 +74,7 @@ type BtnProps = {
   className?: string;
   qty?: number; // примусова кількість (необовʼязково)
   qtySelector?: string; // CSS-селектор поля кількості (необовʼязково)
+  iconOnly?: boolean;
 };
 
 type MiniToastProps = {
@@ -123,6 +125,7 @@ export default function AddToCartButton({
   label = "Ajouter au panier",
   className,
   qty,
+  iconOnly = false,
 }: BtnProps) {
   const { addItem, items } = useCart();
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -208,11 +211,16 @@ export default function AddToCartButton({
         onPointerDown={handlePointerDown}
         aria-label={label}
         className={cn(
-          "relative inline-flex items-center gap-2 justify-center rounded-full border-2 border-red-700 bg-red-600 h-8 px-3 md:px-4 text-sm font-semibold text-white shadow-[0_2px_0_rgba(185,28,28,0.9)] hover:bg-red-700 hover:shadow-[0_1px_0_rgba(185,28,28,0.9)] active:translate-y-[1px] transition-all duration-150 shrink-0 select-none overflow-hidden touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed",
+          "relative inline-flex items-center gap-2 justify-center border-2 border-red-700 bg-red-600 text-sm font-semibold text-white shadow-[0_2px_0_rgba(185,28,28,0.9)] hover:bg-red-700 hover:shadow-[0_1px_0_rgba(185,28,28,0.9)] active:translate-y-[1px] transition-all duration-150 shrink-0 select-none overflow-hidden touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed",
+          iconOnly ? "h-9 w-9 rounded-lg p-0" : "h-8 rounded-full px-3 md:px-4",
           className,
         )}
       >
-        {label}
+        {iconOnly ? (
+          <ShoppingCart className="h-4 w-4" aria-hidden />
+        ) : (
+          label
+        )}
       </button>
       {toastMsg && (
         <MiniToast message={toastMsg} onClose={() => setToastMsg(null)} />
