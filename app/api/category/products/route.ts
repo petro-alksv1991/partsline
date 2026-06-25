@@ -94,6 +94,10 @@ export async function GET(req: NextRequest) {
     const userRole: Role  = (session?.user?.role as Role) ?? Role.USER;
     const discountPct     = discount?.percent ?? 0;
     const enginePrefix    = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
+    // Risque : articles TecDoc génériques (valve/joint, genericArticleId≠447) peuvent
+    // polluer l'oemSet si leur oemNumbers partagent des refs avec le crossCode d'un produit
+    // non compatible. Voir commentaire structurel dans lib/oem-match.ts → buildOemSet.
+    // Correctif ciblé : ProductKtypeOverride status='incompatible' (pas de filtre générique).
     const oemSet          = buildOemSet(articlesResult.articles);
 
     const allInCategory = await prisma.product.findMany({
