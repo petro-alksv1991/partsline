@@ -64,11 +64,12 @@ export async function GET(req: Request) {
     } else {
       where = {
         OR: [
-          { sku:       { contains: codeRaw,       mode: "insensitive" } },
-          { code:      { contains: codeRaw,       mode: "insensitive" } },
-          { crossCode: { contains: codeRaw,       mode: "insensitive" } },
-          { crossCode: { contains: codeNorm,      mode: "insensitive" } },
-          { title:     { contains: plate.trim(),  mode: "insensitive" } },
+          { sku:       { contains: codeRaw,        mode: "insensitive" } },
+          { code:      { contains: codeRaw,        mode: "insensitive" } },
+          { crossCode: { contains: codeRaw,        mode: "insensitive" } },
+          { crossCode: { contains: codeNorm,       mode: "insensitive" } },
+          { crossCode: { contains: plate.trim(),   mode: "insensitive" } },
+          { title:     { contains: plate.trim(),   mode: "insensitive" } },
         ],
       };
     }
