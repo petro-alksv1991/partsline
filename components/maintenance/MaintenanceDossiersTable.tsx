@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type MouseEvent } from "react"
+import { useState, useEffect, useRef, type MouseEvent } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronRight } from "lucide-react"
 import type { DossierWithMaintenances } from "@/types/dossier.type"
@@ -36,6 +36,7 @@ type MaintenanceDossiersTableProps = {
   pagination?: DataTablePagination
   deletingId?: number | null
   deletingMaintenanceId?: number | null
+  defaultExpandedId?: number
   onEdit: (dossier: DossierWithMaintenances) => void
   onDelete: (id: number) => void
   onDeleteMaintenance: (id: number) => void
@@ -49,18 +50,49 @@ function stopRowClick(e: MouseEvent) {
   e.stopPropagation()
 }
 
+function isToday(date: Date | string): boolean {
+  const d = new Date(date)
+  const now = new Date()
+  return (
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
+  )
+}
+
 export function MaintenanceDossiersTable({
   data,
   emptyMessage = "Немає даних",
   pagination,
   deletingId,
   deletingMaintenanceId,
+  defaultExpandedId,
   onEdit,
   onDelete,
   onDeleteMaintenance,
 }: MaintenanceDossiersTableProps) {
   const router = useRouter()
-  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set())
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(
+    () => new Set(defaultExpandedId ? [defaultExpandedId] : []),
+  )
+  const highlightRowRef = useRef<HTMLTableRowElement | null>(null)
+
+  useEffect(() => {
+    if (defaultExpandedId) {
+      setExpandedIds((prev) => {
+        if (prev.has(defaultExpandedId)) return prev
+        const next = new Set(prev)
+        next.add(defaultExpandedId)
+        return next
+      })
+    }
+  }, [defaultExpandedId])
+
+  useEffect(() => {
+    if (highlightRowRef.current) {
+      highlightRowRef.current.scrollIntoView({ behavior: "smooth", block: "center" })
+    }
+  }, [data])
 
   const toggleExpanded = (id: number, open: boolean) => {
     setExpandedIds((prev) => {
@@ -122,13 +154,27 @@ export function MaintenanceDossiersTable({
               </TableRow>
             </TableBody>
           ) : (
-            data.map((dossier) => {
+            [...data]
+              .sort((a, b) => {
+                const aIsTarget = a.id === defaultExpandedId ? 1 : 0
+                const bIsTarget = b.id === defaultExpandedId ? 1 : 0
+                return bIsTarget - aIsTarget
+              })
+              .map((dossier) => {
               const isExpanded = expandedIds.has(dossier.id)
               const maintenanceCount = dossier.maintenances.length
+              const dossierUpdatedToday = isToday(dossier.updatedAt)
+              const isTarget = dossier.id === defaultExpandedId
 
               return (
                 <TableBody key={dossier.id}>
-                  <TableRow className={isExpanded ? "bg-muted/30" : undefined}>
+                  <TableRow
+                    ref={isTarget ? highlightRowRef : undefined}
+                    className={cn(
+                      isExpanded ? "bg-muted/30" : undefined,
+                      dossierUpdatedToday && "bg-amber-50 hover:bg-amber-100",
+                    )}
+                  >
                     <TableCell className="w-10">
                       <Button
                         type="button"
@@ -147,9 +193,9 @@ export function MaintenanceDossiersTable({
                       </Button>
                     </TableCell>
                     <TableCell>
-                      <span className="font-medium">
-                        {dossier.carBrand || "—"}
-                      </span>
+                        <span className="font-medium">
+                          {dossier.carBrand || "—"}
+                        </span>
                     </TableCell>
                     <TableCell>{dossier.carNumber}</TableCell>
                     <TableCell>{dossier.phone}</TableCell>
@@ -214,10 +260,17 @@ export function MaintenanceDossiersTable({
                                     </TableRow>
                                   </TableHeader>
                                   <TableBody>
-                                    {dossier.maintenances.map((maintenance) => (
+                                    {dossier.maintenances.map((maintenance) => {
+                                      const maintenanceUpdatedToday = isToday(maintenance.updatedAt)
+                                      return (
                                       <TableRow
                                         key={maintenance.id}
-                                        className="border-t bg-white"
+                                        className={cn(
+                                          "border-t",
+                                          maintenanceUpdatedToday
+                                            ? "bg-amber-50 hover:bg-amber-100"
+                                            : "bg-white",
+                                        )}
                                       >
                                         <TableCell>
                                           {DateTimeUtils.formatDate(
@@ -263,7 +316,8 @@ export function MaintenanceDossiersTable({
                                           </div>
                                         </TableCell>
                                       </TableRow>
-                                    ))}
+                                    )
+                                    })}
                                   </TableBody>
                                 </Table>
                               )}

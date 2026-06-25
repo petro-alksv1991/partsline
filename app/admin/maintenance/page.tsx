@@ -18,6 +18,8 @@ export default function MaintenancePage() {
   const searchParams = useSearchParams();
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
   const search = searchParams.get('search')?.trim() ?? '';
+  const expandedParam = searchParams.get('expanded');
+  const defaultExpandedId = expandedParam ? parseInt(expandedParam, 10) || undefined : undefined;
 
   const [data, setData] = useState<DossiersData | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -87,6 +89,7 @@ export default function MaintenancePage() {
         pagination={pagination}
         deletingId={deletingId}
         deletingMaintenanceId={deletingMaintenanceId}
+        defaultExpandedId={defaultExpandedId}
         onEdit={openEditDossier}
         onDelete={handleDelete}
         onDeleteMaintenance={handleDeleteMaintenance}

@@ -88,7 +88,7 @@ export default function MaintenanceWorkForm({
       }
 
       toast.success(result.message)
-      router.push(backLink)
+      router.push(`${backLink}?expanded=${dossierId}`)
     })
   }
 
