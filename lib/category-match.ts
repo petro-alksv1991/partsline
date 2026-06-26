@@ -55,6 +55,40 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   // "Plaquette de frein" (0.600) — insuffisant car les titres contiennent "plaquette" (ambiguïté).
   // Garde les deux nodeIds : 100631 "Témoin d'usure" (précis) + 100030 (filet de sécurité OEM).
   'tmoin-d-usure-plaquette-de-frein':                                             [100030, 100631],
+  // ── Groupe C — corrections 2026-06-26 ────────────────────────────────────────
+  // 100601/100603 = "Barre de connexion" (biellette de direction) → FAUX pour barre stab.
+  // Correct : 100573 "Stabilisateur" + 100210 "Pièce de stabilisateur/pièces de fixation".
+  'barre-stabilisatrice-et-composants-associs':                                   [100573, 100210],
+  // 100243 "Climatisation" trop large (tout le système AC).
+  // 100354 "Compresseur/composants" + 100391 "Compresseur/composants" sont les nodeIds précis.
+  'compresseur-de-climatisation':                                                  [100354, 100391],
+  // 100121 "Amortisseurs" + 100381 "Jambe de suspension" trop larges.
+  // 100371 "Coupelle de suspension/d'amortisseur" est exact.
+  'coupelle-d-amortisseur':                                                        [100371],
+  // 100243 trop large → 100355 "Condenseur" seul.
+  'condenseur-de-climatisation':                                                   [100355],
+  // keyword fallback renvoyait 14 nodeIds génériques "pompe".
+  // 100091 "Pompe à eau" + 100088 "Pompe à eau/joint" sont les nodeIds précis.
+  'pompe-eau-et-composants':                                                       [100091, 100088],
+  // 100379 "Couvercle de remplissage d'huile/joint" incorrect pour joint spi.
+  // 100580 "Bague d'étanchéité d'arbre radial" = joint spi exact.
+  'joint-spi-diffrentiel':                                                         [100580],
+  // keyword "courroie" + "composants" → nodeIds génériques accessoires.
+  // 100431 "Courroie trapézoïdale à nervures" + 100432 "Jeu de courroie" sont les nodeIds courroie.
+  // 100630 "Accessoires" conservé pour les composants associés.
+  'composants-et-courroie-accessoire':                                             [100431, 100432, 100630],
+  // 100393 "Refroidisseur d'air de suralimentation" (intercooler AIR) → complètement faux.
+  // Aucun nodeId "Refroidisseur d'huile" dans TecDoc pour ces véhicules → TRONCATURE forcée.
+  'refroidisseur-d-huile':                                                         [],
+  // keyword fallback → 16 nodeIds (tout le freinage). 100034 "Freins de stationnement" seul.
+  'cble-de-frein-main':                                                            [100034],
+  // keyword fallback → 5 nodeIds essuie-glaces. 100135 "Pompe-à-eau/essuie-glaces" précis.
+  'pompe-de-lave-glace':                                                           [100135],
+  // keyword fallback → 6 nodeIds essieu génériques. 706086 "Support/coussinet/palier" précis.
+  'silent-bloc-d-essieu':                                                          [706086],
+  // 12 nodeIds actuels = sonde lambda, carburant, pression huile... tous faux.
+  // Aucun nodeId "Capteur ABS/vitesse de roue" dans TecDoc pour ces véhicules → TRONCATURE forcée.
+  'capteur-abs':                                                                   [],
 };
 
 // ── Цільові синоніми: альтернативна фраза для slug із нечітким скорингом < 0.6.
@@ -84,12 +118,12 @@ export const SLUG_SYNONYMS: Record<string, string> = {
   'filtre-dhabitacle':                                     'filtre habitacle',
   // "d'embrayage" → slug "dembrayage"; TecDoc "Embrayage/composants" (100050)
   'composants-dembrayage':                                 'composants embrayage',
-  // "d'embrayage" → slug "dembrayage"; TecDoc "Commande d'embrayage" (100079)
-  'rcepteur-dembrayage':                                   'commande embrayage',
-  // "de l'admission" → slug "de-ladmission"; TecDoc "Collecteur d'admission/Tuyau" (100386)
-  'composants-de-ladmission':                              'collecteur admission',
-  // "d'amortisseur"+"élastique" → slug "damortisseur"+"lastique"; TecDoc "Coupelle de suspension/d'amortisseur" (100371)
-  'kit-de-protection-damortisseur-et-bute-lastique-de-suspension': 'coupelle suspension amortisseur',
+  // "d'embrayage" → slug "d-embrayage"; TecDoc "Commande d'embrayage" (100079)
+  'rcepteur-d-embrayage':                                  'commande embrayage',
+  // "de l'admission" → slug "de-l-admission"; TecDoc "Collecteur d'admission/Tuyau" (100386)
+  'composants-de-l-admission':                             'collecteur admission',
+  // "d'amortisseur"+"élastique" → slug "d-amortisseur"+"lastique"; TecDoc "Coupelle de suspension/d'amortisseur" (100371)
+  'kit-de-protection-d-amortisseur-et-bute-lastique-de-suspension': 'coupelle suspension amortisseur',
   // ── B) Terminologie TecDoc FR différente ─────────────────────────────────
   // "cardan" = homokinetische Welle; TecDoc: "Arbre de transmission" (100062, 100703)
   'cardan':                                                'arbre transmission',
