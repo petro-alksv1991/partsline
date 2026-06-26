@@ -48,6 +48,13 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   // Mercedes: 103089 "Unité réservoir"
   // Aucun synonyme unique couvre les deux familles → override explicite.
   'rservoirs-de-carburant-et-composants-associs':                                 [101760, 103089],
+  // Slug couvre deux concepts TecDoc distincts : 100578 "Moyeu de roue" (score direct 0.714)
+  // + 100579 "Roulement de roue" — absent du résultat direct faute de mot "roulement" dans le nodeId.
+  'roulement-de-roue-et-moyeu-de-roue':                                           [100578, 100579],
+  // Produits = capteurs/témoins d'usure seuls (pas des plaquettes). Score direct → 100030
+  // "Plaquette de frein" (0.600) — insuffisant car les titres contiennent "plaquette" (ambiguïté).
+  // Garde les deux nodeIds : 100631 "Témoin d'usure" (précis) + 100030 (filet de sécurité OEM).
+  'tmoin-d-usure-plaquette-de-frein':                                             [100030, 100631],
 };
 
 // ── Цільові синоніми: альтернативна фраза для slug із нечітким скорингом < 0.6.
