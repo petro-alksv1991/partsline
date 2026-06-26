@@ -70,6 +70,30 @@ export function getRefs(
   return refs;
 }
 
+// LIMITE STRUCTURELLE — pollution par articles TecDoc universels
+//
+// TecDoc renvoie, pour un kType donné, tous les articles associés y compris des
+// sous-composants génériques (valves de réglage, joints, raccords) dont les
+// oemNumbers couvrent de nombreuses marques/véhicules. Ces refs (p. ex. Mercedes
+// "000830xxxx" ou Renault "926xxxxxxR") peuvent coïncider avec le crossCode de
+// produits du stock qui ne sont PAS réellement compatibles → faux positif score≥1.
+//
+// Cas documenté (2026-06-26) : NRF 38631 "Valve de réglage, compresseur"
+// (genericArticleId=2920), lié à kType 136030 (Mercedes W447), pollue l'oemSet
+// avec des refs multi-marques → NISSENS 890717 et NRF 320024 remontent à tort.
+// Fix appliqué : ProductKtypeOverride status='incompatible' pour ces 2 produits.
+//
+// Aggravant : TecDoc retourne 3352 articles pour ce kType+catégorie mais la route
+// n'en fetche que 1000 (page 1). L'ordering TecDoc n'est pas garanti déterministe
+// → l'article polluant peut tomber en page 1 ou en page 3 selon les appels.
+//
+// Si un cas similaire survient sur un autre véhicule :
+//   1. Activer TECDOC_DIAG=1 en prod, filtrer logs "PROD_DIAG" sur ktype cible.
+//   2. Chercher matchedRefs avec provenance='oemNumber' et engineCode='null' ou
+//      d'une autre famille → identifier l'article TecDoc source via legacyArticleId.
+//   3. Vérifier si cet article a genericArticleDescription de type "valve/joint/raccord".
+//   4. Appliquer ProductKtypeOverride status='incompatible' ciblé plutôt que
+//      modifier buildOemSet (un filtre générique risquerait des faux négatifs).
 export function buildOemSet(
   articles: { articleNumber: string; oemNumbers: { articleNumber: string }[] }[],
 ): Set<string> {
