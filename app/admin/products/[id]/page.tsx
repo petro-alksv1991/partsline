@@ -7,7 +7,7 @@ import {
   getProductById,
   getCategoriesForProduct,
   updateProduct,
-} from "@/actions/admin/product.action";
+} from "@actions/admin/product.action";
 import { Status, StatusAction } from "@/utils/common/status-action.utils";
 
 export default async function EditProductPage(

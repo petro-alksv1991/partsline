@@ -27,7 +27,7 @@ function getQuantity(quantity: number) {
   return Number.isFinite(quantity) ? Math.max(0, Math.trunc(quantity)) : 0;
 }
 
-export { buildProductSearchWhere } from "@/lib/product-search";
+
 
 export async function getCategoriesForProduct() {
   return await prisma.category.findMany({
