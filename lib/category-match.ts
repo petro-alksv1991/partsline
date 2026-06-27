@@ -4,6 +4,7 @@
 // Винесено сюди, щоб НЕ дублювати логіку між цими двома місцями.
 
 import logger from './logger';
+import { getAssemblyGroupFacets } from './tecdoc';
 
 // Нормалізує рядок у масив слів для нечіткого порівняння:
 // знімає акценти, lowercase, залишає слова > 1 символу, обрізає "s" (французькі множини).
@@ -43,6 +44,137 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   // "température" усічено → "temprature"; 100874 (Module refroidissement) — помилковий →
   // замінено на 100553 (Capteurs/Contact, 14 арт., "Sonde, température du liquide…" ×3)
   'capteur-de-temprature-de-liquide-de-refroidissement-et-sonde-de-temprature-de-liquide-de-refroidissement': [100553],
+  // VW: 101760 "Réservoir de carburant/pièces détachées"
+  // Mercedes: 103089 "Unité réservoir"
+  // Aucun synonyme unique couvre les deux familles → override explicite.
+  'rservoirs-de-carburant-et-composants-associs':                                 [101760, 103089],
+  // Slug couvre deux concepts TecDoc distincts : 100578 "Moyeu de roue" (score direct 0.714)
+  // + 100579 "Roulement de roue" — absent du résultat direct faute de mot "roulement" dans le nodeId.
+  'roulement-de-roue-et-moyeu-de-roue':                                           [100578, 100579],
+  // Produits = capteurs/témoins d'usure seuls (pas des plaquettes). Score direct → 100030
+  // "Plaquette de frein" (0.600) — insuffisant car les titres contiennent "plaquette" (ambiguïté).
+  // Garde les deux nodeIds : 100631 "Témoin d'usure" (précis) + 100030 (filet de sécurité OEM).
+  'tmoin-d-usure-plaquette-de-frein':                                             [100030, 100631],
+  // ── Groupe C — corrections 2026-06-26 ────────────────────────────────────────
+  // 100601/100603 = "Barre de connexion" (biellette de direction) → FAUX pour barre stab.
+  // Correct : 100573 "Stabilisateur" + 100210 "Pièce de stabilisateur/pièces de fixation".
+  'barre-stabilisatrice-et-composants-associs':                                   [100573, 100210],
+  // 100243 "Climatisation" trop large (tout le système AC).
+  // 100354 "Compresseur/composants" + 100391 "Compresseur/composants" sont les nodeIds précis.
+  'compresseur-de-climatisation':                                                  [100354, 100391],
+  // 100121 "Amortisseurs" + 100381 "Jambe de suspension" trop larges.
+  // 100371 "Coupelle de suspension/d'amortisseur" est exact.
+  'coupelle-d-amortisseur':                                                        [100371],
+  // 100243 trop large → 100355 "Condenseur" seul.
+  'condenseur-de-climatisation':                                                   [100355],
+  // keyword fallback renvoyait 14 nodeIds génériques "pompe".
+  // 100091 "Pompe à eau" + 100088 "Pompe à eau/joint" sont les nodeIds précis.
+  'pompe-eau-et-composants':                                                       [100091, 100088],
+  // 100379 "Couvercle de remplissage d'huile/joint" incorrect pour joint spi.
+  // 100580 "Bague d'étanchéité d'arbre radial" = joint spi exact.
+  'joint-spi-diffrentiel':                                                         [100580],
+  // keyword "courroie" + "composants" → nodeIds génériques accessoires.
+  // 100431 "Courroie trapézoïdale à nervures" + 100432 "Jeu de courroie" sont les nodeIds courroie.
+  // 100630 "Accessoires" conservé pour les composants associés.
+  'composants-et-courroie-accessoire':                                             [100431, 100432, 100630],
+  // 100393 "Refroidisseur d'air de suralimentation" (intercooler AIR) → complètement faux.
+  // Aucun nodeId "Refroidisseur d'huile" dans TecDoc pour ces véhicules → TRONCATURE forcée.
+  'refroidisseur-d-huile':                                                         [],
+  // keyword fallback → 16 nodeIds (tout le freinage). 100034 "Freins de stationnement" seul.
+  'cble-de-frein-main':                                                            [100034],
+  // keyword fallback → 5 nodeIds essuie-glaces. 100135 "Pompe-à-eau/essuie-glaces" précis.
+  'pompe-de-lave-glace':                                                           [100135],
+  // keyword fallback → 6 nodeIds essieu génériques. 706086 "Support/coussinet/palier" précis.
+  'silent-bloc-d-essieu':                                                          [706086],
+  // 12 nodeIds actuels = sonde lambda, carburant, pression huile... tous faux.
+  // Aucun nodeId "Capteur ABS/vitesse de roue" dans TecDoc pour ces véhicules → TRONCATURE forcée.
+  'capteur-abs':                                                                   [],
+  // ── Gel complet — audit 2026-06-26 — resolveNodeIds() heuristique désactivé ──
+  // Toutes les catégories ci-dessous ont été vérifiées (Groupes A/B/C) et
+  // figées ici. resolveNodeIds() ne calcule plus jamais rien à la volée.
+  // Catégories parent (sans sub) : nodeIds couvrent toutes les sous-catégories TecDoc.
+  // Catégories leaf : nodeId(s) précis validé(s) lors de l'audit.
+  // Gaps TecDoc réels (aucune facette) : [] → TRONCATURE OEM-match global.
+  'filtres-air':                                                                   [100260],
+  'filtres-carburant':                                                             [100261],
+  'filtres-huiles':                                                                [100259],
+  'filtration':                                                                    [],
+  'essieu-diffrentiel-transmission':                                               [],
+  'courroie-de-distribution':                                                      [100411],
+  'embrayage-bote-de-vitesse':                                                     [100240, 100238, 100239, 706584, 100054, 100079, 101808, 100050, 100060, 100615, 100051, 104163, 706909],
+  'plaquettes-de-frein':                                                           [100030],
+  'joints-rotule-et-composants-associs':                                           [100581],
+  'filtre-de-transmission-automatique':                                            [100240],
+  'bras-de-suspension-et-composants-associs':                                      [100208],
+  'joints-homocintiques-et-composants-associs':                                    [],
+  'climatisation':                                                                 [100243],
+  'commande-ventilateur-lectrique-refroidissement-du-moteur':                      [],
+  'dmarreur':                                                                      [100359, 100353],
+  'composants-de-direction':                                                       [100199, 100012, 100594, 100591],
+  'capteurs-relais-units-de-commande':                                             [100307],
+  'joint':                                                                         [100321],
+  'arbres-de-transmission-et-diffrentiels':                                        [100062],
+  'injecteur':                                                                     [102800, 102799],
+  'freinage':                                                                      [100006],
+  'suspension':                                                                    [100113, 100577, 100208, 100371, 100735, 100381, 706380, 100839, 100581, 100011, 103215, 100013, 101884, 100810, 100370],
+  'disques-de-frein':                                                              [100032],
+  'kit-de-rparation-trier-de-frein':                                               [102244],
+  'etrier-de-frein':                                                               [100027],
+  'kit-d-embrayage-et-volant-moteur':                                              [100051],
+  'filtre-d-habitacle':                                                            [100346],
+  'thermostat-d-eau-et-botier-du-thermostat':                                      [100095],
+  'metteur-d-embrayage':                                                           [100054, 100079, 100061, 100050, 100060, 100812, 100543, 100051, 100077, 103456, 706835],
+  'rcepteur-d-embrayage':                                                          [100079],
+  'composants-d-embrayage':                                                        [100050],
+  'kit-de-vidange-d-huile-pour-transmission-automatique':                          [103475, 706914],
+  'vase-d-expansion-liquide-de-refroidissement':                                   [100112],
+  'pulseur-d-air':                                                                 [100349],
+  'electricit':                                                                    [100708],
+  'direction':                                                                     [100012],
+  'courroie-refroidissement':                                                      [100100, 706210, 100007, 100338],
+  'botier-de-filtre-huile':                                                        [100472],
+  'carrosserie':                                                                   [100001],
+  'soufflet-de-cardan':                                                            [100074],
+  'amortissement':                                                                 [100011, 103215],
+  'alternateur':                                                                   [100350],
+  'poulie-damper-vilebrequin':                                                     [100759],
+  'compresseur-de-suspension-pneumatique':                                         [101884, 100340],
+  'crmaillre-de-direction':                                                        [100199, 100012, 100594, 100591],
+  'plaquettes-de-frein-de-stationnement':                                          [100034, 102964],
+  'dtendeur-de-climatisation':                                                     [100243],
+  'moteur':                                                                        [100002],
+  // Synonym "nettoyage phare" → 100342 "Nettoyage des phares" (union brute = 11 nodeIds dont
+  // steering/water pump → ignorés, seul 100342 est correct pour le lave-phare).
+  'pompe-lave-phare':                                                              [100342],
+  'composants-de-l-admission':                                                     [100386, 100494],
+  'joint-d-tanchit-vilebrequin':                                                   [100521, 100580],
+  'composants-de-recirculation-des-gaz-d-chappement':                              [100791, 100542],
+  'joint-d-tanchit-arbre-cames':                                                   [100397],
+  'poulie-d-alternateur-et-de-compresseur-de-climatisation':                       [102239, 104330],
+  'systme-d-essuie-glaces':                                                        [100134, 100133, 100136, 100135, 100137],
+  'cardan':                                                                        [100062, 100805, 100703],
+  'batterie':                                                                      [100042],
+  'rservoir-lave-glace':                                                           [100133, 100136, 100134, 100135, 100137],
+  'support-moteur':                                                                [100538],
+  'vrin-de-coffre':                                                                [100862, 102697, 100507],
+  'vrin-de-capot':                                                                 [101783, 100184, 101654, 100746, 105584],
+  'joint-de-queue-de-soupape':                                                     [100377],
+  'joint-de-cache-culbuteurs':                                                     [100227],
+  'durite-de-turbo':                                                               [100100],
+  'amortisseur':                                                                   [100121],
+  'carter-de-distribution':                                                        [100401],
+  'culbuteur':                                                                     [100424],
+  'botier-papillon':                                                               [102339, 100704, 102796],
+  'intercooler':                                                                   [100393],
+  'durite-de-refroidissement':                                                     [100100, 706210, 100007, 100338],
+  'ressort-d-amortisseur':                                                         [100121, 100371, 100381, 101777, 101752, 101703, 100826, 100810, 100325, 100539, 102693],
+  'kit-de-protection-d-amortisseur-et-bute-lastique-de-suspension':                [100371],
+  'collecteur-d-admission':                                                        [100386, 100494],
+  'bouchons-de-vidange':                                                           [100491],
+  'pompe-huile-et-ses-composants':                                                 [100492, 105494, 100476],
+  'balai-d-essuie-glace':                                                          [100133],
+  'rsistance-pulseur-d-air-habitacle':                                             [100349],
+  'dtendeur-systme-rampe-commune':                                                 [],
 };
 
 // ── Цільові синоніми: альтернативна фраза для slug із нечітким скорингом < 0.6.
@@ -53,40 +185,48 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
 // Гарантія незалежності: синонім перевіряється ТІЛЬКИ для цього slug
 // і ТІЛЬКИ якщо оригінальний score < 0.6 (вже вирішені категорії незмінні).
 export const SLUG_SYNONYMS: Record<string, string> = {
-  // ── A) Спотворені акценти ─────────────────────────────────────────────────
+  // ── A) Contractions d' / l' dans les slugs ≠ TecDoc (clés corrigées 2026-06-25) ──
   // "démarreur" → slug "dmarreur" (é→d-); TecDoc "Démarreur" → nw="demarreur"
   'dmarreur':                                              'demarreur',
-  // "réservoirs" → slug "rservoirs"; TecDoc "Réservoir de carburant/pièces détachées"
-  // → 3 однакових nodeId (101760, 100216, 101763) повертаються разом
-  'rservoirs-de-carburant-et-composants-associs':          'reservoir carburant piece',
-  // "étanchéité" → slug "tanchit"; TecDoc "Kit-/bague d'étanchéité d'arbre radial" (100521)
+  // "étanchéité" → slug "d-tanchit" (apostrophe → "-"); TecDoc "Kit-/bague d'étanchéité d'arbre radial" (100521)
   'joint-d-tanchit-vilebrequin':                           'bague etancheite arbre radial',
-  // те саме для joint arbre à cames
+  // même pour joint arbre à cames → TecDoc "Arbre à cames" (100397)
   'joint-d-tanchit-arbre-cames':                           'arbre came',
-  // "échappement" → slug "chappement"; TecDoc "Recyclage des gaz d'échappement"
-  // → 2 nodeId (100791, 100542) повертаються разом
+  // "échappement" → slug "d-chappement"; TecDoc "Recyclage des gaz d'échappement" (100791)
   'composants-de-recirculation-des-gaz-d-chappement':      'recyclage gaz echappement',
-  // "d'expansion" → slug правильний, але TecDoc "Vase d'expansion" (100112) score=0.4 оригінал
+  // "d'expansion" → slug "d-expansion"; TecDoc "Vase d'expansion" (100112)
   'vase-d-expansion-liquide-de-refroidissement':            'vase expansion',
-  // ── B) Термінологія TecDoc FR відрізняється ───────────────────────────────
+  // "d'embrayage" → slug "d-embrayage"; TecDoc "Kit d'embrayage" (100051)
+  'kit-d-embrayage-et-volant-moteur':                      'kit embrayage volant',
+  // "d'huile" → slug "d-huile"; TecDoc "Jeu de pièces pour vidange" (103475)
+  'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
+  // "d'habitacle" → slug "dhabitacle"; TecDoc "Filtre d'habitacle" (100346)
+  'filtre-dhabitacle':                                     'filtre habitacle',
+  // "d'embrayage" → slug "dembrayage"; TecDoc "Embrayage/composants" (100050)
+  'composants-dembrayage':                                 'composants embrayage',
+  // "d'embrayage" → slug "d-embrayage"; TecDoc "Commande d'embrayage" (100079)
+  'rcepteur-d-embrayage':                                  'commande embrayage',
+  // "de l'admission" → slug "de-l-admission"; TecDoc "Collecteur d'admission/Tuyau" (100386)
+  'composants-de-l-admission':                             'collecteur admission',
+  // "d'amortisseur"+"élastique" → slug "d-amortisseur"+"lastique"; TecDoc "Coupelle de suspension/d'amortisseur" (100371)
+  'kit-de-protection-d-amortisseur-et-bute-lastique-de-suspension': 'coupelle suspension amortisseur',
+  // ── B) Terminologie TecDoc FR différente ─────────────────────────────────
   // "cardan" = homokinetische Welle; TecDoc: "Arbre de transmission" (100062, 100703)
   'cardan':                                                'arbre transmission',
-  // англіцизм; TecDoc FR: "Refroidisseur d'air de suralimentation" (100393)
+  // anglicisme; TecDoc FR: "Refroidisseur d'air de suralimentation" (100393)
   'intercooler':                                           'refroidisseur air suralimentation',
-  // culbuteur = коромисло клапана; TecDoc класифікує як "Réglage de soupape" (100424)
+  // culbuteur = culot de soupape; TecDoc: "Réglage de soupape" (100424)
   'culbuteur':                                             'soupape reglage',
-  // "rotule" окремо score 0.2; TecDoc "Rotule de suspension" (100581)
+  // "rotule" seul score 0.2; TecDoc "Rotule de suspension" (100581)
   'joints-rotule-et-composants-associs':                   'rotule suspension',
-  // "arbre de transmission" підхоплює "filtre" але не "automatique"; "Boîte de vitesse automatique" (100240)
+  // "arbre de transmission" capte "filtre" mais pas "automatique"; TecDoc "Boîte de vitesse automatique" (100240)
   'filtre-de-transmission-automatique':                    'boite vitesse automatique',
-  // "bras oscillant" = точний термін TecDoc (100208) vs "bras de suspension" score 0.33
+  // "bras oscillant" = terme exact TecDoc (100208) vs "bras de suspension" score 0.33
   'bras-de-suspension-et-composants-associs':              'bras oscillant suspension',
-  // "volant moteur" розбавляє score; достатньо "Kit d'embrayage" (100051)
-  'kit-d-embrayage-et-volant-moteur':                      'kit embrayage volant',
-  // TecDoc: "Joint de couvre-culasse" (100227), не "cache-culbuteurs"
+  // TecDoc: "Joint de couvre-culasse" (100227), pas "cache-culbuteurs"
   'joint-de-cache-culbuteurs':                             'joint couvre culasse',
-  // "Jeu de pièces pour vidange" (103475) — єдина група vidange-AT у TecDoc
-  'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
+  // slug "lave-phare" ≠ TecDoc "Nettoyage des phares" (100342) → score 0.33 via keyword
+  'pompe-lave-phare':                                      'nettoyage phare',
 };
 
 // ── Семантичне зіставлення keyword → categoryId (для /search) ─────────────────
@@ -135,8 +275,6 @@ export async function loadCategoryLexicon(): Promise<CategoryEntry[]> {
   logger.info({ size: _lexicon.length }, 'CATEGORY_LEXICON loaded');
   return _lexicon;
 }
-
-export function clearCategoryLexicon(): void { _lexicon = null; }
 
 // Результат семантичного зіставлення: id категорії + її нащадки (для фільтра).
 export interface CategoryMatch {
@@ -220,4 +358,112 @@ export function matchCategory(keywords: string[], lexicon: CategoryEntry[]): Cat
     matchedWords: bestHits,
     score:        +bestRecall.toFixed(3),
   };
+}
+
+// ── Резолюція slug → assemblyGroupNodeId[] ────────────────────────────────────
+// Спільна для app/api/category/products/route.ts (matching véhicule) і
+// scripts/validate-4-vehicles.ts (тест) — щоб гарантувати ОДНАКОВУ логіку (зокрема запобіжник).
+
+export interface ResolveNodeIdsResult {
+  nodeIds:   number[];
+  bestMatch: string;   // назва(и) фасет TecDoc, на яких базується резолюція (для діагностики)
+  bestScore: number;
+  via:       string;   // 'cache' | 'override' | 'direct' | 'synonym(...)' | 'keyword' | 'FAILED'
+}
+
+// Кеш: number[] усіх релевантних nodeId для пари kType:slug.
+const nodeIdCache = new Map<string, number[]>();
+
+/**
+ * Визначає TecDoc assemblyGroupNodeId[] для slug підкатегорії. 4 шари:
+ *   1. SLUG_NODEID_OVERRIDE (пряме відображення)
+ *   2. нечіткий score ≥ 0.6
+ *   3. SLUG_SYNONYMS ≥ 0.6
+ *   4. keyword fallback ≥ 0.5 (із запобіжником проти загального слова: >10 nodeId → найрозрізняльніше)
+ * getAssemblyGroupFacets має власний кеш (assemblyGroupCache у lib/tecdoc) → фасети не перезавантажуються.
+ */
+export async function resolveNodeIds(ktype: number, sub: string): Promise<ResolveNodeIdsResult> {
+  const key = `${ktype}:${sub}`;
+  if (nodeIdCache.has(key)) return { nodeIds: nodeIdCache.get(key)!, bestMatch: '(cached)', bestScore: 0, via: 'cache' };
+
+  const override = SLUG_NODEID_OVERRIDE[sub];
+  if (override) {
+    nodeIdCache.set(key, override);
+    return { nodeIds: override, bestMatch: '(OVERRIDE)', bestScore: 1.0, via: 'override' };
+  }
+
+  const facets   = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
+  const subWords = normalizeWords(sub.replace(/-/g, ' '));
+  const keyWords = subWords.filter(w => w.length >= 5 && !FR_STOPWORDS.has(w));
+  const deaccent = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+  const scored = facets.map(f => {
+    const gWords   = normalizeWords(f.assemblyGroupName);
+    const score    = wordMatchScore(subWords, gWords);
+    const gText    = deaccent(f.assemblyGroupName);
+    const keyHits  = keyWords.filter(kw => gText.includes(kw)).length;
+    const keyScore = keyWords.length > 0 ? keyHits / keyWords.length : 0;
+    return { nodeId: f.assemblyGroupNodeId, name: f.assemblyGroupName, score: +score.toFixed(3), keyScore: +keyScore.toFixed(3) };
+  });
+
+  if (process.env.TECDOC_DIAG === '1') {
+    const top10   = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
+    const keyTop  = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
+    console.info(JSON.stringify({ msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits: keyTop }));
+  }
+
+  let bestNodeId: number | null = null, bestScore = 0, bestName = '';
+  for (const s of scored) if (s.score > bestScore) { bestScore = s.score; bestNodeId = s.nodeId; bestName = s.name; }
+
+  let nodeIds: number[];
+  let via = 'direct';
+
+  if (bestScore >= 0.6) {
+    nodeIds = bestNodeId ? [bestNodeId] : [];
+  } else {
+    const syn = SLUG_SYNONYMS[sub];
+    if (syn) {
+      const synWords = normalizeWords(syn);
+      let synBest = 0;
+      for (const f of facets) { const sc = wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)); if (sc > synBest) synBest = sc; }
+      if (synBest >= 0.6) {
+        nodeIds = facets
+          .filter(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBest)
+          .map(f => f.assemblyGroupNodeId)
+          .filter((id, i, arr) => arr.indexOf(id) === i);
+        bestName = facets.find(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBest)?.assemblyGroupName ?? syn;
+        nodeIdCache.set(key, nodeIds);
+        return { nodeIds, bestMatch: bestName, bestScore: synBest, via: `synonym(${syn})` };
+      }
+    }
+
+    const keyBestScore = Math.max(0, ...scored.map(s => s.keyScore));
+    if (keyBestScore >= 0.5) {
+      let candidates = scored
+        .filter(s => s.keyScore >= 0.5)
+        .filter(s => !FALSE_POSITIVE_PREFIXES.some(fp => { const n = deaccent(s.name); return n.startsWith(fp) || n.includes(` ${fp}`); }));
+
+      // Запобіжник проти загального слова: keyword-filler (напр. "composant" → 62 фасети
+      // "X/composants") роздуває резолюцію до десятків нерелевантних nodeId. Якщо >10 nodeId
+      // і є ≥2 keyword'и, звужуємо до НАЙРОЗРІЗНЯЛЬНІШОГО слова (присутнє в найменшій к-ті фасет).
+      if (candidates.length > 10 && keyWords.length > 1) {
+        const freq = (kw: string) => scored.filter(s => deaccent(s.name).includes(kw)).length;
+        const rarest = [...keyWords].sort((a, b) => freq(a) - freq(b))[0];
+        const before = candidates.length;
+        candidates = candidates.filter(s => deaccent(s.name).includes(rarest));
+        logger.warn({ ktype, sub, before, after: candidates.length, rarest },
+          'resolveNodeId: fallback keyScore trop large → resserré sur le mot-clé distinctif');
+      }
+
+      nodeIds = candidates.map(s => s.nodeId).filter((id, i, arr) => arr.indexOf(id) === i);
+      if (nodeIds.length > 0) bestName = candidates.map(s => s.name).join(', ');
+      via = 'keyword';
+    } else {
+      nodeIds = [];
+      via = 'FAILED';
+    }
+  }
+
+  nodeIdCache.set(key, nodeIds);
+  return { nodeIds, bestMatch: bestName, bestScore, via };
 }

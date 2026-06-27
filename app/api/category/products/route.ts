@@ -5,128 +5,12 @@ import { prisma } from '@/lib/prisma';
 import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
-import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, getAssemblyGroupFacets } from '@/lib/tecdoc';
+import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import {
-  normalizeWords, wordMatchScore, FR_STOPWORDS, FALSE_POSITIVE_PREFIXES,
-  SLUG_NODEID_OVERRIDE, SLUG_SYNONYMS,
-} from '@/lib/category-match';
+import { resolveNodeIds } from '@/lib/category-match';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
-
-// ── Резолюція assemblyGroupNodeId ────────────────────────────────────────────
-
-// Кеш рівня процесу видалено тут — перенесено в resolveNodeIds нижче.
-
-
-// Кеш: number[] — усі релевантні nodeId для пари slug/ktype.
-// Кілька nodeId → об'єднання артикулів TecDoc → максимальний oemSet.
-const nodeIdCache = new Map<string, number[]>();
-
-
-// ── Залишкові NODE_NULL (2026-06-20) — override за kType, якщо з'явиться сумісний склад.
-//
-// Синоніми вище перевірено на kType=119579 (Sprinter 214 CDI). Ці 3 kType мають
-// інший набір фасет, де синонім не досягає 0.6.
-//
-//  'intercooler'                              → kType=32161 (E-Class W212 DB-925-NC)
-//     синонім "refroidisseur air suralimentation" → score=0.00 (фасета відсутня для W212)
-//
-//  'rservoirs-de-carburant-et-composants-associs' → kType=32161 (E-Class W212 DB-925-NC)
-//     синонім "reservoir carburant piece" → score=0.33 (фасета відсутня для W212)
-//
-//  'kit-d-embrayage-et-volant-moteur'         → kType=32161 (W212) + kType=108006 (C-Class W205)
-//     синонім "kit embrayage volant" → score=0.20 (Mercedes не публікує kit-embrayage у TecDoc)
-
-// Повертає список assemblyGroupNodeIds для slug категорії. Коли кілька груп релевантні,
-// повертає ВСІ → TecDoc отримує масив → об'єднання артикулів → максимальний oemSet.
-async function resolveNodeIds(ktype: number, sub: string): Promise<number[]> {
-  const key = `${ktype}:${sub}`;
-  if (nodeIdCache.has(key)) return nodeIdCache.get(key)!;
-
-  // Пряме відображення для категорій, де жодна фасета TecDoc не досягає 0.6
-  const override = SLUG_NODEID_OVERRIDE[sub];
-  if (override) {
-    nodeIdCache.set(key, override);
-    return override;
-  }
-
-  const facets   = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
-  const subWords = normalizeWords(sub.replace(/-/g, ' '));
-  const keyWords = subWords.filter(w => w.length >= 5 && !FR_STOPWORDS.has(w));
-
-  let bestNodeId: number | null = null;
-  let bestScore = 0;
-
-  const scored = facets.map(f => {
-    const gWords   = normalizeWords(f.assemblyGroupName);
-    const score    = wordMatchScore(subWords, gWords);
-    const gText    = f.assemblyGroupName.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const keyHits  = keyWords.filter(kw => gText.includes(kw)).length;
-    const keyScore = keyWords.length > 0 ? keyHits / keyWords.length : 0;
-    return { nodeId: f.assemblyGroupNodeId, name: f.assemblyGroupName, score: +score.toFixed(3), keyScore: +keyScore.toFixed(3) };
-  });
-
-  for (const s of scored) {
-    if (s.score > bestScore) { bestScore = s.score; bestNodeId = s.nodeId; }
-  }
-
-  if (process.env.TECDOC_DIAG === '1') {
-    const top10   = [...scored].sort((a, b) => b.score - a.score).filter(x => x.score > 0).slice(0, 10);
-    const keyHits = scored.filter(x => x.keyScore > 0).sort((a, b) => b.keyScore - a.keyScore).slice(0, 10);
-    console.info(JSON.stringify({
-      msg: 'PROD_DIAG: resolveNodeId scores', ktype, sub, subWords, keyWords, top10, keyHits,
-    }));
-  }
-
-  let nodeIds: number[];
-
-  if (bestScore >= 0.6) {
-    // Пряме пряме зіставлення: одна група
-    nodeIds = bestNodeId ? [bestNodeId] : [];
-  } else {
-    // Синонім: альтернативна фраза для slug із нестандартним словником TecDoc
-    const syn = SLUG_SYNONYMS[sub];
-    if (syn) {
-      const synWords = normalizeWords(syn);
-      let synBestScore = 0;
-      for (const f of facets) {
-        const sc = wordMatchScore(synWords, normalizeWords(f.assemblyGroupName));
-        if (sc > synBestScore) synBestScore = sc;
-      }
-      if (synBestScore >= 0.6) {
-        // Збираємо всі nodeId з максимальним score (EGR → [100791, 100542],
-        // réservoir carburant → [101760, 100216, 101763], arbre → [100062, 100703])
-        nodeIds = facets
-          .filter(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBestScore)
-          .map(f => f.assemblyGroupNodeId)
-          .filter((id, i, arr) => arr.indexOf(id) === i);
-        nodeIdCache.set(key, nodeIds);
-        return nodeIds;
-      }
-    }
-
-    // Ключовий fallback: усі релевантні групи (keyScore ≥ 0.5), без хибних позитивів.
-    // Кілька nodeId → TecDoc запит одним викликом → об'єднання артикулів → max oemSet.
-    const keyBestScore = Math.max(0, ...scored.map(s => s.keyScore));
-    if (keyBestScore >= 0.5) {
-      nodeIds = scored
-        .filter(s => s.keyScore >= 0.5)
-        .filter(s => {
-          const n = s.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-          return !FALSE_POSITIVE_PREFIXES.some(fp => n.startsWith(fp) || n.includes(` ${fp}`));
-        })
-        .map(s => s.nodeId)
-        .filter((id, i, arr) => arr.indexOf(id) === i); // дедуплікація
-    } else {
-      nodeIds = [];
-    }
-  }
-
-  nodeIdCache.set(key, nodeIds);
-  return nodeIds;
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -167,6 +51,10 @@ export async function GET(req: NextRequest) {
     ? { category: { slug: sub } }
     : { OR: [{ category: { slug } }, { category: { parent: { slug } } }] };
 
+  // Неактивні товари (isActive=false) приховані скрізь — напр. плейсхолдери гами SD-Shafer
+  // (0 €/без складу), вимкнені до появи реальної ціни та складу.
+  const activeCategoryWhere = { AND: [categoryWhere, { isActive: true }] };
+
   const isUniversal =
     UNIVERSAL_CATEGORIES.includes(slug) || (sub ? UNIVERSAL_CATEGORIES.includes(sub) : false);
 
@@ -178,7 +66,7 @@ export async function GET(req: NextRequest) {
     // з назвами assembly groups TecDoc (кешується в пам'яті процесу).
     // Без nodeId TecDoc повертає усі ~1000+ артикулів авто без фільтру категорії
     // → тільки перші 100 → тихе відсікання потрібних артикулів.
-    const assemblyGroupNodeIds = await resolveNodeIds(ktype, sub || slug);
+    const { nodeIds: assemblyGroupNodeIds } = await resolveNodeIds(ktype, sub || slug);
     if (assemblyGroupNodeIds.length === 0) {
       log.warn(
         { ktype, slug, sub },
@@ -198,7 +86,7 @@ export async function GET(req: NextRequest) {
         articleCountry:       'FR',
         lang:                 'fr',
         page:                 1,
-        perPage:              100,
+        perPage:              1000, // 1 виклик = весь набір (без відсікання >100, див. lib/tecdoc)
       }).catch(() => ({ articles: [], totalMatchingArticles: 0 })),
       getVehicleDetails(ktype).catch(() => null),
     ]);
@@ -206,29 +94,50 @@ export async function GET(req: NextRequest) {
     const userRole: Role  = (session?.user?.role as Role) ?? Role.USER;
     const discountPct     = discount?.percent ?? 0;
     const enginePrefix    = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
+    // Risque : articles TecDoc génériques (valve/joint, genericArticleId≠447) peuvent
+    // polluer l'oemSet si leur oemNumbers partagent des refs avec le crossCode d'un produit
+    // non compatible. Voir commentaire structurel dans lib/oem-match.ts → buildOemSet.
+    // Correctif ciblé : ProductKtypeOverride status='incompatible' (pas de filtre générique).
     const oemSet          = buildOemSet(articlesResult.articles);
 
     const allInCategory = await prisma.product.findMany({
       where: {
-        ...categoryWhere,
-        OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
+        AND: [
+          activeCategoryWhere,
+          { OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }] },
+        ],
       },
       select:  PRODUCT_SELECT,
       orderBy: [{ createdAt: 'desc' }],
     });
 
     if (process.env.TECDOC_DIAG === '1') {
-      // Трасування: яка ref спричинила збіг — для аудиту хибних позитивів
-      // (напр. DENSO генерична ref vs справжня OEM-реф виробника авто).
-      const diagMatchTrace = allInCategory.map(p => {
-        const refs        = getRefs(p);
-        const matchedRefs = refs.map(r => normalize(r)).filter(n => oemSet.has(n));
-        return {
-          sku:         p.sku,
-          score:       matchAndScoreOemSet(p, oemSet, enginePrefix),
-          matchedRefs: matchedRefs.slice(0, 6),
-        };
-      });
+      // Deux sets séparés pour distinguer la provenance de chaque ref matchée :
+      // articleNumber = code aftermarket du fournisseur TecDoc
+      // oemNumber     = référence OEM constructeur véhicule
+      // 'both'        = collision : même chaîne normalisée dans les deux sets (risque max)
+      const articleNumberSet = new Set(
+        articlesResult.articles.map(a => normalize(a.articleNumber)),
+      );
+      const oemNumberSet = new Set(
+        articlesResult.articles.flatMap(a => a.oemNumbers.map(o => normalize(o.articleNumber))),
+      );
+      const diagMatchTrace = allInCategory
+        .map(p => {
+          const score = matchAndScoreOemSet(p, oemSet, enginePrefix);
+          if (score < 0) return null; // pas de match — non pertinent pour le diagnostic
+          const matchedRefs = getRefs(p)
+            .map(r => normalize(r))
+            .filter(n => oemSet.has(n))
+            .map(n => ({
+              ref:        n,
+              provenance: (articleNumberSet.has(n) && oemNumberSet.has(n)) ? 'both'
+                        : articleNumberSet.has(n) ? 'articleNumber'
+                        : 'oemNumber',
+            }));
+          return { id: p.id, sku: p.sku, score, matchedRefs: matchedRefs.slice(0, 6) };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
 
       log.info({
         ktype,
@@ -239,7 +148,10 @@ export async function GET(req: NextRequest) {
         totalArticlesFetched:  articlesResult.articles.length,
         totalMatchingArticles: articlesResult.totalMatchingArticles,
         oemSetSize:            oemSet.size,
+        articleNumberSetSize:  articleNumberSet.size,
+        oemNumberSetSize:      oemNumberSet.size,
         dbStockCount:          allInCategory.length,
+        matchedCount:          diagMatchTrace.length,
         diagMatchTrace,
       }, 'PROD_DIAG: category route fetch check');
     }
@@ -294,6 +206,10 @@ export async function GET(req: NextRequest) {
 
     const productById  = new Map(allInCategory.map(p => [p.id, p]));
     const oemMatched   = new Set(scored.filter(x => x.score >= 1).map(x => x.p.id));
+    // score=0 = OEM збігся, але родина двигуна інша → "compatibilité à vérifier" (badge front).
+    const uncertainIds = new Set(
+      scored.filter(x => x.score === 0 && overrideMap.get(x.p.id) !== 'incompatible').map(x => x.p.id),
+    );
 
     const products = [
       ...scored
@@ -307,10 +223,10 @@ export async function GET(req: NextRequest) {
       // НЕ виключаємо. FEBI 108288 (OEM "642") = реальний linkage на 119579 попри код двигуна.
       // Безпечно: жоден підтверджено сумісний продукт ніколи не ховається; 'incompatible' override
       // лишається єдиним механізмом приховування.
-      // TODO(2026-06-22): рішення тимчасове, залежить від відповіді TecAlliance —
-      //   "чи декалаж OEM/kType (108288) частий чи поодинокий?". Якщо поодинокий →
-      //   повернути сувору ексклюзію (score>=1) + точковий override 'compatible' для 108288.
-      //   Якщо частий → депріоритезація стає остаточним рішенням. Переглянути після відповіді.
+      // ОСТАТОЧНЕ рішення (не тимчасове): депріоритезація — постійна поведінка.
+      //   Patrik підтвердив, що TecAlliance НЕ звіряє OEM поштучно на боці постачальника,
+      //   тож декалаж OEM/kType (як 108288) — структурний, а не поодинокий випадок.
+      //   Виключати такі збіги було б надто агресивно; показуємо в кінці списку.
       ...scored
         .filter(x => x.score === 0 && overrideMap.get(x.p.id) !== 'incompatible')
         .map(x => x.p),
@@ -321,7 +237,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      products:    paged.map(p => toDTO(p, discountPct, userRole)),
+      products:    paged.map(p => toDTO(p, discountPct, userRole, uncertainIds.has(p.id))),
       totalCount,
       totalPages,
       currentPage: page,
@@ -331,20 +247,61 @@ export async function GET(req: NextRequest) {
 
   // ── Шлях без OEM-фільтра ─────────────────────────────────────────────────
 
-  const [session, discount, [rawProducts, totalCount]] = await Promise.all([
+  // Продукти-привиди: price=0 АБО повністю без складу (quantityStock=0 І quantityStore=0).
+  // Це плейсхолдери «під замовлення» (напр. гама SD-Shafer). Завжди в КІНЦІ списку,
+  // після всіх реальних товарів, незалежно від сортування — щоб не витісняти реальний
+  // стік на початок категорії (universal-шлях не фільтрує склад, на відміну від OEM-шляху).
+  const phantomFilter = {
+    OR: [
+      { price: 0 },
+      { quantityStock: 0, quantityStore: 0 },
+    ],
+  };
+  const realFilter = {
+    price: { gt: 0 },
+    OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
+  };
+  const realWhere    = { AND: [activeCategoryWhere, realFilter] };
+  const phantomWhere = { AND: [activeCategoryWhere, phantomFilter] };
+
+  const [session, discount, realCount, phantomCount] = await Promise.all([
     getServerSession(authOptions),
     prisma.discount.findFirst(),
-    Promise.all([
-      prisma.product.findMany({
-        where:   categoryWhere,
-        orderBy: [{ createdAt: 'desc' }],
-        select:  PRODUCT_SELECT,
-        skip:    (page - 1) * PAGE_SIZE,
-        take:    PAGE_SIZE,
-      }),
-      prisma.product.count({ where: categoryWhere }),
-    ]),
+    prisma.product.count({ where: realWhere }),
+    prisma.product.count({ where: phantomWhere }),
   ]);
+
+  const totalCount = realCount + phantomCount;
+
+  // Вікно пагінації над віртуальним списком [реальні… , привиди…].
+  // Реальні беруться першими; привиди добираються лише коли сторінка виходить за межі реальних.
+  const start       = (page - 1) * PAGE_SIZE;
+  const end         = start + PAGE_SIZE;
+  const realTake    = Math.max(0, Math.min(end, realCount) - start);
+  const phantomSkip = Math.max(0, start - realCount);
+  const phantomTake = Math.max(0, end - Math.max(start, realCount));
+
+  const [realRows, phantomRows] = await Promise.all([
+    realTake > 0
+      ? prisma.product.findMany({
+          where:   realWhere,
+          orderBy: [{ createdAt: 'desc' }],
+          select:  PRODUCT_SELECT,
+          skip:    start,
+          take:    realTake,
+        })
+      : Promise.resolve([]),
+    phantomTake > 0
+      ? prisma.product.findMany({
+          where:   phantomWhere,
+          orderBy: [{ createdAt: 'desc' }],
+          select:  PRODUCT_SELECT,
+          skip:    phantomSkip,
+          take:    phantomTake,
+        })
+      : Promise.resolve([]),
+  ]);
+  const rawProducts = [...realRows, ...phantomRows];
 
   const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
   const discountPct    = discount?.percent ?? 0;
@@ -412,6 +369,7 @@ function toDTO(
   },
   discountPct: number,
   role: Role,
+  compatibilityUncertain = false,
 ) {
   return {
     id:            p.id,
@@ -424,5 +382,6 @@ function toDTO(
     quantityStock: p.quantityStock,
     images:        p.images.map(i => ({ url: i.url })),
     brand:         extractProductBrand(p.title),
+    compatibilityUncertain,
   };
 }

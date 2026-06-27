@@ -28,6 +28,7 @@ interface ProductDTO {
   quantityStock: number;
   images:        { url: string }[];
   brand:         string | null;
+  compatibilityUncertain?: boolean; // score=0 : OEM lié au véhicule mais famille moteur différente
 }
 
 interface ApiResponse {
@@ -148,9 +149,16 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
     const list = brandFilters.length > 0
       ? data.products.filter(p => p.brand !== null && brandFilters.includes(p.brand))
       : data.products;
-    if (sortOrder === 'asc')  return [...list].sort((a, b) => a.price - b.price);
-    if (sortOrder === 'desc') return [...list].sort((a, b) => b.price - a.price);
-    return list;
+    if (sortOrder === 'none') return list;
+    // Привиди (0 € або без складу) завжди в кінці, незалежно від напряму сортування ціни —
+    // інакше сортування «ціна зростає» виштовхнуло б плейсхолдери 0 € на початок.
+    const isPhantom = (p: ProductDTO) =>
+      p.price === 0 || (p.quantityStock === 0 && p.quantityStore === 0);
+    return [...list].sort((a, b) => {
+      const pa = isPhantom(a), pb = isPhantom(b);
+      if (pa !== pb) return pa ? 1 : -1;
+      return sortOrder === 'asc' ? a.price - b.price : b.price - a.price;
+    });
   })();
 
   return (
@@ -313,6 +321,14 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                     <Link href={`/product/${p.slug}`} className="text-base font-semibold hover:underline">
                       <h3 className="mt-1 text-lg font-semibold">{p.title}</h3>
                     </Link>
+                    {p.compatibilityUncertain && (
+                      <span
+                        title="Vérifiez la référence avant de commander — contactez-nous en cas de doute."
+                        className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-200"
+                      >
+                        À confirmer avant achat
+                      </span>
+                    )}
                     {p.description && (
                       <p className="mt-2 text-sm text-gray-600 line-clamp-2 break-words">
                         {p.description}

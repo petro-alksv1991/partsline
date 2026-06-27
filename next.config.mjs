@@ -35,6 +35,13 @@ const nextConfig = {
         destination: '/category/direction',
         statusCode: 301,
       },
+      // Перейменування slug antivols-de-roue → boulons-de-roue : продукти sont
+      // des boulons de roue ordinaires (FEBI 18913/26744), pas des antivols.
+      {
+        source: '/category/antivols-de-roue',
+        destination: '/category/boulons-de-roue',
+        statusCode: 301,
+      },
     ];
   },
 };
