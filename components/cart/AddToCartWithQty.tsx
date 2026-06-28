@@ -21,10 +21,12 @@ export default function AddToCartWithQty({
   product,
   className,
   label,
+  hideQtyOnMobile = false,
 }: {
   product: ProductInput;
   className?: string;
   label?: string;
+  hideQtyOnMobile?: boolean;
 }) {
   const [qty, setQty] = useState<number>(1);
   const dec = () => {
@@ -39,7 +41,7 @@ export default function AddToCartWithQty({
       className="flex flex-col items-start gap-3 flex-wrap"
       data-product-card
     >
-      <div className="flex gap-3 items-center">
+      <div className={`flex gap-3 items-center${hideQtyOnMobile ? ' hidden md:flex' : ''}`}>
         {label && <span className="text-sm text-gray-700">{label}</span>}
         <div className="inline-flex items-center overflow-hidden rounded-lg border">
           <button

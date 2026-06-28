@@ -296,30 +296,33 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                   key={p.id}
                   className="grid gap-4 rounded-2xl border p-4 md:grid-cols-[160px_1fr_220px]"
                 >
-                  <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded bg-gray-100">
-                    <Link href={`/product/${p.slug}`} className="h-full w-full">
+                  <div className="relative mx-auto h-28 w-28 overflow-hidden rounded bg-gray-100 md:mx-0 md:aspect-square md:h-auto md:w-full">
+                    <Link href={`/product/${p.slug}`} className="block h-full w-full">
                       {p.images.length > 0 ? (
                         <Image
                           src={p.images[0].url}
                           alt={p.title}
                           fill
-                          sizes="(min-width: 768px) 160px, 100vw"
+                          sizes="(min-width: 768px) 160px, 112px"
+                          className="object-contain"
                           priority={index === 0}
                         />
                       ) : (
-                        <span className="text-sm text-gray-400">Photo indisponible</span>
+                        <span className="absolute inset-0 flex items-center justify-center text-xs text-gray-400 md:text-sm">
+                          Photo indisponible
+                        </span>
                       )}
                     </Link>
                   </div>
 
                   <div>
                     {p.code && (
-                      <div className="text-sm text-gray-600">
+                      <div className="text-xs text-gray-600 md:text-sm">
                         Code: <b>{p.code}</b>
                       </div>
                     )}
-                    <Link href={`/product/${p.slug}`} className="text-base font-semibold hover:underline">
-                      <h3 className="mt-1 text-lg font-semibold">{p.title}</h3>
+                    <Link href={`/product/${p.slug}`} className="font-semibold hover:underline">
+                      <h3 className="mt-1 text-sm font-semibold md:text-lg">{p.title}</h3>
                     </Link>
                     {p.compatibilityUncertain && (
                       <span
@@ -330,7 +333,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                       </span>
                     )}
                     {p.description && (
-                      <p className="mt-2 text-sm text-gray-600 line-clamp-2 break-words">
+                      <p className="mt-2 text-xs text-gray-600 line-clamp-2 break-words md:text-sm">
                         {p.description}
                       </p>
                     )}
@@ -362,6 +365,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
 
                     <div className="mt-3 flex items-start md:justify-end md:pr-12">
                       <AddToCartWithQty
+                        hideQtyOnMobile
                         product={{
                           id:          String(p.id),
                           title:       p.title,
