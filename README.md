@@ -1,9 +1,5 @@
 # Partsline — Технічна документація
 
-> Останнє оновлення: червень 2026 — resolveNodeIds (SLUG_SYNONYMS + SLUG_NODEID_OVERRIDE), пошуковий парсер brand/OEM/keywords, ProductKtypeOverride, міграція Shafer, OEM scoring + двигунний fallback
-
----
-
 ## 1. ПОТОЧНИЙ СТАН
 
 | Функціональність | Головний файл | Статус |
