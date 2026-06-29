@@ -6,7 +6,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import logger from '@/lib/logger';
 import { resolvePlate, VISError } from '@/lib/vis';
-import { getArticlesByVehicle, TecDocError } from '@/lib/tecdoc';
+import { getArticlesByVehicle, TecDocError, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { normalize, getRefs, buildOemSet } from '@/lib/oem-match';
 
 export const runtime = 'nodejs';
@@ -173,8 +173,7 @@ export async function POST(req: Request) {
     const result = await getArticlesByVehicle({
       kTypeNumber,
       assemblyGroupNodeIds: assemblyGroupNodeId,
-      articleCountry: 'FR',
-      lang: 'fr',
+      ...DEFAULT_TECDOC_PARAMS,
       page,
       perPage,
     });

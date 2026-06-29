@@ -17,6 +17,7 @@ import {
   getVehicleDetails,
   searchArticlesByOem,
   TecDocError,
+  DEFAULT_TECDOC_PARAMS,
   type TecDocArticle,
   type VehicleDetails,
 } from '@/lib/tecdoc';
@@ -221,8 +222,7 @@ export async function POST(req: Request) {
       getArticlesByVehicle({
         kTypeNumber,
         assemblyGroupNodeIds: assemblyGroupNodeId,
-        articleCountry: 'FR',
-        lang: 'fr',
+        ...DEFAULT_TECDOC_PARAMS,
         page,
         perPage,
       }),

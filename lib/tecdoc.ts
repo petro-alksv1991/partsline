@@ -40,6 +40,8 @@ export interface VehicleDetails {
   bodyStyle: string;
   driveType: string;
   engineCode: string;
+  /** Реальний тип véhicule ('V'/'L'/'B'…) із subLinkageTargetType — точніше за агрегат 'P'. */
+  subLinkageTargetType: LinkageTargetType;
 }
 
 export interface TecDocArticle {
@@ -63,6 +65,12 @@ export interface TecDocArticlesResult {
   articles: TecDocArticle[];
 }
 
+// Тип linkage target за Pegasus 3.0 (секція 8.1):
+//   'P' = агрегат (Passenger + Moto + LCV) — рекомендований default для запиту за id
+//   'V' = тільки VL, 'L' = LCV, 'B' = Moto, решта — спецтипи.
+// subLinkageTargetType у відповіді getLinkageTargets дає РЕАЛЬНИЙ тип конкретного kType.
+export type LinkageTargetType = 'P' | 'V' | 'L' | 'B' | 'O' | 'C' | 'T' | 'M' | 'A' | 'K';
+
 export interface GetArticlesParams {
   /** TecDoc kTypeNumber (linkageTargetId) з VIS */
   kTypeNumber: number;
@@ -71,7 +79,7 @@ export interface GetArticlesParams {
    * 'P' = Passenger Car + Motorcycle + LCV (найширше — рекомендований default)
    * 'V' = тільки Passenger Car
    */
-  linkageTargetType?: 'P' | 'V' | 'L' | 'B' | 'O' | 'C' | 'T' | 'M' | 'A' | 'K';
+  linkageTargetType?: LinkageTargetType;
   /** ID вузлів груп збірки — фільтр по категорії запчастин */
   assemblyGroupNodeIds?: number | number[];
   /** ISO-код країни для даних артикулів */
@@ -79,6 +87,13 @@ export interface GetArticlesParams {
   lang?: string;
   page?: number;
   perPage?: number;
+  /**
+   * Набір полів артикула (мінімізація payload). includeAll роздуває відповідь ~8×
+   * (articleCriteria, pdfs, accessoryList, partsList, links… — здебільшого невживані).
+   *   'oem'  → лише articleNumber + oemNumbers (достатньо для buildOemSet; ~28КБ vs 227КБ).
+   *   'full' → + generic + images (картки артикулів у /search). За замовч. 'full' (сумісність).
+   */
+  fields?: 'oem' | 'full';
 }
 
 export class TecDocError extends Error {
@@ -131,6 +146,22 @@ interface RawGetArticlesResponse {
 // Ключ: kTypeNumber (number). Значення: результат або null.
 const vehicleDetailsCache  = new Map<number, VehicleDetails | null>();
 const assemblyGroupCache   = new Map<string, Array<{ assemblyGroupNodeId: number; assemblyGroupName: string; count: number }>>();
+// Кеш реального типу linkage (subLinkageTargetType) за kType — щоб не повторювати
+// getLinkageTargets на кожен запит. Наповнюється inferLinkageTargetType і getVehicleDetails.
+const kTypeLinkageCache    = new Map<number, LinkageTargetType>();
+
+// ─── Дефолтні параметри ринку TecDoc (DRY) ───────────────────────────────────
+// Один центральний об'єкт для параметрів, що залежать від РИНКУ: articleCountry + lang.
+// Додавання ринку (напр. UK) → змінити тут одне місце замість N викликів.
+// Шаблон вживання: { ...DEFAULT_TECDOC_PARAMS, ...autresParams }.
+// УВАГА: provider НЕ тут — він читається з env (TECDOC_PROVIDER_ID) через getConfig()
+// (ліниво, з валідацією); статична константа не може його безпечно тримати, а дубль
+// зламав би перевизначення через env. Так само linkageTargetCountry (getLinkageTargets)
+// має іншу назву поля й лишається поза цією константою.
+export const DEFAULT_TECDOC_PARAMS = {
+  articleCountry: 'FR',
+  lang:           'fr',
+} as const;
 
 // ─── Конфігурація ─────────────────────────────────────────────────────────────
 
@@ -240,11 +271,24 @@ export async function getArticlesByVehicle(
     kTypeNumber,
     linkageTargetType = 'P', // 'P' покриває Passenger + Moto + LCV згідно специфікації TecDoc
     assemblyGroupNodeIds,
-    articleCountry = 'FR',
-    lang = 'fr',
+    articleCountry = DEFAULT_TECDOC_PARAMS.articleCountry,
+    lang = DEFAULT_TECDOC_PARAMS.lang,
     page = 1,
     perPage = 1000,
+    fields = 'full',
   } = params;
+
+  // Флаги include* адитивні: includeAll = все (важко); тут додаємо лише потрібне.
+  // 'oem'  → buildOemSet (articleNumber+oemNumbers).
+  // 'full' → ще generic (genericArticleDescription/Id, legacyArticleId) для карток /search.
+  // ⚠ images НЕ запитуються навмисно: mapRawArticles читає images[0].docURL, але TecDoc
+  //   повертає imageURL50/100/.../3200 (поля docURL немає) → imageUrl завжди undefined
+  //   незалежно від includeImages. Тож includeImages = ~94КБ payload без жодного ефекту.
+  //   Якщо колись треба показувати зображення TecDoc → виправити mapRawArticles
+  //   (docURL → imageURL400) ТА повернути includeImages: true сюди.
+  const includeFlags = fields === 'oem'
+    ? { includeOEMNumbers: true }
+    : { includeOEMNumbers: true, includeGenericArticles: true };
 
   const buildBody = (p: number, pp: number): Record<string, unknown> => ({
     getArticles: {
@@ -253,7 +297,7 @@ export async function getArticlesByVehicle(
       lang,
       perPage: pp,
       page:    p,
-      includeAll: true,
+      ...includeFlags,
       linkageTargetId: kTypeNumber,
       linkageTargetType,
       ...(assemblyGroupNodeIds !== undefined && { assemblyGroupNodeIds }),
@@ -288,16 +332,73 @@ export async function getArticlesByVehicle(
   };
 }
 
+// Виводить assemblyGroupType із linkageTargetType згідно специфікації Pegasus 3.0:
+// 'B' (вантажівки/Bus) → 'B'; легкові/LCV ('V','L','P', …) → 'P'.
+function assemblyGroupTypeFor(linkageTargetType: GetArticlesParams['linkageTargetType']): 'P' | 'B' {
+  return linkageTargetType === 'B' ? 'B' : 'P';
+}
+
+// Валідні значення типу linkage (Pegasus 3.0 §8.1). Невідоме/порожнє → 'P' (агрегат).
+const VALID_LINKAGE_TYPES = new Set<string>(['P', 'V', 'L', 'B', 'O', 'C', 'T', 'M', 'A', 'K']);
+function normalizeLinkageTargetType(v: unknown): LinkageTargetType {
+  const s = typeof v === 'string' ? v.toUpperCase() : '';
+  return VALID_LINKAGE_TYPES.has(s) ? (s as LinkageTargetType) : 'P';
+}
+
+/**
+ * Реальний тип linkage (subLinkageTargetType) для kType — напр. Sprinter 32870 → 'L',
+ * Golf 59067 → 'V'. Кешується per-process. Якщо getVehicleDetails уже виконувався для
+ * цього kType, повертається з кешу БЕЗ додаткового виклику. Будь-яка помилка → 'P'.
+ *
+ * NB: для запиту артикулів за конкретним linkageTargetId результат ідентичний при 'P'/'L'/'V'
+ * (id фіксує véhicule). Точний тип потрібен для коректного логування й крайових випадків
+ * (Moto 'B', колізії id між namespace).
+ */
+export async function inferLinkageTargetType(kType: number): Promise<LinkageTargetType> {
+  const cached = kTypeLinkageCache.get(kType);
+  if (cached) return cached;
+
+  const { providerId } = getConfig();
+  let type: LinkageTargetType = 'P';
+  try {
+    const raw = await tecDocPost<{ linkageTargets?: Array<{ subLinkageTargetType?: string }> }>(
+      TECDOC_ENDPOINT,
+      {
+        getLinkageTargets: {
+          linkageTargetCountry: 'fr',
+          lang:                 'fr',
+          provider:             providerId,
+          linkageTargetIds:     { type: 'P', id: kType },
+          perPage:              1,
+          page:                 1,
+        },
+      },
+    );
+    type = normalizeLinkageTargetType(raw.linkageTargets?.[0]?.subLinkageTargetType);
+  } catch (err) {
+    logger.warn({ kType, err: err instanceof Error ? err.message : err }, '[TecDoc] inferLinkageTargetType помилка → fallback P');
+  }
+  kTypeLinkageCache.set(kType, type);
+  return type;
+}
+
 /**
  * Отримати дерево категорій (assembly group facets) для автомобіля.
  * Використовується для побудови бічної панелі до виклику getArticlesByVehicle.
  * Повертає плаский список { assemblyGroupNodeId, assemblyGroupName, count }.
+ *
+ * Відповідає специфікації Pegasus 3.0, секція 8.3 (Step 1): це НЕ окремий метод API —
+ * це getArticles із assemblyGroupFacetOptions на єдиному DLB endpoint. perPage:0 →
+ * повертаються лише фасети (дерево), без артикулів. assemblyGroupType виводиться з
+ * linkageTargetType (див. assemblyGroupTypeFor) — 'B' для вантажівок, 'P' інакше.
  */
 export async function getAssemblyGroupFacets(
   kTypeNumber: number,
   linkageTargetType: GetArticlesParams['linkageTargetType'] = 'V',
-  articleCountry = 'FR',
-  lang = 'fr',
+  // Тип явно string: інакше дефолт із DEFAULT_TECDOC_PARAMS (літерал 'FR'/'fr' через
+  // `as const`) звузив би тип параметра й заборонив lang='en' (репли при відсутності FR).
+  articleCountry: string = DEFAULT_TECDOC_PARAMS.articleCountry,
+  lang: string = DEFAULT_TECDOC_PARAMS.lang,
 ): Promise<Array<{ assemblyGroupNodeId: number; assemblyGroupName: string; count: number }>> {
   const cacheKey = `${kTypeNumber}:${linkageTargetType}:${articleCountry}:${lang}`;
   if (assemblyGroupCache.has(cacheKey)) return assemblyGroupCache.get(cacheKey)!;
@@ -323,7 +424,7 @@ export async function getAssemblyGroupFacets(
       linkageTargetType,
       assemblyGroupFacetOptions: {
         enabled: true,
-        assemblyGroupType: 'P',
+        assemblyGroupType: assemblyGroupTypeFor(linkageTargetType),
         includeCompleteTree: true,
       },
     },
@@ -404,6 +505,10 @@ export async function getVehicleDetails(
 
     const engines = t.engines as Array<{ id?: number; code?: string }> | undefined;
 
+    // Реальний тип véhicule — береться тут «безкоштовно» (та сама відповідь) і
+    // кешується для inferLinkageTargetType (уникає повторного getLinkageTargets).
+    const subType = normalizeLinkageTargetType(t.subLinkageTargetType);
+
     const details: VehicleDetails = {
       mfrName:                  str(t.mfrName),
       vehicleModelSeriesName:   str(t.vehicleModelSeriesName),
@@ -421,8 +526,10 @@ export async function getVehicleDetails(
       bodyStyle:                normalizeBodyStyle(str(t.bodyStyle)),
       driveType:                str(t.driveType),
       engineCode:               str(engines?.[0]?.code),
+      subLinkageTargetType:     subType,
     };
     vehicleDetailsCache.set(kTypeNumber, details);
+    kTypeLinkageCache.set(kTypeNumber, subType);
     return details;
   } catch (err) {
     logger.warn({ err: err instanceof Error ? err.message : err }, '[TecDoc] getVehicleDetails помилка');
@@ -655,8 +762,8 @@ export async function searchArticlesByOem(
   const {
     kTypeNumber,
     assemblyGroupNodeIds,
-    lang           = 'fr',
-    articleCountry = 'FR',
+    lang           = DEFAULT_TECDOC_PARAMS.lang,
+    articleCountry = DEFAULT_TECDOC_PARAMS.articleCountry,
     perPage        = 50,
   } = options;
 
@@ -667,7 +774,8 @@ export async function searchArticlesByOem(
       lang,
       perPage,
       page:        1,
-      includeAll:  true,
+      // Обидва споживачі (route Step C, /search fallback) лише buildOemSet → достатньо OEM.
+      includeOEMNumbers: true,
       searchQuery: oemNumber,
       searchType:  1,
       ...(kTypeNumber           !== undefined && { linkageTargetId: kTypeNumber, linkageTargetType: 'P' }),

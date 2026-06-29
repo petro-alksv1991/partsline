@@ -5,9 +5,9 @@ import { prisma } from '@/lib/prisma';
 import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
-import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem } from '@/lib/tecdoc';
+import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import { resolveNodeIds } from '@/lib/category-match';
+import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds } from '@/lib/category-match';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Сесія, знижка і TecDoc запускаються паралельно
-    const [session, discount, articlesResult, vehicleDetails] = await Promise.all([
+    const [session, discount, initialArticles, vehicleDetails] = await Promise.all([
       getServerSession(authOptions),
       prisma.discount.findFirst(),
       getArticlesByVehicle({
@@ -83,22 +83,28 @@ export async function GET(req: NextRequest) {
         // Масив nodeId → TecDoc повертає об'єднання артикулів усіх груп.
         // Пусто → без фільтру (ризик трункації 1730+ арт., але Step C компенсує).
         assemblyGroupNodeIds: assemblyGroupNodeIds.length > 0 ? assemblyGroupNodeIds : undefined,
-        articleCountry:       'FR',
-        lang:                 'fr',
+        fields:               'oem', // лише articleNumber+oemNumbers для buildOemSet (payload ~8× менший)
+        ...DEFAULT_TECDOC_PARAMS,
         page:                 1,
         perPage:              1000, // 1 виклик = весь набір (без відсікання >100, див. lib/tecdoc)
       }).catch(() => ({ articles: [], totalMatchingArticles: 0 })),
       getVehicleDetails(ktype).catch(() => null),
     ]);
 
+    // Результат TecDoc і використані nodeId — змінні: динамічний fallback нижче може
+    // їх замінити, якщо figé nodeId не маршрутизує для цього сегмента véhicule.
+    let articlesResult = initialArticles;
+    let usedNodeIds    = assemblyGroupNodeIds;
+
     const userRole: Role  = (session?.user?.role as Role) ?? Role.USER;
     const discountPct     = discount?.percent ?? 0;
     const enginePrefix    = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
-    // Risque : articles TecDoc génériques (valve/joint, genericArticleId≠447) peuvent
-    // polluer l'oemSet si leur oemNumbers partagent des refs avec le crossCode d'un produit
-    // non compatible. Voir commentaire structurel dans lib/oem-match.ts → buildOemSet.
-    // Correctif ciblé : ProductKtypeOverride status='incompatible' (pas de filtre générique).
-    const oemSet          = buildOemSet(articlesResult.articles);
+
+    // Реальний тип linkage цього véhicule (Sprinter 32870→'L', Golf 59067→'V'…).
+    // Береться з vehicleDetails БЕЗ додаткового виклику; inferLinkageTargetType — запасний
+    // (теж кешований). Запит артикулів за id ідентичний для 'P'/'L'/'V' (id фіксує авто),
+    // тож точний тип служить для коректного дерева fallback + структурного логування.
+    const linkageType = vehicleDetails?.subLinkageTargetType ?? await inferLinkageTargetType(ktype);
 
     const allInCategory = await prisma.product.findMany({
       where: {
@@ -110,6 +116,46 @@ export async function GET(req: NextRequest) {
       select:  PRODUCT_SELECT,
       orderBy: [{ createdAt: 'desc' }],
     });
+
+    // ── Fallback dynamique par segment ────────────────────────────────────────
+    // figé nodeId → 0 article TecDoc, MAIS le stock DB de cette catégorie n'est pas
+    // vide → l'arbre figé ne route pas pour ce segment de véhicule (cause des 4 bugs
+    // Andrij : courroie-distribution 100411 absent de l'arbre VW). On résout à la
+    // volée sur l'arbre RÉEL du véhicule (resolveNodeIdsDynamic ignore les overrides),
+    // on re-fetch, et on met en cache par (kType+slug). Le couple frozen→resolved est
+    // loggé (NODEID_FALLBACK) → matière à enrichir SLUG_NODEID_OVERRIDE_BY_SEGMENT
+    // sans réaudit manuel.
+    if (articlesResult.articles.length === 0 && allInCategory.length > 0) {
+      const dyn     = await resolveNodeIdsDynamic(ktype, sub || slug, linkageType).catch(() => null);
+      const sameSet = dyn != null && JSON.stringify([...dyn.nodeIds].sort()) === JSON.stringify([...usedNodeIds].sort());
+      if (dyn && dyn.nodeIds.length > 0 && !sameSet) {
+        const refetched = await getArticlesByVehicle({
+          kTypeNumber:          ktype,
+          assemblyGroupNodeIds: dyn.nodeIds,
+          linkageTargetType:    linkageType,
+          fields:               'oem',
+          ...DEFAULT_TECDOC_PARAMS,
+          page:                 1,
+          perPage:              1000,
+        }).catch(() => null);
+        log.warn(
+          { ktype, slug, sub, linkageType, frozenNodeIds: usedNodeIds, resolvedNodeIds: dyn.nodeIds,
+            matchedNames: dyn.bestMatch, via: dyn.via, refetched: refetched?.articles.length ?? 0 },
+          'NODEID_FALLBACK: nodeId figé sans résultat → résolution dynamique sur l\'arbre véhicule',
+        );
+        if (refetched && refetched.articles.length > 0) {
+          articlesResult = refetched;
+          usedNodeIds    = dyn.nodeIds;
+          cacheSegmentNodeIds(ktype, sub || slug, dyn.nodeIds);
+        }
+      }
+    }
+
+    // Risque : articles TecDoc génériques (valve/joint, genericArticleId≠447) peuvent
+    // polluer l'oemSet si leur oemNumbers partagent des refs avec le crossCode d'un produit
+    // non compatible. Voir commentaire structurel dans lib/oem-match.ts → buildOemSet.
+    // Correctif ciblé : ProductKtypeOverride status='incompatible' (pas de filtre générique).
+    const oemSet          = buildOemSet(articlesResult.articles);
 
     if (process.env.TECDOC_DIAG === '1') {
       // Deux sets séparés pour distinguer la provenance de chaque ref matchée :
@@ -143,7 +189,8 @@ export async function GET(req: NextRequest) {
         ktype,
         slug,
         sub,
-        resolvedNodeIds:       assemblyGroupNodeIds,
+        linkageType,
+        resolvedNodeIds:       usedNodeIds,
         enginePrefix,
         totalArticlesFetched:  articlesResult.articles.length,
         totalMatchingArticles: articlesResult.totalMatchingArticles,
@@ -182,7 +229,7 @@ export async function GET(req: NextRequest) {
       const fallbackOem = engineFamilyOems[0] ?? `A${enginePrefix}`;
       const fallbackArticles = await searchArticlesByOem(fallbackOem, {
         kTypeNumber:          ktype,
-        assemblyGroupNodeIds: assemblyGroupNodeIds[0],
+        assemblyGroupNodeIds: usedNodeIds[0],
       }).catch(() => []);
       for (const oem of buildOemSet(fallbackArticles)) {
         oemSet.add(oem);
