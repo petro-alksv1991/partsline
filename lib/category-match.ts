@@ -4,7 +4,7 @@
 // Винесено сюди, щоб НЕ дублювати логіку між цими двома місцями.
 
 import logger from './logger';
-import { getAssemblyGroupFacets, type LinkageTargetType } from './tecdoc';
+import { getAssemblyGroupFacets, inferLinkageTargetType, type LinkageTargetType } from './tecdoc';
 
 // Нормалізує рядок у масив слів для нечіткого порівняння:
 // знімає акценти, lowercase, залишає слова > 1 символу, обрізає "s" (французькі множини).
@@ -507,7 +507,10 @@ export async function resolveNodeIds(ktype: number, sub: string): Promise<Resolv
     return { nodeIds: override, bestMatch: '(OVERRIDE)', bestScore: 1.0, via: 'override' };
   }
 
-  const facets = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
+  // Тип véhicule réel (inféré, caché) au lieu de 'P' hardcodé. NB: pour un id fixé,
+  // l'arbre est identique en P/L/V (prouvé) ; on infère pour conformité + cas limites.
+  const linkage = await inferLinkageTargetType(ktype).catch(() => 'P' as LinkageTargetType);
+  const facets = await getAssemblyGroupFacets(ktype, linkage, 'FR', 'fr').catch(() => []);
   const result = scoreFacetsToNodeIds(facets, sub, ktype);
   nodeIdCache.set(key, result.nodeIds);
   return result;

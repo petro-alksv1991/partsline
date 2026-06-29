@@ -114,8 +114,11 @@ interface RawGenericArticle {
   legacyArticleId: number;
 }
 
+// TecDoc renvoie plusieurs tailles d'image (imageURL50…3200), PAS un champ docURL.
 interface RawArticleDoc {
-  docURL?: string;
+  imageURL200?: string;
+  imageURL400?: string;
+  imageURL800?: string;
 }
 
 interface RawOemNumber {
@@ -236,7 +239,10 @@ const num = (v: unknown): number => (v != null ? Number(v) : 0);
 function mapRawArticles(rawArticles: RawArticle[]): TecDocArticle[] {
   return rawArticles.map((a) => {
     const generic = a.genericArticles?.[0];
-    const image   = a.images?.[0]?.docURL;
+    // Audit final 2026-06-29 : TecDoc expose imageURL{50..3200}, pas docURL.
+    // On prend 400px (carte produit) avec repli 200/800.
+    const img     = a.images?.[0];
+    const image   = img?.imageURL400 ?? img?.imageURL200 ?? img?.imageURL800;
     return {
       dataSupplierId:            a.dataSupplierId,
       articleNumber:             a.articleNumber,
@@ -279,16 +285,12 @@ export async function getArticlesByVehicle(
   } = params;
 
   // Флаги include* адитивні: includeAll = все (важко); тут додаємо лише потрібне.
-  // 'oem'  → buildOemSet (articleNumber+oemNumbers).
-  // 'full' → ще generic (genericArticleDescription/Id, legacyArticleId) для карток /search.
-  // ⚠ images НЕ запитуються навмисно: mapRawArticles читає images[0].docURL, але TecDoc
-  //   повертає imageURL50/100/.../3200 (поля docURL немає) → imageUrl завжди undefined
-  //   незалежно від includeImages. Тож includeImages = ~94КБ payload без жодного ефекту.
-  //   Якщо колись треба показувати зображення TecDoc → виправити mapRawArticles
-  //   (docURL → imageURL400) ТА повернути includeImages: true сюди.
+  // 'oem'  → buildOemSet (articleNumber+oemNumbers), payload minimal (route produits).
+  // 'full' → ще generic + images (картки артикулів /search). mapRawArticles лит тепер
+  //   imageURL400 (фікс docURL — audit final 2026-06-29), тож images знову корисні.
   const includeFlags = fields === 'oem'
     ? { includeOEMNumbers: true }
-    : { includeOEMNumbers: true, includeGenericArticles: true };
+    : { includeOEMNumbers: true, includeGenericArticles: true, includeImages: true };
 
   const buildBody = (p: number, pp: number): Record<string, unknown> => ({
     getArticles: {
