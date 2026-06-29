@@ -56,18 +56,18 @@ export function CartStep2({ deliveryType, setDeliveryType, onBack, onNext }: Pro
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <button
           type="button"
           onClick={onBack}
-          className="rounded-md border px-4 py-2 text-sm hover:bg-gray-50"
+          className="w-full rounded-md border px-4 py-3 text-sm hover:bg-gray-50 sm:w-auto sm:py-2"
         >
           Retour
         </button>
         <button
           type="button"
           onClick={onNext}
-          className="rounded-md bg-black px-4 py-2 text-sm text-white"
+          className="w-full rounded-md bg-black px-4 py-3 text-sm text-white sm:w-auto sm:py-2"
         >
           Continuer
         </button>
