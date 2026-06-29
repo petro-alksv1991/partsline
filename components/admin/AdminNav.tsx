@@ -35,7 +35,11 @@ const clientItems = [
   { href: "/admin/maintenance", label: "TO" },
 ]
 
-export function AdminNav() {
+type AdminNavProps = {
+  hasPendingOrders?: boolean
+}
+
+export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
   return (
     <div className="flex items-center gap-2">
       <NavigationMenu>
@@ -80,9 +84,15 @@ export function AdminNav() {
           <NavigationMenuItem>
             <NavigationMenuLink
               render={<Link href="/admin/orders" />}
-              className="rounded-md border px-3 py-1.5 hover:bg-muted"
+              className="relative rounded-md border px-3 py-1.5 hover:bg-muted"
             >
               Замовлення
+              {hasPendingOrders && (
+                <span
+                  className="absolute top-0.5 right-0.5 size-2 rounded-full bg-green-500"
+                  aria-hidden="true"
+                />
+              )}
             </NavigationMenuLink>
           </NavigationMenuItem>
           {navItems.map((item) => (
