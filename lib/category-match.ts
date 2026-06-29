@@ -158,6 +158,10 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   'composants-de-l-admission':                                                     [100386, 100494],
   'joint-d-tanchit-vilebrequin':                                                   [100521, 100580],
   'composants-de-recirculation-des-gaz-d-chappement':                              [100791, 100542],
+  // Audit multi-segment 2026-06-29 — post-freeze sans override → figé sur 100231
+  // "Joint de collecteur d'échappement" (match exact). Présent LCV+VL : 32870=11,
+  // 7069=12, 59067=10, 119579=10 articles ; stock prod=2.
+  'joints-de-collecteur-d-echappement':                                            [100231],
   'joint-d-tanchit-arbre-cames':                                                   [100397],
   'poulie-d-alternateur-et-de-compresseur-de-climatisation':                       [102239, 104330],
   'systme-d-essuie-glaces':                                                        [100134, 100133, 100136, 100135, 100137],
@@ -220,10 +224,8 @@ export const SLUG_SYNONYMS: Record<string, string> = {
   'kit-d-embrayage-et-volant-moteur':                      'kit embrayage volant',
   // "d'huile" → slug "d-huile"; TecDoc "Jeu de pièces pour vidange" (103475)
   'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
-  // "d'habitacle" → slug "dhabitacle"; TecDoc "Filtre d'habitacle" (100346)
-  'filtre-dhabitacle':                                     'filtre habitacle',
-  // "d'embrayage" → slug "dembrayage"; TecDoc "Embrayage/composants" (100050)
-  'composants-dembrayage':                                 'composants embrayage',
+  // 'filtre-dhabitacle' та 'composants-dembrayage' видалені 2026-06-29 (audit multi-segment) —
+  // ці slug-и не існують у БД prod (orphelins), синоніми були мертві.
   // "d'embrayage" → slug "d-embrayage"; TecDoc "Commande d'embrayage" (100079)
   'rcepteur-d-embrayage':                                  'commande embrayage',
   // "de l'admission" → slug "de-l-admission"; TecDoc "Collecteur d'admission/Tuyau" (100386)

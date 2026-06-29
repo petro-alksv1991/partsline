@@ -32,6 +32,8 @@ const CASES: Case[] = [
   { label: 'Bug 4 — kit distribution (Golf VII 59067)',   ktype: 59067,  slug: 'courroie-de-distribution' },
   // Bug 1 : couche TecDoc saine (≠ bug node) — на figé override має бути > 0.
   { label: 'Bug 1 — kit vidange BVA (Sprinter 32870)',    ktype: 32870, slug: 'kit-de-vidange-d-huile-pour-transmission-automatique' },
+  // ── Audit multi-segment 2026-06-29 — nouvel override ───────────────────────
+  { label: 'Audit — joints-de-collecteur-d-echappement (Sprinter 32870)', ktype: 32870, slug: 'joints-de-collecteur-d-echappement' },
   // ── Régression catégories à fort stock (Sprinter 119579) ───────────────────
   { label: 'Régression — filtres-air (119579)',           ktype: 119579, slug: 'filtres-air' },
   { label: 'Régression — plaquettes-de-frein (119579)',   ktype: 119579, slug: 'plaquettes-de-frein' },
