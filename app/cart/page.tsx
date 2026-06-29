@@ -6,6 +6,7 @@ import { useCart } from "@/context/CartContext";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import { Stepper } from "@/components/cart/Stepper";
 import { CartStep1 } from "@/components/cart/CartStep1";
+import { CartStep2 } from "@/components/cart/CartStep2";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
 import { CartStep3 } from "@/components/cart/CartStep3";
 import type { CartItemRow, Customer, CreatedOrder } from "@/types/cart.type";
@@ -22,7 +23,7 @@ export default function CartPage() {
   const remove = (id: string | number) => cart?.remove?.(id);
   const clear = () => cart?.clear?.();
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [submitting, setSubmitting] = useState(false);
   const [order, setOrder] = useState<CreatedOrder>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +121,7 @@ export default function CartPage() {
 
       const data = (await res.json()) as CreatedOrder;
       setOrder(data);
-      setStep(3);
+      setStep(4);
     } catch (e: any) {
       const message = JSON.parse(e?.message);
       setError(message?.error || "Impossible de créer la commande");
@@ -159,18 +160,25 @@ export default function CartPage() {
         />
       )}
       {step === 2 && (
+        <CartStep2
+          deliveryType={deliveryType}
+          setDeliveryType={handleDeliveryTypeChange}
+          onBack={() => setStep(1)}
+          onNext={() => setStep(3)}
+        />
+      )}
+      {step === 3 && (
         <CheckoutForm
           customer={customer}
           setCustomer={setCustomer}
           deliveryType={deliveryType}
-          setDeliveryType={handleDeliveryTypeChange}
           submitting={submitting}
           error={error}
           onSubmit={submitOrder}
-          onBack={() => setStep(1)}
+          onBack={() => setStep(2)}
         />
       )}
-      {step === 3 && <CartStep3 order={order} />}
+      {step === 4 && <CartStep3 order={order} />}
     </main>
   );
 }
