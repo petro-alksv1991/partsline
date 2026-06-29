@@ -1,9 +1,5 @@
 # Partsline — Технічна документація
 
-> Останнє оновлення: червень 2026 — resolveNodeIds (SLUG_SYNONYMS + SLUG_NODEID_OVERRIDE), пошуковий парсер brand/OEM/keywords, ProductKtypeOverride, міграція Shafer, OEM scoring + двигунний fallback
-
----
-
 ## 1. ПОТОЧНИЙ СТАН
 
 | Функціональність | Головний файл | Статус |
@@ -27,7 +23,11 @@
 | Універсальні категорії (без OEM-фільтру) | `app/api/search/results/route.ts` + `app/api/category/products/route.ts` | ✅ |
 | Фільтрація товарів категорії за ktype | `app/api/category/products/route.ts` | ✅ |
 | Fallback при 0 OEM-збігах у категорії | `app/api/category/products/route.ts` | ✅ |
-| `resolveNodeIds` — fuzzy slug→nodeId (15 SLUG_SYNONYMS + 3 SLUG_NODEID_OVERRIDE, 3 шари) | `app/api/category/products/route.ts` | ✅ |
+| `resolveNodeIds` — slug→nodeId, гел 89 SLUG_NODEID_OVERRIDE + 13 SLUG_SYNONYMS (5 шарів) | `lib/category-match.ts` | ✅ |
+| Динамічний fallback по сегменту (`resolveNodeIdsDynamic`) — figé=0 + сток DB>0 → реальне дерево véhicule + лог `NODEID_FALLBACK` | `lib/category-match.ts` + `app/api/category/products/route.ts` | ✅ |
+| `inferLinkageTargetType` — реальний тип véhicule (subLinkageTargetType: Sprinter→'L', Golf→'V'), кеш per-process | `lib/tecdoc.ts` | ✅ |
+| `DEFAULT_TECDOC_PARAMS` (FR/fr) + `fields:'oem'/'full'` — payload ×8 менший на route категорії | `lib/tecdoc.ts` | ✅ |
+| Фікс imageUrl (imageURL400 замість docURL) — зображення TecDoc у `/search` | `lib/tecdoc.ts → mapRawArticles()` | ✅ |
 | `ProductKtypeOverride` — ручні корекції сумісності vehicle↔product (compatible/incompatible) | `prisma/schema.prisma` + `scripts/seed-ktype-overrides.ts` | ✅ |
 | Пошуковий парсер brand+OEM+keywords — комбіновані запити | `lib/search-parser.ts` | ✅ |
 | Псевдоніми марок (BILSTEIN→FEBI, HENGST→HENGST FILTER) + позиційні правила | `lib/search-parser.ts` | ✅ |
@@ -368,6 +368,14 @@ VIS `/api/v1/vin/` повертає **403** на sandbox (endpoint non activé p
 
 **Один виклик, perPage=1000:** TecDoc повертає весь набір артикулів категорії за один запит (підтверджено емпірично: perPage=400 → 363 артикули в одному виклику ~330мс; 660 → ~460мс). Це гарантує, що `oemSet` містить усі cross-ref — без цього OEM-збіги зі складом можуть бути пропущені. **Старий механізм `FULL_FETCH_LIMIT`/мультисторінкового `Promise.all` (≤200) видалено** — більше не потрібен з розширеним доступом prod.
 
+**`DEFAULT_TECDOC_PARAMS` (DRY ринку):** `{ articleCountry: 'FR', lang: 'fr' }` — один центральний об'єкт, spread у всіх викликах getArticles-форми. `provider` лишається з env (`TECDOC_PROVIDER_ID`), не в константі.
+
+**`fields: 'oem' | 'full'` (мінімізація payload):** `includeAll:true` роздувало відповідь ~8× (227КБ). Адитивні флаги: `'oem'` → `includeOEMNumbers` (≈28КБ, лише для `buildOemSet`, route категорії); `'full'` (за замовч.) → `+includeGenericArticles +includeImages` (картки артикулів `/search`).
+
+**`linkageTargetType` інферований:** `inferLinkageTargetType(kType)` читає `subLinkageTargetType` з `getLinkageTargets` (Sprinter→'L', Golf→'V'), кеш per-process. Для фіксованого `linkageTargetId` результат ідентичний у 'P'/'L'/'V' — точний тип для логування + крайових випадків.
+
+**Фікс imageUrl:** `mapRawArticles` читав `images[0].docURL` (не існує) → `imageUrl` завжди undefined. Виправлено на `imageURL400 ?? imageURL200 ?? imageURL800` — зображення TecDoc показуються в `/search`.
+
 Якщо `total > perPage` (екстремальна категорія, >1000 артикулів) — лог `WARN` із частковим набором. Жодного тихого відсікання.
 
 ### searchArticlesByOem()
@@ -387,6 +395,8 @@ export async function searchArticlesByOem(
 
 Повертає дерево категорій (413 вузлів для Mercedes C). Для бічної панелі "À commander".
 Обгорнуто в `.catch(() => [])` — деякі kType дають 400 у sandbox.
+
+**Конформність Pegasus 3.0 §8.3:** це НЕ окремий метод API — це `getArticles` + `assemblyGroupFacetOptions` (`perPage:0` → лише дерево). `assemblyGroupType` інферований через `assemblyGroupTypeFor(linkageTargetType)` ('B' вантажівки → 'B', решта → 'P'), не hardcoded.
 
 ### getVehicleDetails() — точний робочий формат
 
@@ -425,6 +435,7 @@ interface VehicleDetails {
   bodyStyle: string;               // нормалізовано через normalizeBodyStyle() → французькі мітки
   driveType: string;
   engineCode: string;
+  subLinkageTargetType: LinkageTargetType;  // реальний тип véhicule: 'V'/'L'/'B'… (точніше за агрегат 'P')
 }
 ```
 
@@ -572,44 +583,27 @@ if (ktype && !isUniversal) {
 
 Функція `resolveNodeIds(ktype, sub)` визначає TecDoc `assemblyGroupNodeId[]` для slug підкатегорії. Без nodeId TecDoc повертає 1000+ артикулів без фільтру категорії → тихе відсікання.
 
-### 3-шарова архітектура
+### Гел категорій (червень 2026)
+
+**89 категорій figées** у `SLUG_NODEID_OVERRIDE` (+ 7 навмисних троncatures `[]` для реальних gap-ів TecDoc) + 13 `SLUG_SYNONYMS`. Евристика (score/keyword) більше НЕ обчислює нічого на льоту для цих категорій — кожна перевірена та зафіксована. Мультисегментний аудит (`docs/audit-multisegment.md`) підтвердив: для фіксованого `linkageTargetId` арбре ідентичний у P/L/V, тож жодного нового системного gap.
+
+### Порядок резолюції (5 шарів)
 
 ```
-Шар 1 — SLUG_NODEID_OVERRIDE   (пряме відображення, 3 slug)
-    ↓ якщо не знайдено
-Шар 2 — нечіткий score ≥ 0.6  (порівняння з 449+ фасетами TecDoc)
-    ↓ якщо score < 0.6
-Шар 3 — SLUG_SYNONYMS ≥ 0.6   (15 альтернативних фраз)
-    ↓ якщо синонім не досягає 0.6
-Шар 4 — keyword fallback ≥ 0.5 (ключові слова, без FALSE_POSITIVE_PREFIXES)
-        + запобіжник: якщо >10 nodeId → звузити до найрозрізняльнішого слова
+1. nodeIdCache                       (пам'ять процесу)
+2. segmentNodeIdCache                (динамічно виявлені сегментні вузли)
+3. SLUG_NODEID_OVERRIDE_BY_SEGMENT   (ручні винятки по сегменту, порожньо за замовч.)
+4. SLUG_NODEID_OVERRIDE              (глобальна мапа figé — 89 категорій)
+5. scoreFacetsToNodeIds              (евристика: score≥0.6 → SLUG_SYNONYMS≥0.6 → keyword≥0.5 + запобіжник)
 ```
 
-**Запобіжник проти загального слова (Шар 4):** keyword-filler типу "composant" присутній у ~62 фасетах ("X/composants") → роздуває резолюцію до десятків нерелевантних nodeId. Якщо fallback дає **>10 nodeId** і є **≥2 keyword'и**, резолюція звужується до **найрозрізняльнішого keyword** (того, що зустрічається в найменшій кількості фасет). Приклад: `composants-de-direction` 65→3 nodeId (звужено на "direction"), total 1000→136 артикулів.
+**Запобіжник проти загального слова (евристика):** keyword-filler типу "composant" присутній у ~62 фасетах → роздуває резолюцію. Якщо >10 nodeId і ≥2 keyword'и → звузити до найрозрізняльнішого keyword. Приклад: `composants-de-direction` 65→3 nodeId.
 
-### SLUG_NODEID_OVERRIDE — 3 записи
+### Динамічний fallback по сегменту (`resolveNodeIdsDynamic`)
 
-| Slug | nodeId(s) | Причина |
-|---|---|---|
-| `composants-lectriques-de-la-climatisation` | [100243] | "électriques" → "lectriques" — фасета відсутня |
-| `rservoir-de-liquide-de-direction-assiste` | [100199, 100012] | "réservoir" → "rservoir" — фасета відсутня; proxy через crémaillère + direction |
-| `capteur-de-temprature-...` | [100553] | "température" → "temprature"; 100874 (Module refroidissement) — хибний |
+Структурна крихкість: один figé nodeId валідний лише для сегмента, на якому проводився аудит. Приклад: `courroie-de-distribution` = `100411` для Sprinter (ланцюг), але `100411` ВІДСУТНІЙ у дереві VW (Golf/Passat — ремінь) → 0 результатів. Реальні вузли VW: `100085`/`100453` "Kit de courroie crantée".
 
-### SLUG_SYNONYMS — 15 записів
-
-**Причина A — спотворені акценти (é→пусто, à→пусто в URL):**
-`dmarreur`, `rservoirs-de-carburant-...`, `joint-d-tanchit-vilebrequin`, `joint-d-tanchit-arbre-cames`, `composants-de-recirculation-des-gaz-d-chappement`, `vase-d-expansion-...`
-
-**Причина B — різна термінологія TecDoc FR:**
-`cardan` → "arbre transmission", `intercooler` → "refroidisseur air suralimentation", `culbuteur` → "soupape reglage", і ще 6.
-
-### Залишкові NODE_NULL (kType-специфічні, задокументовано inline)
-
-| Slug | kType | Причина |
-|---|---|---|
-| `intercooler` | 32161 (E W212) | Фасета відсутня в TecDoc для цієї моделі |
-| `rservoirs-de-carburant-...` | 32161 (E W212) | Фасета відсутня |
-| `kit-d-embrayage-et-volant-moteur` | 32161 + 108006 | Mercedes не публікує kit-embrayage у TecDoc |
+Механізм (`app/api/category/products/route.ts`): якщо figé nodeId → **0 артикулів TecDoc** АЛЕ сток DB > 0 → `resolveNodeIdsDynamic(kType, slug, linkageType)` розв'язує на **реальному дереві** véhicule (через `getAssemblyGroupFacets` + `scoreFacetsToNodeIds`, ігноруючи overrides), повторний fetch, кеш по `(kType+slug)`. Лог `NODEID_FALLBACK {frozen→resolved, linkageType}` → матеріал для ручного наповнення `SLUG_NODEID_OVERRIDE_BY_SEGMENT`.
 
 ### ProductKtypeOverride
 

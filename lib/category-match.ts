@@ -4,7 +4,7 @@
 // Винесено сюди, щоб НЕ дублювати логіку між цими двома місцями.
 
 import logger from './logger';
-import { getAssemblyGroupFacets } from './tecdoc';
+import { getAssemblyGroupFacets, inferLinkageTargetType, type LinkageTargetType } from './tecdoc';
 
 // Нормалізує рядок у масив слів для нечіткого порівняння:
 // знімає акценти, lowercase, залишає слова > 1 символу, обрізає "s" (французькі множини).
@@ -80,8 +80,12 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   // 100393 "Refroidisseur d'air de suralimentation" (intercooler AIR) → complètement faux.
   // Aucun nodeId "Refroidisseur d'huile" dans TecDoc pour ces véhicules → TRONCATURE forcée.
   'refroidisseur-d-huile':                                                         [],
-  // keyword fallback → 16 nodeIds (tout le freinage). 100034 "Freins de stationnement" seul.
-  'cble-de-frein-main':                                                            [100034],
+  // Bug 2 (kType 32870, Sprinter) — câble de frein à main.
+  // Preuve step 0 : node 100034 "Freins de stationnement" (62 art.) NE contient PAS
+  // le câble ; BOSCH 1 987 482 032 / A.B.S. K13406 / ATE / FEBI / HELLA sont sous
+  // 100635 "Levier/câble/tirette" (75 art.). 100034 était donc le mauvais node.
+  // 100635 = "Tirette à câble, frein de stationnement" visé par Andrij.
+  'cble-de-frein-main':                                                            [100635],
   // keyword fallback → 5 nodeIds essuie-glaces. 100135 "Pompe-à-eau/essuie-glaces" précis.
   'pompe-de-lave-glace':                                                           [100135],
   // keyword fallback → 6 nodeIds essieu génériques. 706086 "Support/coussinet/palier" précis.
@@ -100,7 +104,12 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   'filtres-huiles':                                                                [100259],
   'filtration':                                                                    [],
   'essieu-diffrentiel-transmission':                                               [],
-  'courroie-de-distribution':                                                      [100411],
+  // Bugs 3/4 (kType 106635 Passat B8 / 59067 Golf VII) — kit courroie de distribution.
+  // Preuve step 0 : 100411 ABSENT de l'arbre VW → figé [100411] renvoie 0 article
+  // (linkageTargetType 'P' comme la route). Vrais nodes VW : 100085 "Courroie crantée/
+  // kit de courroie crantée" + 100453 "Kit de courroie crantée" → 299 (Passat) / 230 (Golf).
+  // Inoffensif Sprinter (distribution par chaîne → ces nodes ~0-1 art.).
+  'courroie-de-distribution':                                                      [100085, 100453],
   'embrayage-bote-de-vitesse':                                                     [100240, 100238, 100239, 706584, 100054, 100079, 101808, 100050, 100060, 100615, 100051, 104163, 706909],
   'plaquettes-de-frein':                                                           [100030],
   'joints-rotule-et-composants-associs':                                           [100581],
@@ -149,6 +158,10 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   'composants-de-l-admission':                                                     [100386, 100494],
   'joint-d-tanchit-vilebrequin':                                                   [100521, 100580],
   'composants-de-recirculation-des-gaz-d-chappement':                              [100791, 100542],
+  // Audit multi-segment 2026-06-29 — post-freeze sans override → figé sur 100231
+  // "Joint de collecteur d'échappement" (match exact). Présent LCV+VL : 32870=11,
+  // 7069=12, 59067=10, 119579=10 articles ; stock prod=2.
+  'joints-de-collecteur-d-echappement':                                            [100231],
   'joint-d-tanchit-arbre-cames':                                                   [100397],
   'poulie-d-alternateur-et-de-compresseur-de-climatisation':                       [102239, 104330],
   'systme-d-essuie-glaces':                                                        [100134, 100133, 100136, 100135, 100137],
@@ -177,6 +190,17 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   'dtendeur-systme-rampe-commune':                                                 [],
 };
 
+// ── Перевизначення nodeId за СЕГМЕНТОМ (slug → kType → nodeIds) ────────────────
+// Один глобальний nodeId на slug структурно крихкий: TecDoc розкладає ту саму
+// логічну категорію під різні assemblyGroupNodeId залежно від сегмента/марки
+// (напр. courroie-de-distribution = 100411 на одному véhicule, 100085/100453 на VW).
+// Ця структура тримає виключення per-segment, виявлені динамічним fallback
+// (NODEID_FALLBACK у route.ts) і додані сюди вручну з логів. Має пріоритет над
+// глобальним SLUG_NODEID_OVERRIDE. Ключ сегмента — kType (найдрібніший рівень;
+// узагальнюй до vehicleModelSeries при потребі). Порожньо за замовчуванням —
+// глобальні overrides + fallback покривають усе, доки лог не виявить розбіжність.
+export const SLUG_NODEID_OVERRIDE_BY_SEGMENT: Record<string, Record<string, number[]>> = {};
+
 // ── Цільові синоніми: альтернативна фраза для slug із нечітким скорингом < 0.6.
 // Дві причини:
 //   A) Slug спотворений: акценти зникли при генерації URL (é→пусто, à→пусто)
@@ -200,10 +224,8 @@ export const SLUG_SYNONYMS: Record<string, string> = {
   'kit-d-embrayage-et-volant-moteur':                      'kit embrayage volant',
   // "d'huile" → slug "d-huile"; TecDoc "Jeu de pièces pour vidange" (103475)
   'kit-de-vidange-d-huile-pour-transmission-automatique':  'jeu pieces vidange',
-  // "d'habitacle" → slug "dhabitacle"; TecDoc "Filtre d'habitacle" (100346)
-  'filtre-dhabitacle':                                     'filtre habitacle',
-  // "d'embrayage" → slug "dembrayage"; TecDoc "Embrayage/composants" (100050)
-  'composants-dembrayage':                                 'composants embrayage',
+  // 'filtre-dhabitacle' та 'composants-dembrayage' видалені 2026-06-29 (audit multi-segment) —
+  // ці slug-и не існують у БД prod (orphelins), синоніми були мертві.
   // "d'embrayage" → slug "d-embrayage"; TecDoc "Commande d'embrayage" (100079)
   'rcepteur-d-embrayage':                                  'commande embrayage',
   // "de l'admission" → slug "de-l-admission"; TecDoc "Collecteur d'admission/Tuyau" (100386)
@@ -374,25 +396,20 @@ export interface ResolveNodeIdsResult {
 // Кеш: number[] усіх релевантних nodeId для пари kType:slug.
 const nodeIdCache = new Map<string, number[]>();
 
+// Кеш сегментних nodeId, виявлених динамічним fallback (route.ts → cacheSegmentNodeIds).
+// Ключ: `${ktype}:${slug}`. Живе на час процесу; матеріал для ручного наповнення
+// SLUG_NODEID_OVERRIDE_BY_SEGMENT із логів NODEID_FALLBACK.
+const segmentNodeIdCache = new Map<string, number[]>();
+
+type Facet = { assemblyGroupNodeId: number; assemblyGroupName: string };
+
 /**
- * Визначає TecDoc assemblyGroupNodeId[] для slug підкатегорії. 4 шари:
- *   1. SLUG_NODEID_OVERRIDE (пряме відображення)
- *   2. нечіткий score ≥ 0.6
- *   3. SLUG_SYNONYMS ≥ 0.6
- *   4. keyword fallback ≥ 0.5 (із запобіжником проти загального слова: >10 nodeId → найрозрізняльніше)
- * getAssemblyGroupFacets має власний кеш (assemblyGroupCache у lib/tecdoc) → фасети не перезавантажуються.
+ * Чисте ядро скорингу: arbre de facets (реальне дерево véhicule) + slug → nodeIds.
+ * Без кешу й без overrides — щоб resolveNodeIds (figé) і resolveNodeIdsDynamic
+ * (fallback) ділили ОДНУ логіку. Шари: нечіткий score ≥ 0.6 → SLUG_SYNONYMS ≥ 0.6
+ * → keyword fallback ≥ 0.5 (із запобіжником проти загального слова).
  */
-export async function resolveNodeIds(ktype: number, sub: string): Promise<ResolveNodeIdsResult> {
-  const key = `${ktype}:${sub}`;
-  if (nodeIdCache.has(key)) return { nodeIds: nodeIdCache.get(key)!, bestMatch: '(cached)', bestScore: 0, via: 'cache' };
-
-  const override = SLUG_NODEID_OVERRIDE[sub];
-  if (override) {
-    nodeIdCache.set(key, override);
-    return { nodeIds: override, bestMatch: '(OVERRIDE)', bestScore: 1.0, via: 'override' };
-  }
-
-  const facets   = await getAssemblyGroupFacets(ktype, 'P', 'FR', 'fr').catch(() => []);
+function scoreFacetsToNodeIds(facets: Facet[], sub: string, ktype: number): ResolveNodeIdsResult {
   const subWords = normalizeWords(sub.replace(/-/g, ' '));
   const keyWords = subWords.filter(w => w.length >= 5 && !FR_STOPWORDS.has(w));
   const deaccent = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -415,55 +432,112 @@ export async function resolveNodeIds(ktype: number, sub: string): Promise<Resolv
   let bestNodeId: number | null = null, bestScore = 0, bestName = '';
   for (const s of scored) if (s.score > bestScore) { bestScore = s.score; bestNodeId = s.nodeId; bestName = s.name; }
 
-  let nodeIds: number[];
-  let via = 'direct';
-
   if (bestScore >= 0.6) {
-    nodeIds = bestNodeId ? [bestNodeId] : [];
-  } else {
-    const syn = SLUG_SYNONYMS[sub];
-    if (syn) {
-      const synWords = normalizeWords(syn);
-      let synBest = 0;
-      for (const f of facets) { const sc = wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)); if (sc > synBest) synBest = sc; }
-      if (synBest >= 0.6) {
-        nodeIds = facets
-          .filter(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBest)
-          .map(f => f.assemblyGroupNodeId)
-          .filter((id, i, arr) => arr.indexOf(id) === i);
-        bestName = facets.find(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBest)?.assemblyGroupName ?? syn;
-        nodeIdCache.set(key, nodeIds);
-        return { nodeIds, bestMatch: bestName, bestScore: synBest, via: `synonym(${syn})` };
-      }
-    }
+    return { nodeIds: bestNodeId ? [bestNodeId] : [], bestMatch: bestName, bestScore, via: 'direct' };
+  }
 
-    const keyBestScore = Math.max(0, ...scored.map(s => s.keyScore));
-    if (keyBestScore >= 0.5) {
-      let candidates = scored
-        .filter(s => s.keyScore >= 0.5)
-        .filter(s => !FALSE_POSITIVE_PREFIXES.some(fp => { const n = deaccent(s.name); return n.startsWith(fp) || n.includes(` ${fp}`); }));
-
-      // Запобіжник проти загального слова: keyword-filler (напр. "composant" → 62 фасети
-      // "X/composants") роздуває резолюцію до десятків нерелевантних nodeId. Якщо >10 nodeId
-      // і є ≥2 keyword'и, звужуємо до НАЙРОЗРІЗНЯЛЬНІШОГО слова (присутнє в найменшій к-ті фасет).
-      if (candidates.length > 10 && keyWords.length > 1) {
-        const freq = (kw: string) => scored.filter(s => deaccent(s.name).includes(kw)).length;
-        const rarest = [...keyWords].sort((a, b) => freq(a) - freq(b))[0];
-        const before = candidates.length;
-        candidates = candidates.filter(s => deaccent(s.name).includes(rarest));
-        logger.warn({ ktype, sub, before, after: candidates.length, rarest },
-          'resolveNodeId: fallback keyScore trop large → resserré sur le mot-clé distinctif');
-      }
-
-      nodeIds = candidates.map(s => s.nodeId).filter((id, i, arr) => arr.indexOf(id) === i);
-      if (nodeIds.length > 0) bestName = candidates.map(s => s.name).join(', ');
-      via = 'keyword';
-    } else {
-      nodeIds = [];
-      via = 'FAILED';
+  const syn = SLUG_SYNONYMS[sub];
+  if (syn) {
+    const synWords = normalizeWords(syn);
+    let synBest = 0;
+    for (const f of facets) { const sc = wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)); if (sc > synBest) synBest = sc; }
+    if (synBest >= 0.6) {
+      const nodeIds = facets
+        .filter(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBest)
+        .map(f => f.assemblyGroupNodeId)
+        .filter((id, i, arr) => arr.indexOf(id) === i);
+      const name = facets.find(f => wordMatchScore(synWords, normalizeWords(f.assemblyGroupName)) === synBest)?.assemblyGroupName ?? syn;
+      return { nodeIds, bestMatch: name, bestScore: synBest, via: `synonym(${syn})` };
     }
   }
 
+  const keyBestScore = Math.max(0, ...scored.map(s => s.keyScore));
+  if (keyBestScore >= 0.5) {
+    let candidates = scored
+      .filter(s => s.keyScore >= 0.5)
+      .filter(s => !FALSE_POSITIVE_PREFIXES.some(fp => { const n = deaccent(s.name); return n.startsWith(fp) || n.includes(` ${fp}`); }));
+
+    // Запобіжник проти загального слова: keyword-filler (напр. "composant" → 62 фасети
+    // "X/composants") роздуває резолюцію до десятків нерелевантних nodeId. Якщо >10 nodeId
+    // і є ≥2 keyword'и, звужуємо до НАЙРОЗРІЗНЯЛЬНІШОГО слова (присутнє в найменшій к-ті фасет).
+    if (candidates.length > 10 && keyWords.length > 1) {
+      const freq = (kw: string) => scored.filter(s => deaccent(s.name).includes(kw)).length;
+      const rarest = [...keyWords].sort((a, b) => freq(a) - freq(b))[0];
+      const before = candidates.length;
+      candidates = candidates.filter(s => deaccent(s.name).includes(rarest));
+      logger.warn({ ktype, sub, before, after: candidates.length, rarest },
+        'resolveNodeId: fallback keyScore trop large → resserré sur le mot-clé distinctif');
+    }
+
+    const nodeIds = candidates.map(s => s.nodeId).filter((id, i, arr) => arr.indexOf(id) === i);
+    return { nodeIds, bestMatch: nodeIds.length > 0 ? candidates.map(s => s.name).join(', ') : bestName, bestScore, via: 'keyword' };
+  }
+
+  return { nodeIds: [], bestMatch: bestName, bestScore, via: 'FAILED' };
+}
+
+/**
+ * Визначає TecDoc assemblyGroupNodeId[] для slug підкатегорії. Порядок шарів:
+ *   1. nodeIdCache (пам'ять процесу)
+ *   2. segmentNodeIdCache (динамічно виявлені сегментні nodeId)
+ *   3. SLUG_NODEID_OVERRIDE_BY_SEGMENT[slug][kType] (ручні сегментні виключення)
+ *   4. SLUG_NODEID_OVERRIDE[slug] (глобальний figé)
+ *   5. scoreFacetsToNodeIds на реальному дереві véhicule (евристика)
+ * getAssemblyGroupFacets має власний кеш (assemblyGroupCache у lib/tecdoc) → фасети не перезавантажуються.
+ */
+export async function resolveNodeIds(ktype: number, sub: string): Promise<ResolveNodeIdsResult> {
+  const key = `${ktype}:${sub}`;
+  if (nodeIdCache.has(key)) return { nodeIds: nodeIdCache.get(key)!, bestMatch: '(cached)', bestScore: 0, via: 'cache' };
+
+  const segCached = segmentNodeIdCache.get(key);
+  if (segCached) {
+    nodeIdCache.set(key, segCached);
+    return { nodeIds: segCached, bestMatch: '(SEGMENT-CACHE)', bestScore: 1.0, via: 'segment-cache' };
+  }
+
+  const segStatic = SLUG_NODEID_OVERRIDE_BY_SEGMENT[sub]?.[String(ktype)];
+  if (segStatic) {
+    nodeIdCache.set(key, segStatic);
+    return { nodeIds: segStatic, bestMatch: '(SEGMENT-OVERRIDE)', bestScore: 1.0, via: 'segment-override' };
+  }
+
+  const override = SLUG_NODEID_OVERRIDE[sub];
+  if (override) {
+    nodeIdCache.set(key, override);
+    return { nodeIds: override, bestMatch: '(OVERRIDE)', bestScore: 1.0, via: 'override' };
+  }
+
+  // Тип véhicule réel (inféré, caché) au lieu de 'P' hardcodé. NB: pour un id fixé,
+  // l'arbre est identique en P/L/V (prouvé) ; on infère pour conformité + cas limites.
+  const linkage = await inferLinkageTargetType(ktype).catch(() => 'P' as LinkageTargetType);
+  const facets = await getAssemblyGroupFacets(ktype, linkage, 'FR', 'fr').catch(() => []);
+  const result = scoreFacetsToNodeIds(facets, sub, ktype);
+  nodeIdCache.set(key, result.nodeIds);
+  return result;
+}
+
+/**
+ * Резолюція nodeId на РЕАЛЬНОМУ дереві assemblyGroup цього véhicule, ІГНОРУЮЧИ
+ * figé overrides. Викликається з route.ts як fallback, коли figé nodeId не повертає
+ * жодного артикула, хоча сток DB вказує на наявність товарів → figé не маршрутизує
+ * для цього сегмента. linkageTargetType за замовч. 'P' (як у getArticlesByVehicle).
+ */
+export async function resolveNodeIdsDynamic(
+  ktype: number,
+  sub: string,
+  linkageTargetType: LinkageTargetType = 'P',
+): Promise<ResolveNodeIdsResult> {
+  const facets = await getAssemblyGroupFacets(ktype, linkageTargetType, 'FR', 'fr').catch(() => []);
+  return scoreFacetsToNodeIds(facets, sub, ktype);
+}
+
+/**
+ * Фіксує nodeId, виявлені динамічним fallback, у кешах процесу: наступний запит на
+ * ту саму пару (kType+slug) одразу бере правильний node, минаючи fallback. Перезаписує
+ * nodeIdCache (де міг лежати figé override, що дав 0 артикулів).
+ */
+export function cacheSegmentNodeIds(ktype: number, sub: string, nodeIds: number[]): void {
+  const key = `${ktype}:${sub}`;
+  segmentNodeIdCache.set(key, nodeIds);
   nodeIdCache.set(key, nodeIds);
-  return { nodeIds, bestMatch: bestName, bestScore, via };
 }
