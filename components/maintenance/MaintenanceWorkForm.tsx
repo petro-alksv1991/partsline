@@ -41,7 +41,7 @@ export default function MaintenanceWorkForm({
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const isEditing = !!maintenance
-  const backLink = `/admin/maintenance?highlight=${dossierId}`
+  const backLink = `/admin/maintenance`
   const performedAt = maintenance
     ? new Date(maintenance.performedAt)
     : new Date()
@@ -88,7 +88,7 @@ export default function MaintenanceWorkForm({
       }
 
       toast.success(result.message)
-      router.push(backLink)
+      router.push(`${backLink}?expanded=${dossierId}`)
     })
   }
 

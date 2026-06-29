@@ -64,7 +64,12 @@ export async function createMaintenance(
       },
     })
 
-    return StatusAction.success("ТО успішно додано")
+    await prisma.dossier.update({
+      where: { id: dossierId },
+      data: { updatedAt: new Date() },
+    })
+
+    return StatusAction.success("ТО успішно додано", { dossierId })
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message
     return StatusAction.error(message)
@@ -101,7 +106,12 @@ export async function updateMaintenance(
       },
     })
 
-    return StatusAction.success("ТО успішно оновлено")
+    await prisma.dossier.update({
+      where: { id: existing.dossierId },
+      data: { updatedAt: new Date() },
+    })
+
+    return StatusAction.success("ТО успішно оновлено", { dossierId: existing.dossierId })
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message
     return StatusAction.error(message)

@@ -1,7 +1,7 @@
 "use server"
 
 import { prisma } from "@/lib/prisma"
-import { buildProductSearchWhere } from "@/actions/admin/product.action"
+import { buildProductSearchWhere } from "@/lib/product-search"
 import { OrdersData, type RepairOrderWithParts } from "@/types/repair-order.type"
 import { PriceUtils } from "@/utils/common/price.utils"
 import { HandleError } from "@/utils/common/handle-error.utils"
@@ -69,11 +69,9 @@ function buildPartsCreateInput(parts: RepairOrderPartInput[]) {
 export async function searchProductsForRepairOrder(query: string) {
   const log = logger.child({ action: "searchProductsForRepairOrder" })
 
-  if (!query || query.trim().length < 2) return []
-
   log.info({ params: { query } }, "Search products for repair order")
 
-  const where = await buildProductSearchWhere(query)
+  const where = buildProductSearchWhere(query ?? "")
 
   const products = await prisma.product.findMany({
     where,

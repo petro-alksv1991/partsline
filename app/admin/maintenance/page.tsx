@@ -18,42 +18,22 @@ export default function MaintenancePage() {
   const searchParams = useSearchParams();
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
   const search = searchParams.get('search')?.trim() ?? '';
-  const urlHighlight = searchParams.get('highlight');
+  const expandedParam = searchParams.get('expanded');
+  const defaultExpandedId = expandedParam ? parseInt(expandedParam, 10) || undefined : undefined;
 
   const [data, setData] = useState<DossiersData | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [deletingMaintenanceId, setDeletingMaintenanceId] = useState<
     number | null
   >(null);
-  const [highlightedId, setHighlightedId] = useState<number | null>(
-    urlHighlight ? parseInt(urlHighlight, 10) : null,
-  );
 
   const loadData = () => getDossiers(page, search).then(setData);
-
-  const handleDossierSaved = (id: number) => {
-    setHighlightedId(id);
-    if (page !== 1) {
-      const params = new URLSearchParams();
-      if (search) params.set('search', search);
-      router.push(`/admin/maintenance${params.toString() ? `?${params.toString()}` : ''}`);
-    } else {
-      loadData();
-    }
-  };
-
-  const openCreateDossier = useDossierCreateModal(handleDossierSaved);
-  const openEditDossier = useDossierEditModal(handleDossierSaved);
+  const openCreateDossier = useDossierCreateModal(loadData);
+  const openEditDossier = useDossierEditModal(loadData);
 
   useEffect(() => {
     loadData();
   }, [page, search]);
-
-  useEffect(() => {
-    if (urlHighlight) {
-      setHighlightedId(parseInt(urlHighlight, 10));
-    }
-  }, [urlHighlight]);
 
   const pushSearch = (value: string) => {
     const params = new URLSearchParams();
@@ -107,9 +87,9 @@ export default function MaintenancePage() {
         data={data?.dossiers ?? []}
         emptyMessage={search ? 'Нічого не знайдено' : 'Поки немає досьє'}
         pagination={pagination}
-        highlightedId={highlightedId}
         deletingId={deletingId}
         deletingMaintenanceId={deletingMaintenanceId}
+        defaultExpandedId={defaultExpandedId}
         onEdit={openEditDossier}
         onDelete={handleDelete}
         onDeleteMaintenance={handleDeleteMaintenance}

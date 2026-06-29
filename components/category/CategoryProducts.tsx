@@ -294,83 +294,91 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
               {sortedProducts.map((p, index) => (
                 <article
                   key={p.id}
-                  className="grid gap-4 rounded-2xl border p-4 md:grid-cols-[160px_1fr_220px]"
+                  className="rounded-2xl border p-3 md:p-4"
                 >
-                  <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded bg-gray-100">
-                    <Link href={`/product/${p.slug}`} className="h-full w-full">
-                      {p.images.length > 0 ? (
-                        <Image
-                          src={p.images[0].url}
-                          alt={p.title}
-                          fill
-                          sizes="(min-width: 768px) 160px, 100vw"
-                          priority={index === 0}
-                        />
-                      ) : (
-                        <span className="text-sm text-gray-400">Photo indisponible</span>
-                      )}
-                    </Link>
-                  </div>
+                  <div className="flex gap-3 md:grid md:grid-cols-[160px_1fr_220px] md:gap-4">
+                    <div className="relative shrink-0 h-28 w-28 overflow-hidden rounded bg-gray-100 md:aspect-square md:h-auto md:w-full">
+                      <Link href={`/product/${p.slug}`} className="block h-full w-full">
+                        {p.images.length > 0 ? (
+                          <Image
+                            src={p.images[0].url}
+                            alt={p.title}
+                            fill
+                            sizes="(min-width: 768px) 160px, 112px"
+                            className="object-contain"
+                            priority={index === 0}
+                          />
+                        ) : (
+                          <span className="absolute inset-0 flex items-center justify-center text-xs text-gray-400 md:text-sm">
+                            Photo indisponible
+                          </span>
+                        )}
+                      </Link>
+                    </div>
 
-                  <div>
-                    {p.code && (
-                      <div className="text-sm text-gray-600">
-                        Code: <b>{p.code}</b>
+                    <div className="min-w-0 flex-1 flex flex-col gap-3 md:contents">
+                      <div className="min-w-0">
+                        {p.code && (
+                          <div className="text-xs text-gray-600 md:text-sm">
+                            Code: <b>{p.code}</b>
+                          </div>
+                        )}
+                        <Link href={`/product/${p.slug}`} className="font-semibold hover:underline">
+                          <h3 className="mt-1 text-sm font-semibold md:text-lg">{p.title}</h3>
+                        </Link>
+                        {p.compatibilityUncertain && (
+                          <span
+                            title="Vérifiez la référence avant de commander — contactez-nous en cas de doute."
+                            className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-200"
+                          >
+                            À confirmer avant achat
+                          </span>
+                        )}
+                        {p.description && (
+                          <p className="mt-2 text-xs text-gray-600 line-clamp-2 break-words md:text-sm">
+                            {p.description}
+                          </p>
+                        )}
                       </div>
-                    )}
-                    <Link href={`/product/${p.slug}`} className="text-base font-semibold hover:underline">
-                      <h3 className="mt-1 text-lg font-semibold">{p.title}</h3>
-                    </Link>
-                    {p.compatibilityUncertain && (
-                      <span
-                        title="Vérifiez la référence avant de commander — contactez-nous en cas de doute."
-                        className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-200"
-                      >
-                        À confirmer avant achat
-                      </span>
-                    )}
-                    {p.description && (
-                      <p className="mt-2 text-sm text-gray-600 line-clamp-2 break-words">
-                        {p.description}
-                      </p>
-                    )}
-                  </div>
 
-                  <div className="flex flex-col justify-between h-full">
-                    <div className="text-right">
-                      <div className="text-2xl font-semibold">{p.price} €</div>
-                    </div>
-
-                    <div className="mt-3 flex flex-col items-end gap-1 md:flex-row md:items-center md:justify-end md:gap-3">
-                      {(p.quantityStock > 0 || p.quantityStore > 0) && (
-                        <InStock
-                          quantityStock={p.quantityStock}
-                          quantityStore={p.quantityStore}
-                        />
-                      )}
-                      {p.quantityStore === 0 && p.quantityStock === 0 && (
-                        <div className="flex flex-col items-end gap-1">
-                          <span className="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs text-red-800">
-                            Fabriqué sur commande.
-                          </span>
-                          <span className="inline-flex items-center px-3 text-xs text-red-800">
-                            Livraison sous 5 à 10 jours.
-                          </span>
+                      <div className="flex flex-col justify-between md:h-full">
+                        <div className="md:text-right">
+                          <div className="text-xl font-semibold md:text-2xl">{p.price} €</div>
                         </div>
-                      )}
-                    </div>
 
-                    <div className="mt-3 flex items-start md:justify-end md:pr-12">
-                      <AddToCartWithQty
-                        product={{
-                          id:          String(p.id),
-                          title:       p.title,
-                          price:       p.price,
-                          image:       p.images[0]?.url,
-                          description: p.description ?? undefined,
-                          quantity:    p.quantityStore,
-                        }}
-                      />
+                        <div className="mt-2 flex flex-col items-start gap-1 md:mt-3 md:flex-row md:items-center md:justify-end md:gap-3">
+                          {(p.quantityStock > 0 || p.quantityStore > 0) && (
+                            <InStock
+                              quantityStock={p.quantityStock}
+                              quantityStore={p.quantityStore}
+                            />
+                          )}
+                          {p.quantityStore === 0 && p.quantityStock === 0 && (
+                            <div className="flex flex-col items-start gap-1 md:items-end">
+                              <span className="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs text-red-800">
+                                Fabriqué sur commande.
+                              </span>
+                              <span className="inline-flex items-center px-3 text-xs text-red-800">
+                                Livraison sous 5 à 10 jours.
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="mt-2 flex items-start md:mt-3 md:justify-end md:pr-12">
+                          <AddToCartWithQty
+                            hideQtyOnMobile
+                            product={{
+                              id:          String(p.id),
+                              title:       p.title,
+                              price:       p.price,
+                              image:       p.images[0]?.url,
+                              description: p.description ?? undefined,
+                              quantity:    p.quantityStore,
+                            }}
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </article>

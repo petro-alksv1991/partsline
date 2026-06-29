@@ -1,19 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { buildProductSearchWhere } from "@/lib/product-search";
 
 export const runtime = "nodejs";
 
 const MIN_CODE_LEN = 3;
 
-// Нормалізація коду для автокомпліту: бере частину після ":" (бренд-префікс), якщо є,
-// потім прибирає всю не-алфанумерику. Окрема роль від normalize (oem-match) — обробляє
-// сирий ввід користувача з можливим префіксом марки.
-function normalizePartCode(raw: string) {
-  const s = (raw || "").toUpperCase().trim();
-  const afterColon = s.includes(":") ? s.split(":").pop()! : s;
-  return afterColon.replace(/\s/g, "").replace(/[^A-Z0-9]/g, "");
-}
-
+// Extracts exact part codes from a colon-separated string such as
+// "BOSCH: 1234ABC, FEBI: 5678DEF". Used for exact-match lookups when the
+// user pastes a cross-code list.
 function extractCodesPairs(raw: string): { raw: string; norm: string }[] {
   if (!raw) return [];
   const src = raw.toUpperCase();
@@ -37,48 +32,35 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const plate = (searchParams.get("q") ?? "").trim();
 
-  const codeRaw = plate.includes(":")
-    ? plate.split(":").pop()!.trim().replace(/\s/g, "")
-    : plate.replace(/\s/g, "");
-  const codeNorm = normalizePartCode(plate);
+  if (!plate) {
+    return NextResponse.json({ items: [] }, { headers: { "Cache-Control": "no-store" } });
+  }
 
   const colonPairs = plate.includes(":") ? extractCodesPairs(plate) : [];
   const colonRawList = Array.from(new Set(colonPairs.map((p) => p.raw)));
-
-  const hasQuery = codeNorm.length >= MIN_CODE_LEN;
-
-  if (!hasQuery) {
-    return NextResponse.json({ items: [] }, { headers: { "Cache-Control": "no-store" } });
-  }
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let where: any;
 
     if (colonPairs.length > 0) {
+      // Exact-match path: user pasted a multi-code cross-code list.
       const ors = colonRawList.flatMap((r) => [
         { sku: { equals: r, mode: "insensitive" } },
         { code: { equals: r, mode: "insensitive" } },
       ]);
-      if (ors.length) where = { OR: ors };
+      if (ors.length) where = { isActive: true, OR: ors };
     } else {
-      where = {
-        OR: [
-          { sku:       { contains: codeRaw,       mode: "insensitive" } },
-          { code:      { contains: codeRaw,       mode: "insensitive" } },
-          { crossCode: { contains: codeRaw,       mode: "insensitive" } },
-          { crossCode: { contains: codeNorm,      mode: "insensitive" } },
-          { title:     { contains: plate.trim(),  mode: "insensitive" } },
-        ],
-      };
+      // Standard path: use the same WHERE logic as the repair-order search.
+      where = buildProductSearchWhere(plate);
     }
 
-    if (!where) {
+    if (!where || Object.keys(where).length === 0) {
       return NextResponse.json({ items: [] }, { headers: { "Cache-Control": "no-store" } });
     }
 
     const items = await prisma.product.findMany({
-      where: { isActive: true, ...where },
+      where,
       take: 8,
       orderBy: { title: "asc" },
       select: {

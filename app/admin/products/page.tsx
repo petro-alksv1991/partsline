@@ -1,7 +1,8 @@
 // app/admin/products/page.tsx
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
-import { buildProductSearchWhere, removeProduct } from '@/actions/admin/product.action';
+import { removeProduct } from '@/actions/admin/product.action';
+import { buildProductSearchWhere } from '@/lib/product-search';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import DeleteButton from '@/components/admin/DeleteButton';
 import ImportXlsxButton from '@/components/admin/ImportXlsxButton';
@@ -15,7 +16,7 @@ export default async function ProductsPage(props: {
   const qTrim = rawQ.trim();
   const page = Math.max(1, parseInt(searchParams?.page ?? '1', 10) || 1);
 
-  const where = await buildProductSearchWhere(qTrim);
+  const where = buildProductSearchWhere(qTrim);
 
   const [products, total] = await Promise.all([
     prisma.product.findMany({

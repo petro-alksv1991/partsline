@@ -27,6 +27,15 @@ const orderHomeAddressSchema = orderBaseSchema.extend({
 });
 
 
+export async function getPendingOrdersCount() {
+  return prisma.order.count({
+    where: {
+      status: OrderStatus.PENDING,
+      paymentStatus: PaymentStatus.PENDING,
+    },
+  });
+}
+
 export async function getOrderById(id: number) {
   const data = await prisma.order.findUnique({
     where: { id },

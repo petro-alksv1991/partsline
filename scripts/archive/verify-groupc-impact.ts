@@ -37,7 +37,7 @@ async function countVisible(prods: Product[], nodeIds: number[], kt: number) {
     articleCountry: 'FR', lang: 'fr',
   });
   const oemSet = buildOemSet(articles.articles);
-  const visible = prods.filter(p => matchAndScoreOemSet(getRefs(p as any), oemSet) >= 1).map(p => p.sku);
+  const visible = prods.filter(p => matchAndScoreOemSet(getRefs(p as any) as any, oemSet) >= 1).map(p => p.sku);
   return { visible, total: prods.length };
 }
 
@@ -134,7 +134,7 @@ async function main() {
 
   // capteur-abs : chercher "Capteur de vitesse de roue" spécifique
   const facets = await getAssemblyGroupFacets(119579, 'P', 'FR', 'fr').catch(() => []);
-  const facetById = new Map(facets.map(f => [f.assemblyGroupNodeId, f.assemblyGroupName]));
+  const facetById = new Map(facets.map(f => [f.assemblyGroupNodeId, f.assemblyGroupName]) as any);
 
   const absNodeIds = [103062,103414,103047,102809,100268,100048,100794,102747,100553,100478,100334,100704];
   console.log('\n── capteur-abs — noms des 12 nodeIds actuels :');
@@ -161,7 +161,7 @@ async function main() {
   console.log(`   706086 = "${facetById.get(706086) ?? '(absent kType=119579)'}" — chercher sur E-Class/Sprinter`);
   // Tester sur kType 32161 (E-Class W212) qui a peut-être plus de pièces essieu
   const facets2 = await getAssemblyGroupFacets(32161, 'P', 'FR', 'fr').catch(() => []);
-  const fById2 = new Map(facets2.map(f => [f.assemblyGroupNodeId, f.assemblyGroupName]));
+  const fById2 = new Map(facets2.map(f => [f.assemblyGroupNodeId, f.assemblyGroupName]) as any);
   console.log(`   706086 sur kType=32161 (E-Class) = "${fById2.get(706086) ?? '(absent)'}"`);
   const silentCandidates = facets2.filter(f => {
     const n = f.assemblyGroupName.toLowerCase();

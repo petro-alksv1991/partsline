@@ -48,7 +48,7 @@ async function countVisible(
 
   for (const p of products) {
     const refs = getRefs(p);
-    const score = matchAndScoreOemSet(refs, oemSet);
+    const score = matchAndScoreOemSet(refs as any, oemSet);
     if (score >= 1) visible.push(p.sku);
     else hidden.push(p.sku);
   }

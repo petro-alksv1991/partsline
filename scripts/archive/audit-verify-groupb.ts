@@ -182,7 +182,7 @@ async function main() {
 
   // Récupère les facets une seule fois
   const facets_ref = await getAssemblyGroupFacets(119579, 'P', 'FR', 'fr').catch(() => []);
-  const facetById  = new Map(facets_ref.map(f => [f.assemblyGroupNodeId, f.assemblyGroupName]));
+  const facetById  = new Map(facets_ref.map(f => [f.assemblyGroupNodeId, f.assemblyGroupName]) as any);
 
   for (const row of deduped) {
     const isU = UNIVERSAL_PARENTS.has(row.parent);

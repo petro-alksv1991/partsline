@@ -109,7 +109,7 @@ async function main() {
 
   // Récupère les facets une seule fois
   const facets = await getAssemblyGroupFacets(119579, 'P', 'FR', 'fr').catch(() => []);
-  const facetById = new Map(facets.map(f => [f.assemblyGroupNodeId, f.assemblyGroupName]));
+  const facetById = new Map(facets.map(f => [f.assemblyGroupNodeId, f.assemblyGroupName]) as any);
 
   type Verdict = 'UNIVERSAL' | 'ZERO_STOCK' | 'OK' | 'APPROX' | 'WRONG' | 'TOO_MANY' | 'MISSING' | 'NEEDS_OVERRIDE';
   type Row = typeof REMAINING_C[0] & {
@@ -133,7 +133,7 @@ async function main() {
     if (cat.stock === 0) {
       const res = await resolveNodeIds(119579, cat.slug);
       const names = res.nodeIds.map(id => facetById.get(id) ?? `?(${id})`);
-      results.push({ ...cat, verdict: 'ZERO_STOCK', resolvedNodeIds: res.nodeIds, via: res.via, exactNames: names, note: 'Aucun stock — pas d\'impact utilisateur' });
+      results.push({ ...cat, verdict: 'ZERO_STOCK', resolvedNodeIds: res.nodeIds, via: res.via, exactNames: names as any, note: 'Aucun stock — pas d\'impact utilisateur' });
       continue;
     }
 
@@ -153,7 +153,6 @@ async function main() {
       note = `${res.nodeIds.length} nodeIds → risque de fetch trop large; candidat le plus précis à identifier`;
     } else {
       // Vérification sémantique : le premier nom est-il cohérent avec le produit ?
-      const firstName = exactNames[0]?.toLowerCase() ?? '';
       switch (cat.slug) {
         case 'composants-de-direction':
           // 100199="Crémaillère/pompe", 100012="Direction", 100594=?
@@ -268,7 +267,7 @@ async function main() {
       }
     }
 
-    results.push({ ...cat, verdict, resolvedNodeIds: res.nodeIds, via: res.via, exactNames, note });
+    results.push({ ...cat, verdict, resolvedNodeIds: res.nodeIds, via: res.via, exactNames: exactNames as any, note });
   }
 
   // ── Affichage complet ────────────────────────────────────────────────────

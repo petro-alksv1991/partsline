@@ -1,22 +1,13 @@
 import Message from "@/components/common/message/Message";
 import { MessageType } from "@/components/common/message/message-type.enum";
-import {
-  Field,
-  FieldContent,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { deliveryPrice, toEUR } from "@/utils/cart/cart.utils";
-import { DeliveryType, isPickupDelivery } from "@/utils/cart/delivery.utils";
+import { isPickupDelivery } from "@/utils/cart/delivery.utils";
 import type { Customer } from "@/types/cart.type";
+import type { DeliveryType } from "@/utils/cart/delivery.utils";
 
 type Props = {
   customer: Customer;
   setCustomer: React.Dispatch<React.SetStateAction<Customer>>;
   deliveryType: DeliveryType;
-  setDeliveryType: (type: DeliveryType) => void;
   submitting: boolean;
   error: string | null;
   onSubmit: () => void;
@@ -27,7 +18,6 @@ export function CheckoutForm({
   customer,
   setCustomer,
   deliveryType,
-  setDeliveryType,
   submitting,
   error,
   onSubmit,
@@ -52,42 +42,6 @@ export function CheckoutForm({
     >
       {error && <Message message={error} severity={MessageType.ERROR} />}
 
-      <FieldSet>
-        <FieldLegend>Mode de livraison</FieldLegend>
-        <RadioGroup
-          value={deliveryType}
-          onValueChange={(value) => setDeliveryType(value as DeliveryType)}
-          className="flex flex-col gap-3"
-        >
-          <Field orientation="horizontal" className="items-center gap-3">
-            <RadioGroupItem value={DeliveryType.PICKUP} id="delivery-pickup" />
-            <FieldContent>
-              <FieldLabel htmlFor="delivery-pickup" className="cursor-pointer">
-                Retrait à l&apos;entrepôt Gonesse{" "}
-                <span className="text-muted-foreground">(livraison {toEUR(0)})</span>
-              </FieldLabel>
-            </FieldContent>
-          </Field>
-          <Field orientation="horizontal" className="items-center gap-3">
-            <RadioGroupItem value={DeliveryType.HOME} id="delivery-home" />
-            <FieldContent>
-              <FieldLabel htmlFor="delivery-home" className="cursor-pointer">
-                Livraison à domicile{" "}
-                <span className="text-muted-foreground">
-                  (livraison {toEUR(deliveryPrice)})
-                </span>
-              </FieldLabel>
-            </FieldContent>
-          </Field>
-        </RadioGroup>
-      </FieldSet>
-
-      {isPickup && (
-        <div className="rounded-md border bg-gray-50 px-4 py-3 text-sm text-gray-700">
-          <p className="mb-1 font-medium text-gray-900">Adresse de l&apos;entrepôt</p>
-          <p>17 bis Rue Gay Lussac, 95500 Gonesse</p>
-        </div>
-      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
@@ -200,7 +154,7 @@ export function CheckoutForm({
           onClick={onBack}
           className="rounded-md border px-4 py-2 text-sm hover:bg-gray-50"
         >
-          Retour au panier
+          Retour
         </button>
         <button
           type="submit"
