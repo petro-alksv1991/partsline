@@ -37,6 +37,11 @@ const CASES: Case[] = [
   // ── Finalisation post-freeze 2026-06-30 — overrides corrigés (vrais nœuds) ──
   { label: 'Post-freeze — embrayage-magntique [100354] (Sprinter 32870)', ktype: 32870, slug: 'embrayage-magntique' },
   { label: 'Post-freeze — joint-de-turbo [100244,100392] (Sprinter 32870)', ktype: 32870, slug: 'joint-de-turbo' },
+  // ── Chantier tambour-de-frein 2026-06-30 — nouvelle catégorie ──────────────
+  // node 100033 « Tambour de frein » sur le Doblo 119852 (56 art.) ; doit contenir
+  // les réfs OE FIAT du FEBI 183929 (ex. 52015297) — preuve que c'est bien le tambour.
+  { label: 'Tambour — tambour-de-frein [100033] (Doblo 119852)', ktype: 119852, slug: 'tambour-de-frein',
+    mustContain: ['52015297'] },
   // ── Régression catégories à fort stock (Sprinter 119579) ───────────────────
   { label: 'Régression — filtres-air (119579)',           ktype: 119579, slug: 'filtres-air' },
   { label: 'Régression — plaquettes-de-frein (119579)',   ktype: 119579, slug: 'plaquettes-de-frein' },
