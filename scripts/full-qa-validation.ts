@@ -87,8 +87,21 @@ const FIXED: Array<[number, string]> = [
 // Sous-ensemble représentatif (1+ par segment) pour le Tier 2 (catégories faible stock).
 const REPRESENTATIVE = [32870, 119579, 59067, 106635, 15644, 20418, 11200, 7069];
 
+// ── Batch 2 (segments absents du batch 1, post-activation marques TecAlliance 2026-06-30) ──
+const BATCH2 = process.env.QA_BATCH === '2';
+// Les 20 kTypes déjà couverts au batch 1 (15 fixes + premium 132326 + 4 cache) — à exclure.
+const BATCH1_TESTED = new Set([32870, 119579, 29747, 15965, 59067, 106635, 128181, 117840, 15644, 23383, 20418, 31537, 11200, 7069, 136030, 132326, 3741, 733, 132955, 108006]);
+// kTypes batch 2 confirmés par l'utilisateur. 108006 a DÉJÀ été testé au batch 1 → re-test ciblé
+// pour vérifier le segment AWD/4Matic (driveType) ; ne compte PAS comme « nouveau ».
+const BATCH2_FIXED: Array<[number, string]> = [
+  [119852, 'Fiat Doblo Cargo 263_ 1.3 D Multijet (IT, utilitaire non-MB/Ford)'],
+  [108006, 'Mercedes Classe C T-Model S205 (re-test — vérif AWD/4Matic)'],
+];
+// Marques priorisées pour couvrir les segments visés (italien, asiatique, utilitaires).
+const BATCH2_PRIORITY = /fiat|iveco|alfa|lancia|toyota|hyundai|kia|nissan|honda|mazda|suzuki|mitsubishi|lexus|dacia|jumpy|master|daily|ducato|boxer|jumper/i;
+
 // ── Types ─────────────────────────────────────────────────────────────────────
-interface KT { kt: number; label: string; linkage: LinkageTargetType; enginePrefix?: string; nFacets: number }
+interface KT { kt: number; label: string; linkage: LinkageTargetType; enginePrefix?: string; nFacets: number; driveType?: string }
 type Stock = { id: number; categoryId: number; sku: string | null; code: string | null; crossCode: string | null; title: string; slug: string };
 
 interface FalsePositive {
@@ -174,8 +187,32 @@ async function warmKType(kt: number, label: string): Promise<KT | null> {
   const facets = await getAssemblyGroupFacets(kt, linkage, 'FR', 'fr').catch(() => []);
   if (facets.length === 0) { console.log(`  ✗ exclu kType ${kt} (${label}) — 0 facette TecDoc`); return null; }
   const enginePrefix = details?.engineCode?.match(/\d{3}/)?.[0];
-  console.log(`  ✓ kType ${kt} type=${linkage} facets=${facets.length} engine=${details?.engineCode || '—'}(${enginePrefix || '—'})  ${label}`);
-  return { kt, label, linkage, enginePrefix, nFacets: facets.length };
+  const driveType = details?.driveType || undefined;
+  console.log(`  ✓ kType ${kt} type=${linkage} facets=${facets.length} engine=${details?.engineCode || '—'}(${enginePrefix || '—'}) drive=${driveType || '—'}  ${label}`);
+  return { kt, label, linkage, enginePrefix, nFacets: facets.length, driveType };
+}
+
+// ── Non-régression batch 1 : les overrides 'incompatible' (QA 2026-06-30) sont-ils toujours
+// corrects après l'activation des marques ? Re-check linkage searchType=0 par couple (preuve, pas
+// supposition). L'activation marques NE devrait PAS lier ces articles (cause = réf OE partagée par
+// coïncidence, pas un accès marque) ; on vérifie. lié kType>0 → override DEVENU faux → à revoir.
+interface OverrideCheck { productId: number; kTypeNumber: number; sku: string | null; linkedKt: number; stillCorrect: boolean }
+async function verifyBatch1Overrides(): Promise<OverrideCheck[]> {
+  const rows = await prisma.productKtypeOverride.findMany({
+    where:   { note: { startsWith: 'QA 2026-06-30' } },
+    select:  { productId: true, kTypeNumber: true, product: { select: { sku: true, code: true } } },
+    orderBy: [{ productId: 'asc' }, { kTypeNumber: 'asc' }],
+  });
+  const out: OverrideCheck[] = [];
+  for (const r of rows) {
+    const linkage = await inferLinkageTargetType(r.kTypeNumber).catch(() => 'P' as LinkageTargetType);
+    const ref = r.product?.sku ?? r.product?.code ?? '';
+    const linkedKt = await articleSearchCount(ref, r.kTypeNumber, linkage);
+    const stillCorrect = linkedKt <= 0;
+    out.push({ productId: r.productId, kTypeNumber: r.kTypeNumber, sku: r.product?.sku ?? null, linkedKt, stillCorrect });
+    console.log(`  ${stillCorrect ? '✓' : '⚠'} override ${r.productId}×${r.kTypeNumber} (${ref}) → lié kType=${linkedKt} ${stillCorrect ? '(toujours incompatible, OK)' : '(DÉSORMAIS LIÉ — à revoir!)'}`);
+  }
+  return out;
 }
 
 // Détermine la provenance de chaque réf matchée (articleNumber fournisseur vs oemNumber OE).
@@ -231,11 +268,11 @@ async function main() {
   console.log(`  fort stock (>10) : ${highStock.length} | faible stock (1-10) : ${lowStock.length}`);
   console.log(`  produits actifs en stock (total) : ${allStock.length}\n`);
 
-  // ── VehicleLookupCache top 30 ───────────────────────────────────────────────
+  // ── VehicleLookupCache top 40 ───────────────────────────────────────────────
   let cacheTop: Array<{ kt: number; mfr: string; car: string; hits: number }> = [];
   try {
     const rows = await prisma.$queryRawUnsafe<Array<{ kTypeNumber: number; mfrName: string; carName: string; hits: bigint }>>(
-      `SELECT "kTypeNumber", "mfrName", "carName", COUNT(*) as hits FROM "VehicleLookupCache" GROUP BY "kTypeNumber","mfrName","carName" ORDER BY hits DESC LIMIT 30`,
+      `SELECT "kTypeNumber", "mfrName", "carName", COUNT(*) as hits FROM "VehicleLookupCache" GROUP BY "kTypeNumber","mfrName","carName" ORDER BY hits DESC LIMIT 40`,
     );
     cacheTop = rows.map(r => ({ kt: r.kTypeNumber, mfr: r.mfrName, car: r.carName, hits: Number(r.hits) }));
     console.log(`VehicleLookupCache — top ${cacheTop.length} kTypes :`);
@@ -245,23 +282,40 @@ async function main() {
   }
 
   // ── Construction de la liste kTypes finale ──────────────────────────────────
-  const fixedKts = new Set(FIXED.map(f => f[0]));
-  // Slot premium : 1 BMW Série 5 ou Audi A6 présent dans le cache (brief).
-  const premium = cacheTop.find(r => /bmw/i.test(r.mfr) && /(série|serie)\s*5|5\s*series|\b5er\b|\bf1[01]\b|\be60\b/i.test(r.car))
-    ?? cacheTop.find(r => /audi/i.test(r.mfr) && /\ba6\b/i.test(r.car));
-  let premiumNote = 'absence documentée (aucun BMW Série 5 / Audi A6 dans VehicleLookupCache prod)';
-  const pool: Array<[number, string]> = [...FIXED];
-  if (premium && !fixedKts.has(premium.kt)) {
-    pool.push([premium.kt, `${premium.mfr} ${premium.car} (premium, slot brief, cache ×${premium.hits})`]);
-    fixedKts.add(premium.kt);
-    premiumNote = `${premium.kt} — ${premium.mfr} ${premium.car} (cache ×${premium.hits})`;
+  const pool: Array<[number, string]> = [];
+  let premiumNote = '';
+  if (BATCH2) {
+    // Batch 2 : nouveaux segments. Pool = confirmés (Fiat Doblo + 108006 re-test AWD) + cache-top
+    // EXCLUANT les 20 déjà testés, priorisé italien/asiatique/utilitaire, puis par trafic. ~12
+    // candidats pour viser ≥10 nouveaux valides après validation live.
+    const b2set = new Set(BATCH2_FIXED.map(f => f[0]));
+    const cand = cacheTop
+      .filter(r => !BATCH1_TESTED.has(r.kt) && !b2set.has(r.kt))
+      .sort((a, b) => (BATCH2_PRIORITY.test(`${b.mfr} ${b.car}`) ? 1 : 0) - (BATCH2_PRIORITY.test(`${a.mfr} ${a.car}`) ? 1 : 0) || b.hits - a.hits)
+      .slice(0, 12);
+    pool.push(...BATCH2_FIXED);
+    for (const r of cand) pool.push([r.kt, `${r.mfr} ${r.car} (cache ×${r.hits})`]);
+    premiumNote = 'N/A (batch 2 — segments italien/AWD/utilitaire/asiatique)';
+    console.log(`\nBATCH 2 — confirmés : 119852 (Fiat Doblo), 108006 (re-test AWD/4Matic)`);
+    console.log(`Candidats cache (hors 20 batch-1, priorisés segments) : ${cand.map(r => `${r.kt} ${r.mfr} ${r.car} ×${r.hits}`).join(' | ') || '∅'}\n`);
+  } else {
+    const fixedKts = new Set(FIXED.map(f => f[0]));
+    // Slot premium : 1 BMW Série 5 ou Audi A6 présent dans le cache (brief).
+    const premium = cacheTop.find(r => /bmw/i.test(r.mfr) && /(série|serie)\s*5|5\s*series|\b5er\b|\bf1[01]\b|\be60\b/i.test(r.car))
+      ?? cacheTop.find(r => /audi/i.test(r.mfr) && /\ba6\b/i.test(r.car));
+    premiumNote = 'absence documentée (aucun BMW Série 5 / Audi A6 dans VehicleLookupCache prod)';
+    pool.push(...FIXED);
+    if (premium && !fixedKts.has(premium.kt)) {
+      pool.push([premium.kt, `${premium.mfr} ${premium.car} (premium, slot brief, cache ×${premium.hits})`]);
+      fixedKts.add(premium.kt);
+      premiumNote = `${premium.kt} — ${premium.mfr} ${premium.car} (cache ×${premium.hits})`;
+    }
+    // 4 kTypes additionnels = top cache absents de la liste fixe + slot premium.
+    const extra = cacheTop.filter(r => !fixedKts.has(r.kt)).slice(0, 4);
+    for (const r of extra) pool.push([r.kt, `${r.mfr} ${r.car} (cache top ×${r.hits})`]);
+    console.log(`\nSlot premium : ${premiumNote}`);
+    console.log(`4 additionnels (cache) : ${extra.map(r => `${r.kt} ${r.mfr} ${r.car} ×${r.hits}`).join(' | ') || '∅'}\n`);
   }
-  // 4 kTypes additionnels = top cache absents de la liste fixe + slot premium.
-  const extra = cacheTop.filter(r => !fixedKts.has(r.kt)).slice(0, 4);
-  for (const r of extra) pool.push([r.kt, `${r.mfr} ${r.car} (cache top ×${r.hits})`]);
-
-  console.log(`\nSlot premium : ${premiumNote}`);
-  console.log(`4 additionnels (cache) : ${extra.map(r => `${r.kt} ${r.mfr} ${r.car} ×${r.hits}`).join(' | ') || '∅'}\n`);
 
   console.log(`Pré-chauffe + validation live de ${pool.length} kTypes (throttle 300ms)…`);
   const kTypes: KT[] = [];
@@ -274,7 +328,8 @@ async function main() {
   }
 
   // ── Plan d'exécution (tiering brief) ────────────────────────────────────────
-  const FULL = process.env.QA_FULL === '1';
+  // Batch 2 : toutes les 91 catégories × nouveaux kTypes (pas de Tier 2 restreint).
+  const FULL = process.env.QA_FULL === '1' || BATCH2;
   const repKts = kTypes.filter(k => REPRESENTATIVE.includes(k.kt));
   // Tier 1 : fort stock × tous kTypes ; Tier 2 : faible stock × représentatifs (ou tous si QA_FULL).
   type Combo = { cat: typeof testCats[number]; kt: KT };
@@ -307,6 +362,15 @@ async function main() {
     select: { productId: true, kTypeNumber: true, status: true },
   });
   const overrideOf = (kt: number, pid: number) => overrideRows.find(o => o.kTypeNumber === kt && o.productId === pid)?.status;
+
+  // ── Non-régression batch 1 (avant le balayage batch 2) ──────────────────────
+  let nonRegression: OverrideCheck[] = [];
+  if (BATCH2) {
+    console.log('\n── NON-RÉGRESSION BATCH 1 : re-vérif linkage des overrides QA-2026-06-30 (post-activation marques) ──');
+    nonRegression = await verifyBatch1Overrides();
+    const broken = nonRegression.filter(o => !o.stillCorrect);
+    console.log(`  ${nonRegression.length} overrides re-vérifiés | toujours corrects : ${nonRegression.length - broken.length} | À REVOIR : ${broken.length}\n`);
+  }
 
   // ── Accumulateurs ───────────────────────────────────────────────────────────
   const falsePositives: FalsePositive[] = [];
@@ -479,7 +543,8 @@ async function main() {
   const cleanCats = testCats.filter(c => cleanByCat.get(c.slug)).map(c => c.slug);
   const gapSlugs = [...new Set(gaps.map(g => g.slug))];
   writeReport({ today, kTypes, testCats, highStock, lowStock, combos: combos.length, withResults, emptyResults,
-    falsePositives, falseNegatives, bugs, gaps, gapSlugs, cleanCats, incompatibleShown, fpSuspects, premiumNote, stockByCat, catById });
+    falsePositives, falseNegatives, bugs, gaps, gapSlugs, cleanCats, incompatibleShown, fpSuspects, premiumNote, stockByCat, catById,
+    batch2: BATCH2, nonRegression });
 
   // ── Résumé console (FP/FN d'abord, conformément au brief) ───────────────────
   const fpRel = falsePositives.filter(f => !f.globalFetch), fpGlob = falsePositives.filter(f => f.globalFetch);
@@ -497,7 +562,11 @@ async function main() {
   console.log(`Suspects FP non confirmés : ${fpSuspects.length - falsePositives.length}`);
   console.log(`Override 'incompatible' avec match (à auditer) : ${incompatibleShown.length}`);
   console.log(`Catégories 100% propres sur tous kTypes testés : ${cleanCats.length}/${testCats.length}`);
-  console.log(`\n✓ Rapport : docs/full-qa-report.md`);
+  if (BATCH2) {
+    const broken = nonRegression.filter(o => !o.stillCorrect).length;
+    console.log(`Non-régression overrides batch 1 : ${nonRegression.length} re-vérifiés, ${broken} à revoir`);
+  }
+  console.log(`\n✓ Rapport : ${BATCH2 ? 'docs/full-qa-report-batch2.md' : 'docs/full-qa-report.md'}`);
   await prisma.$disconnect();
 }
 
@@ -519,8 +588,43 @@ function writeReport(d: {
   falsePositives: FalsePositive[]; falseNegatives: FalseNegative[]; bugs: BugRec[]; gaps: GapRec[]; gapSlugs: string[];
   cleanCats: string[]; incompatibleShown: FalseNegative[]; fpSuspects: FpSuspect[]; premiumNote: string;
   stockByCat: Map<number, Stock[]>; catById: Map<number, { slug: string; name: string }>;
+  batch2: boolean; nonRegression: OverrideCheck[];
 }): void {
-  let md = `# Rapport QA exhaustif — validation pré-livraison Andrij — ${d.today}\n\n`;
+  let md = d.batch2
+    ? `# Rapport QA exhaustif — BATCH 2 (segments additionnels, post-activation marques) — ${d.today}\n\n`
+    : `# Rapport QA exhaustif — validation pré-livraison Andrij — ${d.today}\n\n`;
+
+  if (d.batch2) {
+    md += `> **Contexte batch 2** : exécuté le ${d.today}, APRÈS l'activation complète des marques TecAlliance\n`;
+    md += `> (provider 25902) le matin même. Ce batch teste de NOUVEAUX kTypes (segments absents du batch 1 :\n`;
+    md += `> italien, AWD/4Matic, utilitaires non-MB/Ford, asiatique) ET un catalogue de marques plus large.\n`;
+    md += `> Tout gap catalogue apparaissant résolu par rapport à l'attendu = **effet de l'activation marques**\n`;
+    md += `> (bonne nouvelle), pas une correction de bug. Méthodo identique au batch 1 (pipeline route.ts,\n`;
+    md += `> ÉTAPE C/D/E, confirmation FP par preuve linkage searchType=0 — pas heuristique).\n\n`;
+
+    // Segments couverts (driveType réel TecDoc). NB: TecDoc FR dit « Traction intégrale » (avec
+    // accent) pour l'AWD → matcher int[ée]gral (sinon l'accent é fait rater le match).
+    const awd = d.kTypes.filter(k => /int[ée]gral|4matic|quattro|xdrive|allrad|4motion|4x4|all.?wheel/i.test(k.driveType ?? ''));
+    md += `### kTypes batch 2 testés & segments\n\n`;
+    md += `| kType | linkage | facettes | driveType | Libellé |\n|---|---|---|---|---|\n`;
+    for (const k of d.kTypes) md += `| ${k.kt} | ${k.linkage} | ${k.nFacets} | ${k.driveType ?? '—'} | ${k.label} |\n`;
+    md += `\n_Transmission intégrale (driveType) détectée : ${awd.length > 0 ? awd.map(k => `${k.kt} (${k.driveType})`).join(', ') : 'aucune sur cet échantillon — segment AWD à documenter comme non couvert si attendu'}._\n\n`;
+
+    // Non-régression batch 1.
+    const broken = d.nonRegression.filter(o => !o.stillCorrect);
+    md += `### Non-régression batch 1 (overrides post-activation marques)\n\n`;
+    md += `Les ${d.nonRegression.length} overrides \`incompatible\` du batch 1 (QA 2026-06-30) re-vérifiés par linkage\n`;
+    md += `\`searchType=0\` après activation des marques : **${d.nonRegression.length - broken.length}/${d.nonRegression.length} toujours corrects** (article toujours NON lié au véhicule).\n`;
+    if (broken.length === 0) {
+      md += `Aucun override devenu faux → l'activation marques ne change rien (cause = réf OE partagée par\n`;
+      md += `coïncidence, pas un accès marque). ✅\n\n`;
+    } else {
+      md += `\n**⚠ ${broken.length} override(s) DÉSORMAIS lié(s) au véhicule (à revoir — peut-être devenu compatible) :**\n\n`;
+      md += `| productId | kType | SKU | lié kType (searchType=0) |\n|---|---|---|---|\n`;
+      for (const o of broken) md += `| ${o.productId} | ${o.kTypeNumber} | ${o.sku ?? '—'} | ${o.linkedKt} |\n`;
+      md += `\n`;
+    }
+  }
 
   md += `## Résumé exécutif\n\n`;
   md += `- **Combinaisons testées (kType × catégorie)** : ${d.combos} — ${d.withResults} avec résultats, ${d.emptyResults} vides\n`;
@@ -681,7 +785,7 @@ function writeReport(d: {
   md += `score de matching seul. Lecture seule DB prod. TecDoc provider 25902.\n`;
 
   mkdirSync('docs', { recursive: true });
-  writeFileSync('docs/full-qa-report.md', md);
+  writeFileSync(d.batch2 ? 'docs/full-qa-report-batch2.md' : 'docs/full-qa-report.md', md);
 }
 
 main().catch(e => { console.error('FATAL:', e); process.exit(1); });
