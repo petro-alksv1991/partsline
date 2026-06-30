@@ -7,20 +7,14 @@ import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, countArticleVehicleLinkage, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds } from '@/lib/category-match';
+import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
 // ─────────────────────────────────────────────────────────────────────────────
-
-const UNIVERSAL_CATEGORIES = [
-  'lubrifiants',
-  'nettoyant-et-absorbant',
-  'pneus-jantes-et-accessoires',
-  // 'climatisation' видалено: компресор/конденсор/вентилятор — специфічні для авто,
-  // підкатегорії проходять resolveNodeId + OEM filter як усі інші.
-];
+// UNIVERSAL_CATEGORIES centralisé dans lib/category-match.ts (consommables hors OEM-filter).
+// 'climatisation' exclu : compresseur/condenseur/ventilateur spécifiques au véhicule.
 
 // Поля продукту, потрібні для DTO — уникаємо SELECT *
 const PRODUCT_SELECT = {

@@ -6,6 +6,31 @@
 import logger from './logger';
 import { getAssemblyGroupFacets, inferLinkageTargetType, type LinkageTargetType } from './tecdoc';
 
+// ── Категорії-консумативи «універсальні» (поза OEM-фільтром route.ts) ──────────
+// Універсальні товари не прив'язані до конкретного véhicule → у навігації по авто їх НЕ
+// фільтрують за kType (інакше зникають, бо не мають OEM-збігу). Базові 3 + 4 додані 2026-06-30
+// (audit-catalogue-final.md, AXE 2/4).
+//
+// ПІДТВЕРДЖЕНО TecDoc LIVE (assemblyGroupFacetOptions assemblyGroupType:'PBOMAU',
+// includeCompleteTree:true) — ці типи пієс є групами type='U' (Universalartikel) в дереві TecDoc :
+//   lubrifiants-moteurs → 702389 «Additif à l'huile moteur», 701957/704893 «Lubrifiants / graisses»,
+//                         701954 «Huiles/Liquide de frein/Lubrifiant/Dissolvant rouille»
+//   nettoyant-frein     → 704497 «Nettoyant(s) pour frein /à froid etc», 704499 «Nettoyant à froid»
+//   adblue              → 705961 «Injection d'urée», 705962 «Filtre d'urée» (AdBlue = solution d'urée)
+//   nettoyant-plastique → 700031 «Colle plastique», 704488/704494 «Nettoyant caoutchouc», 706294 «Nettoyant de surface»
+// Aucun SKU de ces catégories ne se résout dans TecDoc (searchType=0=0 ou collision véhicule-liée)
+// → preuve d'universalité au niveau du TYPE de pièce via l'arbre, conforme à la décision de l'audit.
+export const UNIVERSAL_CATEGORIES = [
+  'lubrifiants',
+  'nettoyant-et-absorbant',
+  'pneus-jantes-et-accessoires',
+  // ── ajout audit final 2026-06-30 (preuve type='U' ci-dessus) ──
+  'lubrifiants-moteurs',
+  'nettoyant-frein',
+  'adblue',
+  'nettoyant-plastique',
+];
+
 // Нормалізує рядок у масив слів для нечіткого порівняння:
 // знімає акценти, lowercase, залишає слова > 1 символу, обрізає "s" (французькі множини).
 export function normalizeWords(str: string): string[] {
