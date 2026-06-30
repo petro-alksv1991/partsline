@@ -188,6 +188,21 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   'balai-d-essuie-glace':                                                          [100133],
   'rsistance-pulseur-d-air-habitacle':                                             [100349],
   'dtendeur-systme-rampe-commune':                                                 [],
+  // ── Finalisation 8 catégories post-freeze (2026-06-30, re-vérif live) ────────
+  // ATTENTION : les nodeId suggérés par l'audit heuristique étaient FAUX pour ces 2 —
+  // re-vérification via le genericArticle réel du produit en stock a donné le bon nœud.
+  // embrayage-magntique : NRF 380154 = "Embrayage magnétique, compresseur clim" (generic 1236)
+  //   → 100354 "Compresseur/composants" (PAS les nœuds embrayage-boîte 100050/100051 de l'audit).
+  //   Confirmé : 101 articles sur Sprinter 32870. Stock=1.
+  'embrayage-magntique':                                                           [100354],
+  // joint-de-turbo : FA1 411-529 = "Joint, sortie d'huile (compresseur)" (generic 3729)
+  //   → 100244+100392 "Joint de turbocompresseur" (PAS 100682 "Joint de carburant" de l'audit).
+  //   Confirmé : 16 articles sur Sprinter 32870. Stock=1.
+  'joint-de-turbo':                                                                [100244, 100392],
+  // stock=0 en prod (2026-06-30) → PAS d'override, laissés au fallback dynamique (non un oubli) :
+  //   'ressort-lames-arrire', 'lectrovanne-de-turbo', 'capteur-de-pression-de-suralimentation'.
+  // 'turbo' (slug nu) : ABSENT de la DB → non-sujet (slugs réels : durite-de-turbo, joint-de-turbo,
+  //   lectrovanne-de-turbo). Voir docs/audit-multisegment.md pour le statut final des 8.
 };
 
 // ── Перевизначення nodeId за СЕГМЕНТОМ (slug → kType → nodeIds) ────────────────

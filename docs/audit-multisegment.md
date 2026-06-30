@@ -371,17 +371,25 @@
 
 </details>
 
-### Statut catégories post-freeze (sans override)
+### Statut FINAL des 8 catégories post-freeze (re-vérif live 2026-06-30)
 
-| Slug | Existe DB | Stock prod | NodeId détecté (kType 32870) | Recommandation |
+> ⚠️ La re-vérification live a INVALIDÉ 2 suggestions de l'audit heuristique (nœuds
+> sémantiquement faux) — corrigées via le `genericArticle` réel du produit en stock.
+
+| Slug | Stock prod | NodeId audit (heuristique) | NodeId RÉEL (genericArticle produit) | Statut final |
 |---|---|---|---|---|
-| embrayage-magntique | true | 1 | 100054, 100079, 100050, 100051 (Butée d’embrayage/butée hydraulique, Commande d'embrayage, Embrayage/composants, Kit d'embrayage) | ajouter [100054,100079,100050,100051] à override |
-| ressort-lames-arrire | true | 0 | 100810 (Suspension sur ressorts à lames) | stock=0 → laisser au fallback |
-| joints-de-collecteur-d-echappement | true | 2 | 100231 (Joint de collecteur d'échappement) | ajouter [100231] à override |
-| turbo | false | 0 | ∅ () | slug absent DB |
-| joint-de-turbo | true | 1 | 100682 (Joint de carburant) | ajouter [100682] à override |
-| lectrovanne-de-turbo | true | 0 | ∅ (Appareils de commande) | stock=0 → laisser au fallback |
-| capteur-de-pression-de-suralimentation | true | 0 | 100478 (Indicateur de pression d'huile / capteur / soupape) | stock=0 → laisser au fallback |
+| **embrayage-magntique** | 1 | ~~100054,100079,100050,100051~~ (embrayage-**boîte**, FAUX) | **100354** "Compresseur/composants" (NRF 380154 = embrayage magnétique clim, generic 1236) | ✅ **override [100354]** (101 art. Sprinter) |
+| **joint-de-turbo** | 1 | ~~100682~~ "Joint de **carburant**" (FAUX) | **100244, 100392** "Joint de turbocompresseur" (FA1 411-529, generic 3729) | ✅ **override [100244,100392]** (16 art. Sprinter) |
+| **joints-de-collecteur-d-echappement** | 2 | 100231 | 100231 "Joint de collecteur d'échappement" | ✅ **override [100231]** (session préc., régression OK : 2 produits matchent) |
+| ressort-lames-arrire | **0** | 100810 | — | ⏸️ **stock=0** → laissé au fallback dynamique (documenté, pas un oubli) |
+| lectrovanne-de-turbo | **0** | ∅ | — | ⏸️ **stock=0** → laissé au fallback dynamique |
+| capteur-de-pression-de-suralimentation | **0** | ∅ | — | ⏸️ **stock=0** → laissé au fallback dynamique |
+| turbo | — | — | — | ⛔ **non-sujet** : slug nu absent de la DB (slugs réels : durite-de-turbo, joint-de-turbo, lectrovanne-de-turbo) |
+
+**Bilan :** 3 overrides figés (embrayage-magntique, joint-de-turbo, joints-de-collecteur),
+3 stock=0 documentés, 1 non-sujet, 1 déjà résolu. Aucune catégorie ne reste en état ambigu.
+Leçon : ne jamais figer un override sur les seuls scores heuristiques de l'audit — toujours
+confirmer via le `genericArticle` du produit réel en stock (2/8 suggestions étaient fausses).
 
 ### SLUG_SYNONYMS morts (clé sans catégorie DB correspondante)
 
