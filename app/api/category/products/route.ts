@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
-import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
+import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, countArticleVehicleLinkage, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds } from '@/lib/category-match';
 import logger from '@/lib/logger';
@@ -157,17 +157,19 @@ export async function GET(req: NextRequest) {
     // Correctif ciblé : ProductKtypeOverride status='incompatible' (pas de filtre générique).
     const oemSet          = buildOemSet(articlesResult.articles);
 
+    // Deux sets séparés pour distinguer la provenance de chaque ref matchée :
+    // articleNumber = code aftermarket du fournisseur TecDoc
+    // oemNumber     = référence OEM constructeur véhicule
+    // Utilisés par le diagnostic ET par le gate « preuve de linkage » (faux positifs structurels).
+    const articleNumberSet = new Set(
+      articlesResult.articles.map(a => normalize(a.articleNumber)),
+    );
+    const oemNumberSet = new Set(
+      articlesResult.articles.flatMap(a => a.oemNumbers.map(o => normalize(o.articleNumber))),
+    );
+
     if (process.env.TECDOC_DIAG === '1') {
-      // Deux sets séparés pour distinguer la provenance de chaque ref matchée :
-      // articleNumber = code aftermarket du fournisseur TecDoc
-      // oemNumber     = référence OEM constructeur véhicule
-      // 'both'        = collision : même chaîne normalisée dans les deux sets (risque max)
-      const articleNumberSet = new Set(
-        articlesResult.articles.map(a => normalize(a.articleNumber)),
-      );
-      const oemNumberSet = new Set(
-        articlesResult.articles.flatMap(a => a.oemNumbers.map(o => normalize(o.articleNumber))),
-      );
+      // 'both' = collision : même chaîne normalisée dans les deux sets (risque max)
       const diagMatchTrace = allInCategory
         .map(p => {
           const score = matchAndScoreOemSet(p, oemSet, enginePrefix);
@@ -251,6 +253,53 @@ export async function GET(req: NextRequest) {
       log.info({ productId: ov.productId, kType: ktype, status: ov.status }, 'KTYPE_OVERRIDE applied');
     }
 
+    // ── Gate « preuve de linkage » — correctif structurel anti-faux-positifs ──────────
+    // Cause racine (cf. lib/oem-match.ts, docs/structural-fp-fix.md) : un produit multi-fit
+    // polluant peut être affiché parce que son crossCode partage 1-2 réfs OE avec un article
+    // du node, alors que son PROPRE n° d'article n'est PAS lié à ce véhicule dans TecDoc.
+    // Ces produits sont pré-identifiés en Phase 1 (table ProductRiskFlag, ratio linkage = 0).
+    // Ici on ne les masque PAS aveuglément : pour un match score=1 reposant uniquement sur
+    // ≤2 réfs OE (jamais leur n° d'article), on vérifie EN DIRECT le linkage réel au kType
+    // (countArticleVehicleLinkage, searchType=0). linkage=0 → masqué (faux positif) ;
+    // linkage>0 → affiché (réellement compatible, juste rangé sous un autre node) ; -1 (erreur
+    // réseau) → on n'agit pas (jamais de faux négatif sur incident TecDoc). Auto-correctif
+    // pour TOUT véhicule, testé ou non — sans ProductKtypeOverride manuel.
+    // Coût : 1 appel TecDoc par produit flaggé candidat ; ≈0 produit pour 99% des catégories.
+    const hiddenByLinkageProof = new Set<number>();
+    const flagCandidateIds = scored
+      .filter(x => x.score === 1 && overrideMap.get(x.p.id) !== 'incompatible' && overrideMap.get(x.p.id) !== 'compatible')
+      .map(x => x.p.id);
+    if (flagCandidateIds.length > 0) {
+      const flagged = new Set(
+        (await prisma.productRiskFlag.findMany({
+          where:  { productId: { in: flagCandidateIds } },
+          select: { productId: true },
+        })).map(f => f.productId),
+      );
+      if (flagged.size > 0) {
+        const gateTargets = scored
+          .filter(x => x.score === 1 && flagged.has(x.p.id))
+          .map(x => x.p)
+          .filter(p => {
+            const matched = [...new Set(getRefs(p).map(normalize).filter(n => oemSet.has(n)))];
+            if (matched.length === 0 || matched.length > 2) return false; // ≤2 réfs OE partagées
+            return !matched.some(n => articleNumberSet.has(n));           // matché via OE-number SEUL
+          });
+        const checks = await Promise.all(gateTargets.map(async p => ({
+          id:     p.id,
+          art:    p.sku ?? p.code ?? '',
+          linked: await countArticleVehicleLinkage(p.sku ?? p.code ?? '', ktype, linkageType),
+        })));
+        for (const c of checks) {
+          if (c.linked === 0) { // 0 = non lié (≠ -1 = erreur réseau → on n'agit pas)
+            hiddenByLinkageProof.add(c.id);
+            log.info({ productId: c.id, kType: ktype, art: c.art },
+              'LINKAGE_PROOF_GATE: produit flaggé non lié au véhicule → masqué (faux positif structurel)');
+          }
+        }
+      }
+    }
+
     const productById  = new Map(allInCategory.map(p => [p.id, p]));
     const oemMatched   = new Set(scored.filter(x => x.score >= 1).map(x => x.p.id));
     // score=0 = OEM збігся, але родина двигуна інша → "compatibilité à vérifier" (badge front).
@@ -260,7 +309,7 @@ export async function GET(req: NextRequest) {
 
     const products = [
       ...scored
-        .filter(x => x.score >= 1 && overrideMap.get(x.p.id) !== 'incompatible')
+        .filter(x => x.score >= 1 && overrideMap.get(x.p.id) !== 'incompatible' && !hiddenByLinkageProof.has(x.p.id))
         .map(x => x.p),
       ...overrides
         .filter(o => o.status === 'compatible' && !oemMatched.has(o.productId))

@@ -45,6 +45,7 @@ model Product {
   invoiceItems     InvoiceItem[]
   repairOrderParts RepairOrderPart[]
   ktypeOverrides   ProductKtypeOverride[]
+  riskFlag         ProductRiskFlag?
 }
 
 model ProductImage {
@@ -367,6 +368,31 @@ model ProductKtypeOverride {
 
   @@unique([productId, kTypeNumber])
   @@index([kTypeNumber])
+}
+
+// Прапорець «продукт із системним ризиком faux positif» (correctif structurel 2026-06-30).
+// Виявлено в Phase 1 (scripts/identify-fp-risk-products.ts): продукти, чий ВЛАСНИЙ номер
+// артикула НЕ прив'язаний до жодного véhicule панелі, де вони збігаються через спільний
+// OE-реф (ratio linkage = 0), хоча артикул існує в TecDoc глобально. Класичний multi-fit
+// polluter (Stellox …SX, biellettes/rotules) — задокументовано в lib/oem-match.ts.
+//
+// На РАНТАЙМІ (app/api/category/products/route.ts) ці продукти НЕ ховаються наосліп:
+// якщо помічений продукт збігається лише через OE-номер (score=1, ≤2 réfs), route робить
+// ОДИН додатковий виклик countArticleVehicleLinkage(searchType=0) для конкретного kType.
+// linkage=0 → приховати; linkage>0 → показати. Так система самокоригується для БУДЬ-ЯКОГО
+// véhicule (тестованого чи ні), не плодячи ProductKtypeOverride вручну.
+//
+// Зворотно й трасовано: ratio + reason зберігаються; видалення рядка вимикає гейт для продукту.
+model ProductRiskFlag {
+  id        Int      @id @default(autoincrement())
+  productId Int      @unique
+  ratio     Float    // (#kTypes панелі з реальним linkage) / (#kTypes, де збіг лише через OE)
+  reason    String   // короткий опис патерну + кількість véhicules панелі
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
 }
 
 // Знімок останнього відомого залишку квоти VIS. lastClickCount = залишок (підтверджено
