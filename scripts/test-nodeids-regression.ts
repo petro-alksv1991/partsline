@@ -34,6 +34,9 @@ const CASES: Case[] = [
   { label: 'Bug 1 — kit vidange BVA (Sprinter 32870)',    ktype: 32870, slug: 'kit-de-vidange-d-huile-pour-transmission-automatique' },
   // ── Audit multi-segment 2026-06-29 — nouvel override ───────────────────────
   { label: 'Audit — joints-de-collecteur-d-echappement (Sprinter 32870)', ktype: 32870, slug: 'joints-de-collecteur-d-echappement' },
+  // ── Finalisation post-freeze 2026-06-30 — overrides corrigés (vrais nœuds) ──
+  { label: 'Post-freeze — embrayage-magntique [100354] (Sprinter 32870)', ktype: 32870, slug: 'embrayage-magntique' },
+  { label: 'Post-freeze — joint-de-turbo [100244,100392] (Sprinter 32870)', ktype: 32870, slug: 'joint-de-turbo' },
   // ── Régression catégories à fort stock (Sprinter 119579) ───────────────────
   { label: 'Régression — filtres-air (119579)',           ktype: 119579, slug: 'filtres-air' },
   { label: 'Régression — plaquettes-de-frein (119579)',   ktype: 119579, slug: 'plaquettes-de-frein' },
