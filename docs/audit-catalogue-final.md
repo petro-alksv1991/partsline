@@ -130,9 +130,45 @@ livraison : la catégorisation est cohérente (le seul vrai défaut, le tambour,
 couverture nodeId est complète (77 overrides + 12 fallback dont 8 fonctionnels), aucune catégorie
 ne manque, et 489/500 produits à SKU interne restent affichables via leur crossCode OE.
 
-**Actions recommandées (non bloquantes, à valider — aucune appliquée) :**
-1. **Marquer universels** les 4 consommables sans nœud TecDoc (lubrifiants-moteurs, nettoyant-frein,
-   adblue, nettoyant-plastique) → qu'ils s'affichent pour tout véhicule (AXE 2/4).
-2. **Nettoyer le crossCode** de ~3-4 produits (préfixe OE + marque soudés / dump clé:valeur) pour
-   les rendre matchables (AXE 4-b).
-3. (Facultatif) Trancher 2-3 cas limites de taxonomie biellette/bras + la bougie de préchauffage (AXE 1).
+**Actions recommandées :**
+1. **Marquer universels** les 4 consommables → **✅ APPLIQUÉ** (cf. § Corrections appliquées).
+2. **Nettoyer le crossCode** des produits malformés → **✅ APPLIQUÉ** (2/3 ; le 3ᵉ déjà fonctionnel).
+3. (Facultatif, non appliqué) Trancher 2-3 cas limites de taxonomie biellette/bras + la bougie de
+   préchauffage (AXE 1) — décision Andrij.
+
+---
+
+## Corrections appliquées (2026-07-01) — chaque correction prouvée par appel TecDoc live
+
+> Règle respectée : aucune correction basée sur le titre/slug/supposition ; preuve TecDoc à l'appui.
+
+### Correction 1 — Consommables universels (`lib/category-match.ts`)
+`UNIVERSAL_CATEGORIES` centralisé dans `lib/category-match.ts` (importé par `route.ts`), + 4 slugs :
+`lubrifiants-moteurs`, `nettoyant-frein`, `adblue`, `nettoyant-plastique`.
+
+**Preuve TecDoc** : aucun SKU de ces 4 catégories ne se résout dans TecDoc (`searchType=0`=0, ou
+collision véhicule-liée `linkageTargetTypes ["V","O","M"]`) → preuve par SKU impossible. La preuve
+retenue (décision validée) = **arbre complet TecDoc** (`assemblyGroupFacetOptions` type `PBOMAU`,
+`includeCompleteTree`) : ces types de pièce sont des **groupes `assemblyGroupType='U'` (universels)** :
+- lubrifiants-moteurs → `702389` « Additif à l'huile moteur », `701957/704893` « Lubrifiants / graisses »
+- nettoyant-frein → `704497` « Nettoyant(s) pour frein /à froid etc », `704499` « Nettoyant à froid »
+- adblue → `705961` « Injection d'urée », `705962` « Filtre d'urée » (AdBlue = solution d'urée)
+- nettoyant-plastique → `700031` « Colle plastique », `704488/704494` « Nettoyant caoutchouc », `706294` « Nettoyant de surface »
+
+Effet : en navigation véhicule, ces catégories ne sont plus filtrées par kType → s'affichent pour tout véhicule.
+
+### Correction 2 — crossCodes malformés (DB prod, ajout non destructif de réfs nettoyées)
+| Produit | Cat. | Réf nettoyée ajoutée | Preuve TecDoc (ÉTAPE B) | ÉTAPE C (visibilité) | Action |
+|---|---|---|---|---|---|
+| #4729 | filtres-huiles | `HU 711/51 X` | `searchType=0`=1 → MANN-FILTER « Filtre à huile » (cohérent) | **lié kTypes 733, 19977, 11130** ; route live → score=1, affiché ✓ | **✅ corrigé** |
+| #4915 | refroidisseur-d-huile | `A6421880480` (+5 variantes OM642) | `searchType=1`=14-22 → 3RG « Joint, radiateur d'huile » (cohérent) | aucun OM642 parmi les 33 testés → non confirmable sur le panel ; **réf TecDoc valide+cohérente** | **✅ corrigé** (réf prouvée ; véhicule OM642 hors panel) |
+| #426 | courroie-de-distribution | — | son **code `1608706680` est un OE valide** (`searchType=1`=64) | déjà matchable via son code | **non modifié** : déjà affichable ; OE du crossCode hétérogènes (courroie/joint/culasse) → injection = risque faux positif |
+
+Cause des crossCodes malformés : réf collée à la marque (`642 188 0480 — MERCEDES-BENZ`,
+`OE 96 758 741 80 — PEUGEOT / CITROËN`) ou dump clé:valeur (`Numéro du fabricant\tHU 711/51 x`) →
+`getRefs` n'extrayait pas une réf propre. Fix non destructif : ajout des réfs nettoyées en
+fin de crossCode (les tokens malformés restent, inoffensifs). Idempotent
+(`scripts/audit-fix-c2apply.ts`).
+
+**Vérifs** : `tsc --noEmit` 0 erreur · `test-nodeids-regression` TOUS VERTS (11/11) · #4729
+confirmé affiché live (kTypes 733/19977/11130).
