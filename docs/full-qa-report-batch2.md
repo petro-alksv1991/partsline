@@ -35,6 +35,18 @@ Les 29 overrides `incompatible` du batch 1 (QA 2026-06-30) re-vérifiés par lin
 Aucun override devenu faux → l'activation marques ne change rien (cause = réf OE partagée par
 coïncidence, pas un accès marque). ✅
 
+### Correctif appliqué & vérifié (Option A — post-validation)
+
+Les **18 faux positifs avérés** (cf. § Faux positifs) ont été corrigés en prod via
+`ProductKtypeOverride status='incompatible'` (`scripts/seed-qa-overrides-batch2.ts`, idempotent) —
+total overrides incompatible **31 → 49**. Test ciblé de disparition
+(`scripts/verify-batch2-overrides-applied.ts`, qui reproduit la shown-list de `route.ts` sur les
+seuls 12 couples kType × catégorie concernés) : **18/18 produits confirmés masqués** (chacun matchait
+l'oemSet → désormais exclu par l'override). Les catégories conservent leurs produits légitimes ; 2 couples
+(19050 / barre-stabilisatrice, 113674 / kit-de-protection) affichent désormais 0 — **correct** : ces FP
+étaient les seuls « matchs », donc l'affichage 0 devient un gap catalogue légitime, pas un bug.
+`tsc --noEmit` 0 erreur · `test-nodeids-regression` vert. ✅
+
 ## Résumé exécutif
 
 - **Combinaisons testées (kType × catégorie)** : 1274 — 316 avec résultats, 958 vides
