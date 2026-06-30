@@ -787,3 +787,42 @@ export async function searchArticlesByOem(
 
   return mapRawArticles(raw.articles ?? []);
 }
+
+/**
+ * Кількість артикулів TecDoc, що ТОЧНО відповідають номеру артикула (searchType=0,
+ * exact) — за бажанням відфільтровано за véhicule (kType). Це еталонний тест linkage
+ * репозиторію (scripts/diag-prob12.ts, full-qa-validation.ts):
+ *   countArticleVehicleLinkage(num, kType) > 0  → артикул РЕАЛЬНО прив'язаний до авто
+ *   countArticleVehicleLinkage(num, kType) === 0 → НЕ прив'язаний (збіг лише через спільний OE)
+ *   countArticleVehicleLinkage(num)              → артикул існує в TecDoc глобально?
+ *
+ * Використовується гейтом «preuve de linkage» у route.ts для продуктів, помічених
+ * ProductRiskFlag (faux positifs systémiques), і скриптами Phase 1/Phase 3.
+ * Повертає -1 при помилці/порожньому запиті (щоб НЕ ховати продукт через мережеву помилку).
+ */
+export async function countArticleVehicleLinkage(
+  articleNumber: string,
+  kType?: number,
+  linkageTargetType: LinkageTargetType = 'P',
+): Promise<number> {
+  if (!articleNumber || articleNumber.trim().length === 0) return -1;
+  const { providerId } = getConfig();
+  try {
+    const raw = await tecDocPost<{ totalMatchingArticles?: number; articles?: unknown[] }>(TECDOC_ENDPOINT, {
+      getArticles: {
+        articleCountry: DEFAULT_TECDOC_PARAMS.articleCountry,
+        provider:       providerId,
+        lang:           DEFAULT_TECDOC_PARAMS.lang,
+        perPage:        5,
+        page:           1,
+        searchQuery:    articleNumber,
+        searchType:     0,            // 0 = пошук за номером артикула (не за OE)
+        searchMatchType: 'exact',
+        ...(kType !== undefined && { linkageTargetId: kType, linkageTargetType }),
+      },
+    });
+    return raw.totalMatchingArticles ?? raw.articles?.length ?? 0;
+  } catch {
+    return -1; // мережева помилка/timeout → не тлумачимо як «не прив'язано»
+  }
+}
