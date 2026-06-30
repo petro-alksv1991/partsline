@@ -127,6 +127,13 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   'freinage':                                                                      [100006],
   'suspension':                                                                    [100113, 100577, 100208, 100371, 100735, 100381, 706380, 100839, 100581, 100011, 103215, 100013, 101884, 100810, 100370],
   'disques-de-frein':                                                              [100032],
+  // Нова категорія 2026-06-30 (chantier tambour-de-frein). TecDoc node 100033
+  // "Tambour de frein" (≠ 100032 "Disque de frein"). Підтверджено на kType Doblo
+  // 119852 : node 100033 = 56 articles, 9/9 réfs OE FIAT du FEBI 183929 (60810025,
+  // 7569600, 7769850, 60814839, 51903659, 7763353, 51816526, 52015297, 51860868)
+  // liées au Doblo sous le groupe « Tambour de frein ». Produit 183929 recatégorisé
+  // depuis disques-de-frein → tambour-de-frein (était un faux disque).
+  'tambour-de-frein':                                                              [100033],
   'kit-de-rparation-trier-de-frein':                                               [102244],
   'etrier-de-frein':                                                               [100027],
   'kit-d-embrayage-et-volant-moteur':                                              [100051],
