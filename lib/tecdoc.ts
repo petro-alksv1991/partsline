@@ -56,6 +56,10 @@ export interface TecDocArticle {
   legacyArticleId: number;
   /** Пряме посилання на зображення (доступне при includeAll = true) */
   imageUrl?: string;
+  // Statut TecDoc de l'article (misc.articleStatusId, includeAll). Investigation Piste 2 (2026-07-01) :
+  // hypothèse REJETÉE (45/47 sources FP = statut 1 « Normal » → aucune corrélation). NON utilisé par le scoring.
+  articleStatusId?: number;
+  articleStatusDescription?: string;
   /** OEM cross-reference номери — наповнюються при includeAll = true */
   oemNumbers: Array<{
     articleNumber: string;
@@ -143,6 +147,8 @@ interface RawArticle {
   articleNumber: string;
   mfrId: number;
   mfrName: string;
+  // misc.articleStatusId — présent seulement si includeAll. Investigation Piste 2 (rejetée).
+  misc?: { articleStatusId?: number; articleStatusDescription?: string };
   genericArticles?: RawGenericArticle[];
   images?: RawArticleDoc[];
   oemNumbers?: RawOemNumber[];
@@ -263,6 +269,9 @@ function mapRawArticles(rawArticles: RawArticle[]): TecDocArticle[] {
       genericArticleId:          generic?.genericArticleId ?? 0,
       legacyArticleId:           generic?.legacyArticleId ?? 0,
       ...(image && { imageUrl: image }),
+      // Statut article (inerte — Piste 2 rejetée) : propagé si présent (includeAll).
+      ...(a.misc?.articleStatusId          !== undefined && { articleStatusId: a.misc.articleStatusId }),
+      ...(a.misc?.articleStatusDescription !== undefined && { articleStatusDescription: a.misc.articleStatusDescription }),
       oemNumbers: (a.oemNumbers ?? []).map(o => ({
         articleNumber: o.articleNumber,
         brandName:     o.brandName ?? o.mfrName,

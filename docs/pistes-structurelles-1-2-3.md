@@ -53,7 +53,43 @@ ProductRiskFlag rendus redondants par cette piste : **0** (filtre non implément
 
 ---
 
-## PISTE 2 — Filtre `articleStatusId` → _(en cours)_
+## PISTE 2 — Filtre `articleStatusId` → **HYPOTHÈSE REJETÉE**
+
+**Hypothèse** : les articles multi-fit qui polluent l'oemSet seraient obsolètes/remplacés
+(statut ≠ Normal), portant des cross-refs OE périmées → filtrer par statut éliminerait les FP.
+
+### ÉTAPE 2.1 — Le champ existe-t-il ?
+`articleStatusId` (+ `articleStatusDescription`) est dans **`misc`** de l'article, présent
+**seulement avec `includeAll`** (absent de `fields:'oem'`). Typage inerte ajouté à `RawArticle.misc`,
+`TecDocArticle` (`articleStatusId?`, `articleStatusDescription?`) et `mapRawArticles` — **sans
+changement de comportement**. Libellés **Key Table 73** (`getKeyValues`) : 0 En préparation,
+**1 Normal**, 2 non-livrable, 5 Livrable uniquement à partir de la liste de pièces, 6 Illustration
+avec texte, 7 Article factice, 9 N'est plus livrable par le fabricant…
+
+### ÉTAPE 2.2 — Mesure sur les 47 cas (`piste2-measure.ts`)
+Statut des **articles sources** (ceux dont `oemNumbers` contient la réf FP) par occurrence :
+
+| Statut représentatif | # occurrences /47 |
+|---|---|
+| **1 = Normal** | **45** |
+| 5 = Livrable à partir de liste de pièces | 1 (#60×119852 — mais 27 sources Normal en //) |
+| 9 = N'est plus livrable par le fabricant | 1 (#42×59067 — mais 12 sources Normal en //) |
+
+### ÉTAPE 2.3 — Décision (chiffrée)
+**45/47 (96 %)** des articles sources sont **Normal (1)**. Les 2 cas non-Normal ont **aussi** des
+articles sources Normal portant la même réf FP (12× / 27× Normal) → même en excluant les articles
+obsolètes, la réf entrerait quand même dans l'oemSet via les articles Normal → **0 faux positif bloqué**.
+
+**AUCUNE corrélation. HYPOTHÈSE REJETÉE.** Filtre `articleStatusId` **NON implémenté** (2.3/2.4
+sans changement). Seul le typage inerte (2.1) est conservé.
+
+### ÉTAPE 2.4 — Non-régression
+Aucun changement de comportement → aucune régression. `tsc` 0 · `test-nodeids-regression` TOUS VERTS.
+ProductRiskFlag rendus redondants par Piste 1+2 : **0**.
+
+---
+
+## PISTE 3 — Tri CDS/PDS en tie-breaker → _(à venir)_
 
 ---
 
