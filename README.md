@@ -29,6 +29,12 @@
 | `DEFAULT_TECDOC_PARAMS` (FR/fr) + `fields:'oem'/'full'` — payload ×8 менший на route категорії | `lib/tecdoc.ts` | ✅ |
 | Фікс imageUrl (imageURL400 замість docURL) — зображення TecDoc у `/search` | `lib/tecdoc.ts → mapRawArticles()` | ✅ |
 | `ProductKtypeOverride` — ручні корекції сумісності vehicle↔product (compatible/incompatible) | `prisma/schema.prisma` + `scripts/seed-ktype-overrides.ts` | ✅ |
+| **УНІВЕРСАЛЬНИЙ гейт анти-хибнопозитивів** (`LINKAGE_PROOF_GATE`) — будь-який продукт, збіг лише через ≤2 OE-réfs + запобіжник `sharePartType` + живий linkage-check | `app/api/category/products/route.ts` + `lib/tecdoc.ts → countArticleVehicleLinkage()` | ✅ |
+| Кеш linkage 24h (productId,kType) — амортизує повторні live-виклики гейта | `lib/linkage-cache.ts` | ✅ |
+| `ProductRiskFlag` — 19 системних multi-fit polluters (аудит; трасування, не умова активації гейта) | `prisma/schema.prisma` + `scripts/identify-fp-risk-products.ts` | ✅ |
+| Розв'язувач за якістю марки (PDS > CDS) — tie-breaker за рівного score, ніколи не включає/виключає | `app/api/category/products/route.ts` + `lib/tecdoc-brand-status.json` | ✅ |
+| Універсальні консумативи (lubrifiants-moteurs, nettoyant-frein, adblue, nettoyant-plastique) — доказ type='U' через дерево TecDoc | `lib/category-match.ts → UNIVERSAL_CATEGORIES` | ✅ |
+| Категорія `tambour-de-frein` (node 100033) + перекатегоризація FEBI 183929 | `lib/category-match.ts` + `scripts/migrate-tambour-de-frein.ts` | ✅ |
 | Пошуковий парсер brand+OEM+keywords — комбіновані запити | `lib/search-parser.ts` | ✅ |
 | Псевдоніми марок (BILSTEIN→FEBI, HENGST→HENGST FILTER) + позиційні правила | `lib/search-parser.ts` | ✅ |
 | Міграція Shafer — 3400 продуктів перекатегоризовано | `scripts/migrate-shafer.ts` | ✅ |
@@ -550,10 +556,16 @@ const UNIVERSAL_CATEGORY_IDS = new Set([
 **`app/api/category/products/route.ts`:**
 
 ```typescript
+// lib/category-match.ts — централізовано, імпортується route.ts
 const UNIVERSAL_CATEGORIES = [
   'lubrifiants',
   'nettoyant-et-absorbant',
   'pneus-jantes-et-accessoires',
+  // + консумативи (аудит 2026-06-30, доказ type='U' через дерево TecDoc):
+  'lubrifiants-moteurs',
+  'nettoyant-frein',
+  'adblue',
+  'nettoyant-plastique',
   // 'climatisation' видалено — компресор/конденсор специфічні для авто
 ];
 
@@ -585,7 +597,7 @@ if (ktype && !isUniversal) {
 
 ### Гел категорій (червень 2026)
 
-**89 категорій figées** у `SLUG_NODEID_OVERRIDE` (+ 7 навмисних троncatures `[]` для реальних gap-ів TecDoc) + 13 `SLUG_SYNONYMS`. Евристика (score/keyword) більше НЕ обчислює нічого на льоту для цих категорій — кожна перевірена та зафіксована. Мультисегментний аудит (`docs/audit-multisegment.md`) підтвердив: для фіксованого `linkageTargetId` арбре ідентичний у P/L/V, тож жодного нового системного gap.
+**~93 категорії figées** у `SLUG_NODEID_OVERRIDE` (вкл. `tambour-de-frein`→`[100033]`; + навмисні троncatures `[]` для реальних gap-ів TecDoc) + `SLUG_SYNONYMS`. Евристика (score/keyword) більше НЕ обчислює нічого на льоту для цих категорій — кожна перевірена та зафіксована. Мультисегментний аудит (`docs/audit-multisegment.md`) підтвердив: для фіксованого `linkageTargetId` арбре ідентичний у P/L/V, тож жодного нового системного gap.
 
 ### Порядок резолюції (5 шарів)
 
@@ -678,6 +690,57 @@ const result = parseQuery(rawQuery, brandSet);
 
 **Документовані межі (трасуються в `scripts/test-fuzzy-search.ts`, 45 кейсів):**
 транспозиції літер (bsoch→bosch 0.20) і потрійні помилки (amrtiseur 0.47) — поза покриттям 0.5.
+
+---
+
+## 6quinquies. ГЕЙТ АНТИ-ХИБНОПОЗИТИВІВ (УНІВЕРСАЛЬНИЙ) + TIE-BREAKER МАРКИ
+
+**Файли:** `app/api/category/products/route.ts`, `lib/tecdoc.ts → countArticleVehicleLinkage()`,
+`lib/linkage-cache.ts`, `lib/category-match.ts → sharePartType()`, `lib/tecdoc-brand-status.json`.
+
+### Проблема (корінь)
+Multi-fit продукт-«забруднювач» показувався, бо його `crossCode` ділив 1-2 OE-réfs зі статтею node,
+тоді як його ВЛАСНИЙ номер артикула НЕ прив'язаний до цього авто в TecDoc (напр. пильник STELLOX,
+що збігся з Sprinter через випадковий спільний OE Audi).
+
+### Рішення — універсальний гейт (не залежить від жодного flag)
+Для КОЖНОГО продукту з ризиковим патерном (`score=1`, збіг ЛИШЕ через ≤2 OE-réfs, ніколи через
+власний articleNumber):
+
+```
+1. Запобіжник sharePartType: тип продукту == тип статей-джерел? (fetch 'generic' без зображень)
+     ТАК  → показати (легітимний продукт правильного типу, просто не для цього авто) — безпека FN
+     НІ   → крок 2
+2. Живий linkage countArticleVehicleLinkage(art, kType) (searchType=0), кеш 24h:
+     here > 0  → показати (реально сумісний)
+     here == 0 → крок 3
+     here == -1 (мережева помилка) → показати (не діємо; ніколи FN через збій TecDoc)
+3. Глобальна перевірка countArticleVehicleLinkage(art):
+     global > 0  → ПРИХОВАТИ (відомий TecDoc, але не прив'язаний до цього авто = хибний позитив)
+     global == 0 → показати (внутрішній SKU, невідомий TecDoc — недоказово, безпека FN)
+```
+
+**Чому так:** гейт ховає лише те, що (а) іншого ТИПУ ніж категорія, (б) відоме TecDoc, (в) не
+прив'язане до авто. Легітимні продукти правильного типу (колодки BREMBO/TEXTAR, компресор NISSENS…)
+ніколи не ховаються, навіть якщо збіглися через спільний OE.
+
+**Продуктивність** (замір `scripts/gate-perf-measure.ts`, 880 запитів): макс 6 кандидатів/запит,
+0 запитів >50, ~335 мс p90 на 1 виклик (виклики паралельні), кеш 24h амортизує повтори. ≪ поріг 1 с.
+
+**Гарантія durabilité:** Andrij може додати будь-який продукт — гейт захищає його автоматично,
+без ручного flag і без періодичного QA-аудиту. Доведено `scripts/gate-universel-validate.ts`
+(47/47 відомих FP заблоковані без flag; фіктивний продукт заблокований лише за патерном).
+
+### Досліджені й ВІДХИЛЕНІ сигнали (дані не підтвердили)
+- `referenceTypeKey` — 43/47 FP мають key='1'/відсутній → фільтр не спрацював би.
+- `articleStatusId` — 45/47 джерел FP = статус «Normal» → жодної кореляції.
+- `genericArticleId` (тип категорії) — типовий навіть для справжніх FP → не розрізняє.
+Лише текстовий `sharePartType` розділяє FP (інший тип) від легітимних (той самий тип).
+
+### Tie-breaker за якістю марки (PDS > CDS)
+`lib/tecdoc-brand-status.json` (застиглий кеш `getBrands includeDataSupplierStatus`, 728 марок:
+314 PDS + 414 CDS). За РІВНОГО `score` — сертифіковані марки TecDoc вище в списку. Впливає ЛИШЕ на
+порядок показу, ніколи на присутність/відсутність продукту.
 
 ---
 
@@ -948,6 +1011,10 @@ psql "$LOCAL" -c "SELECT COUNT(*) FROM \"Product\" WHERE \"isActive\" = true"
 ## 13. ПЕРЕДАЧА РОБОТИ
 
 > Поточний стан реалізації — дивись §1. Цей розділ: що зробити перед мержем і виходом у продакшн.
+
+> **Детальні аудит-доки** (root cause, докази TecDoc, рішення по кожному correctif — structural-fp-fix,
+> gate-universel-durabilite, audit-catalogue-final, pistes-1-2-3, full-qa-report×2 тощо) свідомо
+> прибрані з дерева, але **збережені в історії git** (`git checkout <commit> -- docs/…` для перегляду).
 
 **Гілка з інтеграцією:** `FreezyXV/partsline` → `feature/tecdoc-integration`
 

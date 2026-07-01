@@ -56,8 +56,21 @@ export interface TecDocArticle {
   legacyArticleId: number;
   /** Пряме посилання на зображення (доступне при includeAll = true) */
   imageUrl?: string;
+  // Статус статті TecDoc (misc.articleStatusId, includeAll). Дослідження Piste 2 (2026-07-01):
+  // гіпотезу ВІДХИЛЕНО (45/47 джерел FP = статус 1 «Normal» → жодної кореляції). НЕ використовується скорингом.
+  articleStatusId?: number;
+  articleStatusDescription?: string;
   /** OEM cross-reference номери — наповнюються при includeAll = true */
-  oemNumbers: Array<{ articleNumber: string; brandName?: string }>;
+  oemNumbers: Array<{
+    articleNumber: string;
+    brandName?: string;
+    // Тип референса TecDoc — присутній ЛИШЕ при includeAll (не при fields:'oem').
+    // Захоплено для дослідження Piste 1 (2026-07-01); гіпотезу ВІДХИЛЕНО (43/47 FP мають key='1'
+    // «Échangeable» або відсутній → фільтр їх не заблокує). НЕ використовується скорингом.
+    // Див. docs/pistes-structurelles-1-2-3.md.
+    referenceTypeKey?: string;
+    referenceTypeDescription?: string;
+  }>;
 }
 
 export interface TecDocArticlesResult {
@@ -93,7 +106,7 @@ export interface GetArticlesParams {
    *   'oem'  → лише articleNumber + oemNumbers (достатньо для buildOemSet; ~28КБ vs 227КБ).
    *   'full' → + generic + images (картки артикулів у /search). За замовч. 'full' (сумісність).
    */
-  fields?: 'oem' | 'full';
+  fields?: 'oem' | 'generic' | 'full';
 }
 
 export class TecDocError extends Error {
@@ -125,6 +138,8 @@ interface RawOemNumber {
   articleNumber: string;
   brandName?: string;
   mfrName?: string;
+  referenceTypeKey?: string;          // присутнє лише за includeAll (див. Piste 1)
+  referenceTypeDescription?: string;
 }
 
 interface RawArticle {
@@ -132,6 +147,8 @@ interface RawArticle {
   articleNumber: string;
   mfrId: number;
   mfrName: string;
+  // misc.articleStatusId — присутнє лише за includeAll. Дослідження Piste 2 (відхилено).
+  misc?: { articleStatusId?: number; articleStatusDescription?: string };
   genericArticles?: RawGenericArticle[];
   images?: RawArticleDoc[];
   oemNumbers?: RawOemNumber[];
@@ -252,9 +269,15 @@ function mapRawArticles(rawArticles: RawArticle[]): TecDocArticle[] {
       genericArticleId:          generic?.genericArticleId ?? 0,
       legacyArticleId:           generic?.legacyArticleId ?? 0,
       ...(image && { imageUrl: image }),
+      // Статус статті (інертний — Piste 2 відхилено): пробрасуємо якщо присутній (includeAll).
+      ...(a.misc?.articleStatusId          !== undefined && { articleStatusId: a.misc.articleStatusId }),
+      ...(a.misc?.articleStatusDescription !== undefined && { articleStatusDescription: a.misc.articleStatusDescription }),
       oemNumbers: (a.oemNumbers ?? []).map(o => ({
         articleNumber: o.articleNumber,
         brandName:     o.brandName ?? o.mfrName,
+        // Пробрасуємо якщо присутні (includeAll) — інертні для скорингу (Piste 1 відхилено).
+        ...(o.referenceTypeKey        !== undefined && { referenceTypeKey: o.referenceTypeKey }),
+        ...(o.referenceTypeDescription !== undefined && { referenceTypeDescription: o.referenceTypeDescription }),
       })),
     };
   });
@@ -288,9 +311,13 @@ export async function getArticlesByVehicle(
   // 'oem'  → buildOemSet (articleNumber+oemNumbers), payload minimal (route produits).
   // 'full' → ще generic + images (картки артикулів /search). mapRawArticles лит тепер
   //   imageURL400 (фікс docURL — audit final 2026-06-29), тож images знову корисні.
+  // 'generic' → oemNumbers + genericArticleDescription (БЕЗ зображень) — для запобіжника sharePartType
+  //   універсального гейта (route.ts): проміжний payload, не 8× як 'full'.
   const includeFlags = fields === 'oem'
     ? { includeOEMNumbers: true }
-    : { includeOEMNumbers: true, includeGenericArticles: true, includeImages: true };
+    : fields === 'generic'
+      ? { includeOEMNumbers: true, includeGenericArticles: true }
+      : { includeOEMNumbers: true, includeGenericArticles: true, includeImages: true };
 
   const buildBody = (p: number, pp: number): Record<string, unknown> => ({
     getArticles: {
@@ -790,14 +817,14 @@ export async function searchArticlesByOem(
 
 /**
  * Кількість артикулів TecDoc, що ТОЧНО відповідають номеру артикула (searchType=0,
- * exact) — за бажанням відфільтровано за véhicule (kType). Це еталонний тест linkage
+ * exact) — за бажанням відфільтровано за авто (kType). Це еталонний тест linkage
  * репозиторію (scripts/diag-prob12.ts, full-qa-validation.ts):
  *   countArticleVehicleLinkage(num, kType) > 0  → артикул РЕАЛЬНО прив'язаний до авто
  *   countArticleVehicleLinkage(num, kType) === 0 → НЕ прив'язаний (збіг лише через спільний OE)
  *   countArticleVehicleLinkage(num)              → артикул існує в TecDoc глобально?
  *
- * Використовується гейтом «preuve de linkage» у route.ts для продуктів, помічених
- * ProductRiskFlag (faux positifs systémiques), і скриптами Phase 1/Phase 3.
+ * Використовується універсальним гейтом linkage у route.ts (для будь-якого продукту з ризиковим
+ * патерном) і скриптами Phase 1/Phase 3.
  * Повертає -1 при помилці/порожньому запиті (щоб НЕ ховати продукт через мережеву помилку).
  */
 export async function countArticleVehicleLinkage(

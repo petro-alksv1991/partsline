@@ -7,14 +7,27 @@ import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, countArticleVehicleLinkage, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
+import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
+import brandStatusJson from '@/lib/tecdoc-brand-status.json';
+import { getLinkageCached, setLinkageCached } from '@/lib/linkage-cache';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
+// ── Piste 3 — статус якості постачальника TecDoc (getBrands, застиглий кеш lib/tecdoc-brand-status.json) ──
+// Ключ = mfrName у ВЕРХНЬОМУ регістрі → 'PDS' (Premier) | 'CDS' (Certified). Використовується ЛИШЕ
+// як розв'язувач за РІВНОГО score (порядок показу), ніколи для включення/виключення продукту.
+const BRAND_STATUS: Record<string, string> = brandStatusJson as Record<string, string>;
+function brandStatusRank(title: string): number {
+  const b = extractProductBrand(title);
+  if (!b) return 0;
+  const s = BRAND_STATUS[b.toUpperCase().trim()];
+  return s === 'PDS' ? 2 : s === 'CDS' ? 1 : 0;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
-// UNIVERSAL_CATEGORIES centralisé dans lib/category-match.ts (consommables hors OEM-filter).
-// 'climatisation' exclu : compresseur/condenseur/ventilateur spécifiques au véhicule.
+// UNIVERSAL_CATEGORIES централізовано в lib/category-match.ts (консумативи поза OEM-фільтром).
+// 'climatisation' виключено: компресор/конденсор/вентилятор специфічні для авто.
 
 // Поля продукту, потрібні для DTO — уникаємо SELECT *
 const PRODUCT_SELECT = {
@@ -233,7 +246,9 @@ export async function GET(req: NextRequest) {
       scored = scoreAll(oemSet);
     }
 
-    scored.sort((a, b) => b.score - a.score);
+    // Сортування: score matching-у DESC, потім розв'язувач Piste 3 за рівного score (PDS > CDS > немає).
+    // Статус впливає ЛИШЕ на порядок — ніколи на присутність/відсутність (score незмінний).
+    scored.sort((a, b) => (b.score - a.score) || (brandStatusRank(b.p.title) - brandStatusRank(a.p.title)));
 
     // Ручні overrides — коригують gaps TecDoc без зміни основного OEM-флоу.
     // 'compatible'   → включити навіть без OEM-збігу (напр. gap FT56322/kType30942)
@@ -247,51 +262,72 @@ export async function GET(req: NextRequest) {
       log.info({ productId: ov.productId, kType: ktype, status: ov.status }, 'KTYPE_OVERRIDE applied');
     }
 
-    // ── Gate « preuve de linkage » — correctif structurel anti-faux-positifs ──────────
-    // Cause racine (cf. lib/oem-match.ts, docs/structural-fp-fix.md) : un produit multi-fit
-    // polluant peut être affiché parce que son crossCode partage 1-2 réfs OE avec un article
-    // du node, alors que son PROPRE n° d'article n'est PAS lié à ce véhicule dans TecDoc.
-    // Ces produits sont pré-identifiés en Phase 1 (table ProductRiskFlag, ratio linkage = 0).
-    // Ici on ne les masque PAS aveuglément : pour un match score=1 reposant uniquement sur
-    // ≤2 réfs OE (jamais leur n° d'article), on vérifie EN DIRECT le linkage réel au kType
-    // (countArticleVehicleLinkage, searchType=0). linkage=0 → masqué (faux positif) ;
-    // linkage>0 → affiché (réellement compatible, juste rangé sous un autre node) ; -1 (erreur
-    // réseau) → on n'agit pas (jamais de faux négatif sur incident TecDoc). Auto-correctif
-    // pour TOUT véhicule, testé ou non — sans ProductKtypeOverride manuel.
-    // Coût : 1 appel TecDoc par produit flaggé candidat ; ≈0 produit pour 99% des catégories.
+    // ── Gate «preuve de linkage» — УНІВЕРСАЛЬНИЙ анти-хибнопозитивний фільтр ─────────────
+    // Корінь проблеми (див. lib/oem-match.ts, docs/structural-fp-fix.md): multi-fit продукт-
+    // забруднювач показується, бо його crossCode ділить 1-2 OE-réfs зі статтею node, тоді як
+    // його ВЛАСНИЙ номер артикула НЕ прив'язаний до цього авто в TecDoc.
+    //
+    // УЗАГАЛЬНЕНО (2026-07-01, docs/gate-universel-durabilite.md): гейт більше НЕ залежить від
+    // ProductRiskFlag — застосовується до БУДЬ-ЯКОГО продукту (наявного І майбутнього) з ризиковим
+    // патерном: score=1, збіг ЛИШЕ через ≤2 спільні OE-réfs (ніколи через власний номер артикула).
+    // Для кожного кандидата перевіряємо НАЖИВО реальний linkage до kType (searchType=0):
+    //   linkage=0 → приховано (хибний позитив); >0 → показано (реально сумісний); -1 (мережева
+    //   помилка) → не діємо (ніколи хибний негатив через збій TecDoc).
+    // → Andrij може додати будь-який продукт: більше ніколи такого FP, без ручного flag.
+    // Прискорювач: кеш 24h (productId,kType) → амортизує повторні виклики (getLinkageCached).
+    // ProductRiskFlag збережено для трасування/аудиту, але це БІЛЬШЕ НЕ умова активації.
     const hiddenByLinkageProof = new Set<number>();
-    const flagCandidateIds = scored
+    const gateTargets = scored
       .filter(x => x.score === 1 && overrideMap.get(x.p.id) !== 'incompatible' && overrideMap.get(x.p.id) !== 'compatible')
-      .map(x => x.p.id);
-    if (flagCandidateIds.length > 0) {
-      const flagged = new Set(
-        (await prisma.productRiskFlag.findMany({
-          where:  { productId: { in: flagCandidateIds } },
-          select: { productId: true },
-        })).map(f => f.productId),
-      );
-      if (flagged.size > 0) {
-        const gateTargets = scored
-          .filter(x => x.score === 1 && flagged.has(x.p.id))
-          .map(x => x.p)
-          .filter(p => {
-            const matched = [...new Set(getRefs(p).map(normalize).filter(n => oemSet.has(n)))];
-            if (matched.length === 0 || matched.length > 2) return false; // ≤2 réfs OE partagées
-            return !matched.some(n => articleNumberSet.has(n));           // matché via OE-number SEUL
-          });
-        const checks = await Promise.all(gateTargets.map(async p => ({
-          id:     p.id,
-          art:    p.sku ?? p.code ?? '',
-          linked: await countArticleVehicleLinkage(p.sku ?? p.code ?? '', ktype, linkageType),
-        })));
-        for (const c of checks) {
-          if (c.linked === 0) { // 0 = non lié (≠ -1 = erreur réseau → on n'agit pas)
-            hiddenByLinkageProof.add(c.id);
-            log.info({ productId: c.id, kType: ktype, art: c.art },
-              'LINKAGE_PROOF_GATE: produit flaggé non lié au véhicule → masqué (faux positif structurel)');
-          }
+      .map(x => x.p)
+      .filter(p => {
+        const matched = [...new Set(getRefs(p).map(normalize).filter(n => oemSet.has(n)))];
+        if (matched.length === 0 || matched.length > 2) return false; // ≤2 спільні OE-réfs
+        return !matched.some(n => articleNumberSet.has(n));           // збіг ЛИШЕ через OE-номер
+      });
+    if (gateTargets.length > 0) {
+      // ЗАПОБІЖНИК проти хибного негативу (sharePartType): ховаємо ЛИШЕ продукти, чий ТИП відрізняється
+      // від категорії. Продукт ПРАВИЛЬНОГО типу, не прив'язаний до авто (напр. колодки BREMBO, що
+      // збіглися через спільний OE), лишається показаним — обачність. Ховаються лише забруднювачі
+      // ІНШОГО типу (напр. пильник STELLOX у direction, збіг через випадковість OE).
+      // Дістаємо genericArticleDescription статей-ДЖЕРЕЛ одним запитом 'generic' (без зображень).
+      const genericArticles = (await getArticlesByVehicle({
+        kTypeNumber: ktype, assemblyGroupNodeIds: usedNodeIds.length ? usedNodeIds : undefined,
+        linkageTargetType: linkageType, fields: 'generic', ...DEFAULT_TECDOC_PARAMS, page: 1, perPage: 1000,
+      }).catch(() => ({ articles: [] as typeof articlesResult.articles }))).articles;
+      const refToDescs = new Map<string, Set<string>>();
+      for (const a of genericArticles) {
+        if (!a.genericArticleDescription) continue;
+        for (const o of a.oemNumbers) { const n = normalize(o.articleNumber); const s = refToDescs.get(n) ?? new Set<string>(); s.add(a.genericArticleDescription); refToDescs.set(n, s); }
+      }
+
+      const checks = await Promise.all(gateTargets.map(async p => {
+        const art = p.sku ?? p.code ?? '';
+        // Тип статті(-ей)-джерела для OE-réfs, якими збігся цей продукт.
+        const matchedRefs = [...new Set(getRefs(p).map(normalize).filter(n => oemSet.has(n)))];
+        const descs = [...new Set(matchedRefs.flatMap(r => [...(refToDescs.get(r) ?? [])]))];
+        if (sharePartType(p.title, descs)) return { id: p.id, art, decision: 'show', reason: 'той самий тип' }; // легітимний → ніколи не ховаємо
+        // Інший тип → кандидат FP: перевіряємо реальний linkage (кеш за (productId,kType)).
+        let here = getLinkageCached(p.id, ktype);
+        if (here === undefined) { here = await countArticleVehicleLinkage(art, ktype, linkageType); setLinkageCached(p.id, ktype, here); }
+        if (here !== 0) return { id: p.id, art, decision: 'show', reason: `linked (${here})` }; // >0 сумісний ; -1 помилка → не діємо
+        // here===0: відрізняємо внутрішній SKU, невідомий TecDoc (global 0 → непереконливо → не ховаємо,
+        // безпека FN), від «відомий глобально, але НЕ прив'язаний до ЦЬОГО авто» (= справжній FP → ховаємо).
+        let global = getLinkageCached(p.id, 0);
+        if (global === undefined) { global = await countArticleVehicleLinkage(art); setLinkageCached(p.id, 0, global); }
+        return { id: p.id, art, decision: global > 0 ? 'hide' : 'show', reason: global > 0 ? 'відомий TecDoc, не прив\'язаний' : 'SKU невідомий TecDoc (безпека FN)' };
+      }));
+      let hidden = 0;
+      for (const c of checks) {
+        if (c.decision === 'hide') {
+          hiddenByLinkageProof.add(c.id);
+          hidden++;
+          log.info({ productId: c.id, kType: ktype, art: c.art },
+            'LINKAGE_PROOF_GATE: тип ≠ категорія + артикул не прив\'язаний до авто → приховано (хибний позитив)');
         }
       }
+      log.info({ ktype, slug: sub || slug, candidates: gateTargets.length, hidden },
+        'LINKAGE_PROOF_GATE: підсумок запиту (універсальний гейт + запобіжник sharePartType)');
     }
 
     const productById  = new Map(allInCategory.map(p => [p.id, p]));
