@@ -35,7 +35,7 @@ import {
   getArticlesByVehicle, getVehicleDetails, inferLinkageTargetType, searchArticlesByOem,
   getAssemblyGroupFacets, DEFAULT_TECDOC_PARAMS, type LinkageTargetType, type TecDocArticle,
 } from '../lib/tecdoc';
-import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, normalizeWords } from '../lib/category-match';
+import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, normalizeWords, sharePartType } from '../lib/category-match';
 import { buildOemSet, matchAndScoreOemSet, normalize, getRefs, extractEngineCode } from '../lib/oem-match';
 
 // ── Connexion DB (même schéma que audit-multisegment.ts) ──────────────────────
@@ -570,16 +570,6 @@ async function main() {
   await prisma.$disconnect();
 }
 
-// Le produit et l'article-source TecDoc partagent-ils un mot de TYPE de pièce (≥4 lettres) ?
-// Compare le TITRE du produit (pas le slug) à la genericArticleDescription RÉELLE de la source.
-// normalizeWords gère accents/pluriels/ponctuation (ex : "joints-soufflets" → ["joint","soufflet"]).
-// Même type ⇒ match légitime (produit "Jeu de soufflets" vs source "Jeu de joints-soufflets" ;
-// produit "Joint, vanne EGR" vs source "Joint, vanne EGR").
-function sharePartType(productTitle: string, descs: string[]): boolean {
-  if (descs.length === 0) return false;
-  const tw = new Set(normalizeWords(productTitle).filter(w => w.length >= 4));
-  return descs.some(d => normalizeWords(d).some(w => w.length >= 4 && tw.has(w)));
-}
 
 // ── Génération du rapport Markdown ────────────────────────────────────────────
 function writeReport(d: {

@@ -9,7 +9,7 @@ import * as dotenv from 'dotenv'; dotenv.config();
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { getArticlesByVehicle, getVehicleDetails, inferLinkageTargetType, countArticleVehicleLinkage, DEFAULT_TECDOC_PARAMS, type LinkageTargetType, type TecDocArticle } from '../lib/tecdoc';
-import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, normalizeWords } from '../lib/category-match';
+import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType } from '../lib/category-match';
 import { buildOemSet, matchAndScoreOemSet, getRefs, normalize } from '../lib/oem-match';
 import CATEGORY_GENERIC from '../lib/category-generic-articles.json';
 
@@ -23,7 +23,6 @@ const GEN: Record<string, number[]> = CATEGORY_GENERIC as any;
 const UNIVERSAL = new Set(['lubrifiants', 'nettoyant-et-absorbant', 'pneus-jantes-et-accessoires', 'lubrifiants-moteurs', 'nettoyant-frein', 'adblue', 'nettoyant-plastique']);
 const PANEL = [32870, 59067, 106635, 15644, 23383, 20418, 119852, 7069, 108006, 138701];
 
-function sharePartType(title: string, descs: string[]): boolean { if (!descs.length) return false; const tw = new Set(normalizeWords(title).filter(w => w.length >= 4)); return descs.some(d => normalizeWords(d).some(w => w.length >= 4 && tw.has(w))); }
 async function linkage(art: string, kt?: number): Promise<number> { for (let i = 0; i < 3; i++) { await throttle(); const c = await countArticleVehicleLinkage(art, kt, 'P'); if (c >= 0) return c; await sleep(500 * (i + 1)); } return -1; }
 
 const artCache = new Map<string, TecDocArticle[]>();

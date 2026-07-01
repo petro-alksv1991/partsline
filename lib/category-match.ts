@@ -6,25 +6,25 @@
 import logger from './logger';
 import { getAssemblyGroupFacets, inferLinkageTargetType, type LinkageTargetType } from './tecdoc';
 
-// ── Категорії-консумативи «універсальні» (поза OEM-фільтром route.ts) ──────────
-// Універсальні товари не прив'язані до конкретного véhicule → у навігації по авто їх НЕ
+// ── «Універсальні» категорії-консумативи (поза OEM-фільтром route.ts) ──────────
+// Універсальні товари не прив'язані до конкретного авто → у навігації по авто їх НЕ
 // фільтрують за kType (інакше зникають, бо не мають OEM-збігу). Базові 3 + 4 додані 2026-06-30
 // (audit-catalogue-final.md, AXE 2/4).
 //
 // ПІДТВЕРДЖЕНО TecDoc LIVE (assemblyGroupFacetOptions assemblyGroupType:'PBOMAU',
-// includeCompleteTree:true) — ці типи пієс є групами type='U' (Universalartikel) в дереві TecDoc :
+// includeCompleteTree:true) — ці типи пієс є групами type='U' (Universalartikel) у дереві TecDoc:
 //   lubrifiants-moteurs → 702389 «Additif à l'huile moteur», 701957/704893 «Lubrifiants / graisses»,
 //                         701954 «Huiles/Liquide de frein/Lubrifiant/Dissolvant rouille»
-//   nettoyant-frein     → 704497 «Nettoyant(s) pour frein /à froid etc», 704499 «Nettoyant à froid»
-//   adblue              → 705961 «Injection d'urée», 705962 «Filtre d'urée» (AdBlue = solution d'urée)
+//   nettoyant-frein     → 704497 «Nettoyant(s) pour frein», 704499 «Nettoyant à froid»
+//   adblue              → 705961 «Injection d'urée», 705962 «Filtre d'urée» (AdBlue = розчин сечовини)
 //   nettoyant-plastique → 700031 «Colle plastique», 704488/704494 «Nettoyant caoutchouc», 706294 «Nettoyant de surface»
-// Aucun SKU de ces catégories ne se résout dans TecDoc (searchType=0=0 ou collision véhicule-liée)
-// → preuve d'universalité au niveau du TYPE de pièce via l'arbre, conforme à la décision de l'audit.
+// Жоден SKU цих категорій не резолвиться в TecDoc (searchType=0=0 або колізія, прив'язана до авто)
+// → доказ універсальності на рівні ТИПУ пієси через дерево, згідно з рішенням аудиту.
 export const UNIVERSAL_CATEGORIES = [
   'lubrifiants',
   'nettoyant-et-absorbant',
   'pneus-jantes-et-accessoires',
-  // ── ajout audit final 2026-06-30 (preuve type='U' ci-dessus) ──
+  // ── додано в фінальному аудиті 2026-06-30 (доказ type='U' вище) ──
   'lubrifiants-moteurs',
   'nettoyant-frein',
   'adblue',
@@ -55,12 +55,12 @@ export function wordMatchScore(a: string[], b: string[]): number {
 export const FR_STOPWORDS = new Set(['de','du','la','le','les','des','d','l','en','et','un','une','au','aux','par','sur','avec','pour','dans','a']);
 
 // Чи ділять назва продукту та genericArticleDescription(и) джерела слово ТИПУ пієси (≥4 літери)?
-// Використовується гейтом «preuve de linkage» (route.ts) як ЗАПОБІЖНИК faux négatif : якщо тип
-// збігається (напр. produit «Jeu de plaquettes» vs source «Kit de plaquettes de frein»), on NE
-// masque PAS (produit légitime du bon type, juste non lié à CE véhicule → prudence). On ne masque
-// QUE si le type DIFFÈRE (напр. STELLOX «steering rack boot» vs node direction). Ідентична логіці
-// de confirmation FP de scripts/full-qa-validation.ts. NB : le signal genericArticleId a été REJETÉ
-// par les données (typique même pour de vrais FP) — cf. docs/gate-universel-durabilite.md.
+// Використовується універсальним гейтом linkage (route.ts) як ЗАПОБІЖНИК хибного негативу: якщо тип
+// збігається (напр. продукт «Jeu de plaquettes» vs джерело «Kit de plaquettes de frein») — НЕ
+// ховаємо (легітимний продукт правильного типу, просто не прив'язаний до ЦЬОГО авто → обачність).
+// Ховаємо ЛИШЕ якщо тип ВІДРІЗНЯЄТЬСЯ (напр. STELLOX «steering rack boot» vs node direction).
+// Ідентична логіці підтвердження FP у scripts/full-qa-validation.ts. NB: сигнал genericArticleId
+// ВІДХИЛЕНО даними (типовий навіть для справжніх FP) — див. docs/gate-universel-durabilite.md.
 export function sharePartType(productTitle: string, descs: string[]): boolean {
   if (descs.length === 0) return false;
   const tw = new Set(normalizeWords(productTitle).filter(w => w.length >= 4));
@@ -165,12 +165,12 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   'freinage':                                                                      [100006],
   'suspension':                                                                    [100113, 100577, 100208, 100371, 100735, 100381, 706380, 100839, 100581, 100011, 103215, 100013, 101884, 100810, 100370],
   'disques-de-frein':                                                              [100032],
-  // Нова категорія 2026-06-30 (chantier tambour-de-frein). TecDoc node 100033
-  // "Tambour de frein" (≠ 100032 "Disque de frein"). Підтверджено на kType Doblo
-  // 119852 : node 100033 = 56 articles, 9/9 réfs OE FIAT du FEBI 183929 (60810025,
-  // 7569600, 7769850, 60814839, 51903659, 7763353, 51816526, 52015297, 51860868)
-  // liées au Doblo sous le groupe « Tambour de frein ». Produit 183929 recatégorisé
-  // depuis disques-de-frein → tambour-de-frein (était un faux disque).
+  // Нова категорія 2026-06-30 (tambour-de-frein). TecDoc node 100033 «Tambour de frein»
+  // (≠ 100032 «Disque de frein»). Підтверджено на kType Doblo 119852: node 100033 = 56
+  // артикулів, 9/9 OE-réfs FIAT для FEBI 183929 (60810025, 7569600, 7769850, 60814839,
+  // 51903659, 7763353, 51816526, 52015297, 51860868) прив'язані до Doblo під групою
+  // «Tambour de frein». Продукт 183929 перекатегоризовано disques-de-frein → tambour-de-frein
+  // (був хибним диском).
   'tambour-de-frein':                                                              [100033],
   'kit-de-rparation-trier-de-frein':                                               [102244],
   'etrier-de-frein':                                                               [100027],
