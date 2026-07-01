@@ -57,7 +57,16 @@ export interface TecDocArticle {
   /** Пряме посилання на зображення (доступне при includeAll = true) */
   imageUrl?: string;
   /** OEM cross-reference номери — наповнюються при includeAll = true */
-  oemNumbers: Array<{ articleNumber: string; brandName?: string }>;
+  oemNumbers: Array<{
+    articleNumber: string;
+    brandName?: string;
+    // Тип референса TecDoc — присутній ЛИШЕ при includeAll (не при fields:'oem').
+    // Захоплено для investigation Piste 1 (2026-07-01) ; hypothèse REJETÉE (43/47 FP ont key='1'
+    // « Échangeable » ou absent → un filtre ne les bloquerait pas). NON utilisé par le scoring.
+    // Voir docs/pistes-structurelles-1-2-3.md.
+    referenceTypeKey?: string;
+    referenceTypeDescription?: string;
+  }>;
 }
 
 export interface TecDocArticlesResult {
@@ -125,6 +134,8 @@ interface RawOemNumber {
   articleNumber: string;
   brandName?: string;
   mfrName?: string;
+  referenceTypeKey?: string;          // présent seulement si includeAll (cf. Piste 1)
+  referenceTypeDescription?: string;
 }
 
 interface RawArticle {
@@ -255,6 +266,9 @@ function mapRawArticles(rawArticles: RawArticle[]): TecDocArticle[] {
       oemNumbers: (a.oemNumbers ?? []).map(o => ({
         articleNumber: o.articleNumber,
         brandName:     o.brandName ?? o.mfrName,
+        // Propagés si présents (includeAll) — inertes pour le scoring (Piste 1 rejetée).
+        ...(o.referenceTypeKey        !== undefined && { referenceTypeKey: o.referenceTypeKey }),
+        ...(o.referenceTypeDescription !== undefined && { referenceTypeDescription: o.referenceTypeDescription }),
       })),
     };
   });
