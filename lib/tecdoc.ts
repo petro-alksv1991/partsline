@@ -106,7 +106,7 @@ export interface GetArticlesParams {
    *   'oem'  → лише articleNumber + oemNumbers (достатньо для buildOemSet; ~28КБ vs 227КБ).
    *   'full' → + generic + images (картки артикулів у /search). За замовч. 'full' (сумісність).
    */
-  fields?: 'oem' | 'full';
+  fields?: 'oem' | 'generic' | 'full';
 }
 
 export class TecDocError extends Error {
@@ -311,9 +311,13 @@ export async function getArticlesByVehicle(
   // 'oem'  → buildOemSet (articleNumber+oemNumbers), payload minimal (route produits).
   // 'full' → ще generic + images (картки артикулів /search). mapRawArticles лит тепер
   //   imageURL400 (фікс docURL — audit final 2026-06-29), тож images знову корисні.
+  // 'generic' → oemNumbers + genericArticleDescription (SANS images) — pour le garde sharePartType
+  //   du gate universel (route.ts) : payload intermédiaire, pas le 8× de 'full'.
   const includeFlags = fields === 'oem'
     ? { includeOEMNumbers: true }
-    : { includeOEMNumbers: true, includeGenericArticles: true, includeImages: true };
+    : fields === 'generic'
+      ? { includeOEMNumbers: true, includeGenericArticles: true }
+      : { includeOEMNumbers: true, includeGenericArticles: true, includeImages: true };
 
   const buildBody = (p: number, pp: number): Record<string, unknown> => ({
     getArticles: {

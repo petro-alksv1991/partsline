@@ -54,6 +54,19 @@ export function wordMatchScore(a: string[], b: string[]): number {
 // Стоп-слова французької мови — ігноруються при нечіткому порівнянні назв категорій
 export const FR_STOPWORDS = new Set(['de','du','la','le','les','des','d','l','en','et','un','une','au','aux','par','sur','avec','pour','dans','a']);
 
+// Чи ділять назва продукту та genericArticleDescription(и) джерела слово ТИПУ пієси (≥4 літери)?
+// Використовується гейтом «preuve de linkage» (route.ts) як ЗАПОБІЖНИК faux négatif : якщо тип
+// збігається (напр. produit «Jeu de plaquettes» vs source «Kit de plaquettes de frein»), on NE
+// masque PAS (produit légitime du bon type, juste non lié à CE véhicule → prudence). On ne masque
+// QUE si le type DIFFÈRE (напр. STELLOX «steering rack boot» vs node direction). Ідентична логіці
+// de confirmation FP de scripts/full-qa-validation.ts. NB : le signal genericArticleId a été REJETÉ
+// par les données (typique même pour de vrais FP) — cf. docs/gate-universel-durabilite.md.
+export function sharePartType(productTitle: string, descs: string[]): boolean {
+  if (descs.length === 0) return false;
+  const tw = new Set(normalizeWords(productTitle).filter(w => w.length >= 4));
+  return descs.some(d => normalizeWords(d).some(w => w.length >= 4 && tw.has(w)));
+}
+
 // Префікси груп TecDoc, що містять ключове слово як підрядок, але механічно не пов'язані
 // з категоріями кліматизації/компресора (напр. "Turbocompresseur" ⊃ "compresseur")
 export const FALSE_POSITIVE_PREFIXES = ['turbo', 'joint'];

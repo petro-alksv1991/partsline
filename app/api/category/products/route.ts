@@ -7,8 +7,9 @@ import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, countArticleVehicleLinkage, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
+import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
 import brandStatusJson from '@/lib/tecdoc-brand-status.json';
+import { getLinkageCached, setLinkageCached } from '@/lib/linkage-cache';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
@@ -261,51 +262,72 @@ export async function GET(req: NextRequest) {
       log.info({ productId: ov.productId, kType: ktype, status: ov.status }, 'KTYPE_OVERRIDE applied');
     }
 
-    // ── Gate « preuve de linkage » — correctif structurel anti-faux-positifs ──────────
+    // ── Gate « preuve de linkage » — anti-faux-positifs UNIVERSEL ─────────────────────
     // Cause racine (cf. lib/oem-match.ts, docs/structural-fp-fix.md) : un produit multi-fit
-    // polluant peut être affiché parce que son crossCode partage 1-2 réfs OE avec un article
-    // du node, alors que son PROPRE n° d'article n'est PAS lié à ce véhicule dans TecDoc.
-    // Ces produits sont pré-identifiés en Phase 1 (table ProductRiskFlag, ratio linkage = 0).
-    // Ici on ne les masque PAS aveuglément : pour un match score=1 reposant uniquement sur
-    // ≤2 réfs OE (jamais leur n° d'article), on vérifie EN DIRECT le linkage réel au kType
-    // (countArticleVehicleLinkage, searchType=0). linkage=0 → masqué (faux positif) ;
-    // linkage>0 → affiché (réellement compatible, juste rangé sous un autre node) ; -1 (erreur
-    // réseau) → on n'agit pas (jamais de faux négatif sur incident TecDoc). Auto-correctif
-    // pour TOUT véhicule, testé ou non — sans ProductKtypeOverride manuel.
-    // Coût : 1 appel TecDoc par produit flaggé candidat ; ≈0 produit pour 99% des catégories.
+    // polluant est affiché parce que son crossCode partage 1-2 réfs OE avec un article du node,
+    // alors que son PROPRE n° d'article n'est PAS lié à ce véhicule dans TecDoc.
+    //
+    // GÉNÉRALISÉ (2026-07-01, docs/gate-universel-durabilite.md) : le gate ne dépend PLUS de
+    // ProductRiskFlag — il s'applique à TOUT produit (présent ET futur) remplissant le pattern à
+    // risque : score=1, matché via ≤2 réfs OE partagées SEULEMENT (jamais son propre n° d'article).
+    // Pour chaque candidat on vérifie EN DIRECT le linkage réel au kType (searchType=0) :
+    //   linkage=0 → masqué (faux positif) ; >0 → affiché (réellement compatible) ; -1 (erreur
+    //   réseau) → on n'agit pas (jamais de faux négatif sur incident TecDoc).
+    // → Andrij peut ajouter n'importe quel produit : plus jamais ce type de FP, sans flag manuel.
+    // Accélérateur : cache 24h (productId,kType) → amortit les appels répétés (getLinkageCached).
+    // ProductRiskFlag conservé pour la traçabilité/audit mais N'EST PLUS une condition d'activation.
     const hiddenByLinkageProof = new Set<number>();
-    const flagCandidateIds = scored
+    const gateTargets = scored
       .filter(x => x.score === 1 && overrideMap.get(x.p.id) !== 'incompatible' && overrideMap.get(x.p.id) !== 'compatible')
-      .map(x => x.p.id);
-    if (flagCandidateIds.length > 0) {
-      const flagged = new Set(
-        (await prisma.productRiskFlag.findMany({
-          where:  { productId: { in: flagCandidateIds } },
-          select: { productId: true },
-        })).map(f => f.productId),
-      );
-      if (flagged.size > 0) {
-        const gateTargets = scored
-          .filter(x => x.score === 1 && flagged.has(x.p.id))
-          .map(x => x.p)
-          .filter(p => {
-            const matched = [...new Set(getRefs(p).map(normalize).filter(n => oemSet.has(n)))];
-            if (matched.length === 0 || matched.length > 2) return false; // ≤2 réfs OE partagées
-            return !matched.some(n => articleNumberSet.has(n));           // matché via OE-number SEUL
-          });
-        const checks = await Promise.all(gateTargets.map(async p => ({
-          id:     p.id,
-          art:    p.sku ?? p.code ?? '',
-          linked: await countArticleVehicleLinkage(p.sku ?? p.code ?? '', ktype, linkageType),
-        })));
-        for (const c of checks) {
-          if (c.linked === 0) { // 0 = non lié (≠ -1 = erreur réseau → on n'agit pas)
-            hiddenByLinkageProof.add(c.id);
-            log.info({ productId: c.id, kType: ktype, art: c.art },
-              'LINKAGE_PROOF_GATE: produit flaggé non lié au véhicule → masqué (faux positif structurel)');
-          }
+      .map(x => x.p)
+      .filter(p => {
+        const matched = [...new Set(getRefs(p).map(normalize).filter(n => oemSet.has(n)))];
+        if (matched.length === 0 || matched.length > 2) return false; // ≤2 réfs OE partagées
+        return !matched.some(n => articleNumberSet.has(n));           // matché via OE-number SEUL
+      });
+    if (gateTargets.length > 0) {
+      // GARDE anti-faux-négatif (sharePartType) : on ne masque QUE les produits dont le TYPE diffère
+      // de la catégorie. Un produit du BON type non lié à ce véhicule (ex. plaquette BREMBO qui matche
+      // par un OE partagé) reste affiché — prudence. Seuls les polluants d'un type ≠ (ex. soufflet
+      // STELLOX dans direction, matché par coïncidence d'OE) sont éligibles au masquage.
+      // On récupère les genericArticleDescription des articles SOURCES via 1 fetch 'generic' (sans images).
+      const genericArticles = (await getArticlesByVehicle({
+        kTypeNumber: ktype, assemblyGroupNodeIds: usedNodeIds.length ? usedNodeIds : undefined,
+        linkageTargetType: linkageType, fields: 'generic', ...DEFAULT_TECDOC_PARAMS, page: 1, perPage: 1000,
+      }).catch(() => ({ articles: [] as typeof articlesResult.articles }))).articles;
+      const refToDescs = new Map<string, Set<string>>();
+      for (const a of genericArticles) {
+        if (!a.genericArticleDescription) continue;
+        for (const o of a.oemNumbers) { const n = normalize(o.articleNumber); const s = refToDescs.get(n) ?? new Set<string>(); s.add(a.genericArticleDescription); refToDescs.set(n, s); }
+      }
+
+      const checks = await Promise.all(gateTargets.map(async p => {
+        const art = p.sku ?? p.code ?? '';
+        // Type du/des article(s) source(s) pour les réfs OE matchées par ce produit.
+        const matchedRefs = [...new Set(getRefs(p).map(normalize).filter(n => oemSet.has(n)))];
+        const descs = [...new Set(matchedRefs.flatMap(r => [...(refToDescs.get(r) ?? [])]))];
+        if (sharePartType(p.title, descs)) return { id: p.id, art, decision: 'show', reason: 'type identique' }; // légitime → jamais masqué
+        // Type différent → candidat FP : vérifier le linkage réel (cache par (productId,kType)).
+        let here = getLinkageCached(p.id, ktype);
+        if (here === undefined) { here = await countArticleVehicleLinkage(art, ktype, linkageType); setLinkageCached(p.id, ktype, here); }
+        if (here !== 0) return { id: p.id, art, decision: 'show', reason: `lié (${here})` }; // >0 compatible ; -1 erreur → on n'agit pas
+        // here===0 : distinguer SKU interne inconnu de TecDoc (global 0 → non concluant → ne pas masquer,
+        // sûreté FN) de « connu globalement mais non lié à CE véhicule » (= vrai faux positif → masquer).
+        let global = getLinkageCached(p.id, 0);
+        if (global === undefined) { global = await countArticleVehicleLinkage(art); setLinkageCached(p.id, 0, global); }
+        return { id: p.id, art, decision: global > 0 ? 'hide' : 'show', reason: global > 0 ? 'connu TecDoc, non lié' : 'SKU inconnu TecDoc (sûreté FN)' };
+      }));
+      let hidden = 0;
+      for (const c of checks) {
+        if (c.decision === 'hide') {
+          hiddenByLinkageProof.add(c.id);
+          hidden++;
+          log.info({ productId: c.id, kType: ktype, art: c.art },
+            'LINKAGE_PROOF_GATE: type ≠ catégorie + article non lié au véhicule → masqué (faux positif)');
         }
       }
+      log.info({ ktype, slug: sub || slug, candidates: gateTargets.length, hidden },
+        'LINKAGE_PROOF_GATE: bilan requête (gate universel + garde sharePartType)');
     }
 
     const productById  = new Map(allInCategory.map(p => [p.id, p]));
