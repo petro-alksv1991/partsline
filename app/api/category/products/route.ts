@@ -8,9 +8,21 @@ import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, countArticleVehicleLinkage, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
+import brandStatusJson from '@/lib/tecdoc-brand-status.json';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
+
+// ── Piste 3 — statut qualité fournisseur TecDoc (getBrands, cache figé lib/tecdoc-brand-status.json) ──
+// Clé = mfrName MAJUSCULE → 'PDS' (Premier) | 'CDS' (Certified). Utilisé UNIQUEMENT comme
+// départage à SCORE ÉGAL (ordre d'affichage), jamais pour inclure/exclure un produit.
+const BRAND_STATUS: Record<string, string> = brandStatusJson as Record<string, string>;
+function brandStatusRank(title: string): number {
+  const b = extractProductBrand(title);
+  if (!b) return 0;
+  const s = BRAND_STATUS[b.toUpperCase().trim()];
+  return s === 'PDS' ? 2 : s === 'CDS' ? 1 : 0;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // UNIVERSAL_CATEGORIES centralisé dans lib/category-match.ts (consommables hors OEM-filter).
@@ -233,7 +245,9 @@ export async function GET(req: NextRequest) {
       scored = scoreAll(oemSet);
     }
 
-    scored.sort((a, b) => b.score - a.score);
+    // Tri : score de matching DESC, puis départage Piste 3 à score égal (PDS > CDS > aucun).
+    // Le statut n'influence QUE l'ordre — jamais la présence/absence (score inchangé).
+    scored.sort((a, b) => (b.score - a.score) || (brandStatusRank(b.p.title) - brandStatusRank(a.p.title)));
 
     // Ручні overrides — коригують gaps TecDoc без зміни основного OEM-флоу.
     // 'compatible'   → включити навіть без OEM-збігу (напр. gap FT56322/kType30942)

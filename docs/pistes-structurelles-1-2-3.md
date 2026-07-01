@@ -89,8 +89,47 @@ ProductRiskFlag rendus redondants par Piste 1+2 : **0**.
 
 ---
 
-## PISTE 3 — Tri CDS/PDS en tie-breaker → _(à venir)_
+## PISTE 3 — Tri CDS/PDS en tie-breaker → **ADOPTÉE**
+
+**Objectif** : à matching égal, afficher d'abord les marques à données certifiées (qualité TecDoc),
+sans jamais changer la présence/absence d'un produit.
+
+### ÉTAPE 3.1 — Cache statut fournisseur (aucun appel runtime)
+`getBrands({ articleCountry:'FR', lang:'fr', includeDataSupplierStatus:true })` → 1270 marques,
+`dataSupplierStatus.certificationType` = **PDS** (Premier) / **CDS** (Certified) / absent.
+Cache figé **`lib/tecdoc-brand-status.json`** (`scripts/piste3-buildcache.ts`) : **728 marques**
+(314 PDS + 414 CDS), clé = `mfrName` MAJUSCULE. Importé statiquement par `route.ts` (0 appel réseau).
+
+### ÉTAPE 3.2 — Tie-breaker (route.ts), JAMAIS le score
+`brandStatusRank(title)` = `extractProductBrand` → lookup cache → PDS=2 / CDS=1 / aucun=0. Tri final :
+```ts
+scored.sort((a, b) => (b.score - a.score) || (brandStatusRank(b.p.title) - brandStatusRank(a.p.title)));
+```
+Le rang n'intervient qu'**à score égal** → réordonne l'affichage, ne change ni le score ni
+l'inclusion. Marque non reconnue → rang 0 (jamais masquée).
+
+### ÉTAPE 3.3 — Validation (`piste3-verify.ts`)
+| Catégorie / kType | Produits affichés | Set identique avant/après | PDS≥CDS≥aucun à score égal |
+|---|---|---|---|
+| plaquettes-de-frein / 59067 | 21 | ✓ | ✓ (TRW/TEXTAR PDS en tête) |
+| filtres-huiles / 119852 | 9 | ✓ | ✓ (MANN/BLUE PRINT/FEBI PDS ; Shafer/PURFLUX en fin) |
+| filtres-air / 15644 | 9 | ✓ | ✓ (FEBI/KNECHT PDS ; Shafer en fin) |
+
+**Aucun produit n'apparaît/disparaît** ; seul l'ordre change (marques certifiées en tête).
+`tsc` 0 · `npm run build` 0 · `test-nodeids-regression` TOUS VERTS. **ADOPTÉE.**
 
 ---
 
-## PISTE 3 — Tri CDS/PDS en tie-breaker → _(à venir)_
+## Bilan des 3 pistes
+
+| Piste | Décision | Impact |
+|---|---|---|
+| 1 — filtre `referenceTypeKey` | ❌ **rejetée** (43/47 = key 1 ou absent) | typage inerte seulement |
+| 2 — filtre `articleStatusId` | ❌ **rejetée** (45/47 sources = Normal) | typage inerte seulement |
+| 3 — tri CDS/PDS tie-breaker | ✅ **adoptée** | meilleur ordre d'affichage, 0 régression |
+
+**ProductRiskFlag rendus redondants par un matching natif (pistes 1+2) : 0.** Les données montrent
+que les faux positifs multi-fit ne sont **pas** distinguables par `referenceTypeKey` ni
+`articleStatusId` (les réfs OE polluantes sont des OE « francs », portées par des articles
+« Normal ») → le **gate ProductRiskFlag + preuve de linkage** (docs/structural-fp-fix.md) reste le
+mécanisme correct pour les bloquer. Piste 3 améliore la qualité d'affichage sans toucher au matching.
