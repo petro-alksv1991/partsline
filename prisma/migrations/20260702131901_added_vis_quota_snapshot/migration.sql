@@ -1,5 +1,5 @@
 -- CreateTable
-CREATE TABLE "VisQuotaSnapshot" (
+CREATE TABLE IF NOT EXISTS "VisQuotaSnapshot" (
     "id" INTEGER NOT NULL DEFAULT 1,
     "remaining" INTEGER NOT NULL,
     "updatedAt" TIMESTAMP(3) NOT NULL,
