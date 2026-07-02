@@ -1,46 +1,57 @@
 /**
- * Unified product search WHERE builder used by both the autocomplete API
- * route and the repair-order server action. Keeping them in sync ensures
- * the same set of products (and quantities) appears in both places.
+ * Unified product search WHERE builder used by the autocomplete API route,
+ * repair-order server action, and admin products page.
+ *
+ * Cross-code matching is separator-agnostic: "1987435146" matches DB values
+ * stored as "1 987 435 146", "BOSCH: 1 987 435 146", "1-987-435-14", etc.
+ *
+ * Relies on the DB function and index created by migration
+ * 20260620000000_add_normalize_code_indexes:
+ *   - normalize_code(text)             — strips non-alphanumeric chars
+ *   - Product_crossCode_norm_trgm_idx  — GIN trigram index on that expression
  */
+
+import { prisma } from "@/lib/prisma"
+import { Prisma } from "@prisma/client"
 
 const MIN_QUERY_LEN = 2
 
-/**
- * Strips a brand-prefix ("BRAND:") if present, then removes every character
- * that is not an ASCII letter or digit. Works for part codes like
- * "BOSCH:1234ABC" → "1234ABC" and plain codes like "1234ABC" → "1234ABC".
- */
 function normalizeCode(raw: string): string {
-  const s = (raw || "").toUpperCase().trim()
-  const afterColon = s.includes(":") ? s.split(":").pop()! : s
-  return afterColon.replace(/\s/g, "").replace(/[^A-Z0-9]/g, "")
+  return (raw || "").toUpperCase().trim().replace(/[^A-Z0-9]/g, "")
 }
 
 /**
  * Returns a Prisma `where` object that searches products by sku, code,
- * crossCode and title. Already includes `isActive: true`.
+ * crossCode (separator-agnostic) and title. Already includes `isActive: true`.
  *
- * Returns an empty object `{}` when the query is too short.
+ * Returns `{}` when the query is too short.
+ *
+ * The crossCode pre-query uses `normalize_code()` which hits the GIN trigram
+ * index — no sequential scan.
  */
-export function buildProductSearchWhere(query: string) {
+export async function buildProductSearchWhere(query: string) {
   const qTrim = (query ?? "").trim()
   if (qTrim.length < MIN_QUERY_LEN) return {}
 
-  const codeNorm = normalizeCode(qTrim)
-  // When the user types "BOSCH:1234ABC", search for the part after the colon.
-  const codeRaw = qTrim.includes(":")
-    ? qTrim.split(":").pop()!.trim().replace(/\s/g, "")
-    : qTrim.replace(/\s/g, "")
+  const normPattern = `%${normalizeCode(qTrim)}%`
+
+  const crossCodeRows = await prisma.$queryRaw<{ id: number }[]>(
+    Prisma.sql`
+      SELECT id
+      FROM   "Product"
+      WHERE  "isActive" = true
+        AND  normalize_code("crossCode") ILIKE ${normPattern}
+    `
+  )
+  const crossCodeIds = crossCodeRows.map((r) => r.id)
 
   return {
     isActive: true,
     OR: [
-      { sku: { contains: codeRaw, mode: "insensitive" as const } },
-      { code: { contains: codeRaw, mode: "insensitive" as const } },
-      { crossCode: { contains: codeRaw, mode: "insensitive" as const } },
-      { crossCode: { contains: codeNorm, mode: "insensitive" as const } },
+      { sku: { contains: qTrim, mode: "insensitive" as const } },
+      { code: { contains: qTrim, mode: "insensitive" as const } },
       { crossCode: { contains: qTrim, mode: "insensitive" as const } },
+      ...(crossCodeIds.length > 0 ? [{ id: { in: crossCodeIds } }] : []),
       { title: { contains: qTrim, mode: "insensitive" as const } },
     ],
   }

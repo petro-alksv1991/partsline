@@ -19,6 +19,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import { buildProductSearchWhere } from "@/lib/product-search";
 
 export const dynamic = "force-dynamic";
 
@@ -201,7 +202,7 @@ export default async function SearchPage(props: {
         const searchQ   = oemLike ? normalizeOemQuery(q) : q;
         const tokens    = q.trim().split(/\s+/).filter(t => t.length > 1);
         const multiWord = !oemLike && tokens.length > 1;
-
+        console.log('multiWord', multiWord);
         rows = multiWord
           ? await prisma.product.findMany({
               where: {
@@ -218,16 +219,7 @@ export default async function SearchPage(props: {
               select: SEARCH_SELECT,
             }) as SearchProduct[]
           : await prisma.product.findMany({
-              where: {
-                isActive: true,
-                OR: [
-                  { title:       { contains: searchQ, mode: "insensitive" as const } },
-                  { code:        { contains: searchQ, mode: "insensitive" as const } },
-                  { sku:         { contains: searchQ, mode: "insensitive" as const } },
-                  { crossCode:   { contains: searchQ, mode: "insensitive" as const } },
-                  { description: { contains: searchQ, mode: "insensitive" as const } },
-                ],
-              },
+              where: await buildProductSearchWhere(q),
               select: SEARCH_SELECT,
             }) as SearchProduct[];
       }

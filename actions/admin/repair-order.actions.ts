@@ -71,7 +71,7 @@ export async function searchProductsForRepairOrder(query: string) {
 
   log.info({ params: { query } }, "Search products for repair order")
 
-  const where = buildProductSearchWhere(query ?? "")
+  const where = await buildProductSearchWhere(query ?? "")
 
   const products = await prisma.product.findMany({
     where,

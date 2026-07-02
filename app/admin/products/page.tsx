@@ -16,7 +16,7 @@ export default async function ProductsPage(props: {
   const qTrim = rawQ.trim();
   const page = Math.max(1, parseInt(searchParams?.page ?? '1', 10) || 1);
 
-  const where = buildProductSearchWhere(qTrim);
+  const where = await buildProductSearchWhere(qTrim);
 
   const [products, total] = await Promise.all([
     prisma.product.findMany({

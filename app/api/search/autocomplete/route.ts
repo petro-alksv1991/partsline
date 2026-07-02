@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { type Prisma } from "@prisma/client";
 import { buildProductSearchWhere } from "@/lib/product-search";
 
 export const runtime = "nodejs";
@@ -40,19 +41,17 @@ export async function GET(req: Request) {
   const colonRawList = Array.from(new Set(colonPairs.map((p) => p.raw)));
 
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let where: any;
+    let where: Prisma.ProductWhereInput;
 
     if (colonPairs.length > 0) {
       // Exact-match path: user pasted a multi-code cross-code list.
       const ors = colonRawList.flatMap((r) => [
-        { sku: { equals: r, mode: "insensitive" } },
-        { code: { equals: r, mode: "insensitive" } },
+        { sku: { equals: r, mode: "insensitive" as const } },
+        { code: { equals: r, mode: "insensitive" as const } },
       ]);
-      if (ors.length) where = { isActive: true, OR: ors };
+      where = ors.length ? { isActive: true, OR: ors } : {};
     } else {
-      // Standard path: use the same WHERE logic as the repair-order search.
-      where = buildProductSearchWhere(plate);
+      where = await buildProductSearchWhere(plate);
     }
 
     if (!where || Object.keys(where).length === 0) {
