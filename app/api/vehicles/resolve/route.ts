@@ -29,6 +29,10 @@ export async function GET(req: NextRequest) {
       if (cached) {
         const ageDays = (Date.now() - cached.createdAt.getTime()) / (1000 * 60 * 60 * 24);
         if (ageDays < CACHE_TTL_DAYS) {
+          // Cache HIT = crédit VIS économisé → +1 consultation (non bloquant, pour /visquota)
+          prisma.vehicleLookupCache.update({
+            where: { plate: normalizedPlate }, data: { lookups: { increment: 1 } },
+          }).catch(() => {});
           return NextResponse.json({
             ok:          true,
             kTypeNumber: cached.kTypeNumber,
@@ -46,10 +50,11 @@ export async function GET(req: NextRequest) {
 
       const { kTypeNumber, carName, mfrName, vin, vrm } = vehicles[0];
 
-      // Écriture non-bloquante — ne retarde pas la réponse au client
+      // Écriture non-bloquante. create → lookups=1 (1er vrai appel VIS) ; update (résolution après
+      // expiration TTL = nouvel appel VIS) → +1 consultation.
       prisma.vehicleLookupCache.upsert({
         where:  { plate: normalizedPlate },
-        update: { kTypeNumber, carName, mfrName, vin: vin ?? null, createdAt: new Date() },
+        update: { kTypeNumber, carName, mfrName, vin: vin ?? null, createdAt: new Date(), lookups: { increment: 1 } },
         create: { plate: normalizedPlate, kTypeNumber, carName, mfrName, vin: vin ?? null },
       }).catch(err => console.error('[VIS cache write error]', err));
 

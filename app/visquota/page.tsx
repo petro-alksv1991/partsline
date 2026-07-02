@@ -1,7 +1,7 @@
-// Публічний endpoint /visquota — читабельний показ залишку квоти VIS БЕЗ логіну.
-// Читає VisQuotaSnapshot напряму (без токена, без сесії — доступно будь-кому за URL).
-// Значення НЕ реального часу: це lastClickCount останнього СПРАВЖНЬОГО виклику VIS сайту
-// (розшифровка плаки без кешу). Оновлюється usage'ом, не цією сторінкою.
+// Публічний endpoint /visquota — залишок квоти VIS + історія плаки + вплив економайзера. БЕЗ логіну.
+// Читає VisQuotaSnapshot та VehicleLookupCache напряму (без токена/сесії).
+// ⚠ RGPD: плаки показані В ЧИСТОМУ вигляді на публічній сторінці — свідомий вибір власника.
+// Значення квоти НЕ реального часу (lastClickCount останнього справжнього виклику VIS).
 
 import { prisma } from "@/lib/prisma";
 
@@ -10,7 +10,6 @@ export const revalidate = 0;
 
 const VIS_TOTAL = 2500; // повний обсяг кліків VIS (див. README §9)
 
-// Людиночитана давність значення (FR — сторінка для клієнта Andrij).
 function staleness(since: Date): string {
   const min = Math.floor((Date.now() - since.getTime()) / 60_000);
   if (min < 1) return "à l'instant";
@@ -20,22 +19,66 @@ function staleness(since: Date): string {
   return `il y a ${Math.floor(h / 24)} j`;
 }
 
-export default async function VisQuotaPublicPage() {
-  const snap = await prisma.visQuotaSnapshot.findUnique({ where: { id: 1 } });
+interface Data {
+  remaining: number | null;
+  updatedAt: Date | null;
+  plates: number;          // distinct plaques = ≈ appels VIS réels
+  totalLookups: number;    // consultations totales (hits + 1er appel)
+  saved: number;           // crédits économisés par le cache
+  rows: Array<{ plate: string; mfrName: string; carName: string; kTypeNumber: number; lookups: number; createdAt: Date }>;
+}
 
-  const remaining = snap?.remaining ?? null;
-  const used = remaining != null ? Math.max(0, VIS_TOTAL - remaining) : null;
+// Lecture défensive : si la table/colonne manque (migration non appliquée) → dégrade sans crash.
+async function load(): Promise<{ data: Data | null; error: string | null }> {
+  try {
+    const snap = await prisma.visQuotaSnapshot.findUnique({ where: { id: 1 } });
+    const agg  = await prisma.vehicleLookupCache.aggregate({ _count: { _all: true }, _sum: { lookups: true } });
+    const rows = await prisma.vehicleLookupCache.findMany({
+      orderBy: [{ lookups: "desc" }, { createdAt: "desc" }],
+      take: 100,
+      select: { plate: true, mfrName: true, carName: true, kTypeNumber: true, lookups: true, createdAt: true },
+    });
+    const plates = agg._count._all;
+    const totalLookups = agg._sum.lookups ?? 0;
+    return {
+      data: {
+        remaining: snap?.remaining ?? null,
+        updatedAt: snap?.updatedAt ?? null,
+        plates,
+        totalLookups,
+        saved: Math.max(0, totalLookups - plates),
+        rows,
+      },
+      error: null,
+    };
+  } catch (e) {
+    return { data: null, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export default async function VisQuotaPublicPage() {
+  const { data, error } = await load();
+
+  const remaining = data?.remaining ?? null;
   const pct = remaining != null ? Math.round((remaining / VIS_TOTAL) * 100) : null;
   const barColor = pct == null ? "bg-gray-300" : pct > 30 ? "bg-green-500" : pct > 10 ? "bg-amber-500" : "bg-red-500";
+  const econPct = data && data.totalLookups > 0 ? Math.round((data.saved / data.totalLookups) * 100) : 0;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-start justify-center p-6">
-      <div className="w-full max-w-md mt-16">
-        <h1 className="text-xl font-bold mb-1">Quota VIS</h1>
-        <p className="text-sm text-gray-500 mb-6">
-          Crédits restants de décodage plaque / VIN (TecAlliance VIS).
-        </p>
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center p-6">
+      <div className="w-full max-w-3xl mt-10 space-y-6">
+        <div>
+          <h1 className="text-xl font-bold mb-1">Quota VIS</h1>
+          <p className="text-sm text-gray-500">Crédits restants de décodage plaque / VIN (TecAlliance VIS).</p>
+        </div>
 
+        {error && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
+            Données indisponibles : {error}
+          </div>
+        )}
+
+        {/* ── Bloc quota ── */}
         {remaining == null ? (
           <div className="rounded-xl border bg-white p-6 text-gray-600">
             Aucun appel VIS <b>réel</b> encore enregistré. La valeur apparaîtra après la première
@@ -47,23 +90,83 @@ export default async function VisQuotaPublicPage() {
               <span className="text-4xl font-bold tabular-nums">{remaining}</span>
               <span className="text-sm text-gray-500">/ {VIS_TOTAL} restants ({pct}%)</span>
             </div>
-
             <div className="h-3 w-full overflow-hidden rounded-full bg-gray-100">
               <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
             </div>
-
             <div className="grid grid-cols-2 gap-2 text-sm text-gray-600">
-              <div>Utilisés : <b className="tabular-nums">{used}</b></div>
-              <div className="text-right">Mis à jour : <b>{staleness(snap!.updatedAt)}</b></div>
+              <div>Utilisés : <b className="tabular-nums">{VIS_TOTAL - remaining}</b></div>
+              <div className="text-right">Mis à jour : <b>{data?.updatedAt ? staleness(data.updatedAt) : "—"}</b></div>
             </div>
-
             <p className="text-xs text-gray-400 border-t pt-3">
               Valeur <b>NON temps-réel</b> : solde connu au dernier vrai appel VIS du site (résolution
-              plaque non cachée). Dernière mise à jour : {snap!.updatedAt.toLocaleString("fr-FR")}.
+              plaque non cachée){data?.updatedAt ? ` — ${data.updatedAt.toLocaleString("fr-FR")}` : ""}.
             </p>
           </div>
         )}
+
+        {/* ── Bloc impact de l'économiseur (cache plaques) ── */}
+        {data && (
+          <div className="rounded-xl border bg-white p-6 shadow-sm">
+            <h2 className="font-semibold mb-1">Impact de l'économiseur VIS</h2>
+            <p className="text-xs text-gray-400 mb-4">
+              Chaque plaque n'appelle VIS qu'<b>une fois</b> (1er décodage) ; les consultations
+              suivantes sont servies par le cache (TTL 30 j) → crédits économisés.
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+              <Stat label="Plaques enregistrées" value={data.plates} hint="≈ appels VIS réels" />
+              <Stat label="Consultations totales" value={data.totalLookups} />
+              <Stat label="Crédits économisés" value={data.saved} accent="text-green-600" />
+              <Stat label="Taux d'économie" value={`${econPct}%`} accent="text-green-600" />
+            </div>
+          </div>
+        )}
+
+        {/* ── Bloc historique des plaques ── */}
+        {data && data.rows.length > 0 && (
+          <div className="rounded-xl border bg-white shadow-sm overflow-hidden">
+            <div className="p-4 border-b">
+              <h2 className="font-semibold">Historique des plaques ({data.rows.length}{data.plates > data.rows.length ? ` sur ${data.plates}` : ""})</h2>
+              <p className="text-xs text-gray-400">Triées par nombre de consultations (les plus fréquentes en tête).</p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 text-gray-500 text-left">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">Plaque</th>
+                    <th className="px-4 py-2 font-medium">Véhicule</th>
+                    <th className="px-4 py-2 font-medium text-right">Consultations</th>
+                    <th className="px-4 py-2 font-medium text-right">économisés</th>
+                    <th className="px-4 py-2 font-medium">kType</th>
+                    <th className="px-4 py-2 font-medium">1er décodage</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.map((r) => (
+                    <tr key={r.plate} className="border-t">
+                      <td className="px-4 py-2 font-mono font-semibold">{r.plate}</td>
+                      <td className="px-4 py-2 text-gray-600">{[r.mfrName, r.carName].filter(Boolean).join(" ") || "—"}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{r.lookups}</td>
+                      <td className="px-4 py-2 text-right tabular-nums text-green-600">{Math.max(0, r.lookups - 1)}</td>
+                      <td className="px-4 py-2 text-gray-500 tabular-nums">{r.kTypeNumber}</td>
+                      <td className="px-4 py-2 text-gray-500">{r.createdAt.toLocaleDateString("fr-FR")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, hint, accent }: { label: string; value: number | string; hint?: string; accent?: string }) {
+  return (
+    <div>
+      <div className={`text-2xl font-bold tabular-nums ${accent ?? ""}`}>{value}</div>
+      <div className="text-xs text-gray-500">{label}</div>
+      {hint && <div className="text-[10px] text-gray-400">{hint}</div>}
     </div>
   );
 }

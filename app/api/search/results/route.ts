@@ -141,6 +141,10 @@ export async function POST(req: Request) {
         mfrName     = cached.mfrName;
         allVehicles = [{ kTypeNumber, carName, mfrName, firstCountry: 'FR' }];
         log.info({ kTypeNumber, carName, source: 'cache' }, 'Vehicle resolved from cache');
+        // Cache HIT = crédit VIS économisé → +1 consultation (non bloquant, pour /visquota)
+        prisma.vehicleLookupCache.update({
+          where: { plate: normalizedPlate }, data: { lookups: { increment: 1 } },
+        }).catch(() => {});
       } else {
         const meta        = await resolvePlateWithMeta(normalizedPlate);
         allVehicles       = meta.vehicles;
@@ -154,10 +158,11 @@ export async function POST(req: Request) {
         kTypeNumber = allVehicles[0].kTypeNumber;
         carName     = allVehicles[0].carName;
         mfrName     = allVehicles[0].mfrName;
-        // Неблокуючий запис у кеш
+        // Неблокуючий запис у кеш. create → lookups=1 (1-й реальний виклик VIS) ; update (після
+        // TTL = новий виклик VIS) → +1 консультація.
         prisma.vehicleLookupCache.upsert({
           where:  { plate: normalizedPlate },
-          update: { kTypeNumber, carName, mfrName, vin: null, createdAt: new Date() },
+          update: { kTypeNumber, carName, mfrName, vin: null, createdAt: new Date(), lookups: { increment: 1 } },
           create: { plate: normalizedPlate, kTypeNumber, carName, mfrName, vin: null },
         }).catch(err => log.warn({ err }, 'VIS cache write failed'));
       }
