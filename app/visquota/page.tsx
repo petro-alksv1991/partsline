@@ -61,7 +61,7 @@ export default async function VisQuotaPublicPage() {
 
   const remaining = data?.remaining ?? null;
   const pct = remaining != null ? Math.round((remaining / VIS_TOTAL) * 100) : null;
-  const barColor = pct == null ? "bg-gray-300" : pct > 30 ? "bg-green-500" : pct > 10 ? "bg-amber-500" : "bg-red-500";
+  const barColor = pct == null ? "bg-gray-300" : pct > 10 ? "bg-[#FF6B00]" : "bg-red-500";
   const econPct = data && data.totalLookups > 0 ? Math.round((data.saved / data.totalLookups) * 100) : 0;
 
   return (
@@ -115,8 +115,8 @@ export default async function VisQuotaPublicPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
               <Stat label="Plaques enregistrées" value={data.plates} hint="≈ appels VIS réels" />
               <Stat label="Consultations totales" value={data.totalLookups} />
-              <Stat label="Crédits économisés" value={data.saved} accent="text-green-600" />
-              <Stat label="Taux d'économie" value={`${econPct}%`} accent="text-green-600" />
+              <Stat label="Crédits économisés" value={data.saved} accent="text-[#FF6B00]" />
+              <Stat label="Taux d'économie" value={`${econPct}%`} accent="text-[#FF6B00]" />
             </div>
           </div>
         )}
@@ -146,7 +146,7 @@ export default async function VisQuotaPublicPage() {
                       <td className="px-4 py-2 font-mono font-semibold">{r.plate}</td>
                       <td className="px-4 py-2 text-gray-600">{[r.mfrName, r.carName].filter(Boolean).join(" ") || "—"}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{r.lookups}</td>
-                      <td className="px-4 py-2 text-right tabular-nums text-green-600">{Math.max(0, r.lookups - 1)}</td>
+                      <td className="px-4 py-2 text-right tabular-nums text-[#FF6B00]">{Math.max(0, r.lookups - 1)}</td>
                       <td className="px-4 py-2 text-gray-500 tabular-nums">{r.kTypeNumber}</td>
                       <td className="px-4 py-2 text-gray-500">{r.createdAt.toLocaleDateString("fr-FR")}</td>
                     </tr>
