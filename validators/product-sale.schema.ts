@@ -4,6 +4,7 @@ export const productSaleItemSchema = z.object({
   productId: z.number().int().positive().nullable(),
   title: z.string().min(1),
   price: z.number().min(0),
+  quantity: z.number().int().min(1),
   quantityStore: z.number().int().min(0),
   image: z.string().nullable(),
 })

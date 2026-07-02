@@ -2,7 +2,7 @@
 
 import { useState, useRef, useTransition, useCallback } from "react"
 import { useRouter } from "next/navigation"
-import { X } from "lucide-react"
+import { X, Minus, Plus } from "lucide-react"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -47,6 +47,7 @@ type SaleItem = {
   productId: number | null
   title: string
   price: number
+  quantity: number
   quantityStore: number
   image: string | null
 }
@@ -61,6 +62,7 @@ function toSaleItems(sale: ProductSaleWithItems): SaleItem[] {
     productId: item.productId ?? null,
     title: item.title,
     price: PriceUtils.convertDecimalToNumber(item.price),
+    quantity: item.quantity,
     quantityStore: item.quantityStore,
     image: item.image ?? null,
   }))
@@ -107,10 +109,18 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
 
   function handleValueChange(product: SearchProduct | null) {
     if (!product) return
+    if (product.quantityStore <= 0) return
 
     setItems((prev) => {
-      const alreadyAdded = prev.some((item) => item.productId === product.id)
-      if (alreadyAdded) return prev
+      const existing = prev.find((item) => item.productId === product.id)
+
+      if (existing) {
+        return prev.map((item) =>
+          item.uid === existing.uid
+            ? { ...item, quantity: Math.min(item.quantity + 1, item.quantityStore) }
+            : item,
+        )
+      }
 
       return [
         ...prev,
@@ -119,6 +129,7 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
           productId: product.id,
           title: product.title,
           price: product.price,
+          quantity: 1,
           quantityStore: product.quantityStore,
           image: product.image,
         },
@@ -133,11 +144,22 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
     setItems((prev) => prev.filter((item) => item.uid !== uid))
   }
 
+  function updateQuantity(uid: string, delta: number) {
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.uid !== uid) return item
+        const next = Math.min(Math.max(1, item.quantity + delta), item.quantityStore)
+        return { ...item, quantity: next }
+      }),
+    )
+  }
+
   const buildPayload = useCallback((): ProductSaleItemInput[] => {
-    return items.map(({ productId, title, price, quantityStore, image }) => ({
+    return items.map(({ productId, title, price, quantity, quantityStore, image }) => ({
       productId: productId ?? null,
       title,
       price,
+      quantity,
       quantityStore,
       image: image ?? null,
     }))
@@ -166,7 +188,7 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
     })
   }
 
-  const totalAmount = items.reduce((sum, item) => sum + item.price, 0)
+  const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
 
   return (
     <div className="rounded-lg border bg-white p-6 space-y-6">
@@ -193,15 +215,17 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
             <ComboboxEmpty>Товарів не знайдено</ComboboxEmpty>
             <ComboboxList>
               {(product: SearchProduct) => {
-                const alreadyAdded = items.some((item) => item.productId === product.id)
                 const outOfStock = product.quantityStore <= 0
+                const addedItem = items.find((item) => item.productId === product.id)
+                const atMax = !!addedItem && addedItem.quantity >= addedItem.quantityStore
+                const isDisabled = outOfStock || atMax
 
                 return (
                   <ComboboxItem
                     key={product.id}
                     value={product}
-                    disabled={alreadyAdded}
-                    className={alreadyAdded ? "text-muted-foreground" : undefined}
+                    disabled={isDisabled}
+                    className={isDisabled ? "text-muted-foreground" : undefined}
                   >
                     <span className="flex w-full items-center justify-between gap-2">
                       <span className="flex items-center gap-2">
@@ -224,10 +248,8 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
                         </span>
                         <span>{product.title}</span>
                       </span>
-                      {alreadyAdded ? (
-                        <span className="text-xs text-muted-foreground">Вже додано</span>
-                      ) : outOfStock ? (
-                        <span className="text-xs text-muted-foreground">Немає на складі</span>
+                      {outOfStock || atMax ? (
+                        <span className="text-xs text-muted-foreground">Немає в наявності</span>
                       ) : (
                         <span className="text-xs text-muted-foreground">
                           На складі: {product.quantityStore}
@@ -250,7 +272,7 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
                 <TableHead className="w-12" />
                 <TableHead className="text-muted-foreground">Назва товару</TableHead>
                 <TableHead className="w-32 text-muted-foreground">Ціна</TableHead>
-                <TableHead className="w-32 text-muted-foreground">На складі</TableHead>
+                <TableHead className="w-40 text-muted-foreground">Кількість</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
@@ -278,12 +300,32 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
                   <TableCell className="tabular-nums text-muted-foreground">
                     {PriceUtils.formatPrice(item.price)}
                   </TableCell>
-                  <TableCell className="tabular-nums text-muted-foreground">
-                    {item.quantityStore <= 0 ? (
-                      <span className="text-destructive text-xs">Немає на складі</span>
-                    ) : (
-                      item.quantityStore
-                    )}
+                  <TableCell>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => updateQuantity(item.uid, -1)}
+                        disabled={item.quantity <= 1}
+                        className="size-7 p-0 text-muted-foreground"
+                      >
+                        <Minus className="size-3" />
+                      </Button>
+                      <span className="w-8 text-center text-sm tabular-nums font-medium">
+                        {item.quantity}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => updateQuantity(item.uid, 1)}
+                        disabled={item.quantity >= item.quantityStore}
+                        className="size-7 p-0 text-muted-foreground"
+                      >
+                        <Plus className="size-3" />
+                      </Button>
+                    </div>
                   </TableCell>
                   <TableCell className="pr-3 text-right">
                     <Button

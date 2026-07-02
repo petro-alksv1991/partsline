@@ -100,18 +100,29 @@ export async function createProductSale(data: ProductSaleFormValues) {
       return StatusAction.error("Невірні дані форми");
     }
 
-    await prisma.productSale.create({
-      data: {
-        items: {
-          create: parsed.data.items.map((item) => ({
-            productId: item.productId ?? null,
-            title: item.title,
-            price: item.price,
-            quantityStore: item.quantityStore,
-            image: item.image ?? null,
-          })),
+    await prisma.$transaction(async (tx) => {
+      await tx.productSale.create({
+        data: {
+          items: {
+            create: parsed.data.items.map((item) => ({
+              productId: item.productId ?? null,
+              title: item.title,
+              price: item.price,
+              quantity: item.quantity,
+              quantityStore: item.quantityStore,
+              image: item.image ?? null,
+            })),
+          },
         },
-      },
+      });
+
+      for (const item of parsed.data.items) {
+        if (!item.productId) continue;
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { quantityStore: { decrement: item.quantity } },
+        });
+      }
     });
 
     log.info({ result: { itemsCount: parsed.data.items.length } }, "Product sale created");
@@ -139,13 +150,23 @@ export async function updateProductSale(id: number, data: ProductSaleFormValues)
       return StatusAction.error("Невірні дані форми");
     }
 
-    const existing = await prisma.productSale.findUnique({ where: { id } });
-    if (!existing) {
-      log.error({ error: "Not found", params: { id } }, "Product sale not found");
-      return StatusAction.error("Продаж не знайдено");
-    }
-
     await prisma.$transaction(async (tx) => {
+      const existing = await tx.productSale.findUnique({ where: { id } });
+      if (!existing) throw new Error("NOT_FOUND");
+
+      const oldItems = await tx.productSaleItem.findMany({
+        where: { productSaleId: id },
+        select: { productId: true, quantity: true },
+      });
+
+      for (const item of oldItems) {
+        if (!item.productId) continue;
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { quantityStore: { increment: item.quantity } },
+        });
+      }
+
       await tx.productSaleItem.deleteMany({ where: { productSaleId: id } });
       await tx.productSale.update({
         where: { id },
@@ -155,12 +176,21 @@ export async function updateProductSale(id: number, data: ProductSaleFormValues)
               productId: item.productId ?? null,
               title: item.title,
               price: item.price,
+              quantity: item.quantity,
               quantityStore: item.quantityStore,
               image: item.image ?? null,
             })),
           },
         },
       });
+
+      for (const item of parsed.data.items) {
+        if (!item.productId) continue;
+        await tx.product.update({
+          where: { id: item.productId },
+          data: { quantityStore: { decrement: item.quantity } },
+        });
+      }
     });
 
     log.info({ result: { id, itemsCount: parsed.data.items.length } }, "Product sale updated");
@@ -168,6 +198,10 @@ export async function updateProductSale(id: number, data: ProductSaleFormValues)
     revalidatePath("/admin/sales");
     return StatusAction.success("Продаж успішно оновлено");
   } catch (error) {
+    if (error instanceof Error && error.message === "NOT_FOUND") {
+      log.error({ error: "Not found", params: { id } }, "Product sale not found");
+      return StatusAction.error("Продаж не знайдено");
+    }
     const message = HandleError.handlePrismaError(error).message;
     log.error({ error: message, params: { id } }, "Update product sale failed");
     return StatusAction.error(message);

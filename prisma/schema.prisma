@@ -285,6 +285,7 @@ model ProductSaleItem {
   productId     Int?
   title         String
   price         Decimal     @db.Decimal(10, 2)
+  quantity      Int         @default(1)
   quantityStore Int
   image         String?
 
