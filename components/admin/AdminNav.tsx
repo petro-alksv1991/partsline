@@ -45,8 +45,8 @@ export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
       <NavigationMenu>
         <NavigationMenuList className="gap-4">
           <NavigationMenuItem>
-            <NavigationMenuLink render={<Link href="/admin" />}>
-              Панель
+            <NavigationMenuLink render={<Link href="/admin/sales" />}>
+              Продаж
             </NavigationMenuLink>
           </NavigationMenuItem>
           <NavigationMenuItem>
