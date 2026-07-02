@@ -243,19 +243,11 @@ export async function POST(req: Request) {
 
     log.info({ compatibleStockCount: stockResults.length }, 'Compatible stock products found');
 
-    // STEP 4: Fallback - if no OEM matches, show ALL stock products
+    // Fallback « montrer TOUT le stock » SUPPRIMÉ (audit TecDoc / MATCHING_V2) : un catalogue non
+    // filtré en cas de 0 match est interdit — il vaut mieux 0 résultat qu'un résultat faux. Cette
+    // route est de toute façon morte (aucun appelant front ; GET commenté) → aucun fallback ici.
     if (stockResults.length === 0) {
-      stockResults = compatibleProducts.map(product => ({
-        id: product.id,
-        sku: product.sku,
-        title: product.title,
-        price: typeof product.price === 'number' ? product.price : parseFloat(product.price.toString()),
-        slug: product.slug,
-        quantityStore: product.quantityStore,
-        quantityStock: product.quantityStock,
-        imageUrl: product.images[0]?.url,
-      }));
-      log.info({ fallbackCount: stockResults.length }, 'No OEM match — showing all stock as fallback');
+      log.info({ kTypeNumber }, 'Aucun match OEM — 0 résultat (pas de fallback catalogue, interdit)');
     }
   } catch (err) {
     // Non-fatal: continue without stock results

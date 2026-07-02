@@ -22,6 +22,7 @@ import {
   type VehicleDetails,
 } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
+import { MATCHING_V2, classifyStock } from '@/lib/matching/apply';
 
 export const runtime = 'nodejs';
 
@@ -56,6 +57,7 @@ export interface StockProduct {
   imageUrl?: string;
   categoryId: number;
   compatibilityUncertain?: boolean; // score=0 : OEM збігся, але інша родина двигуна
+  compatibility?: { level: string; label: string | null; firm: boolean }; // MATCHING_V2 : niveau 3-tiers
 }
 
 export interface UnifiedSearchResponse {
@@ -339,6 +341,34 @@ export async function POST(req: Request) {
       categoryId: p.categoryId,
       compatibilityUncertain,
     });
+
+    // ── MATCHING_V2 (flag) — chaîne unifiée (même moteur que /api/category/products) ──────
+    if (MATCHING_V2()) {
+      const nodeIds = assemblyGroupNodeId != null ? [assemblyGroupNodeId] : [];
+      const universalV2 = allStocked.filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(p => toStockProduct(p));
+      const specific = allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId));
+      const byId = new Map(specific.map(p => [p.id, p]));
+      const { results } = await classifyStock(
+        kTypeNumber, nodeIds,
+        specific.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title })),
+      );
+      const specificV2 = results
+        .filter(r => ktypeOverrideMap.get(r.product.id) !== 'incompatible' && (r.decision.visible || ktypeOverrideMap.get(r.product.id) === 'compatible'))
+        .map(r => {
+          const forced = ktypeOverrideMap.get(r.product.id) === 'compatible';
+          const firm   = r.decision.firm || forced;
+          const sp     = toStockProduct(byId.get(r.product.id)!, !firm);
+          return { ...sp, compatibility: { level: forced ? 'LINKED' : r.decision.tier, label: forced ? 'Compatible' : r.decision.label, firm } };
+        });
+      return NextResponse.json({
+        ok: true, kTypeNumber, allVehicles,
+        vehicle: { carName, mfrName, details: vehicleDetails },
+        assemblyGroups, totalFromTecDoc,
+        catalogResults: tecDocArticles.map(a => ({ dataSupplierId: a.dataSupplierId, articleNumber: a.articleNumber, mfrId: a.mfrId, mfrName: a.mfrName, genericArticleDescription: a.genericArticleDescription ?? '', genericArticleId: a.genericArticleId ?? 0, legacyArticleId: a.legacyArticleId || 0, imageUrl: a.imageUrl })),
+        stockResults: [...universalV2, ...specificV2],
+        visQuotaRemaining,
+      } as UnifiedSearchResponse, { status: 200, headers: { 'Cache-Control': 'no-store' } });
+    }
 
     // Категорії без прив'язки до авто — завжди повний склад
     const universalStock = allStocked
