@@ -1,0 +1,864 @@
+{
+  "testA": [
+    {
+      "plate": "DR860EY",
+      "kType": 108006,
+      "engine": "OM 651.921",
+      "family": "filtration",
+      "slug": "filtres-air",
+      "nodeIds": [
+        100260
+      ],
+      "lt": "V",
+      "articles": 119,
+      "totalTecDoc": 119,
+      "stock": 351,
+      "shownUngated": 3,
+      "strong": 3,
+      "linked": 0,
+      "provenFP": 0,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": []
+    },
+    {
+      "plate": "DR860EY",
+      "kType": 108006,
+      "engine": "OM 651.921",
+      "family": "freinage",
+      "slug": "plaquettes-de-frein",
+      "nodeIds": [
+        100030
+      ],
+      "lt": "V",
+      "articles": 551,
+      "totalTecDoc": 551,
+      "stock": 203,
+      "shownUngated": 11,
+      "strong": 3,
+      "linked": 0,
+      "provenFP": 8,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": [
+        {
+          "id": 495,
+          "sku": "2115201",
+          "title": "Jeu de plaquettes de frein TEXTAR 2115",
+          "matchedRefs": [
+            "LP3642",
+            "A0004208103",
+            "0004206502"
+          ],
+          "here": 0,
+          "global": 3,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        },
+        {
+          "id": 4667,
+          "sku": "GDB1622",
+          "title": "Jeu de plaquettes de frein TRW GDB1622",
+          "matchedRefs": [
+            "8E0698451D",
+            "8E0698451E",
+            "8E0698451F"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        },
+        {
+          "id": 740,
+          "sku": "2355402",
+          "title": "Jeu de plaquettes de frein TEXTAR 2355",
+          "matchedRefs": [
+            "8E0698451",
+            "8E0698451A",
+            "4254C5"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        }
+      ]
+    },
+    {
+      "plate": "DR860EY",
+      "kType": 108006,
+      "engine": "OM 651.921",
+      "family": "distribution",
+      "slug": "composants-et-courroie-accessoire",
+      "nodeIds": [
+        100431,
+        100432,
+        100630
+      ],
+      "lt": "V",
+      "articles": 339,
+      "totalTecDoc": 339,
+      "stock": 31,
+      "shownUngated": 2,
+      "strong": 0,
+      "linked": 0,
+      "provenFP": 2,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": [
+        {
+          "id": 879,
+          "sku": "6PK2215",
+          "title": "Courroie trapézoïdale à nervures CONTI",
+          "matchedRefs": [
+            "0029935496"
+          ],
+          "here": 0,
+          "global": 11,
+          "source": [
+            "Courroie trapézoïdale à nervures"
+          ]
+        },
+        {
+          "id": 878,
+          "sku": "529036110",
+          "title": "Kit de courroie d'accessoire INA 529 0",
+          "matchedRefs": [
+            "0029935496"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Courroie trapézoïdale à nervures"
+          ]
+        }
+      ]
+    },
+    {
+      "plate": "DR860EY",
+      "kType": 108006,
+      "engine": "OM 651.921",
+      "family": "amortisseurs",
+      "slug": "amortisseur",
+      "nodeIds": [
+        100121
+      ],
+      "lt": "V",
+      "articles": 206,
+      "totalTecDoc": 206,
+      "stock": 18,
+      "shownUngated": 0,
+      "strong": 0,
+      "linked": 0,
+      "provenFP": 0,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": []
+    },
+    {
+      "plate": "GZ029MP",
+      "kType": 105905,
+      "engine": "R9M 408",
+      "family": "filtration",
+      "slug": "filtres-air",
+      "nodeIds": [
+        100260
+      ],
+      "lt": "L",
+      "articles": 119,
+      "totalTecDoc": 119,
+      "stock": 351,
+      "shownUngated": 6,
+      "strong": 6,
+      "linked": 0,
+      "provenFP": 0,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": []
+    },
+    {
+      "plate": "GZ029MP",
+      "kType": 105905,
+      "engine": "R9M 408",
+      "family": "freinage",
+      "slug": "plaquettes-de-frein",
+      "nodeIds": [
+        100030
+      ],
+      "lt": "L",
+      "articles": 346,
+      "totalTecDoc": 346,
+      "stock": 203,
+      "shownUngated": 5,
+      "strong": 3,
+      "linked": 0,
+      "provenFP": 2,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": [
+        {
+          "id": 4694,
+          "sku": "P68063",
+          "title": "Jeu de plaquettes de frein BREMBO P 68",
+          "matchedRefs": [
+            "95528436"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        },
+        {
+          "id": 4863,
+          "sku": "LP2191",
+          "title": "Jeu de plaquettes de frein DELPHI LP21",
+          "matchedRefs": [
+            "95528436"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        }
+      ]
+    },
+    {
+      "plate": "GZ029MP",
+      "kType": 105905,
+      "engine": "R9M 408",
+      "family": "distribution",
+      "slug": "composants-et-courroie-accessoire",
+      "nodeIds": [
+        100431,
+        100432,
+        100630
+      ],
+      "lt": "L",
+      "articles": 295,
+      "totalTecDoc": 295,
+      "stock": 31,
+      "shownUngated": 3,
+      "strong": 0,
+      "linked": 0,
+      "provenFP": 3,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": [
+        {
+          "id": 4933,
+          "sku": "529031710",
+          "title": "Kit de courroie d'accessoire INA 529 0",
+          "matchedRefs": [
+            "8200725951D",
+            "119231968R",
+            "119230802R"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Jeu de courroies trapézoïdales à nervures",
+            "Pompe à eau+Jeu de courroie trapézoïdale à nervures"
+          ]
+        },
+        {
+          "id": 4841,
+          "sku": "529035510",
+          "title": "Kit de courroie d'accessoire INA 529 0",
+          "matchedRefs": [
+            "8200725951D",
+            "119231968R",
+            "8200725951"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Jeu de courroies trapézoïdales à nervures",
+            "Pompe à eau+Jeu de courroie trapézoïdale à nervures"
+          ]
+        },
+        {
+          "id": 760,
+          "sku": "529024710",
+          "title": "Kit de courroie d'accessoire INA 529 0",
+          "matchedRefs": [
+            "117505337R",
+            "117507034R",
+            "1172000Q6D"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Jeu de courroies trapézoïdales à nervures",
+            "Pompe à eau+Jeu de courroie trapézoïdale à nervures"
+          ]
+        }
+      ]
+    },
+    {
+      "plate": "GZ029MP",
+      "kType": 105905,
+      "engine": "R9M 408",
+      "family": "amortisseurs",
+      "slug": "amortisseur",
+      "nodeIds": [
+        100121
+      ],
+      "lt": "L",
+      "articles": 222,
+      "totalTecDoc": 222,
+      "stock": 18,
+      "shownUngated": 0,
+      "strong": 0,
+      "linked": 0,
+      "provenFP": 0,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": []
+    },
+    {
+      "plate": "AD591BQ",
+      "kType": 26848,
+      "engine": "CJCC",
+      "family": "filtration",
+      "slug": "filtres-air",
+      "nodeIds": [
+        100260
+      ],
+      "lt": "V",
+      "articles": 141,
+      "totalTecDoc": 141,
+      "stock": 351,
+      "shownUngated": 11,
+      "strong": 10,
+      "linked": 0,
+      "provenFP": 1,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": [
+        {
+          "id": 848,
+          "sku": "LX823",
+          "title": "Filtre à air KNECHT LX 823",
+          "matchedRefs": [
+            "13712246997",
+            "LR007478",
+            "PHE100500"
+          ],
+          "here": 0,
+          "global": 2,
+          "source": [
+            "Filtre à air"
+          ]
+        }
+      ]
+    },
+    {
+      "plate": "AD591BQ",
+      "kType": 26848,
+      "engine": "CJCC",
+      "family": "freinage",
+      "slug": "plaquettes-de-frein",
+      "nodeIds": [
+        100030
+      ],
+      "lt": "V",
+      "articles": 710,
+      "totalTecDoc": 710,
+      "stock": 203,
+      "shownUngated": 17,
+      "strong": 9,
+      "linked": 0,
+      "provenFP": 8,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": [
+        {
+          "id": 4694,
+          "sku": "P68063",
+          "title": "Jeu de plaquettes de frein BREMBO P 68",
+          "matchedRefs": [
+            "440602070R"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        },
+        {
+          "id": 750,
+          "sku": "2433301",
+          "title": "Jeu de plaquettes de frein TEXTAR 2433",
+          "matchedRefs": [
+            "5N0698151A",
+            "5N0698151C",
+            "5N0698151B"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        },
+        {
+          "id": 809,
+          "sku": "2471001",
+          "title": "Jeu de plaquettes de frein TEXTAR 2471",
+          "matchedRefs": [
+            "8660000764",
+            "440608746R",
+            "410607585R"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        }
+      ]
+    },
+    {
+      "plate": "AD591BQ",
+      "kType": 26848,
+      "engine": "CJCC",
+      "family": "distribution",
+      "slug": "composants-et-courroie-accessoire",
+      "nodeIds": [
+        100431,
+        100432,
+        100630
+      ],
+      "lt": "V",
+      "articles": 720,
+      "totalTecDoc": 720,
+      "stock": 31,
+      "shownUngated": 6,
+      "strong": 1,
+      "linked": 0,
+      "provenFP": 5,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": [
+        {
+          "id": 221,
+          "sku": "529050010",
+          "title": "Kit de courroie d'accessoire INA 529 0",
+          "matchedRefs": [
+            "06H903137C",
+            "06B903137C",
+            "06B903137D"
+          ],
+          "here": 0,
+          "global": 2,
+          "source": [
+            "Courroie trapézoïdale à nervures"
+          ]
+        },
+        {
+          "id": 759,
+          "sku": "529058610",
+          "title": "Kit de courroie d'accessoire INA 529 0",
+          "matchedRefs": [
+            "038903315AG",
+            "03G145276",
+            "038903315AD"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Jeu de courroies trapézoïdales à nervures"
+          ]
+        },
+        {
+          "id": 772,
+          "sku": "529029110",
+          "title": "Kit de courroie d'accessoire INA 529 0",
+          "matchedRefs": [
+            "1617025580",
+            "5751H8",
+            "1611425780"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Jeu de courroies trapézoïdales à nervures"
+          ]
+        }
+      ]
+    },
+    {
+      "plate": "AD591BQ",
+      "kType": 26848,
+      "engine": "CJCC",
+      "family": "amortisseurs",
+      "slug": "amortisseur",
+      "nodeIds": [
+        100121
+      ],
+      "lt": "V",
+      "articles": 606,
+      "totalTecDoc": 606,
+      "stock": 18,
+      "shownUngated": 1,
+      "strong": 1,
+      "linked": 0,
+      "provenFP": 0,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": []
+    },
+    {
+      "plate": "CQ012PC",
+      "kType": 8684,
+      "engine": "8HP (DV4C)",
+      "family": "filtration",
+      "slug": "filtres-air",
+      "nodeIds": [
+        100260
+      ],
+      "lt": "V",
+      "articles": 140,
+      "totalTecDoc": 140,
+      "stock": 351,
+      "shownUngated": 6,
+      "strong": 6,
+      "linked": 0,
+      "provenFP": 0,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": []
+    },
+    {
+      "plate": "CQ012PC",
+      "kType": 8684,
+      "engine": "8HP (DV4C)",
+      "family": "freinage",
+      "slug": "plaquettes-de-frein",
+      "nodeIds": [
+        100030
+      ],
+      "lt": "V",
+      "articles": 646,
+      "totalTecDoc": 646,
+      "stock": 203,
+      "shownUngated": 17,
+      "strong": 8,
+      "linked": 0,
+      "provenFP": 9,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": [
+        {
+          "id": 131,
+          "sku": "0986494978",
+          "title": "Jeu de plaquettes de frein BOSCH 0 986",
+          "matchedRefs": [
+            "440602652R"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        },
+        {
+          "id": 4644,
+          "sku": "GDB1926",
+          "title": "Jeu de plaquettes de frein TRW GDB1926",
+          "matchedRefs": [
+            "425431",
+            "1607083180"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        },
+        {
+          "id": 4620,
+          "sku": "GDB1658",
+          "title": "Jeu de plaquettes de frein TRW GDB1658",
+          "matchedRefs": [
+            "1K0698151N",
+            "JZW698151",
+            "1K0698151F"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        }
+      ]
+    },
+    {
+      "plate": "CQ012PC",
+      "kType": 8684,
+      "engine": "8HP (DV4C)",
+      "family": "distribution",
+      "slug": "composants-et-courroie-accessoire",
+      "nodeIds": [
+        100431,
+        100432,
+        100630
+      ],
+      "lt": "V",
+      "articles": 833,
+      "totalTecDoc": 833,
+      "stock": 31,
+      "shownUngated": 2,
+      "strong": 0,
+      "linked": 0,
+      "provenFP": 2,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": [
+        {
+          "id": 758,
+          "sku": "529033510",
+          "title": "Kit de courroie d'accessoire INA 529 0",
+          "matchedRefs": [
+            "5750QH",
+            "5750QG",
+            "9803580580"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Courroie trapézoïdale à nervures"
+          ]
+        },
+        {
+          "id": 4999,
+          "sku": "529016710",
+          "title": "Kit de courroie d'accessoire INA 529 0",
+          "matchedRefs": [
+            "04L260849C",
+            "5750S4",
+            "5750S3"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Courroie trapézoïdale à nervures"
+          ]
+        }
+      ]
+    },
+    {
+      "plate": "CQ012PC",
+      "kType": 8684,
+      "engine": "8HP (DV4C)",
+      "family": "amortisseurs",
+      "slug": "amortisseur",
+      "nodeIds": [
+        100121
+      ],
+      "lt": "V",
+      "articles": 585,
+      "totalTecDoc": 585,
+      "stock": 18,
+      "shownUngated": 0,
+      "strong": 0,
+      "linked": 0,
+      "provenFP": 0,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": []
+    },
+    {
+      "plate": "GS627GS",
+      "kType": 19977,
+      "engine": "4HV",
+      "family": "filtration",
+      "slug": "filtres-air",
+      "nodeIds": [
+        100260
+      ],
+      "lt": "L",
+      "articles": 210,
+      "totalTecDoc": 210,
+      "stock": 351,
+      "shownUngated": 2,
+      "strong": 2,
+      "linked": 0,
+      "provenFP": 0,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": []
+    },
+    {
+      "plate": "GS627GS",
+      "kType": 19977,
+      "engine": "4HV",
+      "family": "freinage",
+      "slug": "plaquettes-de-frein",
+      "nodeIds": [
+        100030
+      ],
+      "lt": "L",
+      "articles": 921,
+      "totalTecDoc": 921,
+      "stock": 203,
+      "shownUngated": 9,
+      "strong": 8,
+      "linked": 0,
+      "provenFP": 1,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": [
+        {
+          "id": 4661,
+          "sku": "GDB1740",
+          "title": "Jeu de plaquettes de frein TRW GDB1740",
+          "matchedRefs": [
+            "425368"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Kit de plaquettes de frein, frein à disque"
+          ]
+        }
+      ]
+    },
+    {
+      "plate": "GS627GS",
+      "kType": 19977,
+      "engine": "4HV",
+      "family": "distribution",
+      "slug": "composants-et-courroie-accessoire",
+      "nodeIds": [
+        100431,
+        100432,
+        100630
+      ],
+      "lt": "L",
+      "articles": 784,
+      "totalTecDoc": 784,
+      "stock": 31,
+      "shownUngated": 1,
+      "strong": 0,
+      "linked": 0,
+      "provenFP": 1,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": [
+        {
+          "id": 4932,
+          "sku": "529047510",
+          "title": "Kit de courroie d'accessoire INA 529 0",
+          "matchedRefs": [
+            "03L903137G"
+          ],
+          "here": 0,
+          "global": 1,
+          "source": [
+            "Courroie trapézoïdale à nervures"
+          ]
+        }
+      ]
+    },
+    {
+      "plate": "GS627GS",
+      "kType": 19977,
+      "engine": "4HV",
+      "family": "amortisseurs",
+      "slug": "amortisseur",
+      "nodeIds": [
+        100121
+      ],
+      "lt": "L",
+      "articles": 499,
+      "totalTecDoc": 499,
+      "stock": 18,
+      "shownUngated": 0,
+      "strong": 0,
+      "linked": 0,
+      "provenFP": 0,
+      "ambiguous": 0,
+      "gateWouldHide": 0,
+      "blocklistWouldHide": 0,
+      "fpNeutralisedByFixes": 0,
+      "fpExamples": []
+    }
+  ],
+  "testB": [
+    {
+      "kType": 992,
+      "viaGetVehicleIdsByKType": "{\"status\":400,\"statusText\":\"Field 'countriesCarSelection' must be not null.\"}",
+      "viaGetLinkageTargets": "OPEL ASTRA J Sports Tourer (P10) 1.7 CDTI (35)"
+    },
+    {
+      "kType": 733,
+      "viaGetVehicleIdsByKType": "{\"status\":400,\"statusText\":\"Field 'countriesCarSelection' must be not null.\"}",
+      "viaGetLinkageTargets": "PEUGEOT 508 I (8D_) 2.2 HDi"
+    },
+    {
+      "kType": 2481,
+      "viaGetVehicleIdsByKType": "{\"status\":400,\"statusText\":\"Field 'countriesCarSelection' must be not null.\"}",
+      "viaGetLinkageTargets": "PORSCHE CAYENNE (92A) 3.0 Diesel"
+    },
+    {
+      "kType": 5853,
+      "viaGetVehicleIdsByKType": "{\"status\":400,\"statusText\":\"Field 'countriesCarSelection' must be not null.\"}",
+      "viaGetLinkageTargets": "RENAULT SCÉNIC III (JZ0/1_) 1.5 dCi"
+    }
+  ],
+  "testC": {
+    "kType": 105905,
+    "slug": "plaquettes-de-frein",
+    "nodeIds": [
+      100030
+    ],
+    "counts": {
+      "P": 346,
+      "L": 346
+    }
+  }
+}
