@@ -347,6 +347,10 @@ model VehicleLookupCache {
   carName     String
   mfrName     String
   vin         String?
+  // Кількість консультацій цієї плаки (кеш-хіти + перший реальний виклик VIS). Інкрементується
+  // на КОЖНОМУ запиті (resolve + search/results). Перша консультація = 1 реальний виклик VIS;
+  // решта = обслуговано кешем (зекономлені кредити). Для /visquota (вплив економайзера VIS).
+  lookups     Int      @default(1)
   createdAt   DateTime @default(now())
 
   @@index([plate])
