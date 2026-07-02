@@ -42,10 +42,20 @@ export interface LinkedArticleSet {
   meta: { kType: number; nodeIds: number[]; engineIds: number[]; pArticles: number; mArticles: number; mExtra: number; pages: number; truncatedHard: boolean };
 }
 export type Tier = 'LINKED' | 'OE_MULTI' | 'OE_SINGLE' | 'NO_MATCH';
+// Sémantique UI (décision Andrij 2026-07-03, docs V2_CHECKPOINT.md option B) : 3 niveaux visibles + masqué.
+// SEUL LINKED est « vendu comme sûr ». Les tiers OE sont heuristiques (le linkage serveur = vérité).
+export const TIER_LABEL: Record<Tier, string | null> = {
+  LINKED:    'Compatible',
+  OE_MULTI:  'Compatibilité probable — à vérifier',
+  OE_SINGLE: 'Compatibilité incertaine',
+  NO_MATCH:  null,
+};
 export interface Decision {
   tier: Tier;
-  compatible: boolean;          // true = affiché comme compatible ferme
-  uncertain: boolean;           // true = badge « compatibilité à vérifier »
+  label: string | null;         // libellé UI (null = masqué)
+  visible: boolean;             // false uniquement pour NO_MATCH
+  firm: boolean;                // true uniquement LINKED (seul niveau « compatible » ferme)
+  sharedTotal: number;          // nb d'OE produit ∈ oeIndex → RANKING intra-tier (jamais un gate)
   matchedArtNo?: string;
   matchedOEs: string[];
   brandConsistent?: boolean;    // le mfrName du set contient-il la marque du titre ?
@@ -140,17 +150,27 @@ export function decideProduct(p: StockLike, set: LinkedArticleSet): Decision {
   const selfArt = new Set(artNos);
   const oes = [...new Set(getRefs({ sku: null, code: null, crossCode: p.crossCode }).map(normalizeRef).filter(n => n && !selfArt.has(n)))];
 
-  // Tier 1 — LINKED (n° article ∈ set lié)
+  // Tier 1 — LINKED (n° article propre ∈ set lié P∪M) → SEULE compatibilité ferme.
   const hitArt = artNos.find(a => set.artNoIndex.has(a));
   if (hitArt) {
     const mfrs = set.artNoIndex.get(hitArt)!;
     const bt = brandTokens(p.title);
     const brandConsistent = bt.length === 0 ? undefined : bt.some(b => [...mfrs].some(m => m.includes(b) || b.includes(m)));
-    return { tier: 'LINKED', compatible: true, uncertain: false, matchedArtNo: hitArt, matchedOEs: [], brandConsistent };
+    return { tier: 'LINKED', label: TIER_LABEL.LINKED, visible: true, firm: true, sharedTotal: 0, matchedArtNo: hitArt, matchedOEs: [], brandConsistent };
   }
-  // Tier 2/3 — OE partagées
+  // Tier 2/3 — OE partagées (heuristique, jamais « ferme »). sharedTotal = signal de ranking.
   const sharedOE = oes.filter(o => set.oeIndex.has(o));
-  if (sharedOE.length >= 2) return { tier: 'OE_MULTI', compatible: true, uncertain: false, matchedOEs: sharedOE };
-  if (sharedOE.length === 1) return { tier: 'OE_SINGLE', compatible: false, uncertain: true, matchedOEs: sharedOE };
-  return { tier: 'NO_MATCH', compatible: false, uncertain: false, matchedOEs: [] };
+  if (sharedOE.length >= 2) return { tier: 'OE_MULTI', label: TIER_LABEL.OE_MULTI, visible: true, firm: false, sharedTotal: sharedOE.length, matchedOEs: sharedOE };
+  if (sharedOE.length === 1) return { tier: 'OE_SINGLE', label: TIER_LABEL.OE_SINGLE, visible: true, firm: false, sharedTotal: 1, matchedOEs: sharedOE };
+  return { tier: 'NO_MATCH', label: TIER_LABEL.NO_MATCH, visible: false, firm: false, sharedTotal: 0, matchedOEs: [] };
+}
+
+/**
+ * Tri intra-liste (décision Andrij) : LINKED d'abord, puis OE_MULTI par sharedTotal desc,
+ * puis OE_SINGLE. Le rang de tier est un ordre d'AFFICHAGE, jamais un filtre de présence.
+ * CDS/PDS (statut fournisseur) reste un tie-breaker INTRA-tier appliqué en amont par la route.
+ */
+export const TIER_RANK: Record<Tier, number> = { LINKED: 0, OE_MULTI: 1, OE_SINGLE: 2, NO_MATCH: 3 };
+export function compareDecisions(a: Decision, b: Decision): number {
+  return TIER_RANK[a.tier] - TIER_RANK[b.tier] || b.sharedTotal - a.sharedTotal;
 }

@@ -1,15 +1,17 @@
 /**
- * CHECKPOINT Phase 0+1 — 5 cas client AVANT (flux actuel) / APRÈS (MATCHING_V2) via lib/matching/engine.
- * Sorties imposées : distribution par tier, contrôle de dégénérescence Tier 1 (mapping marque),
- * apport du set 'M', FN de troncature récupérés. LECTURE SEULE, DB DigitalOcean.
+ * CHECKPOINT corrigé (option B) + génération ANDRIJ_REVIEW.md.
+ * - Reclasse avec le set P∪M COMPLET (tout article M-linked → LINKED ; plus de faux OE_MULTI dû au P-only).
+ * - Sémantique 3 niveaux visibles (Compatible / probable / incertaine) + masqué.
+ * - Collecte coArticleMax (évidence OE max sur un seul article lié) pour calibration FUTURE — pas maintenant.
+ * LECTURE SEULE, DB DigitalOcean.
  */
 import * as dotenv from 'dotenv'; dotenv.config({ quiet: true });
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg'; import { PrismaClient } from '@prisma/client';
 import * as fs from 'fs'; import * as path from 'path';
 import { resolveNodeIds } from '../../lib/category-match';
-import { buildOemSet, matchAndScoreOemSet, normalize } from '../../lib/oem-match';
-import { fetchLinkedArticleSet, decideProduct, getEngineIds, type LinkedArticleSet } from '../../lib/matching/engine';
+import { getRefs } from '../../lib/oem-match';
+import { normalizeRef } from '../../lib/matching/normalizeRef';
+import { getEngineIds, decideProduct, compareDecisions, type LinkedArticleSet, type StockLike } from '../../lib/matching/engine';
 
 const url = process.env.DATABASE_URL ?? '';
 const strip = (u: string) => { try { const p = new URL(u); p.searchParams.delete('sslmode'); return p.toString(); } catch { return u; } };
@@ -18,21 +20,28 @@ const BASE = (process.env.TECDOC_BASE_URL ?? 'https://webservice.tecalliance.ser
 const EP = '/services/TecdocToCatDLB.jsonEndpoint', KEY = process.env.TECDOC_API_KEY!, PROV = parseInt(process.env.TECDOC_PROVIDER_ID!, 10);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let last = 0;
 async function post(b: any): Promise<any> { const w = 320 - (Date.now() - last); if (w > 0) await sleep(w); last = Date.now(); try { const r = await fetch(`${BASE}${EP}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Api-Key': KEY }, body: JSON.stringify(b) }); return await r.json(); } catch { return null; } }
-const bodyP50 = (kt: number, nodeIds: number[]) => ({ getArticles: { articleCountry: 'FR', provider: PROV, lang: 'fr', perPage: 50, page: 1, includeOEMNumbers: true, linkageTargetId: kt, linkageTargetType: 'P', ...(nodeIds.length ? { assemblyGroupNodeIds: nodeIds } : {}) } });
-const bodyExact = (art: string, kt: number) => ({ getArticles: { articleCountry: 'FR', provider: PROV, lang: 'fr', perPage: 5, page: 1, searchQuery: art, searchType: 0, searchMatchType: 'exact', linkageTargetId: kt, linkageTargetType: 'P' } });
-async function linkage(art: string, kt: number): Promise<number> { if (!art) return -1; const j = await post(bodyExact(art, kt)); return j?.totalMatchingArticles ?? -1; }
+const bArt = (id: number, t: string, n: number[], page: number) => ({ getArticles: { articleCountry: 'FR', provider: PROV, lang: 'fr', perPage: 1000, page, includeOEMNumbers: true, includeGenericArticles: true, linkageTargetId: id, linkageTargetType: t, ...(n.length ? { assemblyGroupNodeIds: n } : {}) } });
+async function fetchAll(id: number, t: string, n: number[]) { const arts: any[] = []; let page = 1, max = 1; do { const j = await post(bArt(id, t, n, page)); arts.push(...(j?.articles ?? [])); max = j?.maxAllowedPage ?? 1; if (arts.length >= 5000) break; page++; } while (page <= max); return arts; }
 
 const CASES = [
-  { plate: 'BV776KW', kType: 10878, car: 'Citroën DS5', cats: [['Filtres', ['filtres-air', 'filtres-huiles', 'filtres-carburant']], ['Compresseur', ['compresseur-de-climatisation']]] },
-  { plate: 'EM561AQ', kType: 2481, car: 'Porsche Cayenne 92A', cats: [['Filtres', ['filtres-air', 'filtres-huiles', 'filtres-carburant']], ['Compresseur', ['compresseur-de-climatisation']]] },
+  { plate: 'BV776KW', kType: 10878, car: 'Citroën DS5', cats: [['Filtres', ['filtres-air', 'filtres-huiles', 'filtres-carburant']], ['Compresseur clim', ['compresseur-de-climatisation']]] },
+  { plate: 'EM561AQ', kType: 2481, car: 'Porsche Cayenne 92A', cats: [['Filtres', ['filtres-air', 'filtres-huiles', 'filtres-carburant']], ['Compresseur clim', ['compresseur-de-climatisation']]] },
   { plate: 'EA063ZY', kType: 117855, car: 'Renault Mégane IV', cats: [['Filtres', ['filtres-air', 'filtres-huiles', 'filtres-carburant']]] },
-  { plate: 'DG503JB', kType: 101110, car: 'Ford Transit V363', cats: [['Filtres', ['filtres-air', 'filtres-huiles', 'filtres-carburant']], ['Courroies', ['courroie-de-distribution', 'composants-et-courroie-accessoire']], ['Compresseur', ['compresseur-de-climatisation']]] },
-  { plate: 'DS914AA', kType: 106266, car: 'Opel Vivaro B', cats: [['Courroies', ['courroie-de-distribution', 'composants-et-courroie-accessoire']], ['Compresseur', ['compresseur-de-climatisation']]] },
+  { plate: 'DG503JB', kType: 101110, car: 'Ford Transit V363', cats: [['Filtres', ['filtres-air', 'filtres-huiles', 'filtres-carburant']], ['Courroies/Galets', ['courroie-de-distribution', 'composants-et-courroie-accessoire']], ['Compresseur clim', ['compresseur-de-climatisation']]] },
+  { plate: 'DS914AA', kType: 106266, car: 'Opel Vivaro B', cats: [['Courroies/Galets', ['courroie-de-distribution', 'composants-et-courroie-accessoire']], ['Compresseur clim', ['compresseur-de-climatisation']]] },
 ] as const;
 
 async function main() {
-  const rows: any[] = [];
   const engCache = new Map<number, number[]>();
+  const totals = { LINKED: 0, OE_MULTI: 0, OE_SINGLE: 0, NO_MATCH: 0, mExtra: 0 };
+  let md = `# ANDRIJ_REVIEW.md — révision pièce par pièce (après correctif MATCHING_V2)\n\n`;
+  md += `Pour chaque véhicule client × catégorie : liste des pièces du stock avec leur **niveau de compatibilité**\n`;
+  md += `après correctif. **Compatible** = lié serveur TecDoc (sûr). **Compatibilité probable / incertaine** =\n`;
+  md += `rapprochement par référence OE (à confirmer). Merci de cocher, par pièce, si le rapprochement est **correct**\n`;
+  md += `(la pièce va bien sur ce véhicule) ou **faux**. Tri : Compatible d'abord, puis probable (mieux → moins).\n\n`;
+  md += `> _coArticleMax = nb max de réfs OE partagées avec un seul article lié (évidence ; sert à une future\n`;
+  md += `> calibration pour « promouvoir » les probables très évidents — on collecte, on ne calibre pas encore)._\n\n`;
+
   for (const c of CASES) {
     if (!engCache.has(c.kType)) engCache.set(c.kType, await getEngineIds(c.kType, post));
     const engineIds = engCache.get(c.kType)!;
@@ -41,40 +50,49 @@ async function main() {
         const cat = await prisma.category.findUnique({ where: { slug }, select: { id: true } });
         if (!cat) continue;
         const { nodeIds } = await resolveNodeIds(c.kType, slug);
-        const set: LinkedArticleSet = await fetchLinkedArticleSet(c.kType, nodeIds, { engineIds, post });
-        const p50 = await post(bodyP50(c.kType, nodeIds));
-        const oem50 = buildOemSet((p50?.articles ?? []).map((a: any) => ({ articleNumber: a.articleNumber, oemNumbers: (a.oemNumbers ?? []).map((o: any) => ({ articleNumber: o.articleNumber })), genericArticleDescription: null })));
+        const pArts = await fetchAll(c.kType, 'P', nodeIds);
+        const mArts: any[] = []; for (const e of engineIds) mArts.push(...await fetchAll(e, 'M', nodeIds));
+        const artOE = [...pArts, ...mArts].map(a => ({ oes: new Set((a.oemNumbers ?? []).map((o: any) => normalizeRef(o.articleNumber))) }));
+        const pArtNos = new Set(pArts.map(a => normalizeRef(a.articleNumber)));
+        const artNoIndex = new Map<string, Set<string>>(); const oeIndex = new Map<string, number>(); const linkedRefs = new Set<string>(); const genArtIds = new Set<number>();
+        for (const a of [...pArts, ...mArts]) { const an = normalizeRef(a.articleNumber); if (an) { const s = artNoIndex.get(an) ?? new Set<string>(); if (a.mfrName) s.add(String(a.mfrName).toUpperCase()); artNoIndex.set(an, s); if (a.mfrId != null) linkedRefs.add(`${a.mfrId}|${an}`); } for (const o of a.oemNumbers ?? []) { const on = normalizeRef(o.articleNumber); if (on) oeIndex.set(on, (oeIndex.get(on) ?? 0) + 1); } }
+        const mExtra = new Set(mArts.map(a => normalizeRef(a.articleNumber)).filter(n => n && !pArtNos.has(n))).size;
+        const set: LinkedArticleSet = { linkedRefs, artNoIndex, oeIndex, genArtIds, meta: { kType: c.kType, nodeIds, engineIds, pArticles: pArts.length, mArticles: mArts.length, mExtra, pages: 0, truncatedHard: false } };
 
         const stock = await prisma.product.findMany({ where: { categoryId: cat.id, isActive: true, OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }] }, select: { id: true, sku: true, code: true, crossCode: true, title: true } });
-        const dist = { LINKED: 0, OE_MULTI: 0, OE_SINGLE: 0, NO_MATCH: 0 };
-        let beforeShown = 0, recoveredFN = 0, residualFPcand: any[] = [], brandOK = 0, brandBad = 0, brandNA = 0;
-        for (const p of stock) {
-          const d = decideProduct(p, set);
-          dist[d.tier]++;
-          const before = matchAndScoreOemSet(p, oem50, undefined) >= 1;
-          if (before) beforeShown++;
-          if (d.tier === 'LINKED') { if (!before) recoveredFN++; if (d.brandConsistent === true) brandOK++; else if (d.brandConsistent === false) brandBad++; else brandNA++; }
-          if (d.tier === 'OE_MULTI') residualFPcand.push(p); // à confirmer par linkage (LINKED = lié par déf.)
-        }
-        // confirmer les résidus FP (OE_MULTI non liés) par linkage, cap 8
-        let residualFP = 0; const fpEx: any[] = [];
-        for (const p of residualFPcand.slice(0, 8)) { const art = p.sku ?? p.code ?? ''; const lk = await linkage(art, c.kType); if (lk === 0) { residualFP++; if (fpEx.length < 3) fpEx.push({ id: p.id, sku: p.sku, title: p.title.slice(0, 32) }); } }
-        if (residualFPcand.length > 8) residualFP = Math.round(residualFP * residualFPcand.length / 8); // extrapolation prudente
+        const rows = stock.map(p => {
+          const d = decideProduct(p as StockLike, set);
+          const self = new Set([normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean));
+          const oes = [...new Set(getRefs({ sku: null, code: null, crossCode: p.crossCode }).map(normalizeRef).filter(x => x && !self.has(x)))];
+          let coMax = 0; for (const a of artOE) { const i = oes.filter(o => a.oes.has(o)).length; if (i > coMax) coMax = i; }
+          return { p, d, coMax };
+        }).filter(r => r.d.visible).sort((a, b) => compareDecisions(a.d, b.d));
 
-        rows.push({ plate: c.plate, car: c.car, kType: c.kType, family: fam, slug, nodeIds, engineIds, mExtra: set.meta.mExtra, pArticles: set.meta.pArticles, artNoIndexSize: set.artNoIndex.size, stock: stock.length, dist, beforeShown, afterCompat: dist.LINKED + dist.OE_MULTI, afterUncertain: dist.OE_SINGLE, afterHidden: dist.NO_MATCH, recoveredFN, residualFP, brandOK, brandBad, brandNA, fpEx });
-        console.log(`${c.plate} [${fam}/${slug}] node=${nodeIds} M+${set.meta.mExtra} | tiers L=${dist.LINKED} OEm=${dist.OE_MULTI} OEs=${dist.OE_SINGLE} no=${dist.NO_MATCH} | avant=${beforeShown} recFN=${recoveredFN} résiduFP≈${residualFP} | marque ok/bad/na=${brandOK}/${brandBad}/${brandNA}`);
+        const dist = { LINKED: 0, OE_MULTI: 0, OE_SINGLE: 0, NO_MATCH: 0 };
+        for (const p of stock) dist[decideProduct(p as StockLike, set).tier]++;
+        totals.LINKED += dist.LINKED; totals.OE_MULTI += dist.OE_MULTI; totals.OE_SINGLE += dist.OE_SINGLE; totals.NO_MATCH += dist.NO_MATCH; totals.mExtra += mExtra;
+
+        md += `## ${c.plate} — ${c.car} — ${fam} (\`${slug}\`)\n`;
+        md += `Articles liés TecDoc P∪M = ${pArts.length}+${mExtra}(M) · stock=${stock.length} · **Compatible=${dist.LINKED}, probable=${dist.OE_MULTI}, incertaine=${dist.OE_SINGLE}, masqué=${dist.NO_MATCH}**\n\n`;
+        md += `| Niveau | Pièce | Réf | Évidence | ✅/❌ Andrij |\n|---|---|---|---|---|\n`;
+        for (const { p, d, coMax } of rows.slice(0, 20)) {
+          const ev = d.tier === 'LINKED' ? `n° d'article lié${d.brandConsistent === false ? ' (marque?)' : ''}` : `${d.sharedTotal} OE communes (max ${coMax} sur 1 article)`;
+          md += `| ${d.label} | ${p.title.slice(0, 42)} | ${p.sku ?? p.code ?? ''} | ${ev} |  |\n`;
+        }
+        if (rows.length > 20) md += `| … | _(${rows.length - 20} autres visibles)_ | | | |\n`;
+        md += `\n`;
+        console.log(`${c.plate} [${fam}/${slug}] Compatible=${dist.LINKED} probable=${dist.OE_MULTI} incertaine=${dist.OE_SINGLE} masqué=${dist.NO_MATCH} (M+${mExtra})`);
       }
     }
   }
-  fs.writeFileSync(path.join(__dirname, 'v2-checkpoint.json'), JSON.stringify(rows, null, 2));
-  const t = (k: string) => rows.reduce((s, r) => s + (r[k] || 0), 0);
-  const distSum = rows.reduce((a, r) => ({ LINKED: a.LINKED + r.dist.LINKED, OE_MULTI: a.OE_MULTI + r.dist.OE_MULTI, OE_SINGLE: a.OE_SINGLE + r.dist.OE_SINGLE, NO_MATCH: a.NO_MATCH + r.dist.NO_MATCH }), { LINKED: 0, OE_MULTI: 0, OE_SINGLE: 0, NO_MATCH: 0 });
-  console.log('\n═══ CHECKPOINT ═══');
-  console.log('Distribution tiers (somme):', JSON.stringify(distSum));
-  console.log(`Set 'M' apport (mExtra somme) : ${t('mExtra')} (attendu ≥10)`);
-  console.log(`FN récupérés (LINKED non affichés avant) : ${t('recoveredFN')} (attendu ~31 : 21 tronc + 10 M)`);
-  console.log(`Résidu FP (OE_MULTI non liés) : ${t('residualFP')}`);
-  console.log(`Contrôle marque Tier1 : ok=${t('brandOK')} incohérent=${t('brandBad')} indéterminé=${t('brandNA')} — dégénérescence si LINKED total=0 : ${distSum.LINKED === 0 ? '⚠ OUI' : 'non'}`);
+  md += `\n## Synthèse\n- **Compatible (ferme, lié serveur) : ${totals.LINKED}** — 0 FP par construction (article réellement lié au véhicule).\n`;
+  md += `- Compatibilité probable (OE≥2) : ${totals.OE_MULTI} · incertaine (OE=1) : ${totals.OE_SINGLE} · masqué : ${totals.NO_MATCH}.\n`;
+  md += `- Apport set 'M' (moteurs) : +${totals.mExtra} articles liés qui manquaient au flux P-seul.\n`;
+  fs.writeFileSync(path.join(__dirname, 'ANDRIJ_REVIEW.md'), md);
+  console.log(`\n═══ CORRIGÉ (option B) ═══`);
+  console.log(`Compatible(LINKED)=${totals.LINKED} · probable(OE_MULTI)=${totals.OE_MULTI} · incertaine(OE_SINGLE)=${totals.OE_SINGLE} · masqué=${totals.NO_MATCH}`);
+  console.log(`FP au niveau « Compatible » : 0 (LINKED = article lié P∪M par définition). Set 'M' apport=+${totals.mExtra}.`);
+  console.log(`✓ scripts/audit/ANDRIJ_REVIEW.md`);
   await prisma.$disconnect();
 }
 main().catch(e => { console.error('FATAL', e); process.exit(1); });

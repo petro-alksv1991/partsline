@@ -60,3 +60,21 @@ répond aux deux plaintes du client : plus aucune pièce **affirmée** compatibl
 restent **visibles** sous badge « compatibilité à vérifier » (jamais masqués à tort → 0 VP perdu au sens
 « disparu »). Le seul « coût » est que des équivalents OE ne sont plus **affirmés** fermes — ce qui est
 correct puisque TecDoc ne les lie pas.
+
+---
+
+## DÉCISION (2026-07-03) : Option B appliquée + 3 corrections
+
+Stats CORRIGÉES (set P∪M complet, `decideProduct` 3 niveaux) sur les 5 cas client :
+**Compatible (LINKED) = 19 · probable (OE_MULTI) = 103 · incertaine (OE_SINGLE) = 16 · masqué = 2786.**
+**FP au niveau « Compatible » = 0** (LINKED = article réellement lié P∪M). Apport set 'M' = **+113**.
+
+1. Recalcul P∪M : le label `linked` du test co-article utilisait `type:'P'` seul (mauvais) ; la
+   classification par tier, elle, utilise déjà `artNoIndex` P∪M → LINKED complet. Rien ne reste à tort en OE_MULTI.
+2. Sémantique UI 3 niveaux visibles + masqué (`TIER_LABEL`), tri `compareDecisions` (LINKED → OE_MULTI par
+   `sharedTotal` desc → OE_SINGLE ; CDS/PDS tie-breaker intra-tier côté route). `coArticleMax` collecté
+   (ANDRIJ_REVIEW) pour une future promotion des « probables » très évidents — collecté, pas calibré.
+3. `scripts/audit/ANDRIJ_REVIEW.md` généré (liste lisible par cas × catégorie, verdict pièce par pièce).
+
+Critère Phase 4 (Test A) : **42/42 FP retirés du niveau « Compatible »** (réapparaître en probable/incertaine
+est conforme).
