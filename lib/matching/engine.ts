@@ -67,6 +67,24 @@ const HARD_ARTICLE_CAP = 5000;  // garde-fou dur par (kType,nodeId)
 
 type RawArticle = { articleNumber: string; mfrId?: number; mfrName?: string; oemNumbers?: { articleNumber: string }[]; genericArticles?: { genericArticleId?: number }[] };
 
+// Version des données TecDoc (getPegasusVersionInfo2) — clé d'invalidation du cache. Cache mémoire 24h.
+// Repli robuste : si l'appel échoue, bucket hebdomadaire (le cache s'invalide au pire chaque semaine).
+let versionCache: { v: string; at: number } | null = null;
+export async function getTecdocVersion(post: Poster = defaultPost): Promise<string> {
+  if (versionCache && Date.now() - versionCache.at < 24 * 60 * 60 * 1000) return versionCache.v;
+  const { provider } = cfg();
+  let v = '';
+  try {
+    const j = await post({ getPegasusVersionInfo2: { provider } });
+    // ex. { dataVersion:"07-2026", build:2044, revision:5 } → "07-2026-b2044r5"
+    if (j?.dataVersion) v = `${j.dataVersion}-b${j.build ?? 0}r${j.revision ?? 0}`.slice(0, 40);
+    else v = String(j?.pegasusVersion ?? j?.version ?? '').slice(0, 40);
+  } catch { /* repli ci-dessous */ }
+  if (!v) v = `wk-${new Date().getUTCFullYear()}-${Math.floor(Date.now() / (7 * 86400000))}`;
+  versionCache = { v, at: Date.now() };
+  return v;
+}
+
 // Résolution des moteurs (engineIds) — type:'P' résout VP ET LCV (prouvé Transit 101110 + Mégane 117855).
 export async function getEngineIds(kType: number, post: Poster = defaultPost): Promise<number[]> {
   const { provider } = cfg();
