@@ -20,6 +20,7 @@ const settingsItems = [
   { href: "/admin/profile", label: "Профіль" },
   { href: "/admin/contacts", label: "Контакти" },
   { href: "/admin/discount", label: "Знижка" },
+  { href: "/admin/vis-quota", label: "Quota VIS" },
 ]
 
 const catalogItems = [
