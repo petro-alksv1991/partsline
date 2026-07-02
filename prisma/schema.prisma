@@ -44,6 +44,7 @@ model Product {
   cartItems        CartItem[]
   invoiceItems     InvoiceItem[]
   repairOrderParts RepairOrderPart[]
+  productSaleItems ProductSaleItem[]
   ktypeOverrides   ProductKtypeOverride[]
   riskFlag         ProductRiskFlag?
 }
@@ -262,6 +263,32 @@ model RepairOrderPart {
   qty           Int          @default(1)
 
   @@index([repairOrderId])
+  @@index([productId])
+}
+
+// Продаж (може містити багато продуктів через ProductSaleItem).
+model ProductSale {
+  id        Int               @id @default(autoincrement())
+  items     ProductSaleItem[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@index([createdAt])
+}
+
+// Позиція продажу. Snapshot продукту; при видаленні Product зв'язок обнуляється, запис лишається.
+model ProductSaleItem {
+  id            Int         @id @default(autoincrement())
+  productSale   ProductSale @relation(fields: [productSaleId], references: [id], onDelete: Cascade)
+  productSaleId Int
+  product       Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productId     Int?
+  title         String
+  price         Decimal     @db.Decimal(10, 2)
+  quantityStore Int
+  image         String?
+
+  @@index([productSaleId])
   @@index([productId])
 }
 
