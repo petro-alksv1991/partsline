@@ -100,6 +100,36 @@ const BATCH2_FIXED: Array<[number, string]> = [
 // Marques priorisées pour couvrir les segments visés (italien, asiatique, utilitaires).
 const BATCH2_PRIORITY = /fiat|iveco|alfa|lancia|toyota|hyundai|kia|nissan|honda|mazda|suzuki|mitsubishi|lexus|dacia|jumpy|master|daily|ducato|boxer|jumper/i;
 
+// ── Batch 3 (2026-07-02) : аудит панелі ЕЛАРЖИ — véhicules JAMAIS audités ─────────────────
+// Панель авто-обрана з VehicleLookupCache prod (scripts/audit-select-panel.ts), топ-трафік,
+// що НЕ входить у 33 kTypes batch 1+2 (ані 26848, вичерпно перевіреного в аудиті компресорів).
+// Пріоритет — нові марки/сегменти: Volvo, Opel, Iveco, Lexus, BMW X3, Audi Q5, Toyota SUV…
+const BATCH3 = process.env.QA_BATCH === '3';
+// 14 нових kTypes batch 2 (з docs/full-qa-report-batch2.md) — теж виключаємо як «вже протестовані».
+const BATCH2_TESTED = new Set([119852, 108006, 33279, 19977, 19255, 55337, 138701, 113674, 19050, 11130, 28507, 59730, 108851, 152503]);
+const BATCH3_FIXED: Array<[number, string]> = [
+  [10878,  'CITROËN DS5 (cache ×2)'],
+  [106279, 'VOLVO V40 (525) (cache ×2)'],
+  [106266, 'OPEL VIVARO B Fourgon (X82) (cache ×2)'],
+  [145525, 'RENAULT TRAFIC III Fourgon (FG_) (cache ×1)'],
+  [31567,  'TOYOTA VERSO (_R2_) (cache ×1)'],
+  [31136,  'TOYOTA RAV 4 III (_A3_) (cache ×1)'],
+  [31011,  'BMW X3 (E83) (cache ×1)'],
+  [19634,  'VW TOURAN (1T1, 1T2) (cache ×1)'],
+  [16658,  'MERCEDES-BENZ CLK (C209) (cache ×1)'],
+  [13163,  'MERCEDES-BENZ CLASSE M (W163) (cache ×1)'],
+  [133255, 'CITROËN BERLINGO Camionnette/Monospace (K9) (cache ×1)'],
+  [10929,  'VW TIGUAN (5N_) (cache ×1)'],
+  [5853,   'RENAULT SCÉNIC III (JZ0/1_) (cache ×1)'],
+  [45231,  'LEXUS RX (_U3_) (cache ×1)'],
+  [129833, 'TOYOTA RAV 4 IV (_A4_) (cache ×1)'],
+  [131250, 'MERCEDES-BENZ SPRINTER 3,5-t Fourgon (B907, B910) (cache ×1)'],
+  [19053,  'RENAULT CLIO III (BR0/1, CR0/1) variante (cache ×1)'],
+  [18691,  'OPEL ZAFIRA / ZAFIRA FAMILY B (A05) (cache ×1)'],
+  [14983,  'MERCEDES-BENZ SPRINTER 4-t Châssis (B904) (cache ×1)'],
+  [57393,  'RENAULT SCÉNIC III (JZ0/1_) variante (cache ×1)'],
+];
+
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface KT { kt: number; label: string; linkage: LinkageTargetType; enginePrefix?: string; nFacets: number; driveType?: string }
 type Stock = { id: number; categoryId: number; sku: string | null; code: string | null; crossCode: string | null; title: string; slug: string };
@@ -298,6 +328,16 @@ async function main() {
     premiumNote = 'N/A (batch 2 — segments italien/AWD/utilitaire/asiatique)';
     console.log(`\nBATCH 2 — confirmés : 119852 (Fiat Doblo), 108006 (re-test AWD/4Matic)`);
     console.log(`Candidats cache (hors 20 batch-1, priorisés segments) : ${cand.map(r => `${r.kt} ${r.mfr} ${r.car} ×${r.hits}`).join(' | ') || '∅'}\n`);
+  } else if (BATCH3) {
+    // Панель ЕЛАРЖИ фіксована (авто-обрана з кешу). Виключаємо будь-який вже протестований kType
+    // (batch 1 ∪ batch 2) як запобіжник, якщо трафік кешу змінився з моменту вибору.
+    const already = new Set<number>([...BATCH1_TESTED, ...BATCH2_TESTED]);
+    for (const [kt, label] of BATCH3_FIXED) {
+      if (already.has(kt)) { console.log(`  ✗ skip ${kt} (${label}) — вже протестований batch 1/2`); continue; }
+      pool.push([kt, label]);
+    }
+    premiumNote = 'N/A (batch 3 — панель élargi, véhicules jamais audités : Volvo/Opel/Iveco/Lexus/BMW X3/Audi Q5/SUV/LCV/MPV)';
+    console.log(`\nBATCH 3 — панель élargi : ${pool.length} нових kTypes (авто-обрані з VehicleLookupCache, hors 33 déjà testés)`);
   } else {
     const fixedKts = new Set(FIXED.map(f => f[0]));
     // Slot premium : 1 BMW Série 5 ou Audi A6 présent dans le cache (brief).
@@ -329,7 +369,7 @@ async function main() {
 
   // ── Plan d'exécution (tiering brief) ────────────────────────────────────────
   // Batch 2 : toutes les 91 catégories × nouveaux kTypes (pas de Tier 2 restreint).
-  const FULL = process.env.QA_FULL === '1' || BATCH2;
+  const FULL = process.env.QA_FULL === '1' || BATCH2 || BATCH3;
   const repKts = kTypes.filter(k => REPRESENTATIVE.includes(k.kt));
   // Tier 1 : fort stock × tous kTypes ; Tier 2 : faible stock × représentatifs (ou tous si QA_FULL).
   type Combo = { cat: typeof testCats[number]; kt: KT };
@@ -365,8 +405,8 @@ async function main() {
 
   // ── Non-régression batch 1 (avant le balayage batch 2) ──────────────────────
   let nonRegression: OverrideCheck[] = [];
-  if (BATCH2) {
-    console.log('\n── NON-RÉGRESSION BATCH 1 : re-vérif linkage des overrides QA-2026-06-30 (post-activation marques) ──');
+  if (BATCH2 || BATCH3) {
+    console.log('\n── NON-RÉGRESSION : re-vérif linkage des overrides QA-2026-06-30 (toujours NON liés au véhicule ?) ──');
     nonRegression = await verifyBatch1Overrides();
     const broken = nonRegression.filter(o => !o.stillCorrect);
     console.log(`  ${nonRegression.length} overrides re-vérifiés | toujours corrects : ${nonRegression.length - broken.length} | À REVOIR : ${broken.length}\n`);
@@ -544,7 +584,9 @@ async function main() {
   const gapSlugs = [...new Set(gaps.map(g => g.slug))];
   writeReport({ today, kTypes, testCats, highStock, lowStock, combos: combos.length, withResults, emptyResults,
     falsePositives, falseNegatives, bugs, gaps, gapSlugs, cleanCats, incompatibleShown, fpSuspects, premiumNote, stockByCat, catById,
-    batch2: BATCH2, nonRegression });
+    batch2: BATCH2 || BATCH3, batchNum: BATCH3 ? 3 : BATCH2 ? 2 : 1,
+    reportPath: BATCH3 ? 'docs/full-qa-report-batch3.md' : BATCH2 ? 'docs/full-qa-report-batch2.md' : 'docs/full-qa-report.md',
+    nonRegression });
 
   // ── Résumé console (FP/FN d'abord, conformément au brief) ───────────────────
   const fpRel = falsePositives.filter(f => !f.globalFetch), fpGlob = falsePositives.filter(f => f.globalFetch);
@@ -562,11 +604,11 @@ async function main() {
   console.log(`Suspects FP non confirmés : ${fpSuspects.length - falsePositives.length}`);
   console.log(`Override 'incompatible' avec match (à auditer) : ${incompatibleShown.length}`);
   console.log(`Catégories 100% propres sur tous kTypes testés : ${cleanCats.length}/${testCats.length}`);
-  if (BATCH2) {
+  if (BATCH2 || BATCH3) {
     const broken = nonRegression.filter(o => !o.stillCorrect).length;
-    console.log(`Non-régression overrides batch 1 : ${nonRegression.length} re-vérifiés, ${broken} à revoir`);
+    console.log(`Non-régression overrides incompatible : ${nonRegression.length} re-vérifiés, ${broken} à revoir`);
   }
-  console.log(`\n✓ Rapport : ${BATCH2 ? 'docs/full-qa-report-batch2.md' : 'docs/full-qa-report.md'}`);
+  console.log(`\n✓ Rapport : ${BATCH3 ? 'docs/full-qa-report-batch3.md' : BATCH2 ? 'docs/full-qa-report-batch2.md' : 'docs/full-qa-report.md'}`);
   await prisma.$disconnect();
 }
 
@@ -578,24 +620,35 @@ function writeReport(d: {
   falsePositives: FalsePositive[]; falseNegatives: FalseNegative[]; bugs: BugRec[]; gaps: GapRec[]; gapSlugs: string[];
   cleanCats: string[]; incompatibleShown: FalseNegative[]; fpSuspects: FpSuspect[]; premiumNote: string;
   stockByCat: Map<number, Stock[]>; catById: Map<number, { slug: string; name: string }>;
-  batch2: boolean; nonRegression: OverrideCheck[];
+  batch2: boolean; batchNum: number; reportPath: string; nonRegression: OverrideCheck[];
 }): void {
-  let md = d.batch2
+  let md = d.batchNum === 3
+    ? `# Rapport QA exhaustif — BATCH 3 (panel élargi, véhicules jamais audités) — ${d.today}\n\n`
+    : d.batch2
     ? `# Rapport QA exhaustif — BATCH 2 (segments additionnels, post-activation marques) — ${d.today}\n\n`
     : `# Rapport QA exhaustif — validation pré-livraison Andrij — ${d.today}\n\n`;
 
   if (d.batch2) {
-    md += `> **Contexte batch 2** : exécuté le ${d.today}, APRÈS l'activation complète des marques TecAlliance\n`;
-    md += `> (provider 25902) le matin même. Ce batch teste de NOUVEAUX kTypes (segments absents du batch 1 :\n`;
-    md += `> italien, AWD/4Matic, utilitaires non-MB/Ford, asiatique) ET un catalogue de marques plus large.\n`;
-    md += `> Tout gap catalogue apparaissant résolu par rapport à l'attendu = **effet de l'activation marques**\n`;
-    md += `> (bonne nouvelle), pas une correction de bug. Méthodo identique au batch 1 (pipeline route.ts,\n`;
-    md += `> ÉTAPE C/D/E, confirmation FP par preuve linkage searchType=0 — pas heuristique).\n\n`;
+    if (d.batchNum === 3) {
+      md += `> **Contexte batch 3** : audit du panel ÉLARGI (${d.today}). Panel auto-sélectionné depuis\n`;
+      md += `> VehicleLookupCache prod (top trafic), EXCLUANT les 33 kTypes déjà testés en batch 1+2 —\n`;
+      md += `> véhicules JAMAIS audités : marques neuves (Volvo, Opel, Iveco, Lexus), SUV premium\n`;
+      md += `> (BMW X3, Audi Q5, RAV4, Tiguan), utilitaires (Trafic, Vivaro, Sprinter B907/B904, Berlingo),\n`;
+      md += `> monospaces (Touran, Zafira, Scénic). Pipeline route.ts complet (blocklist sous-composants +\n`;
+      md += `> gate linkage universel), confirmation FP par preuve linkage searchType=0 — jamais heuristique.\n\n`;
+    } else {
+      md += `> **Contexte batch 2** : exécuté le ${d.today}, APRÈS l'activation complète des marques TecAlliance\n`;
+      md += `> (provider 25902) le matin même. Ce batch teste de NOUVEAUX kTypes (segments absents du batch 1 :\n`;
+      md += `> italien, AWD/4Matic, utilitaires non-MB/Ford, asiatique) ET un catalogue de marques plus large.\n`;
+      md += `> Tout gap catalogue apparaissant résolu par rapport à l'attendu = **effet de l'activation marques**\n`;
+      md += `> (bonne nouvelle), pas une correction de bug. Méthodo identique au batch 1 (pipeline route.ts,\n`;
+      md += `> ÉTAPE C/D/E, confirmation FP par preuve linkage searchType=0 — pas heuristique).\n\n`;
+    }
 
     // Segments couverts (driveType réel TecDoc). NB: TecDoc FR dit « Traction intégrale » (avec
     // accent) pour l'AWD → matcher int[ée]gral (sinon l'accent é fait rater le match).
     const awd = d.kTypes.filter(k => /int[ée]gral|4matic|quattro|xdrive|allrad|4motion|4x4|all.?wheel/i.test(k.driveType ?? ''));
-    md += `### kTypes batch 2 testés & segments\n\n`;
+    md += `### kTypes batch ${d.batchNum} testés & segments\n\n`;
     md += `| kType | linkage | facettes | driveType | Libellé |\n|---|---|---|---|---|\n`;
     for (const k of d.kTypes) md += `| ${k.kt} | ${k.linkage} | ${k.nFacets} | ${k.driveType ?? '—'} | ${k.label} |\n`;
     md += `\n_Transmission intégrale (driveType) détectée : ${awd.length > 0 ? awd.map(k => `${k.kt} (${k.driveType})`).join(', ') : 'aucune sur cet échantillon — segment AWD à documenter comme non couvert si attendu'}._\n\n`;
@@ -775,7 +828,7 @@ function writeReport(d: {
   md += `score de matching seul. Lecture seule DB prod. TecDoc provider 25902.\n`;
 
   mkdirSync('docs', { recursive: true });
-  writeFileSync(d.batch2 ? 'docs/full-qa-report-batch2.md' : 'docs/full-qa-report.md', md);
+  writeFileSync(d.reportPath, md);
 }
 
 main().catch(e => { console.error('FATAL:', e); process.exit(1); });
