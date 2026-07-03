@@ -41,7 +41,7 @@ export default function SalesPage() {
 
   const columns: DataTableColumn<ProductSale>[] = [
     {
-      header: 'ID',
+      header: '#',
       headerClassName: 'w-20',
       cell: (sale) => <span className="text-muted-foreground">{sale.id}</span>,
     },
