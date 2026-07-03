@@ -243,19 +243,11 @@ export async function POST(req: Request) {
 
     log.info({ compatibleStockCount: stockResults.length }, 'Compatible stock products found');
 
-    // STEP 4: Fallback - if no OEM matches, show ALL stock products
+    // Fallback «показати ВЕСЬ стік» ВИДАЛЕНО (аудит TecDoc / MATCHING_V2): нефільтрований каталог
+    // при 0 збігах заборонено — краще 0 результатів, ніж хибний. Цей роут усе одно мертвий
+    // (немає викликів з фронту; GET закоментовано) → жодного fallback тут.
     if (stockResults.length === 0) {
-      stockResults = compatibleProducts.map(product => ({
-        id: product.id,
-        sku: product.sku,
-        title: product.title,
-        price: typeof product.price === 'number' ? product.price : parseFloat(product.price.toString()),
-        slug: product.slug,
-        quantityStore: product.quantityStore,
-        quantityStock: product.quantityStock,
-        imageUrl: product.images[0]?.url,
-      }));
-      log.info({ fallbackCount: stockResults.length }, 'No OEM match — showing all stock as fallback');
+      log.info({ kTypeNumber }, 'Немає OEM-збігу — 0 результатів (без fallback-каталогу, заборонено)');
     }
   } catch (err) {
     // Non-fatal: continue without stock results

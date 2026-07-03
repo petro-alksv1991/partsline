@@ -1,0 +1,219 @@
+/**
+ * MATCHING_V2 — рушій рішення сумісності продукт↔авто (єдине джерело).
+ * Споживається /api/search/results І /api/category/products (кінець дубльованої логіки).
+ * Активний лише якщо process.env.MATCHING_V2 === 'on' (поступовий rollout); інакше старий флоу.
+ *
+ * Принцип: істина = множина артикулів,
+ * РЕАЛЬНО зв'язаних з авто на сервері TecDoc (P ∪ двигуни 'M'), НЕ «спільна ≥1 OE».
+ *
+ * Крок 1: fetchLinkedArticleSet — set істини (реальна пагінація, P ∪ M).
+ * Крок 2: рішення — бінарне (decideBinary) або застаріле 4-рівневе (decideProduct).
+ */
+import { normalizeRef } from './normalizeRef';
+import { getRefs } from '../oem-match';
+
+// ─── Виділений транспорт TecDoc (ізольований від legacy для флага) ────────────
+const BASE = (process.env.TECDOC_BASE_URL ?? 'https://webservice.tecalliance.services/pegasus-3-0').replace(/\/$/, '');
+const ENDPOINT = '/services/TecdocToCatDLB.jsonEndpoint';
+function cfg() {
+  const apiKey = process.env.TECDOC_API_KEY;
+  const provider = parseInt(process.env.TECDOC_PROVIDER_ID ?? '', 10);
+  if (!apiKey || Number.isNaN(provider)) throw new Error('TECDOC_API_KEY / TECDOC_PROVIDER_ID manquants');
+  return { apiKey, provider };
+}
+export type Poster = (body: Record<string, unknown>) => Promise<any>;
+const defaultPost: Poster = async (body) => {
+  const { apiKey } = cfg();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const res = await fetch(`${BASE}${ENDPOINT}`, { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json', 'X-Api-Key': apiKey }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`TecDoc HTTP ${res.status}`);
+    return await res.json();
+  } finally { clearTimeout(timer); }
+};
+
+// ─── Типи ─────────────────────────────────────────────────────────────────────
+export interface LinkedArticleSet {
+  linkedRefs: Set<string>;                 // "mfrId|artNoNorm" (сильна ідентичність)
+  artNoIndex: Map<string, Set<string>>;    // artNoNorm → mfrNames (Tier 1, толерантно до марки)
+  oeIndex: Map<string, number>;            // oeNorm → к-сть зв'язаних артикулів з нею
+  oeToConstructors: Map<string, Set<number>>; // oeNorm → mfrId виробників (бінарний OE_BRAND)
+  genArtIds: Set<number>;
+  meta: { kType: number; nodeIds: number[]; engineIds: number[]; pArticles: number; mArticles: number; mExtra: number; pages: number; truncatedHard: boolean };
+}
+export type Tier = 'LINKED' | 'OE_MULTI' | 'OE_SINGLE' | 'NO_MATCH';
+// Семантика UI (застаріла 3-рівнева, до бінарного перемикача): 3 видимі рівні + приховано.
+// ЛИШЕ LINKED «продається як певний». OE-рівні евристичні (linkage сервера = істина).
+export const TIER_LABEL: Record<Tier, string | null> = {
+  LINKED:    'Compatible',
+  OE_MULTI:  'Compatibilité probable — à vérifier',
+  OE_SINGLE: 'Compatibilité incertaine',
+  NO_MATCH:  null,
+};
+export interface Decision {
+  tier: Tier;
+  label: string | null;         // підпис UI (null = приховано)
+  visible: boolean;             // false лише для NO_MATCH
+  firm: boolean;                // true лише LINKED (єдиний «певний» рівень)
+  sharedTotal: number;          // к-сть OE продукту ∈ oeIndex → РАНЖУВАННЯ в межах рівня (не gate)
+  matchedArtNo?: string;
+  matchedOEs: string[];
+  brandConsistent?: boolean;    // чи містить mfrName set-у марку з назви?
+}
+export interface StockLike { id: number; sku: string | null; code: string | null; crossCode: string | null; title: string }
+
+const PER_PAGE = 1000;          // перевірене макс. значення; далі пагінуємо
+const HARD_ARTICLE_CAP = 5000;  // жорсткий запобіжник на (kType,nodeId)
+
+type RawArticle = { articleNumber: string; mfrId?: number; mfrName?: string; oemNumbers?: { articleNumber: string; mfrId?: number }[]; genericArticles?: { genericArticleId?: number }[] };
+
+// Версія даних TecDoc (getPegasusVersionInfo2) — ключ інвалідації кешу. Кеш пам'яті 24г.
+// Стійкий репли: якщо виклик падає — тижневий bucket (кеш інвалідується щонайгірше щотижня).
+let versionCache: { v: string; at: number } | null = null;
+export async function getTecdocVersion(post: Poster = defaultPost): Promise<string> {
+  if (versionCache && Date.now() - versionCache.at < 24 * 60 * 60 * 1000) return versionCache.v;
+  const { provider } = cfg();
+  let v = '';
+  try {
+    const j = await post({ getPegasusVersionInfo2: { provider } });
+    // напр. { dataVersion:"07-2026", build:2044, revision:5 } → "07-2026-b2044r5"
+    if (j?.dataVersion) v = `${j.dataVersion}-b${j.build ?? 0}r${j.revision ?? 0}`.slice(0, 40);
+    else v = String(j?.pegasusVersion ?? j?.version ?? '').slice(0, 40);
+  } catch { /* репли нижче */ }
+  if (!v) v = `wk-${new Date().getUTCFullYear()}-${Math.floor(Date.now() / (7 * 86400000))}`;
+  versionCache = { v, at: Date.now() };
+  return v;
+}
+
+// Резолюція двигунів (engineIds) — type:'P' резолвить VP І LCV (доведено Transit 101110 + Mégane 117855).
+export async function getEngineIds(kType: number, post: Poster = defaultPost): Promise<number[]> {
+  const { provider } = cfg();
+  const j = await post({ getLinkageTargets: { linkageTargetCountry: 'fr', lang: 'fr', provider, linkageTargetIds: { type: 'P', id: kType }, perPage: 5, page: 1 } }).catch(() => null);
+  const engines = j?.linkageTargets?.[0]?.engines;
+  return Array.isArray(engines) ? engines.map((e: any) => e?.id).filter((x: any): x is number => typeof x === 'number') : [];
+}
+
+// Отримує ВСІ артикули (linkageTargetId, type, nodeIds) з реальною пагінацією.
+async function fetchAllArticles(linkageTargetId: number, linkageTargetType: 'P' | 'M', nodeIds: number[], post: Poster): Promise<{ articles: RawArticle[]; pages: number; hardCapped: boolean }> {
+  const { provider } = cfg();
+  const all: RawArticle[] = [];
+  let page = 1, maxPage = 1, pages = 0, hardCapped = false;
+  do {
+    const body = { getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: PER_PAGE, page, includeOEMNumbers: true, includeGenericArticles: true, linkageTargetId, linkageTargetType, ...(nodeIds.length ? { assemblyGroupNodeIds: nodeIds } : {}) } };
+    const j = await post(body).catch(() => null);
+    pages++;
+    const arts: RawArticle[] = j?.articles ?? [];
+    all.push(...arts);
+    maxPage = j?.maxAllowedPage ?? 1;
+    if (all.length >= HARD_ARTICLE_CAP) { hardCapped = true; break; }
+    page++;
+  } while (page <= maxPage);
+  return { articles: all, pages, hardCapped };
+}
+
+/**
+ * Set істини P ∪ M для (kType, nodeIds). Запитує ЛИШЕ oemNumbers + genericArticles
+ * (мінімальний payload). engineIds передаються, щоб уникнути 2-го виклику, якщо вже резолвлені.
+ */
+export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], opts: { engineIds?: number[]; post?: Poster } = {}): Promise<LinkedArticleSet> {
+  const post = opts.post ?? defaultPost;
+  const engineIds = opts.engineIds ?? await getEngineIds(kType, post);
+
+  const p = await fetchAllArticles(kType, 'P', nodeIds, post);
+  const mAll: RawArticle[] = [];
+  let mPages = 0, hard = p.hardCapped;
+  for (const eid of engineIds) { const m = await fetchAllArticles(eid, 'M', nodeIds, post); mAll.push(...m.articles); mPages += m.pages; hard = hard || m.hardCapped; }
+
+  const linkedRefs = new Set<string>();
+  const artNoIndex = new Map<string, Set<string>>();
+  const oeIndex = new Map<string, number>();
+  const oeToConstructors = new Map<string, Set<number>>();
+  const genArtIds = new Set<number>();
+  const pArtNos = new Set<string>();
+  const ingest = (arts: RawArticle[]) => {
+    for (const a of arts) {
+      const an = normalizeRef(a.articleNumber);
+      if (an) {
+        if (a.mfrId != null) linkedRefs.add(`${a.mfrId}|${an}`);
+        const s = artNoIndex.get(an) ?? new Set<string>(); if (a.mfrName) s.add(a.mfrName.toUpperCase()); artNoIndex.set(an, s);
+      }
+      for (const g of a.genericArticles ?? []) if (g.genericArticleId) genArtIds.add(g.genericArticleId);
+      for (const o of a.oemNumbers ?? []) {
+        const on = normalizeRef(o.articleNumber); if (!on) continue;
+        oeIndex.set(on, (oeIndex.get(on) ?? 0) + 1);
+        if (o.mfrId != null) { const c = oeToConstructors.get(on) ?? new Set<number>(); c.add(o.mfrId); oeToConstructors.set(on, c); }
+      }
+    }
+  };
+  for (const a of p.articles) pArtNos.add(normalizeRef(a.articleNumber));
+  ingest(p.articles);
+  ingest(mAll);
+  const mExtra = new Set(mAll.map(a => normalizeRef(a.articleNumber)).filter(n => n && !pArtNos.has(n))).size;
+
+  return { linkedRefs, artNoIndex, oeIndex, oeToConstructors, genArtIds, meta: { kType, nodeIds, engineIds, pArticles: p.articles.length, mArticles: mAll.length, mExtra, pages: p.pages + mPages, truncatedHard: hard } };
+}
+
+// Кандидат-марка(и) з назви продукту (токени ≥3, літерні).
+// Для перевірки узгодженості марки (виродження Tier 1), НЕ жорсткий фільтр.
+export function brandTokens(title: string): string[] {
+  return (title.toUpperCase().match(/[A-ZÀ-Ü&]{3,}/g) ?? []).filter(w => !STOP_BRAND.has(w));
+}
+const STOP_BRAND = new Set(['JEU', 'KIT', 'FILTRE', 'DISQUE', 'PLAQUETTE', 'PLAQUETTES', 'FREIN', 'COURROIE', 'COMPRESSEUR', 'AIR', 'HUILE', 'CARBURANT', 'HABITACLE', 'CLIMATISATION', 'POUR', 'AVEC', 'DES', 'DE', 'LA', 'LE', 'ROUE', 'AVANT', 'ARRIERE', 'GAUCHE', 'DROITE']);
+
+/**
+ * Застаріле 4-рівневе рішення. Перший виконаний критерій перемагає.
+ *  Tier 1 LINKED    : власний № артикула (sku|code) ∈ зв'язаний set (P∪M) → певна сумісність.
+ *  Tier 2 OE_MULTI  : ≥2 різні OE продукту (crossCode) ∈ oeIndex → сумісний.
+ *  Tier 3 OE_SINGLE : рівно 1 спільна OE → невизначено (бейдж «перевірити»).
+ *  Tier 4 NO_MATCH  : приховано.
+ */
+export function decideProduct(p: StockLike, set: LinkedArticleSet): Decision {
+  const artNos = [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean);
+  // Власні OE = лише crossCode (getRefs зрізає префікс марки; виключаємо sku/code).
+  const selfArt = new Set(artNos);
+  const oes = [...new Set(getRefs({ sku: null, code: null, crossCode: p.crossCode }).map(normalizeRef).filter(n => n && !selfArt.has(n)))];
+
+  // Tier 1 — LINKED (власний № артикула ∈ зв'язаний set P∪M) → ЄДИНА певна сумісність.
+  const hitArt = artNos.find(a => set.artNoIndex.has(a));
+  if (hitArt) {
+    const mfrs = set.artNoIndex.get(hitArt)!;
+    const bt = brandTokens(p.title);
+    const brandConsistent = bt.length === 0 ? undefined : bt.some(b => [...mfrs].some(m => m.includes(b) || b.includes(m)));
+    return { tier: 'LINKED', label: TIER_LABEL.LINKED, visible: true, firm: true, sharedTotal: 0, matchedArtNo: hitArt, matchedOEs: [], brandConsistent };
+  }
+  // Tier 2/3 — спільні OE (евристика, ніколи «певна»). sharedTotal = сигнал ранжування.
+  const sharedOE = oes.filter(o => set.oeIndex.has(o));
+  if (sharedOE.length >= 2) return { tier: 'OE_MULTI', label: TIER_LABEL.OE_MULTI, visible: true, firm: false, sharedTotal: sharedOE.length, matchedOEs: sharedOE };
+  if (sharedOE.length === 1) return { tier: 'OE_SINGLE', label: TIER_LABEL.OE_SINGLE, visible: true, firm: false, sharedTotal: 1, matchedOEs: sharedOE };
+  return { tier: 'NO_MATCH', label: TIER_LABEL.NO_MATCH, visible: false, firm: false, sharedTotal: 0, matchedOEs: [] };
+}
+
+/**
+ * Сортування списку: спершу LINKED, потім OE_MULTI за sharedTotal desc,
+ * потім OE_SINGLE. Ранг рівня — порядок ВІДОБРАЖЕННЯ, ніколи фільтр присутності.
+ * CDS/PDS (статус постачальника) — tie-breaker УСЕРЕДИНІ рівня, застосовується роутом.
+ */
+export const TIER_RANK: Record<Tier, number> = { LINKED: 0, OE_MULTI: 1, OE_SINGLE: 2, NO_MATCH: 3 };
+export function compareDecisions(a: Decision, b: Decision): number {
+  return TIER_RANK[a.tier] - TIER_RANK[b.tier] || b.sharedTotal - a.sharedTotal;
+}
+
+// ── БІНАРНИЙ ПЕРЕМИКАЧ (гібридний) — замінює 4 рівні у продакшні (аудит BINARY_REPORT) ─────
+// COMPATIBLE якщо LINKED. Інакше: ЧУТЛИВА категорія → COMPATIBLE якщо OE_BRAND (OE виробника
+// групи kType), інакше приховано. Нечутлива категорія → COMPATIBLE якщо OE_BRAND ∪ IAM_XREF, інакше приховано.
+// Жодних рівнів «ймовірно/невизначено». reason = трасування для підтримки (ніколи не бейдж).
+export type BinaryReason = 'LINKED' | 'OE_BRAND' | 'IAM_XREF' | null;
+export interface BinaryDecision { compatible: boolean; reason: BinaryReason }
+const isNumericShort = (n: string) => n.length <= 6 && /^[0-9]+$/.test(n);
+export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean }): BinaryDecision {
+  const artNos = [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean);
+  const self = new Set(artNos);
+  if (artNos.some(a => set.artNoIndex.has(a))) return { compatible: true, reason: 'LINKED' };
+  const oes = [...new Set(getRefs({ sku: null, code: null, crossCode: p.crossCode }).map(normalizeRef).filter(x => x && !self.has(x)))];
+  const oeBrand = oes.some(oe => { const cons = set.oeToConstructors.get(oe); return cons ? [...cons].some(c => ctx.allowedConstructors.has(c)) : false; });
+  if (ctx.sensitive) return oeBrand ? { compatible: true, reason: 'OE_BRAND' } : { compatible: false, reason: null };
+  if (oeBrand) return { compatible: true, reason: 'OE_BRAND' };
+  const iam = oes.some(oe => set.artNoIndex.has(oe) && !isNumericShort(oe));
+  return iam ? { compatible: true, reason: 'IAM_XREF' } : { compatible: false, reason: null };
+}
