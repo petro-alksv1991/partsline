@@ -1,3 +1,107 @@
+# MATCHING_V2 — livraison & instructions (pousse `feature/tecdoc-integration`)
+
+Push effectué (fast-forward `5a094ba..08e2f9b`, sans force). Branche marker supprimée.
+
+## 1) Lien compare pour la PR
+
+```
+https://github.com/FreezyXV/partsline/compare/main...feature/tecdoc-integration
+```
+(Les 6 commits MATCHING_V2 = `0162f8d → 08e2f9b`, en tête de la branche.)
+
+## 2) Description de PR (prête à coller)
+
+> ## MATCHING_V2 — matching TecDoc linkage-primaire (flag off par défaut)
+>
+> ### Contexte / cause racine (voir AUDIT_TECDOC.md)
+> L'audit a prouvé 42 faux positifs : le matching affichait un produit dès qu'**une seule** réf OE
+> (`crossCode`) coïncidait avec le nœud véhicule. Le filtrage véhicule serveur (`linkageTargetId`) est
+> correct ; c'est le **modèle de matching client** qui est trop permissif, et le gate anti-FP n'existait
+> que sur `/api/category/products` (pas sur la page résultats plaque `/api/search/results`).
+>
+> ### Doctrine (3 niveaux) — le set d'articles liés serveur = vérité
+> Vérité de compatibilité = set d'articles liés TecDoc **P ∪ M** (moteurs), pas « partage OE ».
+> - **LINKED** (n° d'article propre ∈ set P∪M) → **« Compatible »** (seul niveau vendu comme sûr)
+> - **OE_MULTI** (≥2 OE communes) → **« Compatibilité probable — à vérifier »**
+> - **OE_SINGLE** (1 OE) → **« Compatibilité incertaine »**
+> - **NO_MATCH** → masqué
+>
+> Moteurs résolus via `getLinkageTargets type:'P'` (résout VP **et** LCV ; `'V'` est vide pour les LCV).
+> `OE_MULTI` reste « à vérifier » et non « compatible » : sinon les FP compresseur (multi-fit, ≥2 OE
+> partagées) reviennent.
+>
+> ### Résultats (DB prod DigitalOcean, TecDoc live)
+> - **Test A : 43/43 FP retirés du niveau « Compatible »** (les 42 de l'audit + drift). 0 FP ferme.
+> - **Gate client (5 plaques)** : compresseurs/courroies FP → « à vérifier » ; filtres manquants récupérés
+>   (troncature `perPage=50` supprimée + **set 'M' +113 articles**, dont filtres Mégane IV liés au moteur seul).
+> - **Batch 12 véh × 4 cat : 0 anomalie** ; exotiques (Piaggio/Aixam) dégradent proprement (tout masqué,
+>   0 FP) ; LCV couverts via `type:'P'`.
+> - `tsc --noEmit` 0 erreur ; `normalizeRef` 8/8.
+> - Détails : `IMPLEMENTATION_REPORT.md`, `scripts/audit/{V2_CHECKPOINT,CLIENT_CASES,ANDRIJ_REVIEW,RESULTS_V2}.md`.
+>
+> ### Périmètre technique
+> - `lib/matching/{normalizeRef,engine,cache,apply}.ts` — moteur unique consommé par les 2 routes.
+> - Cache versionné `TecdocLinkedSetCache` (`getPegasusVersionInfo2`), SWR, concurrence ≤3, repli robuste.
+> - `search/plate` : fallback « montrer tout le stock » supprimé (interdit).
+> - Migration Prisma **additive** `20260703140000_add_tecdoc_linked_set_cache` (aucun drop/rename).
+>
+> ### Activation (rollout progressif)
+> 1. Appliquer la migration au déploiement : `npx prisma migrate deploy` (additive, sûre).
+> 2. Activer le flag : variable d'env **`MATCHING_V2=on`** (off = comportement legacy strictement inchangé).
+> 3. Rendu UI des badges (`compatibility.level` / `compatibility.label`) sur la page résultats + catégorie.
+> 4. Calibration Andrij (`ANDRIJ_REVIEW.md`) → promotion éventuelle des « probables » à forte évidence.
+>
+> **Flag off par défaut → aucun impact prod tant que `MATCHING_V2` n'est pas activé.**
+
+## 3) Cloner la DB prod DO → Postgres Docker local + tester MATCHING_V2
+
+```bash
+# 0) Version majeure Postgres = celle de DO (généralement 16). Utilise le MÊME major pour pg_dump/restore.
+
+# 1) Postgres local (Docker) sur le port 5433
+docker run --name partsline-local -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=partsline -p 5433:5432 -d postgres:16
+
+# 2) Dump de la prod DO (format custom, sans owner/privilèges)
+#    ⚠ NE PAS committer l'URL prod avec mot de passe. Exporte-la en local (shell/1Password), ex. :
+#    export PROD_DATABASE_URL='postgresql://doadmin:<MOT_DE_PASSE>@partsline-db-do-user-33885932-0.j.db.ondigitalocean.com:25060/defaultdb?sslmode=require'
+pg_dump "$PROD_DATABASE_URL" \
+  --no-owner --no-privileges -Fc -f /tmp/partsline-prod.dump
+
+# 3) Restore vers le local
+pg_restore --no-owner --no-privileges --clean --if-exists \
+  -d "postgresql://postgres:postgres@localhost:5433/partsline" /tmp/partsline-prod.dump
+
+# 4) .env local (⚠ le repo par défaut a DATABASE_URL=localhost + VIS_MOCK=true)
+#    DATABASE_URL="postgresql://postgres:postgres@localhost:5433/partsline"
+#    MATCHING_V2=on
+#    VIS_MOCK=false          # pour résoudre les vraies plaques (sinon garde les kTypes connus)
+#    TECDOC_API_KEY / TECDOC_PROVIDER_ID / TECDOC_BASE_URL / VIS_BASE_URL : inchangés
+
+# 5) Créer la table de cache V2 en local (migration additive)
+DATABASE_URL="postgresql://postgres:postgres@localhost:5433/partsline" npx prisma migrate deploy
+
+# 6a) Test moteur/décision sur les 5 plaques client (engine direct, rapide)
+DATABASE_URL="postgresql://postgres:postgres@localhost:5433/partsline" \
+  npx tsx scripts/audit/v2-clientcases.ts   # → ANDRIJ_REVIEW.md régénéré
+
+# 6b) Test des ROUTES avec le flag (flux complet plaque→résultats)
+DATABASE_URL="postgresql://postgres:postgres@localhost:5433/partsline" MATCHING_V2=on npm run dev
+#   puis POST http://localhost:3000/api/search/results  { "type":"plate", "q":"BV776KW" }
+#   comparer avec MATCHING_V2 absent (legacy) sur la même plaque.
+```
+
+**Notes**
+- Si `pg_dump`/`pg_restore` râle sur la version, lance-les via l'image Docker : `docker run --rm postgres:16 pg_dump …`.
+- Les 5 plaques : `BV776KW`(DS5), `EM561AQ`(Cayenne), `EA063ZY`(Mégane IV), `DG503JB`(Transit), `DS914AA`(Vivaro)
+  — kTypes déjà en dur dans `v2-clientcases.ts` (pas besoin de VIS pour 6a).
+- La base clonée = mêmes produits que prod → mêmes résultats V2 (déjà validés). L'intérêt du local est
+  d'exercer **routes + UI** avec le flag avant merge.
+
+Tout est poussé sur `origin/feature/tecdoc-integration`. La PR et le Force Rebuild restent à ta main. 🎯
+
+---
+
 # ANDRIJ_REVIEW.md — révision pièce par pièce (après correctif MATCHING_V2)
 
 Pour chaque véhicule client × catégorie : liste des pièces du stock avec leur **niveau de compatibilité**
