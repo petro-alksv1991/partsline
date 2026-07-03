@@ -1,7 +1,8 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { BRANDS } from "@/components/common/Brands";
 import { VehicleSearchWidget } from "@/components/search/VehicleSearchForms";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
@@ -29,6 +30,12 @@ type Props = {
 };
 
 export function HomeInner({ cats, contact }: Props) {
+  const [openSlug, setOpenSlug] = useState<string | null>(null);
+
+  function toggleCategory(slug: string) {
+    setOpenSlug((prev) => (prev === slug ? null : slug));
+  }
+
   return (
     <div className="min-h-screen bg-white text-gray-900">
       <section className="max-w-7xl mx-auto px-4 py-8">
@@ -87,44 +94,94 @@ export function HomeInner({ cats, contact }: Props) {
         </p>
 
         <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {cats.map((cat, index) => (
-            <article key={cat.slug} className="border rounded-2xl p-4">
-              <div className="mb-3 relative h-40 rounded-lg bg-gray-100 overflow-hidden">
-                {cat.image ? (
-                  <Image
-                    src={cat.image}
-                    alt={cat.title}
-                    fill
-                    priority={index === 0}
-                    sizes="(min-width: 1024px) 25vw, 50vw"
-                    style={{ objectFit: "fill" }}
-                  />
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    {cat.icon}
+          {cats.map((cat, index) => {
+            const isOpen = openSlug === cat.slug;
+            const subListId = `home-sub-${cat.slug}`;
+
+            return (
+              <article key={cat.slug} className="border rounded-2xl p-4">
+                <button
+                  type="button"
+                  className="md:hidden w-full text-left"
+                  onClick={() => toggleCategory(cat.slug)}
+                  aria-expanded={isOpen}
+                  aria-controls={subListId}
+                >
+                  <div className="mb-3 relative h-24 rounded-lg bg-gray-100 overflow-hidden">
+                    {cat.image ? (
+                      <Image
+                        src={cat.image}
+                        alt={cat.title}
+                        fill
+                        priority={index === 0}
+                        sizes="100vw"
+                        style={{ objectFit: "fill" }}
+                      />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        {cat.icon}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-              <h3 className="text-orange-600 font-semibold uppercase text-sm">
-                <span>{cat.title}</span>
-              </h3>
-              <ul className="mt-3 space-y-2 text-sm">
-                {cat.items.map((it, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start justify-between gap-2"
-                  >
-                    <a
-                      href={`/category/${cat.slug}?sub=${it.slug}`}
-                      className="hover:underline"
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-orange-600 font-semibold uppercase text-sm">
+                      {cat.title}
+                    </h3>
+                    {cat.items.length > 0 && (
+                      <span className="text-gray-400 shrink-0">
+                        {isOpen ? (
+                          <ChevronDown size={18} />
+                        ) : (
+                          <ChevronRight size={18} />
+                        )}
+                      </span>
+                    )}
+                  </div>
+                </button>
+
+                <div className="hidden md:block">
+                  <div className="mb-3 relative h-40 rounded-lg bg-gray-100 overflow-hidden">
+                    {cat.image ? (
+                      <Image
+                        src={cat.image}
+                        alt={cat.title}
+                        fill
+                        priority={index === 0}
+                        sizes="(min-width: 1024px) 25vw, 50vw"
+                        style={{ objectFit: "fill" }}
+                      />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        {cat.icon}
+                      </div>
+                    )}
+                  </div>
+                  <h3 className="text-orange-600 font-semibold uppercase text-sm">
+                    <span>{cat.title}</span>
+                  </h3>
+                </div>
+
+                <ul
+                  id={subListId}
+                  className={`mt-3 space-y-2 text-sm ${isOpen ? "block" : "hidden"} md:block`}
+                >
+                  {cat.items.map((it) => (
+                    <li
+                      key={it.slug}
+                      className="flex items-start justify-between gap-2"
                     >
-                      {it.name}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </article>
-          ))}
+                      <Link
+                        href={`/category/${cat.slug}?sub=${it.slug}`}
+                        className="hover:underline"
+                      >
+                        {it.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          })}
         </div>
       </section>
 
