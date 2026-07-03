@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   const expected = process.env.VIS_QUOTA_TOKEN;
 
   // 404 (et non 401) si token absent/invalide ou endpoint non configuré :
-  // ne révèle pas l'existence de l'endpoint à qui n'a pas le secret.
+  // не розкриває існування endpoint тому, хто не має секрету.
   if (!expected || !token || !tokenMatches(token, expected)) {
     return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
   }

@@ -243,11 +243,11 @@ export async function POST(req: Request) {
 
     log.info({ compatibleStockCount: stockResults.length }, 'Compatible stock products found');
 
-    // Fallback « montrer TOUT le stock » SUPPRIMÉ (audit TecDoc / MATCHING_V2) : un catalogue non
-    // filtré en cas de 0 match est interdit — il vaut mieux 0 résultat qu'un résultat faux. Cette
-    // route est de toute façon morte (aucun appelant front ; GET commenté) → aucun fallback ici.
+    // Fallback «показати ВЕСЬ стік» ВИДАЛЕНО (аудит TecDoc / MATCHING_V2): нефільтрований каталог
+    // при 0 збігах заборонено — краще 0 результатів, ніж хибний. Цей роут усе одно мертвий
+    // (немає викликів з фронту; GET закоментовано) → жодного fallback тут.
     if (stockResults.length === 0) {
-      log.info({ kTypeNumber }, 'Aucun match OEM — 0 résultat (pas de fallback catalogue, interdit)');
+      log.info({ kTypeNumber }, 'Немає OEM-збігу — 0 результатів (без fallback-каталогу, заборонено)');
     }
   } catch (err) {
     // Non-fatal: continue without stock results

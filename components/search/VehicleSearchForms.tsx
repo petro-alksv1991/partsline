@@ -381,7 +381,7 @@ export function VehicleSearchPanel({ onFound }: { onFound: (v: SelectedVehicle) 
 //
 // Авто вибрано → лише VehicleInfoCard, без IconNav.
 // Авто не вибрано → 4 вкладки + форма активної вкладки.
-// "Changer de véhicule" → clearVehicle() → повернення до 4 вкладок.
+// "Змінити авто" → clearVehicle() → повернення до 4 вкладок.
 
 export function VehicleSearchWidget() {
   const { selectedVehicle, setVehicle } = useVehicle();

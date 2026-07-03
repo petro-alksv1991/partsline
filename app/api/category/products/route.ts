@@ -92,9 +92,9 @@ export async function GET(req: NextRequest) {
         // Масив nodeId → TecDoc повертає об'єднання артикулів усіх груп.
         // Пусто → без фільтру (ризик трункації 1730+ арт., але Step C компенсує).
         assemblyGroupNodeIds: assemblyGroupNodeIds.length > 0 ? assemblyGroupNodeIds : undefined,
-        // 'generic' = articleNumber+oemNumbers+genericArticleDescription (SANS images).
-        // La description alimente la blocklist sous-composants de buildOemSet ET le
-        // garde-fou sharePartType du gate → une seule requête au lieu de deux.
+        // 'generic' = articleNumber+oemNumbers+genericArticleDescription (БЕЗ зображень).
+        // Опис живить blocklist під-компонентів buildOemSet ТА запобіжник sharePartType гейта
+        // → один запит замість двох.
         fields:               'generic',
         ...DEFAULT_TECDOC_PARAMS,
         page:                 1,
@@ -104,7 +104,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     // Результат TecDoc і використані nodeId — змінні: динамічний fallback нижче може
-    // їх замінити, якщо figé nodeId не маршрутизує для цього сегмента véhicule.
+    // їх замінити, якщо фіксований nodeId не маршрутизує для цього сегмента авто.
     let articlesResult = initialArticles;
     let usedNodeIds    = assemblyGroupNodeIds;
 
@@ -112,7 +112,7 @@ export async function GET(req: NextRequest) {
     const discountPct     = discount?.percent ?? 0;
     const enginePrefix    = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
 
-    // Реальний тип linkage цього véhicule (Sprinter 32870→'L', Golf 59067→'V'…).
+    // Реальний тип linkage цього авто (Sprinter 32870→'L', Golf 59067→'V'…).
     // Береться з vehicleDetails БЕЗ додаткового виклику; inferLinkageTargetType — запасний
     // (теж кешований). Запит артикулів за id ідентичний для 'P'/'L'/'V' (id фіксує авто),
     // тож точний тип служить для коректного дерева fallback + структурного логування.
@@ -129,14 +129,13 @@ export async function GET(req: NextRequest) {
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    // ── Fallback dynamique par segment ────────────────────────────────────────
-    // figé nodeId → 0 article TecDoc, MAIS le stock DB de cette catégorie n'est pas
-    // vide → l'arbre figé ne route pas pour ce segment de véhicule (cause des 4 bugs
-    // Andrij : courroie-distribution 100411 absent de l'arbre VW). On résout à la
-    // volée sur l'arbre RÉEL du véhicule (resolveNodeIdsDynamic ignore les overrides),
-    // on re-fetch, et on met en cache par (kType+slug). Le couple frozen→resolved est
-    // loggé (NODEID_FALLBACK) → matière à enrichir SLUG_NODEID_OVERRIDE_BY_SEGMENT
-    // sans réaudit manuel.
+    // ── Динамічний fallback за сегментом ───────────────────────────────────────
+    // фіксований nodeId → 0 артикулів TecDoc, АЛЕ стік DB цієї категорії не порожній
+    // → фіксоване дерево не маршрутизує для цього сегмента авто (причина 4 багів Andrij:
+    // courroie-distribution 100411 відсутній у дереві VW). Резолвимо на льоту на РЕАЛЬНОМУ
+    // дереві авто (resolveNodeIdsDynamic ігнорує overrides), re-fetch і кешуємо за (kType+slug).
+    // Пара frozen→resolved логується (NODEID_FALLBACK) → матеріал для SLUG_NODEID_OVERRIDE_BY_SEGMENT
+    // без ручного переаудиту.
     if (articlesResult.articles.length === 0 && allInCategory.length > 0) {
       const dyn     = await resolveNodeIdsDynamic(ktype, sub || slug, linkageType).catch(() => null);
       const sameSet = dyn != null && JSON.stringify([...dyn.nodeIds].sort()) === JSON.stringify([...usedNodeIds].sort());
@@ -163,18 +162,18 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // ── MATCHING_V2 (flag) — chaîne unifiée : set lié P∪M + décision 3 niveaux ──────────
-    // Remplace tout le bloc oemSet/gate/rescousse ci-dessous par le point d'entrée unique.
+    // ── MATCHING_V2 (флаг) — уніфікований ланцюг: зв'язаний set P∪M + бінарне рішення ─────
+    // Замінює весь блок oemSet/gate/rescousse нижче єдиною точкою входу.
     if (MATCHING_V2()) {
       const ov = await prisma.productKtypeOverride.findMany({
         where: { kTypeNumber: ktype, productId: { in: allInCategory.map(p => p.id) } },
         select: { productId: true, status: true },
       });
       const ovMap = new Map(ov.map(o => [o.productId, o.status]));
-      // Bascule BINAIRE hybride : sensible (OE_BRAND seul) selon la catégorie de la sous-catégorie affichée.
+      // БІНАРНИЙ гібрид: чутлива (лише OE_BRAND) залежно від категорії відображуваної підкатегорії.
       const sensitive = isSensitiveSlug(sub || slug);
       const results = await classifyStockBinary(ktype, usedNodeIds, allInCategory, { sensitiveOf: () => sensitive });
-      // override 'incompatible' → retiré ; 'compatible' → forcé affiché ; sinon décision binaire.
+      // override 'incompatible' → прибрано; 'compatible' → примусово показано; інакше бінарне рішення.
       const visible = results.filter(r =>
         ovMap.get(r.product.id) !== 'incompatible' &&
         (r.decision.compatible || ovMap.get(r.product.id) === 'compatible'),
@@ -184,24 +183,24 @@ export async function GET(req: NextRequest) {
       const pagedV2      = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
       return NextResponse.json({
         ok: true,
-        // Binaire : tout produit affiché = compatible. Plus aucun badge probable/incertaine.
+        // Бінарно: кожен показаний продукт = compatible. Жодного бейджа ймовірно/невизначено.
         products: pagedV2.map(r => toDTO(r.product, discountPct, userRole, false)),
         totalCount: totalCountV2, totalPages: totalPagesV2, currentPage: page, filtered: true, matchingVersion: 'v2',
       });
     }
 
-    // oemSet PRINCIPAL = filtré par la blocklist sous-composants (coussinets/joints/valves…)
-    // → tue à la source les FP structurels (NRF 320024 sur Audi via un coussinet ACAUTO).
-    // Voir lib/oem-match.ts → buildOemSet + docs/gate-fix-compresseurs.md.
+    // ОСНОВНИЙ oemSet = відфільтрований blocklist під-компонентів (підшипники/сальники/клапани…)
+    // → вбиває структурні FP у корені (NRF 320024 на Audi через підшипник ACAUTO).
+    // Див. lib/oem-match.ts → buildOemSet.
     const oemSet          = buildOemSet(articlesResult.articles, { excludeSubcomponentOems: true });
-    // oemSet NON filtré → sert UNIQUEMENT à détecter les produits retirés par la blocklist
-    // (matchaient avant le filtre) pour la rescousse linkage plus bas (anti-faux-négatif).
+    // НЕфільтрований oemSet → служить ЛИШЕ для виявлення продуктів, прибраних blocklist
+    // (матчились до фільтра), для linkage-порятунку нижче (анти-хибнонегатив).
     const oemSetFull      = buildOemSet(articlesResult.articles);
 
-    // Deux sets séparés pour distinguer la provenance de chaque ref matchée :
-    // articleNumber = code aftermarket du fournisseur TecDoc
-    // oemNumber     = référence OEM constructeur véhicule
-    // Utilisés par le diagnostic ET par le gate « preuve de linkage » (faux positifs structurels).
+    // Два окремі set-и, щоб розрізняти походження кожної матченої réf:
+    // articleNumber = aftermarket-код постачальника TecDoc
+    // oemNumber     = OEM-референс виробника авто
+    // Використовуються діагностикою ТА гейтом «доказ linkage» (структурні хибні позитиви).
     const articleNumberSet = new Set(
       articlesResult.articles.map(a => normalize(a.articleNumber)),
     );
@@ -210,7 +209,7 @@ export async function GET(req: NextRequest) {
     );
 
     if (process.env.TECDOC_DIAG === '1') {
-      // 'both' = collision : même chaîne normalisée dans les deux sets (risque max)
+      // 'both' = колізія: той самий нормалізований рядок в обох set-ах (макс. ризик)
       const diagMatchTrace = allInCategory
         .map(p => {
           const score = matchAndScoreOemSet(p, oemSet, enginePrefix);
@@ -299,14 +298,13 @@ export async function GET(req: NextRequest) {
       log.info({ productId: ov.productId, kType: ktype, status: ov.status }, 'KTYPE_OVERRIDE applied');
     }
 
-    // ── Rescousse blocklist (anti-faux-négatif) ────────────────────────────────
-    // La blocklist sous-composants (oemSet filtré) supprime les FP structurels, mais un produit
-    // GÉNUINEMENT compatible peut ne matcher son véhicule QUE via une réf portée par un
-    // sous-composant → il serait retiré à tort. On récupère ces seuls produits « retirés par le
-    // filtre » (matchaient oemSetFull, plus oemSet) si leur n° d'article est RÉELLEMENT lié au
-    // véhicule : countArticleVehicleLinkage(sku OU code, kType) > 0. here=0 → vrai FP, laissé
-    // retiré (NRF 320024 sur l'Audi). Bornes : uniquement les retirés (peu), cache 24h.
-    // → 0 faux négatif (scan 34 kTypes × 91 catégories, docs/gate-fix-compresseurs.md §7).
+    // ── Порятунок blocklist (анти-хибнонегатив) ────────────────────────────────
+    // Blocklist під-компонентів (фільтрований oemSet) прибирає структурні FP, але СПРАВДІ сумісний
+    // продукт може матчити своє авто ЛИШЕ через réf, яку несе під-компонент → його прибрало б
+    // помилково. Повертаємо лише ці «прибрані фільтром» продукти (матчили oemSetFull, не oemSet),
+    // якщо їхній № артикула РЕАЛЬНО зв'язаний з авто: countArticleVehicleLinkage(sku АБО code, kType) > 0.
+    // here=0 → справжній FP, лишається прибраним (NRF 320024 на Audi). Межі: лише прибрані (мало), кеш 24г.
+    // → 0 хибних негативів (скан 34 kTypes × 91 категорія).
     const scoredIds = new Set(scored.map(x => x.p.id));
     const removedByBlocklist = allInCategory.filter(p =>
       !scoredIds.has(p.id) &&
@@ -317,13 +315,13 @@ export async function GET(req: NextRequest) {
       const rescued = await Promise.all(removedByBlocklist.map(async p => {
         let here = getLinkageCached(p.id, ktype);
         if (here === undefined) { here = await countArticleVehicleLinkage(p.sku ?? p.code ?? '', ktype, linkageType); setLinkageCached(p.id, ktype, here); }
-        // Certains produits sont liés via leur CODE et non leur SKU (ex. NRF 32682 : sku 326821, code 32682).
+        // Деякі продукти зв'язані через CODE, а не SKU (напр. NRF 32682: sku 326821, code 32682).
         if (here <= 0 && p.code && p.code !== p.sku) { const hc = await countArticleVehicleLinkage(p.code, ktype, linkageType); if (hc > here) here = hc; }
         return { p, here };
       }));
       for (const r of rescued) {
         if (r.here > 0) {
-          // Lié au véhicule → réintégré. Score = celui du set non filtré, ≥1 (le linkage prouve la compatibilité).
+          // Зв'язаний з авто → повернено. Score = з нефільтрованого set, ≥1 (linkage доводить сумісність).
           scored.push({ p: r.p, score: Math.max(1, matchAndScoreOemSet(r.p, oemSetFull, enginePrefix)) });
           log.info({ productId: r.p.id, kType: ktype, here: r.here }, 'BLOCKLIST_RESCUE: retiré par la blocklist mais lié au véhicule → rescapé');
         } else {
@@ -400,7 +398,7 @@ export async function GET(req: NextRequest) {
 
     const productById  = new Map(allInCategory.map(p => [p.id, p]));
     const oemMatched   = new Set(scored.filter(x => x.score >= 1).map(x => x.p.id));
-    // score=0 = OEM збігся, але родина двигуна інша → "compatibilité à vérifier" (badge front).
+    // score=0 = OEM збігся, але родина двигуна інша → "сумісність до перевірки" (бейдж фронту).
     const uncertainIds = new Set(
       scored.filter(x => x.score === 0 && overrideMap.get(x.p.id) !== 'incompatible').map(x => x.p.id),
     );

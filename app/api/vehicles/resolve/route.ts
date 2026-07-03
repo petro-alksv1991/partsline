@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'type doit être plate ou vin' }, { status: 400 });
     }
 
-    // Cache DB uniquement pour les plaques (quota VIS limité à 100 clics)
+    // Кеш DB лише для плак (квота VIS обмежена 100 кліками)
     if (type === 'plate') {
       const normalizedPlate = q.replace(/[\s\-]/g, '').toUpperCase();
 
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       if (cached) {
         const ageDays = (Date.now() - cached.createdAt.getTime()) / (1000 * 60 * 60 * 24);
         if (ageDays < CACHE_TTL_DAYS) {
-          // Cache HIT = crédit VIS économisé → +1 consultation (non bloquant, pour /visquota)
+          // Cache HIT = зекономлений кредит VIS → +1 консультація (неблокуюче, для /visquota)
           prisma.vehicleLookupCache.update({
             where: { plate: normalizedPlate }, data: { lookups: { increment: 1 } },
           }).catch(() => {});
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // VIN — pas de cache (quota non limité)
+    // VIN — без кешу (квота необмежена)
     const vehicles = await resolveVin(q);
     if (vehicles.length === 0) {
       return NextResponse.json({ ok: false, error: 'Véhicule introuvable' }, { status: 404 });

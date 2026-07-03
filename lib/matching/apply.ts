@@ -1,11 +1,10 @@
 /**
- * MATCHING_V2 — point d'entrée unique de compatibilité pour les routes.
- * /api/search/results ET /api/category/products passent par ici (fin de la logique dupliquée).
- * Ne fait AUCUN fallback « montrer tout » : en cas d'échec TecDoc, propage l'erreur à la route.
+ * MATCHING_V2 — ЄДИНА точка входу сумісності для роутів.
+ * /api/search/results І /api/category/products проходять сюди (кінець дубльованої логіки).
+ * ЖОДНОГО fallback «показати все»: за збою TecDoc помилка пробрасується у роут.
  *
- * classifyStock(kType, nodeIds, stock) → décision par produit (Compatible / probable / incertaine / masqué),
- * déjà TRIÉE (LINKED, puis OE_MULTI par évidence desc, puis OE_SINGLE). Le cache versionné (Phase 3)
- * s'insère au niveau de getLinkedSet.
+ * classifyStockBinary — бінарне рішення (COMPATIBLE / приховано); роути фільтрують `compatible`.
+ * Версіонований кеш вставляється на рівні getCachedLinkedSet.
  */
 import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, type Decision, type BinaryDecision, type StockLike, type LinkedArticleSet } from './engine';
 import { getCachedLinkedSet } from './cache';
@@ -15,12 +14,12 @@ export const MATCHING_V2 = () => process.env.MATCHING_V2 === 'on';
 
 export interface Classified<T extends StockLike> { product: T; decision: Decision }
 
-// ── BASCULE BINAIRE (production) — point d'entrée unique des routes ────────────
+// ── БІНАРНИЙ ПЕРЕМИКАЧ (продакшн) — єдина точка входу роутів ──────────────────
 export interface BinaryClassified<T extends StockLike> { product: T; decision: BinaryDecision }
 const REASON_RANK: Record<string, number> = { LINKED: 0, OE_BRAND: 1, IAM_XREF: 2 };
 /**
- * Décision binaire hybride par produit. `sensitiveOf(product)` → catégorie sensible (OE_BRAND seul) ou non
- * (OE_BRAND ∪ IAM_XREF). Retour TRIÉ (LINKED, puis OE_BRAND, puis IAM_XREF). Les routes filtrent `compatible`.
+ * Бінарне гібридне рішення на продукт. `sensitiveOf(product)` → чутлива категорія (лише OE_BRAND) чи ні
+ * (OE_BRAND ∪ IAM_XREF). Повертає ВІДСОРТОВАНО (LINKED, потім OE_BRAND, потім IAM_XREF). Роути фільтрують `compatible`.
  */
 export async function classifyStockBinary<T extends StockLike>(
   kType: number, nodeIds: number[], stock: T[], opts: { engineIds?: number[]; sensitiveOf: (p: T) => boolean },
@@ -31,7 +30,7 @@ export async function classifyStockBinary<T extends StockLike>(
     .sort((a, b) => (Number(b.decision.compatible) - Number(a.decision.compatible)) || (REASON_RANK[a.decision.reason ?? 'IAM_XREF'] - REASON_RANK[b.decision.reason ?? 'IAM_XREF']));
 }
 
-/** Récupère le set lié (via cache versionné si dispo) puis décide chaque produit. Trié. */
+/** Отримує зв'язаний set (через версіонований кеш) і вирішує кожен продукт. Відсортовано. (застаріле 3-рівневе) */
 export async function classifyStock<T extends StockLike>(
   kType: number,
   nodeIds: number[],
@@ -45,7 +44,7 @@ export async function classifyStock<T extends StockLike>(
   return { set, results };
 }
 
-/** Variante sans cache (tests / scripts d'audit). */
+/** Варіант без кешу (тести / скрипти аудиту). */
 export async function classifyStockNoCache<T extends StockLike>(kType: number, nodeIds: number[], stock: T[], engineIds?: number[]): Promise<Classified<T>[]> {
   const set = await fetchLinkedArticleSet(kType, nodeIds, { engineIds });
   return stock.map(product => ({ product, decision: decideProduct(product, set) })).sort((a, b) => compareDecisions(a.decision, b.decision));

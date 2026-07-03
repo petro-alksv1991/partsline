@@ -1,19 +1,19 @@
 /**
- * MATCHING_V2 (bascule binaire) — groupes constructeur PAR mfrId (jamais par string) + sensibilité catégorie.
- * Corrections (audit BINARY_REPORT) :
- *   - Opel/Vauxhall = groupe AUTONOME (retiré de PSA et de GM) : leurs OE ne matchent qu'Opel/Vauxhall.
- *   - GENERAL MOTORS (mfrId 753) ajouté au groupe GM.
- * Résolution : getMakes() (liste marques TecDoc) → mfrId. Cache process.
+ * MATCHING_V2 (бінарний перемикач) — групи виробників ЗА mfrId (ніколи за рядком) + чутливість категорії.
+ * Виправлення (аудит BINARY_REPORT):
+ *   - Opel/Vauxhall = АВТОНОМНА група (винесена з PSA і GM): їхні OE матчать лише Opel/Vauxhall.
+ *   - GENERAL MOTORS (mfrId 753) доданий до групи GM.
+ * Резолюція: getMakes() (список марок TecDoc) → mfrId. Кеш процесу.
  */
 import { getMakes } from '../tecdoc';
 
 const BASE = (process.env.TECDOC_BASE_URL ?? 'https://webservice.tecalliance.services/pegasus-3-0').replace(/\/$/, '');
 const ENDPOINT = '/services/TecdocToCatDLB.jsonEndpoint';
-function cfg() { const apiKey = process.env.TECDOC_API_KEY; const provider = parseInt(process.env.TECDOC_PROVIDER_ID ?? '', 10); if (!apiKey || Number.isNaN(provider)) throw new Error('TECDOC creds manquants'); return { apiKey, provider }; }
+function cfg() { const apiKey = process.env.TECDOC_API_KEY; const provider = parseInt(process.env.TECDOC_PROVIDER_ID ?? '', 10); if (!apiKey || Number.isNaN(provider)) throw new Error('TECDOC creds відсутні'); return { apiKey, provider }; }
 
-// Groupes par expression sur le nom de marque (résolus en mfrId via getMakes). + ajouts explicites de mfrId.
+// Групи за виразом на назві марки (резолвляться у mfrId через getMakes) + явні додавання mfrId.
 const GROUP_REGEX: Record<string, RegExp> = {
-  PSA:            /^(CITRO[ËE]N|PEUGEOT|DS)\b/,          // Opel retiré → groupe autonome
+  PSA:            /^(CITRO[ËE]N|PEUGEOT|DS)\b/,          // Opel винесено → автономна група
   VAG:            /^(VOLKSWAGEN|VW|AUDI|SEAT|[SŠ]KODA|PORSCHE)\b/,
   RENAULT_NISSAN: /^(RENAULT|NISSAN|DACIA|INFINITI)\b/,
   MERCEDES:       /^(MERCEDES|SMART)\b/,
@@ -25,7 +25,7 @@ const GROUP_REGEX: Record<string, RegExp> = {
   HONDA:          /^HONDA\b/,
   JLR:            /^(JAGUAR|LAND.?ROVER)\b/,
   FORD:           /^FORD\b/,
-  OPEL:           /^(OPEL|VAUXHALL)\b/,                 // autonome
+  OPEL:           /^(OPEL|VAUXHALL)\b/,                 // автономна
   GM:             /^(CHEVROLET|GENERAL MOTORS|GMC|BUICK|CADILLAC)\b/,
   PIAGGIO:        /^PIAGGIO\b/,
   AIXAM:          /^AIXAM\b/,
@@ -44,7 +44,7 @@ async function buildGroups() {
   return groupsCache;
 }
 
-// mfrId constructeur d'un kType (getLinkageTargets). Cache process.
+// mfrId виробника kType (getLinkageTargets). Кеш процесу.
 const kMfrCache = new Map<number, number>();
 async function kTypeMfrId(kType: number): Promise<number> {
   if (kMfrCache.has(kType)) return kMfrCache.get(kType)!;
@@ -59,9 +59,9 @@ async function kTypeMfrId(kType: number): Promise<number> {
 }
 
 /**
- * Ensemble des mfrId constructeurs « autorisés » pour un kType = union des mfrId de tous les groupes
- * auxquels appartient le constructeur du kType. Si non groupé → au moins son propre mfrId (OE même-marque).
- * Une OE partagée compte pour OE_BRAND ssi son constructeur ∈ cet ensemble.
+ * Множина «дозволених» mfrId виробників для kType = об'єднання mfrId усіх груп, до яких належить
+ * виробник kType. Якщо не згрупований → принаймні власний mfrId (OE тієї ж марки).
+ * Спільна OE рахується як OE_BRAND, лише якщо її виробник ∈ цієї множини.
  */
 export async function kTypeAllowedConstructors(kType: number): Promise<Set<number>> {
   const { mfrToGroups, groupToMfrs } = await buildGroups();
@@ -71,7 +71,7 @@ export async function kTypeAllowedConstructors(kType: number): Promise<Set<numbe
   return allowed;
 }
 
-// Catégories SENSIBLES (multi-fit) → règle stricte R1 (OE_BRAND seul, pas d'IAM_XREF).
+// ЧУТЛИВІ категорії (multi-fit) → суворе правило R1 (лише OE_BRAND, без IAM_XREF).
 const SENSITIVE_EXACT = new Set(['compresseur-de-climatisation', 'courroie-de-distribution', 'composants-et-courroie-accessoire']);
 export function isSensitiveSlug(slug: string | null | undefined): boolean {
   if (!slug) return false;

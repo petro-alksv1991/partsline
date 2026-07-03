@@ -343,13 +343,13 @@ export async function POST(req: Request) {
       compatibilityUncertain,
     });
 
-    // ── MATCHING_V2 (flag) — chaîne unifiée (même moteur que /api/category/products) ──────
+    // ── MATCHING_V2 (флаг) — уніфікований ланцюг (той самий рушій, що /api/category/products) ──
     if (MATCHING_V2()) {
       const nodeIds = assemblyGroupNodeId != null ? [assemblyGroupNodeId] : [];
       const universalV2 = allStocked.filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(p => toStockProduct(p));
       const specific = allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId));
       const byId = new Map(specific.map(p => [p.id, p]));
-      // Sensibilité par catégorie (le stock résultat couvre plusieurs catégories).
+      // Чутливість за категорією (стік результату охоплює кілька категорій).
       const cats = await prisma.category.findMany({ select: { id: true, slug: true } });
       const sensitiveCatIds = new Set(cats.filter(c => isSensitiveSlug(c.slug)).map(c => c.id));
       const results = await classifyStockBinary(
@@ -357,7 +357,7 @@ export async function POST(req: Request) {
         specific.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title })),
         { sensitiveOf: sp => sensitiveCatIds.has(byId.get(sp.id)!.categoryId) },
       );
-      // Binaire : affiché = compatible. Plus aucun badge probable/incertaine.
+      // Бінарно: показано = compatible. Жодного бейджа ймовірно/невизначено.
       const specificV2 = results
         .filter(r => ktypeOverrideMap.get(r.product.id) !== 'incompatible' && (r.decision.compatible || ktypeOverrideMap.get(r.product.id) === 'compatible'))
         .map(r => toStockProduct(byId.get(r.product.id)!, false));
