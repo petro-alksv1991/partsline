@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef, useTransition, useCallback } from "react"
+import { useState, useRef, useTransition, useCallback, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { X, Minus, Plus } from "lucide-react"
 import { Loader2 } from "lucide-react"
@@ -17,6 +17,7 @@ import { generateUUID } from "@/utils/common/uuid.utils"
 import Image from "next/image"
 
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Table,
   TableBody,
@@ -50,6 +51,39 @@ type SaleItem = {
   quantity: number
   quantityStore: number
   image: string | null
+}
+
+type QuantityInputProps = {
+  value: number
+  max: number
+  onChange: (value: number) => void
+}
+
+function QuantityInput({ value, max, onChange }: QuantityInputProps) {
+  const [inputVal, setInputVal] = useState(String(value))
+
+  useEffect(() => {
+    setInputVal(String(value))
+  }, [value])
+
+  function handleBlur() {
+    const parsed = parseInt(inputVal) || 1
+    const clamped = Math.min(Math.max(1, parsed), max)
+    onChange(clamped)
+    setInputVal(String(clamped))
+  }
+
+  return (
+    <Input
+      type="number"
+      min={1}
+      max={max}
+      value={inputVal}
+      onChange={(e) => setInputVal(e.target.value)}
+      onBlur={handleBlur}
+      className="h-7 w-12 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+    />
+  )
 }
 
 type ProductSaleFormProps = {
@@ -149,6 +183,16 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
       prev.map((item) => {
         if (item.uid !== uid) return item
         const next = Math.min(Math.max(1, item.quantity + delta), item.quantityStore)
+        return { ...item, quantity: next }
+      }),
+    )
+  }
+
+  function setItemQuantity(uid: string, value: number) {
+    setItems((prev) =>
+      prev.map((item) => {
+        if (item.uid !== uid) return item
+        const next = Math.min(Math.max(1, value), item.quantityStore)
         return { ...item, quantity: next }
       }),
     )
@@ -312,9 +356,11 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
                       >
                         <Minus className="size-3" />
                       </Button>
-                      <span className="w-8 text-center text-sm tabular-nums font-medium">
-                        {item.quantity}
-                      </span>
+                      <QuantityInput
+                        value={item.quantity}
+                        max={item.quantityStore}
+                        onChange={(v) => setItemQuantity(item.uid, v)}
+                      />
                       <Button
                         type="button"
                         variant="outline"
