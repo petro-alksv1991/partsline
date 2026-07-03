@@ -70,36 +70,49 @@ export function getRefs(
   return refs;
 }
 
-// LIMITE STRUCTURELLE — pollution par articles TecDoc universels
+// LIMITE STRUCTURELLE — pollution de l'oemSet par sous-composants universels
 //
 // TecDoc renvoie, pour un kType donné, tous les articles associés y compris des
-// sous-composants génériques (valves de réglage, joints, raccords) dont les
-// oemNumbers couvrent de nombreuses marques/véhicules. Ces refs (p. ex. Mercedes
-// "000830xxxx" ou Renault "926xxxxxxR") peuvent coïncider avec le crossCode de
-// produits du stock qui ne sont PAS réellement compatibles → faux positif score≥1.
+// sous-composants génériques (coussinets, joints d'arbre, embrayages magnétiques,
+// valves de réglage…) dont les oemNumbers couvrent des milliers de marques/véhicules
+// (ex. « Joint d'étanchéité, arbre du compresseur » = 4152 oemNumbers). Ces refs
+// multi-marques coïncident avec le crossCode de produits du stock NON compatibles
+// → faux positif score≥1 (ex. NRF 320024 / NISSENS 890717 remontant sur l'Audi 26848
+// parce qu'un coussinet ACAUTO du node compresseur porte leurs refs Renault).
 //
-// Cas documenté (2026-06-26) : NRF 38631 "Valve de réglage, compresseur"
-// (genericArticleId=2920), lié à kType 136030 (Mercedes W447), pollue l'oemSet
-// avec des refs multi-marques → NISSENS 890717 et NRF 320024 remontent à tort.
-// Fix appliqué : ProductKtypeOverride status='incompatible' pour ces 2 produits.
+// FIX (2026-07-02, docs/gate-fix-compresseurs.md) — blocklist de TYPES de sous-composants,
+// catégorie-agnostique, appliquée sur genericArticleDescription : un article ne contribue
+// PAS ses oemNumbers à l'oemSet si sa description contient un terme de la blocklist. Son
+// articleNumber reste TOUJOURS (protège les produits matchant via leur propre n° d'article).
+// Activé par l'option { excludeSubcomponentOems: true } depuis la route.
 //
-// Aggravant : TecDoc retourne 3352 articles pour ce kType+catégorie mais la route
-// n'en fetche que 1000 (page 1). L'ordering TecDoc n'est pas garanti déterministe
-// → l'article polluant peut tomber en page 1 ou en page 3 selon les appels.
-//
-// Si un cas similaire survient sur un autre véhicule :
-//   1. Activer TECDOC_DIAG=1 en prod, filtrer logs "PROD_DIAG" sur ktype cible.
-//   2. Chercher matchedRefs avec provenance='oemNumber' et engineCode='null' ou
-//      d'une autre famille → identifier l'article TecDoc source via legacyArticleId.
-//   3. Vérifier si cet article a genericArticleDescription de type "valve/joint/raccord".
-//   4. Appliquer ProductKtypeOverride status='incompatible' ciblé plutôt que
-//      modifier buildOemSet (un filtre générique risquerait des faux négatifs).
+// Garde-fou anti-faux-négatif (dans route.ts, pas ici) : un produit légitime peut ne matcher
+// son véhicule QUE via un sous-composant → il serait retiré à tort. La route « rescape » les
+// seuls produits retirés par le filtre dont le n° d'article est RÉELLEMENT lié au véhicule
+// (countArticleVehicleLinkage > 0). Scan FN 34 kTypes × 91 catégories = 0 faux négatif.
+export const SUBCOMPONENT_BLOCKLIST = [
+  'coussinet', 'joint', 'bague', 'embrayage magnetique', 'galet',
+  'kit de reparation', 'douille', 'silentbloc', 'silent bloc', 'valve de reglage',
+] as const;
+
+const deaccent = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+// Vrai si la description d'article TecDoc désigne un sous-composant universel (voir blocklist).
+export function isSubcomponentDescription(desc?: string | null): boolean {
+  if (!desc) return false;
+  const d = deaccent(desc);
+  return SUBCOMPONENT_BLOCKLIST.some(t => d.includes(t));
+}
+
 export function buildOemSet(
-  articles: { articleNumber: string; oemNumbers: { articleNumber: string }[] }[],
+  articles: { articleNumber: string; oemNumbers: { articleNumber: string }[]; genericArticleDescription?: string | null }[],
+  opts?: { excludeSubcomponentOems?: boolean },
 ): Set<string> {
   const set = new Set<string>();
   for (const a of articles) {
-    set.add(normalize(a.articleNumber));
+    set.add(normalize(a.articleNumber)); // n° d'article TOUJOURS présent
+    // Sous-composant (coussinet/joint…) → on n'injecte PAS ses oemNumbers multi-marques.
+    if (opts?.excludeSubcomponentOems && isSubcomponentDescription(a.genericArticleDescription)) continue;
     for (const oe of a.oemNumbers) {
       if (oe.articleNumber) set.add(normalize(oe.articleNumber));
     }
