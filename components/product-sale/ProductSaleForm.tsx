@@ -27,6 +27,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   Combobox,
   ComboboxContent,
   ComboboxEmpty,
@@ -86,6 +92,38 @@ function QuantityInput({ value, max, onChange }: QuantityInputProps) {
   )
 }
 
+type ProductInfoModalProps = {
+  item: SaleItem | null
+  onClose: () => void
+}
+
+function ProductInfoModal({ item, onClose }: ProductInfoModalProps) {
+  return (
+    <Dialog open={!!item} onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent className="max-w-2xl p-0 overflow-hidden">
+        <DialogHeader className="sr-only">
+          <DialogTitle>{item?.title}</DialogTitle>
+        </DialogHeader>
+        <div className="relative w-full aspect-square bg-muted flex items-center justify-center">
+          {item?.image ? (
+            <Image
+              src={item.image}
+              alt={item?.title ?? ""}
+              fill
+              className="object-contain"
+              sizes="512px"
+            />
+          ) : (
+            <svg xmlns="http://www.w3.org/2000/svg" className="size-24 text-muted-foreground/30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3 21h18M3 3h18" />
+            </svg>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 type ProductSaleFormProps = {
   sale?: ProductSaleWithItems
 }
@@ -115,6 +153,7 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
   const [searchResults, setSearchResults] = useState<SearchProduct[]>([])
   const [open, setOpen] = useState(false)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [selectedItem, setSelectedItem] = useState<SaleItem | null>(null)
 
   function handleInputValueChange(value: string, { reason }: { reason: string }) {
     if (reason === "item-press") {
@@ -340,7 +379,15 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="font-medium">{item.title}</TableCell>
+                  <TableCell className="font-medium">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedItem(item)}
+                      className="text-left text-blue-600 hover:text-blue-700 hover:underline underline-offset-4 transition-colors cursor-pointer"
+                    >
+                      {item.title}
+                    </button>
+                  </TableCell>
                   <TableCell className="tabular-nums text-muted-foreground">
                     {PriceUtils.formatPrice(item.price)}
                   </TableCell>
@@ -416,6 +463,7 @@ export default function ProductSaleForm({ sale }: ProductSaleFormProps) {
           {isPending ? "Збереження..." : "Зберегти"}
         </Button>
       </div>
+      <ProductInfoModal item={selectedItem} onClose={() => setSelectedItem(null)} />
     </div>
   )
 }
