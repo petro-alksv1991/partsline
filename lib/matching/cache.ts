@@ -27,11 +27,13 @@ async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 // ── (де)серіалізація Set/Map ↔ JSON ───────────────────────────────────────────
+// Схема payload : bump інвалідує старі рядки (без generic-мап SENSIBLE_V2) через новий ключ версії.
+const SCHEMA = 's2';
 function serialize(s: LinkedArticleSet): unknown {
-  return { linkedRefs: [...s.linkedRefs], artNoIndex: [...s.artNoIndex].map(([k, v]) => [k, [...v]]), oeIndex: [...s.oeIndex], oeToConstructors: [...s.oeToConstructors].map(([k, v]) => [k, [...v]]), genArtIds: [...s.genArtIds], meta: s.meta };
+  return { linkedRefs: [...s.linkedRefs], artNoIndex: [...s.artNoIndex].map(([k, v]) => [k, [...v]]), oeIndex: [...s.oeIndex], oeToConstructors: [...s.oeToConstructors].map(([k, v]) => [k, [...v]]), genArtIds: [...s.genArtIds], artNoToGenerics: [...s.artNoToGenerics].map(([k, v]) => [k, [...v]]), oeToGenerics: [...s.oeToGenerics].map(([k, v]) => [k, [...v]]), meta: s.meta };
 }
 function deserialize(p: any): LinkedArticleSet {
-  return { linkedRefs: new Set(p.linkedRefs), artNoIndex: new Map((p.artNoIndex as [string, string[]][]).map(([k, v]) => [k, new Set(v)])), oeIndex: new Map(p.oeIndex), oeToConstructors: new Map(((p.oeToConstructors ?? []) as [string, number[]][]).map(([k, v]) => [k, new Set(v)])), genArtIds: new Set(p.genArtIds), meta: p.meta };
+  return { linkedRefs: new Set(p.linkedRefs), artNoIndex: new Map((p.artNoIndex as [string, string[]][]).map(([k, v]) => [k, new Set(v)])), oeIndex: new Map(p.oeIndex), oeToConstructors: new Map(((p.oeToConstructors ?? []) as [string, number[]][]).map(([k, v]) => [k, new Set(v)])), genArtIds: new Set(p.genArtIds), artNoToGenerics: new Map(((p.artNoToGenerics ?? []) as [string, number[]][]).map(([k, v]) => [k, new Set(v)])), oeToGenerics: new Map(((p.oeToGenerics ?? []) as [string, number[]][]).map(([k, v]) => [k, new Set(v)])), meta: p.meta };
 }
 
 async function build(kType: number, nodeIds: number[], version: string, engineIds?: number[]): Promise<LinkedArticleSet> {
@@ -52,7 +54,7 @@ async function build(kType: number, nodeIds: number[], version: string, engineId
 
 export async function getCachedLinkedSet(kType: number, nodeIds: number[], engineIds?: number[]): Promise<LinkedArticleSet> {
   const nk = nodeKey(kType, nodeIds);
-  const version = await getTecdocVersion();
+  const version = `${SCHEMA}-${await getTecdocVersion()}`;
 
   // 1) свіжа пам'ять?
   const m = mem.get(nk);
