@@ -10,6 +10,7 @@ import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs
 import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
 import { MATCHING_V2, classifyStockBinary } from '@/lib/matching/apply';
 import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
+import { genericIdsForSlug } from '@/lib/matching/generic-ids';
 import brandStatusJson from '@/lib/tecdoc-brand-status.json';
 import { getLinkageCached, setLinkageCached } from '@/lib/linkage-cache';
 import logger from '@/lib/logger';
@@ -172,7 +173,8 @@ export async function GET(req: NextRequest) {
       const ovMap = new Map(ov.map(o => [o.productId, o.status]));
       // БІНАРНИЙ гібрид: чутлива (лише OE_BRAND) залежно від категорії відображуваної підкатегорії.
       const sensitive = isSensitiveSlug(sub || slug);
-      const results = await classifyStockBinary(ktype, usedNodeIds, allInCategory, { sensitiveOf: () => sensitive });
+      const genericIds = genericIdsForSlug(sub || slug); // SENSIBLE_V2 : фільтр OE_SET за generic-id (null = pas de curation)
+      const results = await classifyStockBinary(ktype, usedNodeIds, allInCategory, { sensitiveOf: () => sensitive, genericIdsOf: () => genericIds });
       // override 'incompatible' → прибрано; 'compatible' → примусово показано; інакше бінарне рішення.
       const visible = results.filter(r =>
         ovMap.get(r.product.id) !== 'incompatible' &&

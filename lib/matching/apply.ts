@@ -6,7 +6,7 @@
  * classifyStockBinary — бінарне рішення (COMPATIBLE / приховано); роути фільтрують `compatible`.
  * Версіонований кеш вставляється на рівні getCachedLinkedSet.
  */
-import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, type Decision, type BinaryDecision, type StockLike, type LinkedArticleSet } from './engine';
+import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, buildGenericFilter, type Decision, type BinaryDecision, type StockLike, type LinkedArticleSet, type GenericFilter } from './engine';
 import { getCachedLinkedSet } from './cache';
 import { kTypeAllowedConstructors } from './constructor-groups';
 
@@ -33,11 +33,31 @@ const REASON_RANK: Record<string, number> = { LINKED: 0, OE_BRAND: 1, IAM_XREF: 
  * (OE_BRAND ∪ IAM_XREF). Повертає ВІДСОРТОВАНО (LINKED, потім OE_BRAND, потім IAM_XREF). Роути фільтрують `compatible`.
  */
 export async function classifyStockBinary<T extends StockLike>(
-  kType: number, nodeIds: number[], stock: T[], opts: { engineIds?: number[]; sensitiveOf: (p: T) => boolean },
+  kType: number, nodeIds: number[], stock: T[],
+  opts: { engineIds?: number[]; sensitiveOf: (p: T) => boolean; genericIdsOf?: (p: T) => number[] | null },
 ): Promise<BinaryClassified<T>[]> {
   const [set, allowedConstructors] = await Promise.all([getCachedLinkedSet(kType, nodeIds, opts.engineIds), kTypeAllowedConstructors(kType)]);
+
+  // SENSIBLE_V2 : фільтр generic-id мемоїзований за сигнатурою GENERIC_IDS. Гард (point 3) :
+  // куровано, але set фільтрований порожній для цього kType → WARN + fallback (null), НІКОЛИ не ховаємо
+  // мовчки цілу категорію. `null` у мапі = гард спрацював → decideBinary іде поточною логікою.
+  const filterCache = new Map<string, GenericFilter | null>();
+  const getFilter = (gids: number[] | null): GenericFilter | null => {
+    if (!gids || gids.length === 0) return null;
+    const key = gids.join(',');
+    if (!filterCache.has(key)) {
+      const f = buildGenericFilter(set, gids);
+      if (!f.viable) {
+        // eslint-disable-next-line no-console
+        console.warn(`SENSIBLE_V2 WARN: GENERIC_IDS {${key}} → 0 article filtré pour kType=${kType} nodeIds=[${nodeIds.join(',')}] — fallback comportement actuel (aucune catégorie masquée).`);
+        filterCache.set(key, null);
+      } else filterCache.set(key, f);
+    }
+    return filterCache.get(key) ?? null;
+  };
+
   return stock
-    .map(product => ({ product, decision: decideBinary(product, set, { allowedConstructors, sensitive: opts.sensitiveOf(product) }) }))
+    .map(product => ({ product, decision: decideBinary(product, set, { allowedConstructors, sensitive: opts.sensitiveOf(product), filter: opts.genericIdsOf ? getFilter(opts.genericIdsOf(product)) : null }) }))
     .sort((a, b) => (Number(b.decision.compatible) - Number(a.decision.compatible)) || (REASON_RANK[a.decision.reason ?? 'IAM_XREF'] - REASON_RANK[b.decision.reason ?? 'IAM_XREF']));
 }
 

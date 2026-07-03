@@ -24,6 +24,7 @@ import {
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import { MATCHING_V2, classifyStockBinary } from '@/lib/matching/apply';
 import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
+import { genericIdsForSlug } from '@/lib/matching/generic-ids';
 
 export const runtime = 'nodejs';
 
@@ -349,13 +350,17 @@ export async function POST(req: Request) {
       const universalV2 = allStocked.filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(p => toStockProduct(p));
       const specific = allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId));
       const byId = new Map(specific.map(p => [p.id, p]));
-      // Чутливість за категорією (стік результату охоплює кілька категорій).
+      // Чутливість + курація generic-id за категорією (стік результату охоплює кілька категорій).
       const cats = await prisma.category.findMany({ select: { id: true, slug: true } });
       const sensitiveCatIds = new Set(cats.filter(c => isSensitiveSlug(c.slug)).map(c => c.id));
+      const slugByCatId = new Map(cats.map(c => [c.id, c.slug]));
       const results = await classifyStockBinary(
         kTypeNumber, nodeIds,
         specific.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title })),
-        { sensitiveOf: sp => sensitiveCatIds.has(byId.get(sp.id)!.categoryId) },
+        {
+          sensitiveOf: sp => sensitiveCatIds.has(byId.get(sp.id)!.categoryId),
+          genericIdsOf: sp => genericIdsForSlug(slugByCatId.get(byId.get(sp.id)!.categoryId)), // SENSIBLE_V2
+        },
       );
       // Бінарно: показано = compatible. Жодного бейджа ймовірно/невизначено.
       const specificV2 = results

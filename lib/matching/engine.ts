@@ -40,6 +40,8 @@ export interface LinkedArticleSet {
   oeIndex: Map<string, number>;            // oeNorm → к-сть зв'язаних артикулів з нею
   oeToConstructors: Map<string, Set<number>>; // oeNorm → mfrId виробників (бінарний OE_BRAND)
   genArtIds: Set<number>;
+  artNoToGenerics: Map<string, Set<number>>;  // artNoNorm → genericArticleId (SENSIBLE_V2, фільтр IAM_XREF)
+  oeToGenerics: Map<string, Set<number>>;     // oeNorm → genericArticleId артикулів-носіїв (SENSIBLE_V2, фільтр OE_SET)
   meta: { kType: number; nodeIds: number[]; engineIds: number[]; pArticles: number; mArticles: number; mExtra: number; pages: number; truncatedHard: boolean };
 }
 export type Tier = 'LINKED' | 'OE_MULTI' | 'OE_SINGLE' | 'NO_MATCH';
@@ -130,19 +132,24 @@ export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], op
   const oeIndex = new Map<string, number>();
   const oeToConstructors = new Map<string, Set<number>>();
   const genArtIds = new Set<number>();
+  const artNoToGenerics = new Map<string, Set<number>>();
+  const oeToGenerics = new Map<string, Set<number>>();
   const pArtNos = new Set<string>();
   const ingest = (arts: RawArticle[]) => {
     for (const a of arts) {
       const an = normalizeRef(a.articleNumber);
+      const gids: number[] = [];
+      for (const g of a.genericArticles ?? []) if (g.genericArticleId) { genArtIds.add(g.genericArticleId); gids.push(g.genericArticleId); }
       if (an) {
         if (a.mfrId != null) linkedRefs.add(`${a.mfrId}|${an}`);
         const s = artNoIndex.get(an) ?? new Set<string>(); if (a.mfrName) s.add(a.mfrName.toUpperCase()); artNoIndex.set(an, s);
+        if (gids.length) { const ag = artNoToGenerics.get(an) ?? new Set<number>(); for (const g of gids) ag.add(g); artNoToGenerics.set(an, ag); }
       }
-      for (const g of a.genericArticles ?? []) if (g.genericArticleId) genArtIds.add(g.genericArticleId);
       for (const o of a.oemNumbers ?? []) {
         const on = normalizeRef(o.articleNumber); if (!on) continue;
         oeIndex.set(on, (oeIndex.get(on) ?? 0) + 1);
         if (o.mfrId != null) { const c = oeToConstructors.get(on) ?? new Set<number>(); c.add(o.mfrId); oeToConstructors.set(on, c); }
+        if (gids.length) { const og = oeToGenerics.get(on) ?? new Set<number>(); for (const g of gids) og.add(g); oeToGenerics.set(on, og); }
       }
     }
   };
@@ -151,7 +158,7 @@ export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], op
   ingest(mAll);
   const mExtra = new Set(mAll.map(a => normalizeRef(a.articleNumber)).filter(n => n && !pArtNos.has(n))).size;
 
-  return { linkedRefs, artNoIndex, oeIndex, oeToConstructors, genArtIds, meta: { kType, nodeIds, engineIds, pArticles: p.articles.length, mArticles: mAll.length, mExtra, pages: p.pages + mPages, truncatedHard: hard } };
+  return { linkedRefs, artNoIndex, oeIndex, oeToConstructors, genArtIds, artNoToGenerics, oeToGenerics, meta: { kType, nodeIds, engineIds, pArticles: p.articles.length, mArticles: mAll.length, mExtra, pages: p.pages + mPages, truncatedHard: hard } };
 }
 
 // Кандидат-марка(и) з назви продукту (токени ≥3, літерні).
@@ -206,11 +213,43 @@ export function compareDecisions(a: Decision, b: Decision): number {
 export type BinaryReason = 'LINKED' | 'OE_BRAND' | 'IAM_XREF' | null;
 export interface BinaryDecision { compatible: boolean; reason: BinaryReason }
 const isNumericShort = (n: string) => n.length <= 6 && /^[0-9]+$/.test(n);
-export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean }): BinaryDecision {
+
+// ── SENSIBLE_V2 : фільтр за genericArticleId продукту-типу ────────────────────
+// Обмежує OE_SET (і artNo-set для IAM_XREF) до артикулів курованих generic-id → виключає
+// OE під-компонентів (коусинети/клапани/муфти multi-fit). `viable` = хоч один артикул типу-продукту
+// присутній у set. Якщо !viable → гард (класифікатор робить fallback на поточну поведінку + WARN).
+export interface GenericFilter { oeOk: (oe: string) => boolean; artNoOk: (a: string) => boolean; viable: boolean; matchedArticles: number; oeSetSize: number }
+export function buildGenericFilter(set: LinkedArticleSet, genericIds: number[]): GenericFilter {
+  const ids = new Set(genericIds);
+  const hit = (s?: Set<number>): boolean => { if (!s) return false; for (const g of s) if (ids.has(g)) return true; return false; };
+  const oe = new Set<string>(); const an = new Set<string>();
+  for (const [k, gs] of set.artNoToGenerics) if (hit(gs)) an.add(k);
+  for (const [k, gs] of set.oeToGenerics) if (hit(gs)) oe.add(k);
+  return { oeOk: o => oe.has(o), artNoOk: a => an.has(a), viable: an.size > 0, matchedArticles: an.size, oeSetSize: oe.size };
+}
+
+/**
+ * Бінарне рішення. Якщо `filter` наданий І виживний (SENSIBLE_V2 активний для курованої категорії):
+ * OE-збіг рахується ЛИШЕ по OE-set продукту-типу (без перевірки конструктора — set уже специфічний
+ * до авто), IAM_XREF — лише по artNo продукту-типу. Інакше (без курації / гард !viable) — поточна логіка.
+ */
+export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean; filter?: GenericFilter | null }): BinaryDecision {
   const artNos = [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean);
   const self = new Set(artNos);
   if (artNos.some(a => set.artNoIndex.has(a))) return { compatible: true, reason: 'LINKED' };
   const oes = [...new Set(getRefs({ sku: null, code: null, crossCode: p.crossCode }).map(normalizeRef).filter(x => x && !self.has(x)))];
+
+  const f = ctx.filter && ctx.filter.viable ? ctx.filter : null;
+  if (f) {
+    // SENSIBLE_V2 : OE ∈ OE_SET фільтрований generic-id (сімейство продукту-типу авто)
+    const oeVeh = oes.some(oe => f.oeOk(oe));
+    if (ctx.sensitive) return oeVeh ? { compatible: true, reason: 'OE_BRAND' } : { compatible: false, reason: null };
+    if (oeVeh) return { compatible: true, reason: 'OE_BRAND' };
+    const iam = oes.some(oe => f.artNoOk(oe) && !isNumericShort(oe));
+    return iam ? { compatible: true, reason: 'IAM_XREF' } : { compatible: false, reason: null };
+  }
+
+  // ── Fallback (немає курації, або фільтр невиживний — гард) = поточна поведінка ──
   const oeBrand = oes.some(oe => { const cons = set.oeToConstructors.get(oe); return cons ? [...cons].some(c => ctx.allowedConstructors.has(c)) : false; });
   if (ctx.sensitive) return oeBrand ? { compatible: true, reason: 'OE_BRAND' } : { compatible: false, reason: null };
   if (oeBrand) return { compatible: true, reason: 'OE_BRAND' };
