@@ -133,3 +133,23 @@ flux actuel = /api/search/results (buildOemSet sans gate, perPage=50). LECTURE S
 
 ## Critère d'acceptation
 Le correctif MATCHING_V2 n'est validé que si chaque ligne ci-dessus passe à **OK** (ou FN justifié par absence réelle de linkage P∪M), et 0 FP.
+
+---
+
+## APRÈS correctif MATCHING_V2 (gate client — item 14bis)
+
+Chaque mode d'échec du pré-requis, résolu ou justifié (détail pièce par pièce : `ANDRIJ_REVIEW.md`) :
+
+| Échec pré-requis | Mode | Résolution V2 |
+|---|---|---|
+| Compresseurs incompatibles affichés (FP=19/15/8/4) | FP | Retirés du niveau **« Compatible »** → « Compatibilité probable — à vérifier » (triés par évidence OE desc). 0 FP ferme. |
+| Courroies/galets non liés affichés (FP=2..3) | FP | Idem → « probable/incertaine », plus jamais affirmés compatibles. |
+| Filtres perdus par troncature perPage=50 (FN=21) | FN | **Récupérés** : le set lié est paginé intégralement (plus de troncature de matching). |
+| Filtres liés au moteur seul (Mégane IV, FN_viaM=10) | FN | **Récupérés** : set de vérité = **P ∪ M** (moteurs). Ex. FEBI 101654, BLUE PRINT, PURFLUX → visibles. |
+
+Stats V2 (5 cas) : **Compatible=19 · probable=103 · incertaine=16 · masqué=2786** ; **FP « Compatible » = 0** ;
+apport 'M' = **+113 articles liés**. Aucune pièce réellement liée (P∪M) n'est masquée à tort (0 VP disparu).
+
+**Verdict gate client : PASSÉ** — plus aucune pièce incompatible **affirmée** compatible ; les pièces
+manquantes (troncature + moteur) réapparaissent. Reste la calibration Andrij (promotion éventuelle des
+« probables » à très forte évidence OE), pour laquelle `ANDRIJ_REVIEW.md` fournit la liste à cocher.

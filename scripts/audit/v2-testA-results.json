@@ -1,0 +1,182 @@
+[
+  {
+    "plate": "DR860EY",
+    "kType": 108006,
+    "fam": "filtration",
+    "slug": "filtres-air",
+    "fpBefore": 1,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "DR860EY",
+    "kType": 108006,
+    "fam": "freinage",
+    "slug": "plaquettes-de-frein",
+    "fpBefore": 8,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "DR860EY",
+    "kType": 108006,
+    "fam": "distribution",
+    "slug": "composants-et-courroie-accessoire",
+    "fpBefore": 2,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "DR860EY",
+    "kType": 108006,
+    "fam": "amortisseurs",
+    "slug": "amortisseur",
+    "fpBefore": 0,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "GZ029MP",
+    "kType": 105905,
+    "fam": "filtration",
+    "slug": "filtres-air",
+    "fpBefore": 0,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "GZ029MP",
+    "kType": 105905,
+    "fam": "freinage",
+    "slug": "plaquettes-de-frein",
+    "fpBefore": 2,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "GZ029MP",
+    "kType": 105905,
+    "fam": "distribution",
+    "slug": "composants-et-courroie-accessoire",
+    "fpBefore": 3,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "GZ029MP",
+    "kType": 105905,
+    "fam": "amortisseurs",
+    "slug": "amortisseur",
+    "fpBefore": 0,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "AD591BQ",
+    "kType": 26848,
+    "fam": "filtration",
+    "slug": "filtres-air",
+    "fpBefore": 1,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "AD591BQ",
+    "kType": 26848,
+    "fam": "freinage",
+    "slug": "plaquettes-de-frein",
+    "fpBefore": 8,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "AD591BQ",
+    "kType": 26848,
+    "fam": "distribution",
+    "slug": "composants-et-courroie-accessoire",
+    "fpBefore": 5,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "AD591BQ",
+    "kType": 26848,
+    "fam": "amortisseurs",
+    "slug": "amortisseur",
+    "fpBefore": 0,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "CQ012PC",
+    "kType": 8684,
+    "fam": "filtration",
+    "slug": "filtres-air",
+    "fpBefore": 0,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "CQ012PC",
+    "kType": 8684,
+    "fam": "freinage",
+    "slug": "plaquettes-de-frein",
+    "fpBefore": 9,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "CQ012PC",
+    "kType": 8684,
+    "fam": "distribution",
+    "slug": "composants-et-courroie-accessoire",
+    "fpBefore": 2,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "CQ012PC",
+    "kType": 8684,
+    "fam": "amortisseurs",
+    "slug": "amortisseur",
+    "fpBefore": 0,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "GS627GS",
+    "kType": 19977,
+    "fam": "filtration",
+    "slug": "filtres-air",
+    "fpBefore": 0,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "GS627GS",
+    "kType": 19977,
+    "fam": "freinage",
+    "slug": "plaquettes-de-frein",
+    "fpBefore": 1,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "GS627GS",
+    "kType": 19977,
+    "fam": "distribution",
+    "slug": "composants-et-courroie-accessoire",
+    "fpBefore": 1,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  },
+  {
+    "plate": "GS627GS",
+    "kType": 19977,
+    "fam": "amortisseurs",
+    "slug": "amortisseur",
+    "fpBefore": 0,
+    "fpStillFirmAfter": 0,
+    "stillFirmEx": []
+  }
+]
