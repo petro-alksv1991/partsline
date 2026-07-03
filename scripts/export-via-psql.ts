@@ -7,11 +7,13 @@ import { execSync } from 'child_process';
 import { writeFileSync } from 'fs';
 import { join } from 'path';
 
-const DB_HOST = 'partsline-db-do-user-33885932-0.j.db.ondigitalocean.com';
-const DB_PORT = '25060';
-const DB_USER = 'doadmin';
-const DB_PASS = 'AVNS_zXQc2HGEszM-zbLRMIi';
-const DB_NAME = 'defaultdb';
+// Secrets & connexion via env (jamais en dur). Exporte-les avant de lancer (voir .env.example) :
+//   PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE  — ou PGPASSWORD seul (le reste a un défaut non secret).
+const DB_HOST = process.env.PGHOST ?? 'partsline-db-do-user-33885932-0.j.db.ondigitalocean.com';
+const DB_PORT = process.env.PGPORT ?? '25060';
+const DB_USER = process.env.PGUSER ?? 'doadmin';
+const DB_PASS = process.env.PGPASSWORD ?? '';
+const DB_NAME = process.env.PGDATABASE ?? 'defaultdb';
 
 const OUTPUT_DIR = join(process.cwd(), 'scripts', 'exported-data');
 

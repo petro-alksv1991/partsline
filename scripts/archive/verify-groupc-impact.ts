@@ -9,7 +9,7 @@
  */
 import * as dotenv from 'dotenv';
 process.env.DATABASE_URL =
-  'postgresql://doadmin:AVNS_zXQc2HGEszM-zbLRMIi@partsline-db-do-user-33885932-0.j.db.ondigitalocean.com:25060/defaultdb?sslmode=require';
+  (process.env.DATABASE_URL ?? '');
 dotenv.config();
 
 import { getArticlesByVehicle, getAssemblyGroupFacets } from '../lib/tecdoc';

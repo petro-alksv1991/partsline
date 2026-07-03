@@ -12,12 +12,13 @@ echo "🚀 Starting production → local database sync..."
 
 # ─── Configuration ────────────────────────────────────────────────────────────
 
-# DigitalOcean Production Database
-PROD_HOST="partsline-db-do-user-33885932-0.j.db.ondigitalocean.com"
-PROD_PORT="25060"
-PROD_USER="doadmin"
-PROD_PASS="AVNS_zXQc2HGEszM-zbLRMIi"
-PROD_DB="defaultdb"
+# DigitalOcean Production Database — secrets via env (jamais en dur). Exporte PROD_PASS avant de lancer :
+#   export PROD_PASS='<mot_de_passe_DO>'   (voir .env.example / 1Password)
+PROD_HOST="${PROD_HOST:-partsline-db-do-user-33885932-0.j.db.ondigitalocean.com}"
+PROD_PORT="${PROD_PORT:-25060}"
+PROD_USER="${PROD_USER:-doadmin}"
+PROD_PASS="${PROD_PASS:?PROD_PASS non défini — exporte le mot de passe DB prod avant de lancer}"
+PROD_DB="${PROD_DB:-defaultdb}"
 
 # Local Docker Database
 LOCAL_HOST="localhost"

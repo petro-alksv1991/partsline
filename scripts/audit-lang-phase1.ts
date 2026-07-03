@@ -15,7 +15,7 @@
 import * as dotenv from 'dotenv';
 // Override DATABASE_URL vers prod avant tout import Prisma
 process.env.DATABASE_URL =
-  'postgresql://doadmin:AVNS_zXQc2HGEszM-zbLRMIi@partsline-db-do-user-33885932-0.j.db.ondigitalocean.com:25060/defaultdb?sslmode=require';
+  (process.env.DATABASE_URL ?? '');
 dotenv.config();
 
 import { getAssemblyGroupFacets } from '../lib/tecdoc';
