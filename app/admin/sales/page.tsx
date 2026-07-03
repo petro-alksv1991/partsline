@@ -48,10 +48,15 @@ export default function SalesPage() {
     {
       header: 'Дата створення',
       cell: (sale) =>
-        new Date(sale.createdAt).toLocaleString('uk-UA', {
-          dateStyle: 'short',
-          timeStyle: 'short',
-        }),
+        (() => {
+          const d = new Date(sale.createdAt);
+          const dd = String(d.getDate()).padStart(2, '0');
+          const MM = String(d.getMonth() + 1).padStart(2, '0');
+          const YYYY = d.getFullYear();
+          const hh = String(d.getHours()).padStart(2, '0');
+          const mm = String(d.getMinutes()).padStart(2, '0');
+          return `${dd}-${MM}-${YYYY} ${hh}:${mm}`;
+        })(),
     },
     {
       header: '',
