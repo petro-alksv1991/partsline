@@ -61,6 +61,45 @@ type RepairOrderPartsFieldProps = {
   onOutOfStockChange?: (hasOutOfStock: boolean) => void
 }
 
+type QuantityInputProps = {
+  value: number
+  max?: number
+  disabled?: boolean
+  highlighted?: boolean
+  onChange: (value: number) => void
+}
+
+function QuantityInput({ value, max, disabled, highlighted, onChange }: QuantityInputProps) {
+  const [inputVal, setInputVal] = useState(String(value))
+
+  useEffect(() => {
+    setInputVal(String(value))
+  }, [value])
+
+  function handleBlur() {
+    const parsed = parseInt(inputVal) || 1
+    const clamped = max !== undefined ? Math.min(Math.max(1, parsed), max) : Math.max(1, parsed)
+    onChange(clamped)
+    setInputVal(String(clamped))
+  }
+
+  return (
+    <Input
+      type="number"
+      min={1}
+      max={max}
+      value={inputVal}
+      disabled={disabled}
+      onChange={(e) => setInputVal(e.target.value)}
+      onBlur={handleBlur}
+      className={cn(
+        "h-7 w-12 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+        highlighted && "border-destructive/60 text-destructive",
+      )}
+    />
+  )
+}
+
 function isPartOutOfStock(part: PartItem): boolean {
   return part.productId !== null && !part.productDeleted && part.quantityStore <= 0
 }
@@ -330,17 +369,12 @@ export function RepairOrderPartsField({
                           >
                             <Minus data-icon className="size-3" />
                           </Button>
-                          <Input
-                            type="number"
-                            min={1}
-                            max={outOfStock ? undefined : part.quantityStore}
+                          <QuantityInput
                             value={part.qty}
+                            max={outOfStock ? undefined : part.quantityStore}
                             disabled={part.productDeleted}
-                            onChange={(e) => updateQty(part.uid, parseInt(e.target.value) || 1)}
-                            className={cn(
-                              "h-7 w-12 px-1 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-                              highlighted && "border-destructive/60 text-destructive",
-                            )}
+                            highlighted={highlighted}
+                            onChange={(v) => updateQty(part.uid, v)}
                           />
                           <Button
                             type="button"
