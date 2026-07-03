@@ -10,7 +10,18 @@ import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, t
 import { getCachedLinkedSet } from './cache';
 import { kTypeAllowedConstructors } from './constructor-groups';
 
-export const MATCHING_V2 = () => process.env.MATCHING_V2 === 'on';
+// Флаг толерантний: 'on' | 'true' | '1' (незалежно від регістру) = активний; решта = off.
+const MV2_ON = new Set(['on', 'true', '1']);
+export const MATCHING_V2 = () => MV2_ON.has(String(process.env.MATCHING_V2 ?? '').trim().toLowerCase());
+
+// Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
+let mv2Logged = false;
+function logMatchingV2Once(): void {
+  if (mv2Logged) return; mv2Logged = true;
+  // eslint-disable-next-line no-console
+  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'}`);
+}
+logMatchingV2Once();
 
 export interface Classified<T extends StockLike> { product: T; decision: Decision }
 
