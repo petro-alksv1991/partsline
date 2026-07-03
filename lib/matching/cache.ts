@@ -28,10 +28,10 @@ async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
 
 // ── (dé)sérialisation Set/Map ↔ JSON ──────────────────────────────────────────
 function serialize(s: LinkedArticleSet): unknown {
-  return { linkedRefs: [...s.linkedRefs], artNoIndex: [...s.artNoIndex].map(([k, v]) => [k, [...v]]), oeIndex: [...s.oeIndex], genArtIds: [...s.genArtIds], meta: s.meta };
+  return { linkedRefs: [...s.linkedRefs], artNoIndex: [...s.artNoIndex].map(([k, v]) => [k, [...v]]), oeIndex: [...s.oeIndex], oeToConstructors: [...s.oeToConstructors].map(([k, v]) => [k, [...v]]), genArtIds: [...s.genArtIds], meta: s.meta };
 }
 function deserialize(p: any): LinkedArticleSet {
-  return { linkedRefs: new Set(p.linkedRefs), artNoIndex: new Map((p.artNoIndex as [string, string[]][]).map(([k, v]) => [k, new Set(v)])), oeIndex: new Map(p.oeIndex), genArtIds: new Set(p.genArtIds), meta: p.meta };
+  return { linkedRefs: new Set(p.linkedRefs), artNoIndex: new Map((p.artNoIndex as [string, string[]][]).map(([k, v]) => [k, new Set(v)])), oeIndex: new Map(p.oeIndex), oeToConstructors: new Map(((p.oeToConstructors ?? []) as [string, number[]][]).map(([k, v]) => [k, new Set(v)])), genArtIds: new Set(p.genArtIds), meta: p.meta };
 }
 
 async function build(kType: number, nodeIds: number[], version: string, engineIds?: number[]): Promise<LinkedArticleSet> {

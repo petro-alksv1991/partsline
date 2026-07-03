@@ -57,7 +57,7 @@ async function main() {
         const artNoIndex = new Map<string, Set<string>>(); const oeIndex = new Map<string, number>(); const linkedRefs = new Set<string>(); const genArtIds = new Set<number>();
         for (const a of [...pArts, ...mArts]) { const an = normalizeRef(a.articleNumber); if (an) { const s = artNoIndex.get(an) ?? new Set<string>(); if (a.mfrName) s.add(String(a.mfrName).toUpperCase()); artNoIndex.set(an, s); if (a.mfrId != null) linkedRefs.add(`${a.mfrId}|${an}`); } for (const o of a.oemNumbers ?? []) { const on = normalizeRef(o.articleNumber); if (on) oeIndex.set(on, (oeIndex.get(on) ?? 0) + 1); } }
         const mExtra = new Set(mArts.map(a => normalizeRef(a.articleNumber)).filter(n => n && !pArtNos.has(n))).size;
-        const set: LinkedArticleSet = { linkedRefs, artNoIndex, oeIndex, genArtIds, meta: { kType: c.kType, nodeIds, engineIds, pArticles: pArts.length, mArticles: mArts.length, mExtra, pages: 0, truncatedHard: false } };
+        const set: LinkedArticleSet = { linkedRefs, artNoIndex, oeIndex, oeToConstructors: new Map(), genArtIds, meta: { kType: c.kType, nodeIds, engineIds, pArticles: pArts.length, mArticles: mArts.length, mExtra, pages: 0, truncatedHard: false } };
 
         const stock = await prisma.product.findMany({ where: { categoryId: cat.id, isActive: true, OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }] }, select: { id: true, sku: true, code: true, crossCode: true, title: true } });
         const rows = stock.map(p => {

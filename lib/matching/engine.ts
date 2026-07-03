@@ -38,6 +38,7 @@ export interface LinkedArticleSet {
   linkedRefs: Set<string>;                 // "mfrId|artNoNorm" (identité forte)
   artNoIndex: Map<string, Set<string>>;    // artNoNorm → mfrNames (Tier 1, tolérant marque)
   oeIndex: Map<string, number>;            // oeNorm → nb d'articles liés le portant
+  oeToConstructors: Map<string, Set<number>>; // oeNorm → mfrId constructeurs (bascule binaire OE_BRAND)
   genArtIds: Set<number>;
   meta: { kType: number; nodeIds: number[]; engineIds: number[]; pArticles: number; mArticles: number; mExtra: number; pages: number; truncatedHard: boolean };
 }
@@ -65,7 +66,7 @@ export interface StockLike { id: number; sku: string | null; code: string | null
 const PER_PAGE = 1000;          // valeur max éprouvée (voir IMPLEMENTATION_REPORT) ; on pagine au-delà
 const HARD_ARTICLE_CAP = 5000;  // garde-fou dur par (kType,nodeId)
 
-type RawArticle = { articleNumber: string; mfrId?: number; mfrName?: string; oemNumbers?: { articleNumber: string }[]; genericArticles?: { genericArticleId?: number }[] };
+type RawArticle = { articleNumber: string; mfrId?: number; mfrName?: string; oemNumbers?: { articleNumber: string; mfrId?: number }[]; genericArticles?: { genericArticleId?: number }[] };
 
 // Version des données TecDoc (getPegasusVersionInfo2) — clé d'invalidation du cache. Cache mémoire 24h.
 // Repli robuste : si l'appel échoue, bucket hebdomadaire (le cache s'invalide au pire chaque semaine).
@@ -127,6 +128,7 @@ export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], op
   const linkedRefs = new Set<string>();
   const artNoIndex = new Map<string, Set<string>>();
   const oeIndex = new Map<string, number>();
+  const oeToConstructors = new Map<string, Set<number>>();
   const genArtIds = new Set<number>();
   const pArtNos = new Set<string>();
   const ingest = (arts: RawArticle[]) => {
@@ -137,7 +139,11 @@ export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], op
         const s = artNoIndex.get(an) ?? new Set<string>(); if (a.mfrName) s.add(a.mfrName.toUpperCase()); artNoIndex.set(an, s);
       }
       for (const g of a.genericArticles ?? []) if (g.genericArticleId) genArtIds.add(g.genericArticleId);
-      for (const o of a.oemNumbers ?? []) { const on = normalizeRef(o.articleNumber); if (on) oeIndex.set(on, (oeIndex.get(on) ?? 0) + 1); }
+      for (const o of a.oemNumbers ?? []) {
+        const on = normalizeRef(o.articleNumber); if (!on) continue;
+        oeIndex.set(on, (oeIndex.get(on) ?? 0) + 1);
+        if (o.mfrId != null) { const c = oeToConstructors.get(on) ?? new Set<number>(); c.add(o.mfrId); oeToConstructors.set(on, c); }
+      }
     }
   };
   for (const a of p.articles) pArtNos.add(normalizeRef(a.articleNumber));
@@ -145,7 +151,7 @@ export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], op
   ingest(mAll);
   const mExtra = new Set(mAll.map(a => normalizeRef(a.articleNumber)).filter(n => n && !pArtNos.has(n))).size;
 
-  return { linkedRefs, artNoIndex, oeIndex, genArtIds, meta: { kType, nodeIds, engineIds, pArticles: p.articles.length, mArticles: mAll.length, mExtra, pages: p.pages + mPages, truncatedHard: hard } };
+  return { linkedRefs, artNoIndex, oeIndex, oeToConstructors, genArtIds, meta: { kType, nodeIds, engineIds, pArticles: p.articles.length, mArticles: mAll.length, mExtra, pages: p.pages + mPages, truncatedHard: hard } };
 }
 
 // Marque(s) candidate(s) extraite(s) du titre produit (tokens ≥3, alphabétiques).
@@ -191,4 +197,23 @@ export function decideProduct(p: StockLike, set: LinkedArticleSet): Decision {
 export const TIER_RANK: Record<Tier, number> = { LINKED: 0, OE_MULTI: 1, OE_SINGLE: 2, NO_MATCH: 3 };
 export function compareDecisions(a: Decision, b: Decision): number {
   return TIER_RANK[a.tier] - TIER_RANK[b.tier] || b.sharedTotal - a.sharedTotal;
+}
+
+// ── BASCULE BINAIRE (hybride) — remplace les 4 tiers en production (audit BINARY_REPORT) ─────
+// COMPATIBLE si LINKED. Sinon : catégorie SENSIBLE → COMPATIBLE si OE_BRAND (OE d'un constructeur du
+// groupe du kType), sinon masqué. Catégorie non sensible → COMPATIBLE si OE_BRAND ∪ IAM_XREF, sinon masqué.
+// Plus aucun niveau « probable/incertaine ». reason = traçabilité support (jamais affiché comme badge).
+export type BinaryReason = 'LINKED' | 'OE_BRAND' | 'IAM_XREF' | null;
+export interface BinaryDecision { compatible: boolean; reason: BinaryReason }
+const isNumericShort = (n: string) => n.length <= 6 && /^[0-9]+$/.test(n);
+export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean }): BinaryDecision {
+  const artNos = [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean);
+  const self = new Set(artNos);
+  if (artNos.some(a => set.artNoIndex.has(a))) return { compatible: true, reason: 'LINKED' };
+  const oes = [...new Set(getRefs({ sku: null, code: null, crossCode: p.crossCode }).map(normalizeRef).filter(x => x && !self.has(x)))];
+  const oeBrand = oes.some(oe => { const cons = set.oeToConstructors.get(oe); return cons ? [...cons].some(c => ctx.allowedConstructors.has(c)) : false; });
+  if (ctx.sensitive) return oeBrand ? { compatible: true, reason: 'OE_BRAND' } : { compatible: false, reason: null };
+  if (oeBrand) return { compatible: true, reason: 'OE_BRAND' };
+  const iam = oes.some(oe => set.artNoIndex.has(oe) && !isNumericShort(oe));
+  return iam ? { compatible: true, reason: 'IAM_XREF' } : { compatible: false, reason: null };
 }

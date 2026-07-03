@@ -22,7 +22,8 @@ import {
   type VehicleDetails,
 } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import { MATCHING_V2, classifyStock } from '@/lib/matching/apply';
+import { MATCHING_V2, classifyStockBinary } from '@/lib/matching/apply';
+import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
 
 export const runtime = 'nodejs';
 
@@ -348,18 +349,18 @@ export async function POST(req: Request) {
       const universalV2 = allStocked.filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(p => toStockProduct(p));
       const specific = allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId));
       const byId = new Map(specific.map(p => [p.id, p]));
-      const { results } = await classifyStock(
+      // Sensibilité par catégorie (le stock résultat couvre plusieurs catégories).
+      const cats = await prisma.category.findMany({ select: { id: true, slug: true } });
+      const sensitiveCatIds = new Set(cats.filter(c => isSensitiveSlug(c.slug)).map(c => c.id));
+      const results = await classifyStockBinary(
         kTypeNumber, nodeIds,
         specific.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title })),
+        { sensitiveOf: sp => sensitiveCatIds.has(byId.get(sp.id)!.categoryId) },
       );
+      // Binaire : affiché = compatible. Plus aucun badge probable/incertaine.
       const specificV2 = results
-        .filter(r => ktypeOverrideMap.get(r.product.id) !== 'incompatible' && (r.decision.visible || ktypeOverrideMap.get(r.product.id) === 'compatible'))
-        .map(r => {
-          const forced = ktypeOverrideMap.get(r.product.id) === 'compatible';
-          const firm   = r.decision.firm || forced;
-          const sp     = toStockProduct(byId.get(r.product.id)!, !firm);
-          return { ...sp, compatibility: { level: forced ? 'LINKED' : r.decision.tier, label: forced ? 'Compatible' : r.decision.label, firm } };
-        });
+        .filter(r => ktypeOverrideMap.get(r.product.id) !== 'incompatible' && (r.decision.compatible || ktypeOverrideMap.get(r.product.id) === 'compatible'))
+        .map(r => toStockProduct(byId.get(r.product.id)!, false));
       return NextResponse.json({
         ok: true, kTypeNumber, allVehicles,
         vehicle: { carName, mfrName, details: vehicleDetails },

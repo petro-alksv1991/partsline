@@ -36,7 +36,7 @@ async function main() {
       const mArts: any[] = []; for (const e of engineIds) mArts.push(...await fetchAll(e, 'M', nodeIds));
       const artNoIndex = new Map<string, Set<string>>(); const oeIndex = new Map<string, number>(); const linkedRefs = new Set<string>(); const genArtIds = new Set<number>();
       for (const a of [...pArts, ...mArts]) { const an = normalizeRef(a.articleNumber); if (an) { const s = artNoIndex.get(an) ?? new Set<string>(); if (a.mfrName) s.add(String(a.mfrName).toUpperCase()); artNoIndex.set(an, s); if (a.mfrId != null) linkedRefs.add(`${a.mfrId}|${an}`); } for (const o of a.oemNumbers ?? []) { const on = normalizeRef(o.articleNumber); if (on) oeIndex.set(on, (oeIndex.get(on) ?? 0) + 1); } }
-      const set: LinkedArticleSet = { linkedRefs, artNoIndex, oeIndex, genArtIds, meta: { kType, nodeIds, engineIds, pArticles: pArts.length, mArticles: mArts.length, mExtra: 0, pages: 0, truncatedHard: false } };
+      const set: LinkedArticleSet = { linkedRefs, artNoIndex, oeIndex, oeToConstructors: new Map(), genArtIds, meta: { kType, nodeIds, engineIds, pArticles: pArts.length, mArticles: mArts.length, mExtra: 0, pages: 0, truncatedHard: false } };
       const artNumSet = new Set(pArts.map(a => normalize(a.articleNumber)));
       // Baseline audit = oemSet complet (perPage=1000, comme run.ts / route catégorie) → les 42 FP.
       const oem50 = buildOemSet(pArts.map((a: any) => ({ articleNumber: a.articleNumber, oemNumbers: (a.oemNumbers ?? []).map((o: any) => ({ articleNumber: o.articleNumber })), genericArticleDescription: null })));

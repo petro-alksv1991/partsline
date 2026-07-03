@@ -8,7 +8,8 @@ import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, countArticleVehicleLinkage, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
-import { MATCHING_V2, classifyStock } from '@/lib/matching/apply';
+import { MATCHING_V2, classifyStockBinary } from '@/lib/matching/apply';
+import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
 import brandStatusJson from '@/lib/tecdoc-brand-status.json';
 import { getLinkageCached, setLinkageCached } from '@/lib/linkage-cache';
 import logger from '@/lib/logger';
@@ -170,22 +171,21 @@ export async function GET(req: NextRequest) {
         select: { productId: true, status: true },
       });
       const ovMap = new Map(ov.map(o => [o.productId, o.status]));
-      const { results } = await classifyStock(ktype, usedNodeIds, allInCategory);
-      // override 'incompatible' → retiré ; 'compatible' → forcé ferme en tête ; sinon décision moteur.
+      // Bascule BINAIRE hybride : sensible (OE_BRAND seul) selon la catégorie de la sous-catégorie affichée.
+      const sensitive = isSensitiveSlug(sub || slug);
+      const results = await classifyStockBinary(ktype, usedNodeIds, allInCategory, { sensitiveOf: () => sensitive });
+      // override 'incompatible' → retiré ; 'compatible' → forcé affiché ; sinon décision binaire.
       const visible = results.filter(r =>
         ovMap.get(r.product.id) !== 'incompatible' &&
-        (r.decision.visible || ovMap.get(r.product.id) === 'compatible'),
+        (r.decision.compatible || ovMap.get(r.product.id) === 'compatible'),
       );
       const totalCountV2 = visible.length;
       const totalPagesV2 = Math.max(1, Math.ceil(totalCountV2 / PAGE_SIZE));
       const pagedV2      = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
       return NextResponse.json({
         ok: true,
-        products: pagedV2.map(r => {
-          const forced = ovMap.get(r.product.id) === 'compatible';
-          const firm   = r.decision.firm || forced;
-          return toDTO(r.product, discountPct, userRole, !firm, { level: forced ? 'LINKED' : r.decision.tier, label: forced ? 'Compatible' : r.decision.label, firm });
-        }),
+        // Binaire : tout produit affiché = compatible. Plus aucun badge probable/incertaine.
+        products: pagedV2.map(r => toDTO(r.product, discountPct, userRole, false)),
         totalCount: totalCountV2, totalPages: totalPagesV2, currentPage: page, filtered: true, matchingVersion: 'v2',
       });
     }
