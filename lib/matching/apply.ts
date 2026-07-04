@@ -1,0 +1,86 @@
+/**
+ * MATCHING_V2 — ЄДИНА точка входу сумісності для роутів.
+ * /api/search/results І /api/category/products проходять сюди (кінець дубльованої логіки).
+ * ЖОДНОГО fallback «показати все»: за збою TecDoc помилка пробрасується у роут.
+ *
+ * classifyStockBinary — бінарне рішення (COMPATIBLE / приховано); роути фільтрують `compatible`.
+ * Версіонований кеш вставляється на рівні getCachedLinkedSet.
+ */
+import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, buildGenericFilter, type Decision, type BinaryDecision, type StockLike, type LinkedArticleSet, type GenericFilter } from './engine';
+import { getCachedLinkedSet } from './cache';
+import { kTypeAllowedConstructors } from './constructor-groups';
+import { slugForGenericIds } from './generic-ids';
+import { recordGenericFallback } from './fallback-log';
+
+// Флаг толерантний: 'on' | 'true' | '1' (незалежно від регістру) = активний; решта = off.
+const MV2_ON = new Set(['on', 'true', '1']);
+export const MATCHING_V2 = () => MV2_ON.has(String(process.env.MATCHING_V2 ?? '').trim().toLowerCase());
+
+// Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
+let mv2Logged = false;
+function logMatchingV2Once(): void {
+  if (mv2Logged) return; mv2Logged = true;
+  // eslint-disable-next-line no-console
+  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'}`);
+}
+logMatchingV2Once();
+
+export interface Classified<T extends StockLike> { product: T; decision: Decision }
+
+// ── БІНАРНИЙ ПЕРЕМИКАЧ (продакшн) — єдина точка входу роутів ──────────────────
+export interface BinaryClassified<T extends StockLike> { product: T; decision: BinaryDecision }
+const REASON_RANK: Record<string, number> = { LINKED: 0, OE_BRAND: 1, IAM_XREF: 2 };
+/**
+ * Бінарне гібридне рішення на продукт. `sensitiveOf(product)` → чутлива категорія (лише OE_BRAND) чи ні
+ * (OE_BRAND ∪ IAM_XREF). Повертає ВІДСОРТОВАНО (LINKED, потім OE_BRAND, потім IAM_XREF). Роути фільтрують `compatible`.
+ */
+export async function classifyStockBinary<T extends StockLike>(
+  kType: number, nodeIds: number[], stock: T[],
+  opts: { engineIds?: number[]; sensitiveOf: (p: T) => boolean; genericIdsOf?: (p: T) => number[] | null },
+): Promise<BinaryClassified<T>[]> {
+  const [set, allowedConstructors] = await Promise.all([getCachedLinkedSet(kType, nodeIds, opts.engineIds), kTypeAllowedConstructors(kType)]);
+
+  // SENSIBLE_V2 : фільтр generic-id мемоїзований за сигнатурою GENERIC_IDS. Гард (point 3) :
+  // куровано, але set фільтрований порожній для цього kType → WARN + fallback (null), НІКОЛИ не ховаємо
+  // мовчки цілу категорію. `null` у мапі = гард спрацював → decideBinary іде поточною логікою.
+  const filterCache = new Map<string, GenericFilter | null>();
+  const getFilter = (gids: number[] | null): GenericFilter | null => {
+    if (!gids || gids.length === 0) return null;
+    const key = gids.join(',');
+    if (!filterCache.has(key)) {
+      const f = buildGenericFilter(set, gids);
+      if (!f.viable) {
+        const slug = slugForGenericIds(gids);
+        // eslint-disable-next-line no-console
+        console.warn(`SENSIBLE_V2 WARN: GENERIC_IDS {${key}} (${slug}) → 0 article filtré pour kType=${kType} nodeIds=[${nodeIds.join(',')}] — fallback comportement actuel (aucune catégorie masquée).`);
+        void recordGenericFallback(kType, slug, gids, nodeIds); // journal P2 (fire-and-forget, tolérant)
+        filterCache.set(key, null);
+      } else filterCache.set(key, f);
+    }
+    return filterCache.get(key) ?? null;
+  };
+
+  return stock
+    .map(product => ({ product, decision: decideBinary(product, set, { allowedConstructors, sensitive: opts.sensitiveOf(product), filter: opts.genericIdsOf ? getFilter(opts.genericIdsOf(product)) : null }) }))
+    .sort((a, b) => (Number(b.decision.compatible) - Number(a.decision.compatible)) || (REASON_RANK[a.decision.reason ?? 'IAM_XREF'] - REASON_RANK[b.decision.reason ?? 'IAM_XREF']));
+}
+
+/** Отримує зв'язаний set (через версіонований кеш) і вирішує кожен продукт. Відсортовано. (застаріле 3-рівневе) */
+export async function classifyStock<T extends StockLike>(
+  kType: number,
+  nodeIds: number[],
+  stock: T[],
+  opts: { engineIds?: number[] } = {},
+): Promise<{ set: LinkedArticleSet; results: Classified<T>[] }> {
+  const set = await getCachedLinkedSet(kType, nodeIds, opts.engineIds);
+  const results = stock
+    .map(product => ({ product, decision: decideProduct(product, set) }))
+    .sort((a, b) => compareDecisions(a.decision, b.decision));
+  return { set, results };
+}
+
+/** Варіант без кешу (тести / скрипти аудиту). */
+export async function classifyStockNoCache<T extends StockLike>(kType: number, nodeIds: number[], stock: T[], engineIds?: number[]): Promise<Classified<T>[]> {
+  const set = await fetchLinkedArticleSet(kType, nodeIds, { engineIds });
+  return stock.map(product => ({ product, decision: decideProduct(product, set) })).sort((a, b) => compareDecisions(a.decision, b.decision));
+}

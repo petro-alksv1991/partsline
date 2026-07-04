@@ -436,3 +436,35 @@ model VisQuotaSnapshot {
   updatedAt DateTime @updatedAt
 }
 
+// MATCHING_V2 — cache du set d'articles liés TecDoc (P∪M) par (kType, nodeIds), versionné par
+// getPegasusVersionInfo2. Changement de version = nouvelle clé (invalidation naturelle) ; TTL 30j
+// de sécurité. `payload` = set sérialisé (artNoIndex/oeIndex/linkedRefs/genArtIds/meta). ADDITIF.
+model TecdocLinkedSetCache {
+  id            Int      @id @default(autoincrement())
+  cacheKey      String   @unique // `${kType}|${nodeIdsSorted}|${tecdocVersion}`
+  kType         Int
+  nodeIds       String
+  tecdocVersion String
+  payload       Json
+  createdAt     DateTime @default(now())
+
+  @@index([kType])
+  @@index([createdAt])
+}
+
+// SENSIBLE_V2 (P2) — journal des fallback du filtre GENERIC_IDS : le filtre curé donne 0 article pour
+// (kType, catégorie) → on retombe sur le comportement OE_BRAND (jamais de masquage), MAIS c'est un signal
+// de couverture manquante (curation à compléter / nœud non résolu, ex. chaîne de distribution). ADDITIF.
+model MatchingFallbackLog {
+  bucket     String   @id // `${kType}|${slug}`
+  kType      Int
+  slug       String
+  genericIds String       // GENERIC_IDS curés n'ayant matché aucun article du nœud
+  nodeIds    String
+  hits       Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@index([slug])
+  @@index([hits])
+}
+

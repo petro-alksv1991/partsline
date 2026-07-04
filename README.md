@@ -17,6 +17,7 @@
 | Подвійна бічна панель (склад DB + каталог TecDoc) | `app/search/results/page.tsx` | ✅ |
 | 360+ маппінгів TecDoc → категорії DB | `lib/tecdoc-category-map.ts` | ✅ |
 | Cross-matching OEM зі складом + scored sort (-1/0/1/2) | `app/api/search/results/route.ts` + `lib/oem-match.ts` | ✅ |
+| MATCHING_V2 — бінарний гібрид (лінк-первинний P∪M, за флагом `MATCHING_V2`) | `lib/matching/*` (див. §6sexies) | ✅ (флаг off) |
 | Отримання всіх артикулів категорії одним викликом (perPage=1000) | `lib/tecdoc.ts → getArticlesByVehicle()` | ✅ |
 | OEM text search fallback за кодом двигуна | `lib/tecdoc.ts → searchArticlesByOem()` | ✅ |
 | Моніторинг хибного TecDoc linkage (OEM↔двигун mismatch) | `app/api/search/results/route.ts` | ✅ |
@@ -741,6 +742,41 @@ Multi-fit продукт-«забруднювач» показувався, бо
 `lib/tecdoc-brand-status.json` (застиглий кеш `getBrands includeDataSupplierStatus`, 728 марок:
 314 PDS + 414 CDS). За РІВНОГО `score` — сертифіковані марки TecDoc вище в списку. Впливає ЛИШЕ на
 порядок показу, ніколи на присутність/відсутність продукту.
+
+---
+
+## 6sexies. MATCHING_V2 — БІНАРНИЙ ГІБРИД (лінк-первинний, за флагом `MATCHING_V2`)
+
+Новий рушій сумісності `lib/matching/*`, активний ЛИШЕ при `MATCHING_V2=on` (інакше — старий флоу без
+змін). Мета: усунути хибні позитиви OEM-крос-матчингу (продукт показувався за ОДНІЄЮ спільною OE) і
+повернути втрачені сумісні (троncація `perPage=50` + артикули, зв'язані лише з двигуном).
+
+**Джерело істини** = множина артикулів, РЕАЛЬНО зв'язаних з авто на сервері TecDoc: **P ∪ M** (агрегат
+`linkageTargetType:'P'` + двигуни `type:'M'` за engineId). Двигуни резолвляться через `getLinkageTargets
+type:'P'` (працює і для легкових, і для LCV). Реальна пагінація до `maxAllowedPage` (жорсткий cap 5000).
+
+**Правило рішення (`engine.decideBinary`) — бінарне (показано / приховано):**
+
+| Умова | Результат |
+|---|---|
+| **LINKED** — власний № артикула (sku/code) ∈ set P∪M | Сумісний |
+| **ЧУТЛИВА** категорія (компресор, ремінь ГРМ/навісний, `*frein*`, `*embrayage*`) → **OE_BRAND** (OE з crossCode, чий виробник ∈ групі виробника kType, за mfrId) | Сумісний, інакше приховано |
+| **Інші** категорії → **OE_BRAND ∪ IAM_XREF** (crossCode == № артикула зв'язаного артикула; виключає réf ≤6 цифр) | Сумісний, інакше приховано |
+
+Жодного бейджа «ймовірно/невизначено» — показуються лише сумісні. Групи виробників — **за mfrId**
+(`lib/matching/constructor-groups.ts`, резолвляться з `getMakes`): Opel/Vauxhall — автономна група,
+GM містить mfrId 753.
+
+**Файли:** `lib/matching/{normalizeRef,engine,cache,apply,constructor-groups}.ts`. Роути
+`/api/category/products` і `/api/search/results` проходять через `apply.classifyStockBinary` (кінець
+дубльованої логіки). Мертвий fallback «показати весь стік» у `/api/search/plate` видалено.
+
+**Кеш:** `TecdocLinkedSetCache` (Prisma, адитивна міграція `20260703140000_add_tecdoc_linked_set_cache`),
+версіонований через `getPegasusVersionInfo2`, stale-while-revalidate, одночасність builds ≤3, TTL 30д,
+стійкий репли в пам'ять якщо таблиці ще немає.
+
+**Активація:** застосувати міграцію (`npx prisma migrate deploy`) → `MATCHING_V2=on`. Флаг off за
+замовчуванням → нульовий вплив на прод, поки не увімкнено.
 
 ---
 

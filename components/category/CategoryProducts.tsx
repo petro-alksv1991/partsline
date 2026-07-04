@@ -68,7 +68,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   useEffect(() => {
     if (!sub) return; // вид індексу — не завантажувати продукти без підкатегорії
 
-    // Скидання UI при зміні навігації (sub/page/véhicule). Це навмисний reset, не похідний стан:
+    // Скидання UI при зміні навігації (sub/page/авто). Це навмисний reset, не похідний стан:
     // залежності ефекту не містять цих state → каскадний ререндер без ризику циклу.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSortOrder('none');

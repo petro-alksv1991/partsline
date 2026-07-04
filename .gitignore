@@ -8,3 +8,16 @@ coverage
 .agents
 skills-lock.json
 .claude
+# Artefacts de travail des audits TecDoc (capture brute + JSON intermédiaires régénérables).
+# Les livrables versionnés sont les rapports .md ; ces .json restent locaux (preuve consultable).
+docs/.*.json
+
+# ── Hors production : audit, analyse, tooling dev, rapports (ne pas polluer le repo GitHub) ──
+/scripts/
+/docs/
+/AUDIT_TECDOC.md
+/IMPLEMENTATION_REPORT.md
+/IMPLEMENTATION_REPORT_BINARY.md
+/IMPLEMENTATION_REPORT_BINARY_FULL.md
+/RESULTS_BINARY_FULL.md
+/ReadmeAndrij.md

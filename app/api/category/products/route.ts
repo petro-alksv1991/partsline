@@ -8,6 +8,9 @@ import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, countArticleVehicleLinkage, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
+import { MATCHING_V2, classifyStockBinary } from '@/lib/matching/apply';
+import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
+import { genericIdsForSlug } from '@/lib/matching/generic-ids';
 import brandStatusJson from '@/lib/tecdoc-brand-status.json';
 import { getLinkageCached, setLinkageCached } from '@/lib/linkage-cache';
 import logger from '@/lib/logger';
@@ -90,7 +93,10 @@ export async function GET(req: NextRequest) {
         // Масив nodeId → TecDoc повертає об'єднання артикулів усіх груп.
         // Пусто → без фільтру (ризик трункації 1730+ арт., але Step C компенсує).
         assemblyGroupNodeIds: assemblyGroupNodeIds.length > 0 ? assemblyGroupNodeIds : undefined,
-        fields:               'oem', // лише articleNumber+oemNumbers для buildOemSet (payload ~8× менший)
+        // 'generic' = articleNumber+oemNumbers+genericArticleDescription (БЕЗ зображень).
+        // Опис живить blocklist під-компонентів buildOemSet ТА запобіжник sharePartType гейта
+        // → один запит замість двох.
+        fields:               'generic',
         ...DEFAULT_TECDOC_PARAMS,
         page:                 1,
         perPage:              1000, // 1 виклик = весь набір (без відсікання >100, див. lib/tecdoc)
@@ -99,7 +105,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     // Результат TecDoc і використані nodeId — змінні: динамічний fallback нижче може
-    // їх замінити, якщо figé nodeId не маршрутизує для цього сегмента véhicule.
+    // їх замінити, якщо фіксований nodeId не маршрутизує для цього сегмента авто.
     let articlesResult = initialArticles;
     let usedNodeIds    = assemblyGroupNodeIds;
 
@@ -107,7 +113,7 @@ export async function GET(req: NextRequest) {
     const discountPct     = discount?.percent ?? 0;
     const enginePrefix    = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
 
-    // Реальний тип linkage цього véhicule (Sprinter 32870→'L', Golf 59067→'V'…).
+    // Реальний тип linkage цього авто (Sprinter 32870→'L', Golf 59067→'V'…).
     // Береться з vehicleDetails БЕЗ додаткового виклику; inferLinkageTargetType — запасний
     // (теж кешований). Запит артикулів за id ідентичний для 'P'/'L'/'V' (id фіксує авто),
     // тож точний тип служить для коректного дерева fallback + структурного логування.
@@ -124,14 +130,13 @@ export async function GET(req: NextRequest) {
       orderBy: [{ createdAt: 'desc' }],
     });
 
-    // ── Fallback dynamique par segment ────────────────────────────────────────
-    // figé nodeId → 0 article TecDoc, MAIS le stock DB de cette catégorie n'est pas
-    // vide → l'arbre figé ne route pas pour ce segment de véhicule (cause des 4 bugs
-    // Andrij : courroie-distribution 100411 absent de l'arbre VW). On résout à la
-    // volée sur l'arbre RÉEL du véhicule (resolveNodeIdsDynamic ignore les overrides),
-    // on re-fetch, et on met en cache par (kType+slug). Le couple frozen→resolved est
-    // loggé (NODEID_FALLBACK) → matière à enrichir SLUG_NODEID_OVERRIDE_BY_SEGMENT
-    // sans réaudit manuel.
+    // ── Динамічний fallback за сегментом ───────────────────────────────────────
+    // фіксований nodeId → 0 артикулів TecDoc, АЛЕ стік DB цієї категорії не порожній
+    // → фіксоване дерево не маршрутизує для цього сегмента авто (причина 4 багів Andrij:
+    // courroie-distribution 100411 відсутній у дереві VW). Резолвимо на льоту на РЕАЛЬНОМУ
+    // дереві авто (resolveNodeIdsDynamic ігнорує overrides), re-fetch і кешуємо за (kType+slug).
+    // Пара frozen→resolved логується (NODEID_FALLBACK) → матеріал для SLUG_NODEID_OVERRIDE_BY_SEGMENT
+    // без ручного переаудиту.
     if (articlesResult.articles.length === 0 && allInCategory.length > 0) {
       const dyn     = await resolveNodeIdsDynamic(ktype, sub || slug, linkageType).catch(() => null);
       const sameSet = dyn != null && JSON.stringify([...dyn.nodeIds].sort()) === JSON.stringify([...usedNodeIds].sort());
@@ -140,7 +145,7 @@ export async function GET(req: NextRequest) {
           kTypeNumber:          ktype,
           assemblyGroupNodeIds: dyn.nodeIds,
           linkageTargetType:    linkageType,
-          fields:               'oem',
+          fields:               'generic',
           ...DEFAULT_TECDOC_PARAMS,
           page:                 1,
           perPage:              1000,
@@ -158,16 +163,46 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // Risque : articles TecDoc génériques (valve/joint, genericArticleId≠447) peuvent
-    // polluer l'oemSet si leur oemNumbers partagent des refs avec le crossCode d'un produit
-    // non compatible. Voir commentaire structurel dans lib/oem-match.ts → buildOemSet.
-    // Correctif ciblé : ProductKtypeOverride status='incompatible' (pas de filtre générique).
-    const oemSet          = buildOemSet(articlesResult.articles);
+    // ── MATCHING_V2 (флаг) — уніфікований ланцюг: зв'язаний set P∪M + бінарне рішення ─────
+    // Замінює весь блок oemSet/gate/rescousse нижче єдиною точкою входу.
+    if (MATCHING_V2()) {
+      const ov = await prisma.productKtypeOverride.findMany({
+        where: { kTypeNumber: ktype, productId: { in: allInCategory.map(p => p.id) } },
+        select: { productId: true, status: true },
+      });
+      const ovMap = new Map(ov.map(o => [o.productId, o.status]));
+      // БІНАРНИЙ гібрид: чутлива (лише OE_BRAND) залежно від категорії відображуваної підкатегорії.
+      const sensitive = isSensitiveSlug(sub || slug);
+      const genericIds = genericIdsForSlug(sub || slug); // SENSIBLE_V2 : фільтр OE_SET за generic-id (null = pas de curation)
+      const results = await classifyStockBinary(ktype, usedNodeIds, allInCategory, { sensitiveOf: () => sensitive, genericIdsOf: () => genericIds });
+      // override 'incompatible' → прибрано; 'compatible' → примусово показано; інакше бінарне рішення.
+      const visible = results.filter(r =>
+        ovMap.get(r.product.id) !== 'incompatible' &&
+        (r.decision.compatible || ovMap.get(r.product.id) === 'compatible'),
+      );
+      const totalCountV2 = visible.length;
+      const totalPagesV2 = Math.max(1, Math.ceil(totalCountV2 / PAGE_SIZE));
+      const pagedV2      = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+      return NextResponse.json({
+        ok: true,
+        // Бінарно: кожен показаний продукт = compatible. Жодного бейджа ймовірно/невизначено.
+        products: pagedV2.map(r => toDTO(r.product, discountPct, userRole, false)),
+        totalCount: totalCountV2, totalPages: totalPagesV2, currentPage: page, filtered: true, matchingVersion: 'v2',
+      });
+    }
 
-    // Deux sets séparés pour distinguer la provenance de chaque ref matchée :
-    // articleNumber = code aftermarket du fournisseur TecDoc
-    // oemNumber     = référence OEM constructeur véhicule
-    // Utilisés par le diagnostic ET par le gate « preuve de linkage » (faux positifs structurels).
+    // ОСНОВНИЙ oemSet = відфільтрований blocklist під-компонентів (підшипники/сальники/клапани…)
+    // → вбиває структурні FP у корені (NRF 320024 на Audi через підшипник ACAUTO).
+    // Див. lib/oem-match.ts → buildOemSet.
+    const oemSet          = buildOemSet(articlesResult.articles, { excludeSubcomponentOems: true });
+    // НЕфільтрований oemSet → служить ЛИШЕ для виявлення продуктів, прибраних blocklist
+    // (матчились до фільтра), для linkage-порятунку нижче (анти-хибнонегатив).
+    const oemSetFull      = buildOemSet(articlesResult.articles);
+
+    // Два окремі set-и, щоб розрізняти походження кожної матченої réf:
+    // articleNumber = aftermarket-код постачальника TecDoc
+    // oemNumber     = OEM-референс виробника авто
+    // Використовуються діагностикою ТА гейтом «доказ linkage» (структурні хибні позитиви).
     const articleNumberSet = new Set(
       articlesResult.articles.map(a => normalize(a.articleNumber)),
     );
@@ -176,7 +211,7 @@ export async function GET(req: NextRequest) {
     );
 
     if (process.env.TECDOC_DIAG === '1') {
-      // 'both' = collision : même chaîne normalisée dans les deux sets (risque max)
+      // 'both' = колізія: той самий нормалізований рядок в обох set-ах (макс. ризик)
       const diagMatchTrace = allInCategory
         .map(p => {
           const score = matchAndScoreOemSet(p, oemSet, enginePrefix);
@@ -240,8 +275,11 @@ export async function GET(req: NextRequest) {
         kTypeNumber:          ktype,
         assemblyGroupNodeIds: usedNodeIds[0],
       }).catch(() => []);
-      for (const oem of buildOemSet(fallbackArticles)) {
+      for (const oem of buildOemSet(fallbackArticles, { excludeSubcomponentOems: true })) {
         oemSet.add(oem);
+      }
+      for (const oem of buildOemSet(fallbackArticles)) {
+        oemSetFull.add(oem);
       }
       scored = scoreAll(oemSet);
     }
@@ -260,6 +298,39 @@ export async function GET(req: NextRequest) {
     const overrideMap = new Map(overrides.map(o => [o.productId, o.status]));
     for (const ov of overrides) {
       log.info({ productId: ov.productId, kType: ktype, status: ov.status }, 'KTYPE_OVERRIDE applied');
+    }
+
+    // ── Порятунок blocklist (анти-хибнонегатив) ────────────────────────────────
+    // Blocklist під-компонентів (фільтрований oemSet) прибирає структурні FP, але СПРАВДІ сумісний
+    // продукт може матчити своє авто ЛИШЕ через réf, яку несе під-компонент → його прибрало б
+    // помилково. Повертаємо лише ці «прибрані фільтром» продукти (матчили oemSetFull, не oemSet),
+    // якщо їхній № артикула РЕАЛЬНО зв'язаний з авто: countArticleVehicleLinkage(sku АБО code, kType) > 0.
+    // here=0 → справжній FP, лишається прибраним (NRF 320024 на Audi). Межі: лише прибрані (мало), кеш 24г.
+    // → 0 хибних негативів (скан 34 kTypes × 91 категорія).
+    const scoredIds = new Set(scored.map(x => x.p.id));
+    const removedByBlocklist = allInCategory.filter(p =>
+      !scoredIds.has(p.id) &&
+      overrideMap.get(p.id) !== 'incompatible' &&
+      matchAndScoreOemSet(p, oemSetFull, enginePrefix) >= 0,
+    );
+    if (removedByBlocklist.length > 0) {
+      const rescued = await Promise.all(removedByBlocklist.map(async p => {
+        let here = getLinkageCached(p.id, ktype);
+        if (here === undefined) { here = await countArticleVehicleLinkage(p.sku ?? p.code ?? '', ktype, linkageType); setLinkageCached(p.id, ktype, here); }
+        // Деякі продукти зв'язані через CODE, а не SKU (напр. NRF 32682: sku 326821, code 32682).
+        if (here <= 0 && p.code && p.code !== p.sku) { const hc = await countArticleVehicleLinkage(p.code, ktype, linkageType); if (hc > here) here = hc; }
+        return { p, here };
+      }));
+      for (const r of rescued) {
+        if (r.here > 0) {
+          // Зв'язаний з авто → повернено. Score = з нефільтрованого set, ≥1 (linkage доводить сумісність).
+          scored.push({ p: r.p, score: Math.max(1, matchAndScoreOemSet(r.p, oemSetFull, enginePrefix)) });
+          log.info({ productId: r.p.id, kType: ktype, here: r.here }, 'BLOCKLIST_RESCUE: retiré par la blocklist mais lié au véhicule → rescapé');
+        } else {
+          log.info({ productId: r.p.id, kType: ktype }, 'BLOCKLIST_DROP: retiré par la blocklist + non lié (here≤0) → faux positif écarté');
+        }
+      }
+      scored.sort((a, b) => (b.score - a.score) || (brandStatusRank(b.p.title) - brandStatusRank(a.p.title)));
     }
 
     // ── Gate «preuve de linkage» — УНІВЕРСАЛЬНИЙ анти-хибнопозитивний фільтр ─────────────
@@ -290,13 +361,10 @@ export async function GET(req: NextRequest) {
       // від категорії. Продукт ПРАВИЛЬНОГО типу, не прив'язаний до авто (напр. колодки BREMBO, що
       // збіглися через спільний OE), лишається показаним — обачність. Ховаються лише забруднювачі
       // ІНШОГО типу (напр. пильник STELLOX у direction, збіг через випадковість OE).
-      // Дістаємо genericArticleDescription статей-ДЖЕРЕЛ одним запитом 'generic' (без зображень).
-      const genericArticles = (await getArticlesByVehicle({
-        kTypeNumber: ktype, assemblyGroupNodeIds: usedNodeIds.length ? usedNodeIds : undefined,
-        linkageTargetType: linkageType, fields: 'generic', ...DEFAULT_TECDOC_PARAMS, page: 1, perPage: 1000,
-      }).catch(() => ({ articles: [] as typeof articlesResult.articles }))).articles;
+      // genericArticleDescription вже є у articlesResult.articles (fetch principal 'generic') —
+      // жодного додаткового виклику TecDoc.
       const refToDescs = new Map<string, Set<string>>();
-      for (const a of genericArticles) {
+      for (const a of articlesResult.articles) {
         if (!a.genericArticleDescription) continue;
         for (const o of a.oemNumbers) { const n = normalize(o.articleNumber); const s = refToDescs.get(n) ?? new Set<string>(); s.add(a.genericArticleDescription); refToDescs.set(n, s); }
       }
@@ -332,7 +400,7 @@ export async function GET(req: NextRequest) {
 
     const productById  = new Map(allInCategory.map(p => [p.id, p]));
     const oemMatched   = new Set(scored.filter(x => x.score >= 1).map(x => x.p.id));
-    // score=0 = OEM збігся, але родина двигуна інша → "compatibilité à vérifier" (badge front).
+    // score=0 = OEM збігся, але родина двигуна інша → "сумісність до перевірки" (бейдж фронту).
     const uncertainIds = new Set(
       scored.filter(x => x.score === 0 && overrideMap.get(x.p.id) !== 'incompatible').map(x => x.p.id),
     );
@@ -496,6 +564,7 @@ function toDTO(
   discountPct: number,
   role: Role,
   compatibilityUncertain = false,
+  compatibility?: { level: string; label: string | null; firm: boolean },
 ) {
   return {
     id:            p.id,
@@ -509,5 +578,6 @@ function toDTO(
     images:        p.images.map(i => ({ url: i.url })),
     brand:         extractProductBrand(p.title),
     compatibilityUncertain,
+    ...(compatibility ? { compatibility } : {}),
   };
 }

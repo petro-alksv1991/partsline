@@ -22,6 +22,9 @@ import {
   type VehicleDetails,
 } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
+import { MATCHING_V2, classifyStockBinary } from '@/lib/matching/apply';
+import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
+import { genericIdsForSlug } from '@/lib/matching/generic-ids';
 
 export const runtime = 'nodejs';
 
@@ -56,6 +59,7 @@ export interface StockProduct {
   imageUrl?: string;
   categoryId: number;
   compatibilityUncertain?: boolean; // score=0 : OEM збігся, але інша родина двигуна
+  compatibility?: { level: string; label: string | null; firm: boolean }; // MATCHING_V2 : niveau 3-tiers
 }
 
 export interface UnifiedSearchResponse {
@@ -339,6 +343,38 @@ export async function POST(req: Request) {
       categoryId: p.categoryId,
       compatibilityUncertain,
     });
+
+    // ── MATCHING_V2 (флаг) — уніфікований ланцюг (той самий рушій, що /api/category/products) ──
+    if (MATCHING_V2()) {
+      const nodeIds = assemblyGroupNodeId != null ? [assemblyGroupNodeId] : [];
+      const universalV2 = allStocked.filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(p => toStockProduct(p));
+      const specific = allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId));
+      const byId = new Map(specific.map(p => [p.id, p]));
+      // Чутливість + курація generic-id за категорією (стік результату охоплює кілька категорій).
+      const cats = await prisma.category.findMany({ select: { id: true, slug: true } });
+      const sensitiveCatIds = new Set(cats.filter(c => isSensitiveSlug(c.slug)).map(c => c.id));
+      const slugByCatId = new Map(cats.map(c => [c.id, c.slug]));
+      const results = await classifyStockBinary(
+        kTypeNumber, nodeIds,
+        specific.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title })),
+        {
+          sensitiveOf: sp => sensitiveCatIds.has(byId.get(sp.id)!.categoryId),
+          genericIdsOf: sp => genericIdsForSlug(slugByCatId.get(byId.get(sp.id)!.categoryId)), // SENSIBLE_V2
+        },
+      );
+      // Бінарно: показано = compatible. Жодного бейджа ймовірно/невизначено.
+      const specificV2 = results
+        .filter(r => ktypeOverrideMap.get(r.product.id) !== 'incompatible' && (r.decision.compatible || ktypeOverrideMap.get(r.product.id) === 'compatible'))
+        .map(r => toStockProduct(byId.get(r.product.id)!, false));
+      return NextResponse.json({
+        ok: true, kTypeNumber, allVehicles,
+        vehicle: { carName, mfrName, details: vehicleDetails },
+        assemblyGroups, totalFromTecDoc,
+        catalogResults: tecDocArticles.map(a => ({ dataSupplierId: a.dataSupplierId, articleNumber: a.articleNumber, mfrId: a.mfrId, mfrName: a.mfrName, genericArticleDescription: a.genericArticleDescription ?? '', genericArticleId: a.genericArticleId ?? 0, legacyArticleId: a.legacyArticleId || 0, imageUrl: a.imageUrl })),
+        stockResults: [...universalV2, ...specificV2],
+        visQuotaRemaining,
+      } as UnifiedSearchResponse, { status: 200, headers: { 'Cache-Control': 'no-store' } });
+    }
 
     // Категорії без прив'язки до авто — завжди повний склад
     const universalStock = allStocked
