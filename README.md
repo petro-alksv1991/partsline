@@ -17,7 +17,7 @@
 | Подвійна бічна панель (склад DB + каталог TecDoc) | `app/search/results/page.tsx` | ✅ |
 | 360+ маппінгів TecDoc → категорії DB | `lib/tecdoc-category-map.ts` | ✅ |
 | Cross-matching OEM зі складом + scored sort (-1/0/1/2) | `app/api/search/results/route.ts` + `lib/oem-match.ts` | ✅ |
-| MATCHING_V2 — бінарний гібрид (лінк-первинний P∪M, за флагом `MATCHING_V2`) | `lib/matching/*` (див. §6sexies) | ✅ (флаг off) |
+| MATCHING_V2 + SENSIBLE_V2 — лінк-первинний P∪M, STRICT `GENERIC_IDS` (17 катег.), belt+chain, `/matching-health` | `lib/matching/*` (див. §6sexies) | ✅ (в проді) |
 | Отримання всіх артикулів категорії одним викликом (perPage=1000) | `lib/tecdoc.ts → getArticlesByVehicle()` | ✅ |
 | OEM text search fallback за кодом двигуна | `lib/tecdoc.ts → searchArticlesByOem()` | ✅ |
 | Моніторинг хибного TecDoc linkage (OEM↔двигун mismatch) | `app/api/search/results/route.ts` | ✅ |
@@ -760,12 +760,19 @@ type:'P'` (працює і для легкових, і для LCV). Реальн
 | Умова | Результат |
 |---|---|
 | **LINKED** — власний № артикула (sku/code) ∈ set P∪M | Сумісний |
-| **ЧУТЛИВА** категорія (компресор, ремінь ГРМ/навісний, `*frein*`, `*embrayage*`) → **OE_BRAND** (OE з crossCode, чий виробник ∈ групі виробника kType, за mfrId) | Сумісний, інакше приховано |
-| **Інші** категорії → **OE_BRAND ∪ IAM_XREF** (crossCode == № артикула зв'язаного артикула; виключає réf ≤6 цифр) | Сумісний, інакше приховано |
+| **CURATED** категорія (є `GENERIC_IDS`, filter viable) → **STRICT**: OE з crossCode ∈ OE-set продукту-типу (`filter.oeOk`) І довжина >6 (без чисто-числових колізій). **Жодного IAM_XREF.** | Сумісний, інакше приховано |
+| **UNCURATED** категорія (немає курації / filter !viable — гард) → legacy: **OE_BRAND** (OE, чий mfrId ∈ групі виробника kType) **∪ IAM_XREF** (crossCode == № зв'язаного артикула; виключає réf ≤6 цифр) | Сумісний, інакше приховано |
 
 Жодного бейджа «ймовірно/невизначено» — показуються лише сумісні. Групи виробників — **за mfrId**
 (`lib/matching/constructor-groups.ts`, резолвляться з `getMakes`): Opel/Vauxhall — автономна група,
 GM містить mfrId 753.
+
+**SENSIBLE_V2 — фільтр `GENERIC_IDS` (анти-забруднення під-компонентами).** Вузол TecDoc містить і
+дрібниці (коусинет вала = 3171 OE multi-fit, клапани, муфти). `buildGenericFilter(set, gids)` обмежує
+OE-set (і artNo-set) до артикулів курованого `genericArticleId` (`lib/matching/generic-ids.ts`,
+**17 категорій**). Так OE рахується, лише якщо її несе СПРАВЖНЯ деталь того самого типу, зв'язана з авто.
+Гард: filter !viable → `recordGenericFallback` → сторінка `/matching-health` (модель `MatchingFallbackLog`),
+НІКОЛИ не ховає категорію мовчки. Дистрибуція покриває belt **І** chain (nodeIds + generics ланцюга).
 
 **Файли:** `lib/matching/{normalizeRef,engine,cache,apply,constructor-groups}.ts`. Роути
 `/api/category/products` і `/api/search/results` проходять через `apply.classifyStockBinary` (кінець
@@ -775,8 +782,59 @@ GM містить mfrId 753.
 версіонований через `getPegasusVersionInfo2`, stale-while-revalidate, одночасність builds ≤3, TTL 30д,
 стійкий репли в пам'ять якщо таблиці ще немає.
 
-**Активація:** застосувати міграцію (`npx prisma migrate deploy`) → `MATCHING_V2=on`. Флаг off за
-замовчуванням → нульовий вплив на прод, поки не увімкнено.
+**Активація:** `MATCHING_V2` толерантний (`on`/`true`/`1`) — **зараз УВІМКНЕНО в проді** (auto-deploy з
+гілки `feature/tecdoc-integration`; міграції застосовуються на старті через `prisma migrate deploy`).
+
+### Потік даних matching (плака → екран)
+
+Прозаїчні мітки — українською; ідентифікатори/типи — англійською (як у коді).
+
+```
+PLAQUE  "DS-914-AA"
+   │  POST /api/search/results { type:'plate' }        app/api/search/results/route.ts
+   │  (сторінка категорії = /api/category/products)     app/api/category/products/route.ts
+   ▼
+1. PLAQUE → kType
+   resolvePlateWithMeta(plate)                          lib/vis.ts
+     └─ VIS API → kTypeNumber   (+ cache VehicleLookupCache, VisQuotaSnapshot)
+   │
+   ▼  ПАРАЛЕЛЬНО:  (A) TecDoc assemblyGroups (lib/tecdoc.ts)  ·  (B) Prisma product.findMany() = stock
+   │
+   ▼  if (MATCHING_V2())                                lib/matching/apply.ts
+2. classifyStockBinary(kType, nodeIds, stock, { sensitiveOf, genericIdsOf })
+   a) nodeIds  = resolveNodeIds(kType, slug)            lib/category-match.ts  (distribution = belt+chain)
+   b) engineIds= getEngineIds(kType)                    engine.ts  (getLinkageTargets type:'P')
+   c) set      = getCachedLinkedSet(kType, nodeIds, eids)  lib/matching/cache.ts
+        mem → DB TecdocLinkedSetCache (ключ 's2-'+tecdocVersion)
+        └─ MISS → fetchLinkedArticleSet()               lib/matching/engine.ts
+              P: getArticles(kType,'P',nodeIds)   ◄─ повна пагінація
+              M: ∀ engine getArticles(eid,'M',nodeIds)
+              ═══ LinkedArticleSet (джерело істини) ═══
+                 artNoIndex        artNo → brands      (рівень a / LINKED)
+                 oeToConstructors  OE    → mfrIds
+                 artNoToGenerics   artNo → genericIds
+                 oeToGenerics      OE    → genericIds   (порteur)
+   d) allowed  = kTypeAllowedConstructors(kType)        constructor-groups.ts
+   e) gids     = genericIdsForSlug(slug)                generic-ids.ts   (17 курованих)
+   f) filter   = buildGenericFilter(set, gids)          engine.ts
+        └─ !viable ⇒ recordGenericFallback() → /matching-health   (гард, ніколи не ховає мовчки)
+   │
+   ▼  ∀ product:
+3. decideBinary(p, set, { allowed, sensitive, filter })  engine.ts
+     ① p.artNo ∈ set.artNoIndex ?                    → LINKED     ✅ (a)
+     ② CURATED (filter.viable):
+           ∃ OE(p) ∈ filter.oeOk && length>6 ?       → OE_BRAND   ✅ (b)
+           інакше                                    → hidden
+           (без IAM_XREF, без OE ≤6 num — 2 класи FP закриті)
+     ③ UNCURATED (legacy fallback):
+           OE_BRAND (gate конструктора) ∪ IAM_XREF   → compatible / hidden
+   │
+   ▼  results.filter(d.compatible)  →  JSON  →  UI   (без «можливо»)
+```
+
+**Кеші:** `VehicleLookupCache`/`VisQuotaSnapshot` (plate→kType, економія VIS) · `TecdocLinkedSetCache`
+(set P∪M, версіонований, TTL 30д) · `MatchingFallbackLog` (гард → `/matching-health`). Обидва роути
+збігаються на одному `classifyStockBinary` (кінець дубльованої логіки).
 
 ---
 
