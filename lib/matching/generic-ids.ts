@@ -23,7 +23,7 @@ export const GENERIC_IDS_BY_SLUG: Record<string, number[]> = {
   'courroie-de-distribution': [307, 306, 3096, 61350, 3321, 308, 313, 545, 1389, 1123, 571, 1075],
 
   // ── P1-partiel (2026-07-04) : lignes 🟢 haute confiance (MATCHING_ROADMAP §C, pollution <6 %,
-  //    generic ancré par le stock). Les 🟡🟠🔴 attendent la validation mécano.
+  //    generic ancré par le stock).
   'disques-de-frein': [82],                    // Disque de frein (pollution 0 %)
   'filtre-d-habitacle': [424, 8175],           // Filtre habitacle + Kit filtres habitacle (0 %)
   'filtres-air': [8],                          // Filtre à air (1 %)
@@ -31,6 +31,19 @@ export const GENERIC_IDS_BY_SLUG: Record<string, number[]> = {
   'filtres-huiles': [7],                       // Filtre à huile (2 %)
   'filtres-carburant': [9],                    // Filtre à carburant (3 %)
   'plaquettes-de-frein': [402],                // Kit de plaquettes (6 % ; EXCLUT 407 capteur d'usure = produit distinct)
+
+  // ── P1-étendu (2026-07-04) : catégories 🟡 data-ancrées (Section C). Règle STRICTE (LINKED ∪ OE filtré,
+  //    0 IAM). Risque = FN (pas FP) si un generic produit manque → capté par garde-fou /matching-health.
+  'bras-de-suspension-et-composants-associs': [273, 251, 2905],   // Bras de liaison + Suspension bras + Jeu de bras
+  'composants-de-direction': [914, 51, 284, 286],                 // Rotule barre conn. + Rotule direction int. + Barre conn. + Crémaillère
+  'barre-stabilisatrice-et-composants-associs': [3229, 1334, 3230], // Entretoise/tige + Suspension stab. + Biellette
+  'roulement-de-roue-et-moyeu-de-roue': [654, 653, 655],          // Kit roulement + Moyeu + Roulement (EXCLUT 82 disque = pollution)
+  'amortisseur': [854],                                           // Amortisseur (EXCLUT 3365 soufflet)
+  'etrier-de-frein': [78, 405],                                   // Étrier + Kit réparation étrier (sensible ; EXCLUT douilles/piston/boulon)
+  // Injecteur : PROVISOIRE — exclut la pollution non-injecteur (3937 tuyau de fuite, 3966 écran thermique,
+  //   5001 vis) ; garde injecteurs + joints/kits. ⚠ ANOMALIE : le stock s'ancre sur des JOINTS (3892) →
+  //   à confirmer mécano (32 « forsunki » = injecteurs ou ущільнення ?). Voir MATCHING_ROADMAP §C.
+  'injecteur': [3902, 3905, 3894, 3892, 4051, 61547, 61551],
 };
 
 /** GENERIC_IDS курованої категорії або null (немає курації → поведінка поточна, без фільтра). */
