@@ -424,3 +424,19 @@ model TecdocLinkedSetCache {
   @@index([createdAt])
 }
 
+// SENSIBLE_V2 (P2) — journal des fallback du filtre GENERIC_IDS : le filtre curé donne 0 article pour
+// (kType, catégorie) → on retombe sur le comportement OE_BRAND (jamais de masquage), MAIS c'est un signal
+// de couverture manquante (curation à compléter / nœud non résolu, ex. chaîne de distribution). ADDITIF.
+model MatchingFallbackLog {
+  bucket     String   @id // `${kType}|${slug}`
+  kType      Int
+  slug       String
+  genericIds String       // GENERIC_IDS curés n'ayant matché aucun article du nœud
+  nodeIds    String
+  hits       Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@index([slug])
+  @@index([hits])
+}
+
