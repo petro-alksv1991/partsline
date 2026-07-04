@@ -107,7 +107,7 @@ export function HomeInner({ cats, contact }: Props) {
                   aria-expanded={isOpen}
                   aria-controls={subListId}
                 >
-                  <div className="mb-3 relative h-24 rounded-lg bg-gray-100 overflow-hidden">
+                  <div className="mb-3 relative aspect-[16/9] rounded-lg overflow-hidden">
                     {cat.image ? (
                       <Image
                         src={cat.image}
@@ -115,7 +115,7 @@ export function HomeInner({ cats, contact }: Props) {
                         fill
                         priority={index === 0}
                         sizes="100vw"
-                        style={{ objectFit: "fill" }}
+                        style={{ objectFit: "contain" }}
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
