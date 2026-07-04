@@ -229,9 +229,11 @@ export function buildGenericFilter(set: LinkedArticleSet, genericIds: number[]):
 }
 
 /**
- * Бінарне рішення. Якщо `filter` наданий І виживний (SENSIBLE_V2 активний для курованої категорії):
- * OE-збіг рахується ЛИШЕ по OE-set продукту-типу (без перевірки конструктора — set уже специфічний
- * до авто), IAM_XREF — лише по artNo продукту-типу. Інакше (без курації / гард !viable) — поточна логіка.
+ * Бінарне рішення. Якщо `filter` наданий І виживний (курована категорія) → СУВОРО:
+ * COMPATIBLE = LINKED ∪ (OE ∈ OE-set продукту-типу авто). БЕЗ IAM_XREF — crossCode забруднений
+ * масовим імпортом, тож 1 колізія n° давала FP (напр. FEBI 19967 показувався на A4 через ref «CF116»
+ * = n° справжнього фільтра A4, хоча 19967 не прив'язаний до цього авто). Той самий рівень доказу для
+ * чутливих і нечутливих курованих категорій. Некуровані (гард !viable) → стара логіка (fallback).
  */
 export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean; filter?: GenericFilter | null }): BinaryDecision {
   const artNos = [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean);
@@ -241,12 +243,11 @@ export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowed
 
   const f = ctx.filter && ctx.filter.viable ? ctx.filter : null;
   if (f) {
-    // SENSIBLE_V2 : OE ∈ OE_SET фільтрований generic-id (сімейство продукту-типу авто)
-    const oeVeh = oes.some(oe => f.oeOk(oe));
-    if (ctx.sensitive) return oeVeh ? { compatible: true, reason: 'OE_BRAND' } : { compatible: false, reason: null };
-    if (oeVeh) return { compatible: true, reason: 'OE_BRAND' };
-    const iam = oes.some(oe => f.artNoOk(oe) && !isNumericShort(oe));
-    return iam ? { compatible: true, reason: 'IAM_XREF' } : { compatible: false, reason: null };
+    // Курована категорія = СУВОРА : OE ∈ set produit-type авто, БЕЗ IAM_XREF, І БЕЗ ≤6-знак чисто-числових
+    // ref (колізії коротких номерів → FP : напр. VALEO 715635 показувався на DS5 через OE «647945» = OE
+    // справжнього фільтра DS5, хоча 715635 не прив'язаний). Кожен TP має довшу/буквено-числову OE.
+    const oeVeh = oes.some(oe => f.oeOk(oe) && !isNumericShort(oe));
+    return oeVeh ? { compatible: true, reason: 'OE_BRAND' } : { compatible: false, reason: null };
   }
 
   // ── Fallback (немає курації, або фільтр невиживний — гард) = поточна поведінка ──
