@@ -146,8 +146,13 @@ export const SLUG_NODEID_OVERRIDE: Record<string, number[]> = {
   // Preuve step 0 : 100411 ABSENT de l'arbre VW → figé [100411] renvoie 0 article
   // (linkageTargetType 'P' comme la route). Vrais nodes VW : 100085 "Courroie crantée/
   // kit de courroie crantée" + 100453 "Kit de courroie crantée" → 299 (Passat) / 230 (Golf).
-  // Inoffensif Sprinter (distribution par chaîne → ces nodes ~0-1 art.).
-  'courroie-de-distribution':                                                      [100085, 100453],
+  // FIX-0 (2026-07-04) : couverture CHAÎNE. Le site catégorie 57 « courroie-de-distribution » couvre
+  // AUSSI la distribution par chaîne (OM651 Sprinter, TSI, PureTech…). Les nœuds belt seuls renvoyaient
+  // ~0 art. pour ces moteurs → 0 résultat. On ajoute les nœuds chaîne : 100403 "Chaîne distribution/
+  // tension/guidage", 103278 "Kit de distribution par chaîne", 100411 "Chaîne de distribution",
+  // 100414 "Tendeur de chaînes". Inoffensif sur moteur belt (nœuds chaîne ~0 art.). Le filtre
+  // GENERIC_IDS (belt ∪ chaîne) écarte les sous-composants (carter, poulie roue libre alternateur…).
+  'courroie-de-distribution':                                                      [100085, 100453, 100403, 103278, 100411, 100414],
   'embrayage-bote-de-vitesse':                                                     [100240, 100238, 100239, 706584, 100054, 100079, 101808, 100050, 100060, 100615, 100051, 104163, 706909],
   'plaquettes-de-frein':                                                           [100030],
   'joints-rotule-et-composants-associs':                                           [100581],

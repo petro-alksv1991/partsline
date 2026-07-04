@@ -9,6 +9,8 @@
 import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, buildGenericFilter, type Decision, type BinaryDecision, type StockLike, type LinkedArticleSet, type GenericFilter } from './engine';
 import { getCachedLinkedSet } from './cache';
 import { kTypeAllowedConstructors } from './constructor-groups';
+import { slugForGenericIds } from './generic-ids';
+import { recordGenericFallback } from './fallback-log';
 
 // Флаг толерантний: 'on' | 'true' | '1' (незалежно від регістру) = активний; решта = off.
 const MV2_ON = new Set(['on', 'true', '1']);
@@ -48,8 +50,10 @@ export async function classifyStockBinary<T extends StockLike>(
     if (!filterCache.has(key)) {
       const f = buildGenericFilter(set, gids);
       if (!f.viable) {
+        const slug = slugForGenericIds(gids);
         // eslint-disable-next-line no-console
-        console.warn(`SENSIBLE_V2 WARN: GENERIC_IDS {${key}} → 0 article filtré pour kType=${kType} nodeIds=[${nodeIds.join(',')}] — fallback comportement actuel (aucune catégorie masquée).`);
+        console.warn(`SENSIBLE_V2 WARN: GENERIC_IDS {${key}} (${slug}) → 0 article filtré pour kType=${kType} nodeIds=[${nodeIds.join(',')}] — fallback comportement actuel (aucune catégorie masquée).`);
+        void recordGenericFallback(kType, slug, gids, nodeIds); // journal P2 (fire-and-forget, tolérant)
         filterCache.set(key, null);
       } else filterCache.set(key, f);
     }
