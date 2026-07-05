@@ -28,12 +28,12 @@ async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
 
 // ── (де)серіалізація Set/Map ↔ JSON ───────────────────────────────────────────
 // Схема payload : bump інвалідує старі рядки (без generic-мап SENSIBLE_V2) через новий ключ версії.
-const SCHEMA = 's2';
+const SCHEMA = 's3'; // s2→s3 : ajout oeToGroups (MATCHING_V3 gate) → bump invalide les anciens rows
 function serialize(s: LinkedArticleSet): unknown {
-  return { linkedRefs: [...s.linkedRefs], artNoIndex: [...s.artNoIndex].map(([k, v]) => [k, [...v]]), oeIndex: [...s.oeIndex], oeToConstructors: [...s.oeToConstructors].map(([k, v]) => [k, [...v]]), genArtIds: [...s.genArtIds], artNoToGenerics: [...s.artNoToGenerics].map(([k, v]) => [k, [...v]]), oeToGenerics: [...s.oeToGenerics].map(([k, v]) => [k, [...v]]), meta: s.meta };
+  return { linkedRefs: [...s.linkedRefs], artNoIndex: [...s.artNoIndex].map(([k, v]) => [k, [...v]]), oeIndex: [...s.oeIndex], oeToConstructors: [...s.oeToConstructors].map(([k, v]) => [k, [...v]]), oeToGroups: [...s.oeToGroups].map(([k, v]) => [k, [...v]]), genArtIds: [...s.genArtIds], artNoToGenerics: [...s.artNoToGenerics].map(([k, v]) => [k, [...v]]), oeToGenerics: [...s.oeToGenerics].map(([k, v]) => [k, [...v]]), meta: s.meta };
 }
 function deserialize(p: any): LinkedArticleSet {
-  return { linkedRefs: new Set(p.linkedRefs), artNoIndex: new Map((p.artNoIndex as [string, string[]][]).map(([k, v]) => [k, new Set(v)])), oeIndex: new Map(p.oeIndex), oeToConstructors: new Map(((p.oeToConstructors ?? []) as [string, number[]][]).map(([k, v]) => [k, new Set(v)])), genArtIds: new Set(p.genArtIds), artNoToGenerics: new Map(((p.artNoToGenerics ?? []) as [string, number[]][]).map(([k, v]) => [k, new Set(v)])), oeToGenerics: new Map(((p.oeToGenerics ?? []) as [string, number[]][]).map(([k, v]) => [k, new Set(v)])), meta: p.meta };
+  return { linkedRefs: new Set(p.linkedRefs), artNoIndex: new Map((p.artNoIndex as [string, string[]][]).map(([k, v]) => [k, new Set(v)])), oeIndex: new Map(p.oeIndex), oeToConstructors: new Map(((p.oeToConstructors ?? []) as [string, number[]][]).map(([k, v]) => [k, new Set(v)])), oeToGroups: new Map(((p.oeToGroups ?? []) as [string, string[]][]).map(([k, v]) => [k, new Set(v)])), genArtIds: new Set(p.genArtIds), artNoToGenerics: new Map(((p.artNoToGenerics ?? []) as [string, number[]][]).map(([k, v]) => [k, new Set(v)])), oeToGenerics: new Map(((p.oeToGenerics ?? []) as [string, number[]][]).map(([k, v]) => [k, new Set(v)])), meta: p.meta };
 }
 
 async function build(kType: number, nodeIds: number[], version: string, engineIds?: number[]): Promise<LinkedArticleSet> {

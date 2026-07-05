@@ -11,6 +11,8 @@
  */
 import { normalizeRef } from './normalizeRef';
 import { getRefs } from '../oem-match';
+import { inCrossIndex, crossEquivalents } from './shafer-cross';
+import { brandNameGroups } from './constructor-groups';
 
 // ─── Виділений транспорт TecDoc (ізольований від legacy для флага) ────────────
 const BASE = (process.env.TECDOC_BASE_URL ?? 'https://webservice.tecalliance.services/pegasus-3-0').replace(/\/$/, '');
@@ -39,6 +41,7 @@ export interface LinkedArticleSet {
   artNoIndex: Map<string, Set<string>>;    // artNoNorm → mfrNames (Tier 1, толерантно до марки)
   oeIndex: Map<string, number>;            // oeNorm → к-сть зв'язаних артикулів з нею
   oeToConstructors: Map<string, Set<number>>; // oeNorm → mfrId виробників (бінарний OE_BRAND)
+  oeToGroups: Map<string, Set<string>>;        // oeNorm → групи конструктора OE-марки (MATCHING_V3 gate, name-based)
   genArtIds: Set<number>;
   artNoToGenerics: Map<string, Set<number>>;  // artNoNorm → genericArticleId (SENSIBLE_V2, фільтр IAM_XREF)
   oeToGenerics: Map<string, Set<number>>;     // oeNorm → genericArticleId артикулів-носіїв (SENSIBLE_V2, фільтр OE_SET)
@@ -68,7 +71,7 @@ export interface StockLike { id: number; sku: string | null; code: string | null
 const PER_PAGE = 1000;          // перевірене макс. значення; далі пагінуємо
 const HARD_ARTICLE_CAP = 5000;  // жорсткий запобіжник на (kType,nodeId)
 
-type RawArticle = { articleNumber: string; mfrId?: number; mfrName?: string; oemNumbers?: { articleNumber: string; mfrId?: number }[]; genericArticles?: { genericArticleId?: number }[] };
+type RawArticle = { articleNumber: string; mfrId?: number; mfrName?: string; oemNumbers?: { articleNumber: string; mfrId?: number; mfrName?: string }[]; genericArticles?: { genericArticleId?: number }[] };
 
 // Версія даних TecDoc (getPegasusVersionInfo2) — ключ інвалідації кешу. Кеш пам'яті 24г.
 // Стійкий репли: якщо виклик падає — тижневий bucket (кеш інвалідується щонайгірше щотижня).
@@ -131,6 +134,7 @@ export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], op
   const artNoIndex = new Map<string, Set<string>>();
   const oeIndex = new Map<string, number>();
   const oeToConstructors = new Map<string, Set<number>>();
+  const oeToGroups = new Map<string, Set<string>>();
   const genArtIds = new Set<number>();
   const artNoToGenerics = new Map<string, Set<number>>();
   const oeToGenerics = new Map<string, Set<number>>();
@@ -149,6 +153,7 @@ export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], op
         const on = normalizeRef(o.articleNumber); if (!on) continue;
         oeIndex.set(on, (oeIndex.get(on) ?? 0) + 1);
         if (o.mfrId != null) { const c = oeToConstructors.get(on) ?? new Set<number>(); c.add(o.mfrId); oeToConstructors.set(on, c); }
+        if (o.mfrName) { const grps = brandNameGroups(o.mfrName); if (grps.length) { const og = oeToGroups.get(on) ?? new Set<string>(); for (const g of grps) og.add(g); oeToGroups.set(on, og); } }
         if (gids.length) { const og = oeToGenerics.get(on) ?? new Set<number>(); for (const g of gids) og.add(g); oeToGenerics.set(on, og); }
       }
     }
@@ -158,7 +163,7 @@ export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], op
   ingest(mAll);
   const mExtra = new Set(mAll.map(a => normalizeRef(a.articleNumber)).filter(n => n && !pArtNos.has(n))).size;
 
-  return { linkedRefs, artNoIndex, oeIndex, oeToConstructors, genArtIds, artNoToGenerics, oeToGenerics, meta: { kType, nodeIds, engineIds, pArticles: p.articles.length, mArticles: mAll.length, mExtra, pages: p.pages + mPages, truncatedHard: hard } };
+  return { linkedRefs, artNoIndex, oeIndex, oeToConstructors, oeToGroups, genArtIds, artNoToGenerics, oeToGenerics, meta: { kType, nodeIds, engineIds, pArticles: p.articles.length, mArticles: mAll.length, mExtra, pages: p.pages + mPages, truncatedHard: hard } };
 }
 
 // Кандидат-марка(и) з назви продукту (токени ≥3, літерні).
@@ -210,7 +215,9 @@ export function compareDecisions(a: Decision, b: Decision): number {
 // COMPATIBLE якщо LINKED. Інакше: ЧУТЛИВА категорія → COMPATIBLE якщо OE_BRAND (OE виробника
 // групи kType), інакше приховано. Нечутлива категорія → COMPATIBLE якщо OE_BRAND ∪ IAM_XREF, інакше приховано.
 // Жодних рівнів «ймовірно/невизначено». reason = трасування для підтримки (ніколи не бейдж).
-export type BinaryReason = 'LINKED' | 'OE_BRAND' | 'IAM_XREF' | null;
+export type BinaryReason = 'LINKED' | 'LINKED_BRIDGE' | 'OE_BRAND' | 'IAM_XREF' | null;
+// MATCHING_V3 actif ? (pont de cross-référence Shafer inversé + gate). Éteint → comportement V2 inchangé.
+const V3_ON = () => process.env.MATCHING_V3 === 'on' || process.env.MATCHING_V3 === 'true' || process.env.MATCHING_V3 === '1';
 export interface BinaryDecision { compatible: boolean; reason: BinaryReason }
 const isNumericShort = (n: string) => n.length <= 6 && /^[0-9]+$/.test(n);
 
@@ -235,18 +242,45 @@ export function buildGenericFilter(set: LinkedArticleSet, genericIds: number[]):
  * = n° справжнього фільтра A4, хоча 19967 не прив'язаний до цього авто). Той самий рівень доказу для
  * чутливих і нечутливих курованих категорій. Некуровані (гард !viable) → стара логіка (fallback).
  */
-export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean; filter?: GenericFilter | null }): BinaryDecision {
+export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean; filter?: GenericFilter | null; vehicleGroups?: Set<string> }): BinaryDecision {
   const artNos = [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean);
   const self = new Set(artNos);
   if (artNos.some(a => set.artNoIndex.has(a))) return { compatible: true, reason: 'LINKED' };
+
+  // ── MATCHING_V3 : PONT de cross-référence (article-niveau, autoritaire) ──────────
+  // Si le n° du produit figure dans la table de cross-réf (Shafer inversée → couvre aussi
+  // MANN/KNECHT/FEBI… cités comme équivalents) : COMPATIBLE ssi un équivalent est LIÉ (P∪M).
+  // Sinon CACHÉ — le groupe d'équivalence n'a aucun membre lié = la pièce ne va pas sur ce véhicule.
+  // Tranche même la « classe dure » (bon groupe, mauvais moteur : ex. MANN HU7012z sur A4). Hors
+  // fichier → on retombe sur la logique OE existante ci-dessous (les ~75% non-Shafer non couverts).
+  if (V3_ON()) {
+    const known = artNos.filter(a => inCrossIndex(a));
+    if (known.length) {
+      for (const a of known) for (const e of crossEquivalents(a)) if (set.artNoIndex.has(e)) return { compatible: true, reason: 'LINKED_BRIDGE' };
+      return { compatible: false, reason: null };
+    }
+  }
+
   const oes = [...new Set(getRefs({ sku: null, code: null, crossCode: p.crossCode }).map(normalizeRef).filter(x => x && !self.has(x)))];
 
+  // Gate constructeur (MATCHING_V3, curé) : l'OE partagé doit appartenir au GROUPE du véhicule.
+  // Retire les fuites « marque étrangère » hors-fichier (ex. MANN HU719/8y sur A4 : ses OE sont VOLVO,
+  // mais un filtre A4 multi-fit liste aussi le n° Volvo → collision). name-based (couvre parapluie VAG)
+  // OU id-based (allowedConstructors). OE sans aucune info marque → non gaté (évite FN). Off si V3 éteint.
+  const gatePass = (oe: string): boolean => {
+    if (!V3_ON()) return true;
+    const grps = set.oeToGroups.get(oe);
+    if (grps && ctx.vehicleGroups && ctx.vehicleGroups.size) for (const g of grps) if (ctx.vehicleGroups.has(g)) return true;
+    const cons = set.oeToConstructors.get(oe);
+    if (cons) for (const c of cons) if (ctx.allowedConstructors.has(c)) return true;
+    return !grps && !cons; // aucune info marque/groupe → indécidable → on ne gate pas
+  };
   const f = ctx.filter && ctx.filter.viable ? ctx.filter : null;
   if (f) {
     // Курована категорія = СУВОРА : OE ∈ set produit-type авто, БЕЗ IAM_XREF, І БЕЗ ≤6-знак чисто-числових
     // ref (колізії коротких номерів → FP : напр. VALEO 715635 показувався на DS5 через OE «647945» = OE
     // справжнього фільтра DS5, хоча 715635 не прив'язаний). Кожен TP має довшу/буквено-числову OE.
-    const oeVeh = oes.some(oe => f.oeOk(oe) && !isNumericShort(oe));
+    const oeVeh = oes.some(oe => f.oeOk(oe) && !isNumericShort(oe) && gatePass(oe));
     return oeVeh ? { compatible: true, reason: 'OE_BRAND' } : { compatible: false, reason: null };
   }
 
