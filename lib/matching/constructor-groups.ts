@@ -12,17 +12,19 @@ const ENDPOINT = '/services/TecdocToCatDLB.jsonEndpoint';
 function cfg() { const apiKey = process.env.TECDOC_API_KEY; const provider = parseInt(process.env.TECDOC_PROVIDER_ID ?? '', 10); if (!apiKey || Number.isNaN(provider)) throw new Error('TECDOC creds відсутні'); return { apiKey, provider }; }
 
 // Групи за виразом на назві марки (резолвляться у mfrId через getMakes) + явні додавання mfrId.
-const GROUP_REGEX: Record<string, RegExp> = {
-  PSA:            /^(CITRO[ËE]N|PEUGEOT|DS)\b/,          // Opel винесено → автономна група
-  VAG:            /^(VOLKSWAGEN|VW|AUDI|SEAT|[SŠ]KODA|PORSCHE)\b/,
+// Виразі покривають І назви марок-авто (getMakes), І назви OE-марок-парасольок (VAG, PSA, FCA…),
+// щоб name-based gate (V3) не давав FN на автентичних деталях з OE під парасолькою (напр. «VAG»).
+export const GROUP_REGEX: Record<string, RegExp> = {
+  PSA:            /^(CITRO[ËE]N|PEUGEOT|DS|PSA)\b/,       // Opel винесено → автономна група
+  VAG:            /^(VOLKSWAGEN|VW|VAG|AUDI|SEAT|[SŠ]KODA|PORSCHE|CUPRA)\b/,
   RENAULT_NISSAN: /^(RENAULT|NISSAN|DACIA|INFINITI)\b/,
-  MERCEDES:       /^(MERCEDES|SMART)\b/,
+  MERCEDES:       /^(MERCEDES|SMART|MB\b)/,
   BMW:            /^(BMW|MINI)\b/,
-  TOYOTA:         /^(TOYOTA|LEXUS)\b/,
+  TOYOTA:         /^(TOYOTA|LEXUS|DAIHATSU)\b/,
   HYUNDAI_KIA:    /^(HYUNDAI|KIA)\b/,
   VOLVO:          /^(VOLVO|GEELY|POLESTAR)\b/,
-  FCA:            /^(FIAT|ALFA|LANCIA|JEEP|IVECO|MASERATI)\b/,
-  HONDA:          /^HONDA\b/,
+  FCA:            /^(FIAT|ALFA|LANCIA|JEEP|IVECO|MASERATI|FCA|CHRYSLER|DODGE|RAM)\b/,
+  HONDA:          /^(HONDA|ACURA)\b/,
   JLR:            /^(JAGUAR|LAND.?ROVER)\b/,
   FORD:           /^FORD\b/,
   OPEL:           /^(OPEL|VAUXHALL)\b/,                 // автономна
@@ -30,6 +32,14 @@ const GROUP_REGEX: Record<string, RegExp> = {
   PIAGGIO:        /^PIAGGIO\b/,
   AIXAM:          /^AIXAM\b/,
 };
+// Групи, до яких належить OE-марка (за назвою). Sync, без getMakes → придатне при ingest set-у.
+export function brandNameGroups(brandName: string): string[] {
+  const nm = String(brandName ?? '').toUpperCase().trim();
+  if (!nm) return [];
+  const out: string[] = [];
+  for (const [g, re] of Object.entries(GROUP_REGEX)) if (re.test(nm)) out.push(g);
+  return out;
+}
 const EXTRA_MFR: Record<string, number[]> = { GM: [753] };
 
 let groupsCache: { mfrToGroups: Map<number, Set<string>>; groupToMfrs: Map<string, Set<number>> } | null = null;
@@ -69,6 +79,13 @@ export async function kTypeAllowedConstructors(kType: number): Promise<Set<numbe
   const allowed = new Set<number>(mfr ? [mfr] : []);
   for (const g of mfrToGroups.get(mfr) ?? []) for (const id of groupToMfrs.get(g) ?? []) allowed.add(id);
   return allowed;
+}
+
+// Групи конструктора kType (ключі GROUP_REGEX) — для name-based gate (V3). Порожньо якщо марка без групи.
+export async function kTypeGroups(kType: number): Promise<Set<string>> {
+  const { mfrToGroups } = await buildGroups();
+  const mfr = await kTypeMfrId(kType);
+  return new Set(mfrToGroups.get(mfr) ?? []);
 }
 
 // ЧУТЛИВІ категорії (multi-fit) → суворе правило R1 (лише OE_BRAND, без IAM_XREF).

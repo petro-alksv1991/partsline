@@ -8,7 +8,7 @@
  */
 import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, buildGenericFilter, type Decision, type BinaryDecision, type StockLike, type LinkedArticleSet, type GenericFilter } from './engine';
 import { getCachedLinkedSet } from './cache';
-import { kTypeAllowedConstructors } from './constructor-groups';
+import { kTypeAllowedConstructors, kTypeGroups } from './constructor-groups';
 import { slugForGenericIds } from './generic-ids';
 import { recordGenericFallback } from './fallback-log';
 
@@ -38,7 +38,7 @@ export async function classifyStockBinary<T extends StockLike>(
   kType: number, nodeIds: number[], stock: T[],
   opts: { engineIds?: number[]; sensitiveOf: (p: T) => boolean; genericIdsOf?: (p: T) => number[] | null },
 ): Promise<BinaryClassified<T>[]> {
-  const [set, allowedConstructors] = await Promise.all([getCachedLinkedSet(kType, nodeIds, opts.engineIds), kTypeAllowedConstructors(kType)]);
+  const [set, allowedConstructors, vehicleGroups] = await Promise.all([getCachedLinkedSet(kType, nodeIds, opts.engineIds), kTypeAllowedConstructors(kType), kTypeGroups(kType)]);
 
   // SENSIBLE_V2 : фільтр generic-id мемоїзований за сигнатурою GENERIC_IDS. Гард (point 3) :
   // куровано, але set фільтрований порожній для цього kType → WARN + fallback (null), НІКОЛИ не ховаємо
@@ -61,7 +61,7 @@ export async function classifyStockBinary<T extends StockLike>(
   };
 
   return stock
-    .map(product => ({ product, decision: decideBinary(product, set, { allowedConstructors, sensitive: opts.sensitiveOf(product), filter: opts.genericIdsOf ? getFilter(opts.genericIdsOf(product)) : null }) }))
+    .map(product => ({ product, decision: decideBinary(product, set, { allowedConstructors, vehicleGroups, sensitive: opts.sensitiveOf(product), filter: opts.genericIdsOf ? getFilter(opts.genericIdsOf(product)) : null }) }))
     .sort((a, b) => (Number(b.decision.compatible) - Number(a.decision.compatible)) || (REASON_RANK[a.decision.reason ?? 'IAM_XREF'] - REASON_RANK[b.decision.reason ?? 'IAM_XREF']));
 }
 
