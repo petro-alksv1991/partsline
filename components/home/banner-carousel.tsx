@@ -31,7 +31,7 @@ const BANNERS = [
   },
 ] as const;
 
-const AUTOPLAY_INTERVAL_MS = 30_000;
+const AUTOPLAY_INTERVAL_MS = 8_000;
 
 export function BannerCarousel() {
   const [api, setApi] = useState<CarouselApi>();
