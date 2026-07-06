@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { BRANDS } from "@/components/common/Brands";
 import { VehicleSearchWidget } from "@/components/search/VehicleSearchForms";
+import { BannerCarousel } from "@/components/home/banner-carousel";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 applyGoogleTranslateFix();
 
@@ -38,6 +39,8 @@ export function HomeInner({ cats, contact }: Props) {
 
   return (
     <div className="min-h-screen bg-white text-gray-900">
+      <BannerCarousel />
+
       <section className="max-w-7xl mx-auto px-4 py-8">
         <h1 className="text-2xl md:text-3xl font-semibold">
           Trouvez vos pièces
