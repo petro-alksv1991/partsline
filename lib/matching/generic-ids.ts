@@ -43,6 +43,10 @@ export const GENERIC_IDS_BY_SLUG: Record<string, number[]> = {
   // Injecteur : PROVISOIRE — exclut la pollution non-injecteur (3937 tuyau de fuite, 3966 écran thermique,
   //   5001 vis) ; garde injecteurs + joints/kits. ⚠ ANOMALIE : le stock s'ancre sur des JOINTS (3892) →
   //   à confirmer mécano (32 « forsunki » = injecteurs ou ущільнення ?). Voir MATCHING_ROADMAP §C.
+  // 2026-07-06 : le generic 3898 (Porte-injecteur) fut soupçonné de causer 1 FN (FEBI 29141 sur Mercedes
+  //   CLK). VÉRIF : ajouter 3898 ne récupère RIEN (aucun article 3898 dans l'ensemble lié du kType) →
+  //   cause réelle = résolution nœud/kType, PAS le mapping generic. Donc NON modifié. Voir
+  //   PROD_VERIFY_GENERIC_HOLES.md (+ anomalie injecteur plus large, même cause, ouverte).
   'injecteur': [3902, 3905, 3894, 3892, 4051, 61547, 61551],
 };
 

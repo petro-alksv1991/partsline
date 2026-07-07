@@ -79,7 +79,7 @@ export default async function CategoryPage(
   // Поточна root-категорія
   const cat = await prisma.category.findUnique({
     where: { slug: selectedCat },
-    include: { children: { include: { _count: { select: { products: true, children: true } } } } },
+    include: { children: { orderBy: [{ sort: "asc" }, { name: "asc" }], include: { _count: { select: { products: true, children: true } } } } },
   });
 
   if (!cat) {
