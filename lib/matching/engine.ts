@@ -242,7 +242,7 @@ export function buildGenericFilter(set: LinkedArticleSet, genericIds: number[]):
  * = n° справжнього фільтра A4, хоча 19967 не прив'язаний до цього авто). Той самий рівень доказу для
  * чутливих і нечутливих курованих категорій. Некуровані (гард !viable) → стара логіка (fallback).
  */
-export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean; filter?: GenericFilter | null; vehicleGroups?: Set<string> }): BinaryDecision {
+export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean; filter?: GenericFilter | null; vehicleGroups?: Set<string>; engineStrict?: boolean }): BinaryDecision {
   const artNos = [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean);
   const self = new Set(artNos);
   if (artNos.some(a => set.artNoIndex.has(a))) return { compatible: true, reason: 'LINKED' };
@@ -260,6 +260,12 @@ export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowed
       return { compatible: false, reason: null };
     }
   }
+
+  // ── MATCHING_ENGINE_STRICT : catégorie moteur-spécifique (filtre carburant/huile, injecteur) ──
+  // La pièce dépend du moteur EXACT. Un OE partagé (chemin OE_BRAND) est trompeur ici — un même OE
+  // est commun à plusieurs variantes moteur → si ni LINKED ni PONT ne confirme, on cache. Neutre tant
+  // que le flag est off (engineStrict=false partout). Mesuré 101 véh : −328 FP, 0 FN réel.
+  if (ctx.engineStrict) return { compatible: false, reason: null };
 
   const oes = [...new Set(getRefs({ sku: null, code: null, crossCode: p.crossCode }).map(normalizeRef).filter(x => x && !self.has(x)))];
 

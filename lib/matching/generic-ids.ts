@@ -64,3 +64,20 @@ export function slugForGenericIds(ids: number[]): string {
   for (const [slug, v] of Object.entries(GENERIC_IDS_BY_SLUG)) if (_keyOf(v) === key) return slug;
   return '(inconnu)';
 }
+
+// ── MATCHING_ENGINE_STRICT — класифікація «мотор-специфічна категорія» ─────────────────────────
+// Деталь залежить від ТОЧНОГО двигуна, а не лише від марки конструктора. Спільна OE (шлях OE_BRAND)
+// тут ОМАНЛИВА: один OE (корпус/різьба) спільний для кількох варіантів двигуна (напр. K9K 636/846…),
+// тож пропускає фільтр іншого варіанта. Виміряно 101 авто: OE_BRAND дає тут −328 показів БЕЗ жодної
+// артикульної підтримки (0 реального FN). Ці generic-id втрачають право на шлях OE_BRAND, коли
+// MATCHING_ENGINE_STRICT активний → авторитет лише LINKED ∪ PONT (Shafer). Нейтрально поки прапор off.
+const ENGINE_SPECIFIC_GENERICS = new Set<number>([
+  9,                                          // Filtre à carburant
+  7,                                          // Filtre à huile
+  3902, 3905, 3894, 3892, 4051, 61547, 61551, // Injecteur (+ joints/kits curés du slug)
+]);
+
+/** Мотор-специфічна категорія (за generic-id) → OE_BRAND ненадійний. */
+export function isEngineSpecific(gids: number[] | null | undefined): boolean {
+  return !!gids && gids.some(g => ENGINE_SPECIFIC_GENERICS.has(g));
+}
