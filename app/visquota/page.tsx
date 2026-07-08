@@ -35,7 +35,7 @@ async function load(): Promise<{ data: Data | null; error: string | null }> {
     const agg  = await prisma.vehicleLookupCache.aggregate({ _count: { _all: true }, _sum: { lookups: true } });
     const rows = await prisma.vehicleLookupCache.findMany({
       orderBy: [{ lookups: "desc" }, { createdAt: "desc" }],
-      take: 100,
+      take: 500,
       select: { plate: true, mfrName: true, carName: true, kTypeNumber: true, lookups: true, createdAt: true },
     });
     const plates = agg._count._all;
@@ -66,7 +66,7 @@ export default async function VisQuotaPublicPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col items-center p-6">
-      <div className="w-full max-w-3xl mt-10 space-y-6">
+      <div className="w-full max-w-5xl mt-10 space-y-6">
         <div>
           <h1 className="text-xl font-bold mb-1">Quota VIS</h1>
           <p className="text-sm text-gray-500">Crédits restants de décodage plaque / VIN (TecAlliance VIS).</p>
