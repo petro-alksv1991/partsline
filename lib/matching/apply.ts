@@ -18,13 +18,16 @@ export const MATCHING_V2 = () => FLAG_ON.has(String(process.env.MATCHING_V2 ?? '
 // MATCHING_ENGINE_STRICT : catégories moteur-spécifiques (filtre carburant/huile, injecteur) →
 // interdit le chemin OE_BRAND (OE partagé trompeur). Off par défaut = comportement inchangé.
 export const MATCHING_ENGINE_STRICT = () => FLAG_ON.has(String(process.env.MATCHING_ENGINE_STRICT ?? '').trim().toLowerCase());
+// MATCHING_OE_MULTI : OE_BRAND exige ≥2 OE partagés distincts (au lieu de ≥1) → retire les matchs
+// à 1 seul OE partagé (collision multi-fit, ex. STELLOX …SX). Off par défaut = comportement inchangé.
+export const MATCHING_OE_MULTI = () => FLAG_ON.has(String(process.env.MATCHING_OE_MULTI ?? '').trim().toLowerCase());
 
 // Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
 let mv2Logged = false;
 function logMatchingV2Once(): void {
   if (mv2Logged) return; mv2Logged = true;
   // eslint-disable-next-line no-console
-  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'}`);
+  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'} · OE_MULTI: ${MATCHING_OE_MULTI() ? 'ON' : 'OFF'}`);
 }
 logMatchingV2Once();
 
@@ -64,10 +67,11 @@ export async function classifyStockBinary<T extends StockLike>(
   };
 
   const strictOn = MATCHING_ENGINE_STRICT();
+  const oeMulti = MATCHING_OE_MULTI();
   return stock
     .map(product => {
       const gids = opts.genericIdsOf ? opts.genericIdsOf(product) : null;
-      return { product, decision: decideBinary(product, set, { allowedConstructors, vehicleGroups, sensitive: opts.sensitiveOf(product), filter: gids ? getFilter(gids) : null, engineStrict: strictOn && isEngineSpecific(gids) }) };
+      return { product, decision: decideBinary(product, set, { allowedConstructors, vehicleGroups, sensitive: opts.sensitiveOf(product), filter: gids ? getFilter(gids) : null, engineStrict: strictOn && isEngineSpecific(gids), oeMulti }) };
     })
     .sort((a, b) => (Number(b.decision.compatible) - Number(a.decision.compatible)) || (REASON_RANK[a.decision.reason ?? 'IAM_XREF'] - REASON_RANK[b.decision.reason ?? 'IAM_XREF']));
 }
