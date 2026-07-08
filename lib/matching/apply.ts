@@ -9,19 +9,22 @@
 import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, buildGenericFilter, type Decision, type BinaryDecision, type StockLike, type LinkedArticleSet, type GenericFilter } from './engine';
 import { getCachedLinkedSet } from './cache';
 import { kTypeAllowedConstructors, kTypeGroups } from './constructor-groups';
-import { slugForGenericIds } from './generic-ids';
+import { slugForGenericIds, isEngineSpecific } from './generic-ids';
 import { recordGenericFallback } from './fallback-log';
 
 // Флаг толерантний: 'on' | 'true' | '1' (незалежно від регістру) = активний; решта = off.
-const MV2_ON = new Set(['on', 'true', '1']);
-export const MATCHING_V2 = () => MV2_ON.has(String(process.env.MATCHING_V2 ?? '').trim().toLowerCase());
+const FLAG_ON = new Set(['on', 'true', '1']);
+export const MATCHING_V2 = () => FLAG_ON.has(String(process.env.MATCHING_V2 ?? '').trim().toLowerCase());
+// MATCHING_ENGINE_STRICT : catégories moteur-spécifiques (filtre carburant/huile, injecteur) →
+// interdit le chemin OE_BRAND (OE partagé trompeur). Off par défaut = comportement inchangé.
+export const MATCHING_ENGINE_STRICT = () => FLAG_ON.has(String(process.env.MATCHING_ENGINE_STRICT ?? '').trim().toLowerCase());
 
 // Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
 let mv2Logged = false;
 function logMatchingV2Once(): void {
   if (mv2Logged) return; mv2Logged = true;
   // eslint-disable-next-line no-console
-  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'}`);
+  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'}`);
 }
 logMatchingV2Once();
 
@@ -60,8 +63,12 @@ export async function classifyStockBinary<T extends StockLike>(
     return filterCache.get(key) ?? null;
   };
 
+  const strictOn = MATCHING_ENGINE_STRICT();
   return stock
-    .map(product => ({ product, decision: decideBinary(product, set, { allowedConstructors, vehicleGroups, sensitive: opts.sensitiveOf(product), filter: opts.genericIdsOf ? getFilter(opts.genericIdsOf(product)) : null }) }))
+    .map(product => {
+      const gids = opts.genericIdsOf ? opts.genericIdsOf(product) : null;
+      return { product, decision: decideBinary(product, set, { allowedConstructors, vehicleGroups, sensitive: opts.sensitiveOf(product), filter: gids ? getFilter(gids) : null, engineStrict: strictOn && isEngineSpecific(gids) }) };
+    })
     .sort((a, b) => (Number(b.decision.compatible) - Number(a.decision.compatible)) || (REASON_RANK[a.decision.reason ?? 'IAM_XREF'] - REASON_RANK[b.decision.reason ?? 'IAM_XREF']));
 }
 
