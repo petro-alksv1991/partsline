@@ -11,7 +11,7 @@
  */
 import { normalizeRef } from './normalizeRef';
 import { getRefs } from '../oem-match';
-import { inCrossIndex, crossEquivalents } from './shafer-cross';
+import { inCrossIndex, crossEquivalents, isShaferRef } from './shafer-cross';
 import { brandNameGroups } from './constructor-groups';
 
 // ─── Виділений транспорт TecDoc (ізольований від legacy для флага) ────────────
@@ -242,7 +242,7 @@ export function buildGenericFilter(set: LinkedArticleSet, genericIds: number[]):
  * = n° справжнього фільтра A4, хоча 19967 не прив'язаний до цього авто). Той самий рівень доказу для
  * чутливих і нечутливих курованих категорій. Некуровані (гард !viable) → стара логіка (fallback).
  */
-export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean; filter?: GenericFilter | null; vehicleGroups?: Set<string>; engineStrict?: boolean; oeMulti?: boolean }): BinaryDecision {
+export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean; filter?: GenericFilter | null; vehicleGroups?: Set<string>; engineStrict?: boolean; oeMulti?: boolean; bridgeShaferOnly?: boolean }): BinaryDecision {
   const artNos = [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean);
   const self = new Set(artNos);
   if (artNos.some(a => set.artNoIndex.has(a))) return { compatible: true, reason: 'LINKED' };
@@ -256,8 +256,15 @@ export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowed
   if (V3_ON()) {
     const known = artNos.filter(a => inCrossIndex(a));
     if (known.length) {
-      for (const a of known) for (const e of crossEquivalents(a)) if (set.artNoIndex.has(e)) return { compatible: true, reason: 'LINKED_BRIDGE' };
-      return { compatible: false, reason: null };
+      // MATCHING_BRIDGE_SHAFER_ONLY : le pont existe pour les produits SHAFER (absents de TecDoc → aucune
+      // autre voie). Un produit NON-Shafer est catalogué TecDoc : s'il allait sur ce véhicule, il serait
+      // LINKED. Non-lié + repêché par le pont = FP probable. Donc si le flag est actif et que le produit
+      // n'est pas Shafer, on N'APPLIQUE PAS le pont — on retombe sur le chemin normal (LINKED/OE) ci-dessous.
+      const shaferProduct = artNos.some(a => isShaferRef(a)) || /shafer/i.test(p.title || '');
+      if (!ctx.bridgeShaferOnly || shaferProduct) {
+        for (const a of known) for (const e of crossEquivalents(a)) if (set.artNoIndex.has(e)) return { compatible: true, reason: 'LINKED_BRIDGE' };
+        return { compatible: false, reason: null };
+      }
     }
   }
 
