@@ -11,7 +11,7 @@
  */
 import { normalizeRef } from './normalizeRef';
 import { getRefs } from '../oem-match';
-import { inCrossIndex, crossEquivalents } from './shafer-cross';
+import { inCrossIndex, crossEquivalents, isShaferRef } from './shafer-cross';
 import { brandNameGroups } from './constructor-groups';
 
 // ─── Виділений транспорт TecDoc (ізольований від legacy для флага) ────────────
@@ -242,7 +242,7 @@ export function buildGenericFilter(set: LinkedArticleSet, genericIds: number[]):
  * = n° справжнього фільтра A4, хоча 19967 не прив'язаний до цього авто). Той самий рівень доказу для
  * чутливих і нечутливих курованих категорій. Некуровані (гард !viable) → стара логіка (fallback).
  */
-export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean; filter?: GenericFilter | null; vehicleGroups?: Set<string>; engineStrict?: boolean }): BinaryDecision {
+export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowedConstructors: Set<number>; sensitive: boolean; filter?: GenericFilter | null; vehicleGroups?: Set<string>; engineStrict?: boolean; oeMulti?: boolean; bridgeShaferOnly?: boolean }): BinaryDecision {
   const artNos = [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean);
   const self = new Set(artNos);
   if (artNos.some(a => set.artNoIndex.has(a))) return { compatible: true, reason: 'LINKED' };
@@ -256,8 +256,15 @@ export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowed
   if (V3_ON()) {
     const known = artNos.filter(a => inCrossIndex(a));
     if (known.length) {
-      for (const a of known) for (const e of crossEquivalents(a)) if (set.artNoIndex.has(e)) return { compatible: true, reason: 'LINKED_BRIDGE' };
-      return { compatible: false, reason: null };
+      // MATCHING_BRIDGE_SHAFER_ONLY : le pont existe pour les produits SHAFER (absents de TecDoc → aucune
+      // autre voie). Un produit NON-Shafer est catalogué TecDoc : s'il allait sur ce véhicule, il serait
+      // LINKED. Non-lié + repêché par le pont = FP probable. Donc si le flag est actif et que le produit
+      // n'est pas Shafer, on N'APPLIQUE PAS le pont — on retombe sur le chemin normal (LINKED/OE) ci-dessous.
+      const shaferProduct = artNos.some(a => isShaferRef(a)) || /shafer/i.test(p.title || '');
+      if (!ctx.bridgeShaferOnly || shaferProduct) {
+        for (const a of known) for (const e of crossEquivalents(a)) if (set.artNoIndex.has(e)) return { compatible: true, reason: 'LINKED_BRIDGE' };
+        return { compatible: false, reason: null };
+      }
     }
   }
 
@@ -286,12 +293,16 @@ export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowed
     // Курована категорія = СУВОРА : OE ∈ set produit-type авто, БЕЗ IAM_XREF, І БЕЗ ≤6-знак чисто-числових
     // ref (колізії коротких номерів → FP : напр. VALEO 715635 показувався на DS5 через OE «647945» = OE
     // справжнього фільтра DS5, хоча 715635 не прив'язаний). Кожен TP має довшу/буквено-числову OE.
-    const oeVeh = oes.some(oe => f.oeOk(oe) && !isNumericShort(oe) && gatePass(oe));
-    return oeVeh ? { compatible: true, reason: 'OE_BRAND' } : { compatible: false, reason: null };
+    // MATCHING_OE_MULTI : exiger ≥2 OE partagés distincts (au lieu de ≥1) → retire les matchs à 1
+    // seul OE partagé (collision multi-fit, ex. STELLOX …SX). Off par défaut = ≥1 (comportement inchangé).
+    const need = ctx.oeMulti ? 2 : 1;
+    const matched = oes.filter(oe => f.oeOk(oe) && !isNumericShort(oe) && gatePass(oe));
+    return matched.length >= need ? { compatible: true, reason: 'OE_BRAND' } : { compatible: false, reason: null };
   }
 
   // ── Fallback (немає курації, або фільтр невиживний — гард) = поточна поведінка ──
-  const oeBrand = oes.some(oe => { const cons = set.oeToConstructors.get(oe); return cons ? [...cons].some(c => ctx.allowedConstructors.has(c)) : false; });
+  const oeNeed = ctx.oeMulti ? 2 : 1;
+  const oeBrand = oes.filter(oe => { const cons = set.oeToConstructors.get(oe); return cons ? [...cons].some(c => ctx.allowedConstructors.has(c)) : false; }).length >= oeNeed;
   if (ctx.sensitive) return oeBrand ? { compatible: true, reason: 'OE_BRAND' } : { compatible: false, reason: null };
   if (oeBrand) return { compatible: true, reason: 'OE_BRAND' };
   const iam = oes.some(oe => set.artNoIndex.has(oe) && !isNumericShort(oe));
