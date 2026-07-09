@@ -258,13 +258,13 @@ export function decideBinary(p: StockLike, set: LinkedArticleSet, ctx: { allowed
     if (known.length) {
       // MATCHING_BRIDGE_SHAFER_ONLY : le pont existe pour les produits SHAFER (absents de TecDoc → aucune
       // autre voie). Un produit NON-Shafer est catalogué TecDoc : s'il allait sur ce véhicule, il serait
-      // LINKED. Non-lié + repêché par le pont = FP probable. Donc si le flag est actif et que le produit
-      // n'est pas Shafer, on N'APPLIQUE PAS le pont — on retombe sur le chemin normal (LINKED/OE) ci-dessous.
+      // LINKED (déjà testé plus haut). Non-lié = ne va pas dessus. Donc si le flag est actif et que le
+      // produit n'est pas Shafer, on le CACHE ici — surtout PAS de fall-through vers OE_BRAND (sinon les
+      // non-Shafer que le pont cachait légitimement fuiraient en OE_BRAND = nouveaux FP).
       const shaferProduct = artNos.some(a => isShaferRef(a)) || /shafer/i.test(p.title || '');
-      if (!ctx.bridgeShaferOnly || shaferProduct) {
-        for (const a of known) for (const e of crossEquivalents(a)) if (set.artNoIndex.has(e)) return { compatible: true, reason: 'LINKED_BRIDGE' };
-        return { compatible: false, reason: null };
-      }
+      if (ctx.bridgeShaferOnly && !shaferProduct) return { compatible: false, reason: null };
+      for (const a of known) for (const e of crossEquivalents(a)) if (set.artNoIndex.has(e)) return { compatible: true, reason: 'LINKED_BRIDGE' };
+      return { compatible: false, reason: null };
     }
   }
 
