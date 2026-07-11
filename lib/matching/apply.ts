@@ -11,7 +11,7 @@ import { getCachedLinkedSet } from './cache';
 import { kTypeAllowedConstructors, kTypeGroups } from './constructor-groups';
 import { slugForGenericIds, isEngineSpecific } from './generic-ids';
 import { recordGenericFallback } from './fallback-log';
-import { v4PathOf, getLinkedLegacyIds, type V4Path } from './v4';
+import { v4PathOf, getLinkedLegacyIds, type V4Path, type V4Channel } from './v4';
 
 // Флаг толерантний: 'on' | 'true' | '1' (незалежно від регістру) = активний; решта = off.
 const FLAG_ON = new Set(['on', 'true', '1']);
@@ -28,6 +28,9 @@ export const MATCHING_BRIDGE_SHAFER_ONLY = () => FLAG_ON.has(String(process.env.
 // MATCHING_V4 : moteur pair-based (identité legacyArticleId, appel combiné). Off par défaut = V3 inchangé.
 // Chemins tagués (v4_pair / v3_fallback / excluded_chemistry). Voir lib/matching/v4.ts.
 export const MATCHING_V4 = () => FLAG_ON.has(String(process.env.MATCHING_V4 ?? '').trim().toLowerCase());
+// MATCHING_V4_NO_TOLERANT : coupe le canal own_ref_tolerant (identité ref-only des SKU sans marque TecDoc)
+// SI il génère des FP en QA. Off par défaut = canal actif. Le reste de V4 (identité primaire) inchangé.
+export const MATCHING_V4_NO_TOLERANT = () => FLAG_ON.has(String(process.env.MATCHING_V4_NO_TOLERANT ?? '').trim().toLowerCase());
 
 // Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
 let mv2Logged = false;
@@ -85,34 +88,40 @@ export async function classifyStockBinary<T extends StockLike>(
 }
 
 // ── MATCHING_V4 : classification pair-based (identité legacyArticleId) ─────────
-export interface V4Classified<T extends StockLike> { product: T; decision: BinaryDecision; path: V4Path }
+export interface V4Classified<T extends StockLike> { product: T; decision: BinaryDecision; path: V4Path; channel?: V4Channel }
 /**
  * Classification V4. Partitionne le stock :
- *   v4_pair            → décision par intersection (appel combiné getLinkedLegacyIds).
+ *   v4_pair            → décision par intersection (appel combiné getLinkedLegacyIds). Canal tagué :
+ *                        'primary' (identité primaire) ou 'own_ref_tolerant' (ref-only, cuttable via flag).
  *   v3_fallback + excluded_chemistry → chemin V3 INCHANGÉ (réutilise classifyStockBinary).
- * Renvoie chaque produit tagué de son chemin (traçabilité, cf. gap I8). Tri identique au binaire.
+ * Renvoie chaque produit tagué de son chemin+canal (traçabilité, cf. gap I8). Tri identique au binaire.
  * Les overrides (denylist/allowlist) restent appliqués APRÈS, par le route (inchangé).
  */
 export async function classifyStockV4<T extends StockLike>(
   kType: number, nodeIds: number[], stock: T[], slug: string,
   opts: { engineIds?: number[]; sensitiveOf: (p: T) => boolean; genericIdsOf?: (p: T) => number[] | null },
 ): Promise<V4Classified<T>[]> {
-  const pair: { p: T; ids: number[] }[] = [];
+  const pair: { p: T; primary: number[]; tolerant: number[] }[] = [];
   const v3: T[] = [];
   const pathOf = new Map<T, V4Path>();
   for (const p of stock) {
     const r = v4PathOf(p, slug);
     pathOf.set(p, r.path);
-    if (r.path === 'v4_pair' && r.ids) pair.push({ p, ids: r.ids });
+    if (r.path === 'v4_pair') pair.push({ p, primary: r.primary, tolerant: r.tolerant });
     else v3.push(p);
   }
 
   const out: V4Classified<T>[] = [];
   if (pair.length) {
-    const linked = await getLinkedLegacyIds(kType, pair.flatMap(x => x.ids), opts.engineIds);
-    for (const { p, ids } of pair) {
-      const ok = ids.some(id => linked.has(id));
-      out.push({ product: p, decision: { compatible: ok, reason: ok ? 'LINKED' : null }, path: 'v4_pair' });
+    const noTol = MATCHING_V4_NO_TOLERANT();
+    const cand = pair.flatMap(x => noTol ? x.primary : [...x.primary, ...x.tolerant]);
+    const linked = await getLinkedLegacyIds(kType, cand, opts.engineIds);
+    for (const { p, primary, tolerant } of pair) {
+      const pMatch = primary.some(id => linked.has(id));
+      const tMatch = !noTol && tolerant.some(id => linked.has(id));
+      const ok = pMatch || tMatch;
+      const channel: V4Channel = pMatch ? 'primary' : tMatch ? 'own_ref_tolerant' : null;
+      out.push({ product: p, decision: { compatible: ok, reason: ok ? 'LINKED' : null }, path: 'v4_pair', channel });
     }
   }
   if (v3.length) {

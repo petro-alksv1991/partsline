@@ -24,32 +24,37 @@ interface RuntimeIndex {
   meta: { resolutionVersion: string; built: string; covered: number; noIdentityMechanical: number };
   chemicalCats: string[];
   skus: Record<string, number[]>;
+  skusTolerant?: Record<string, number[]>;   // canal own_ref_tolerant (SÉPARÉ, cuttable seul)
   noIdentity: Record<string, { cat: string; cause: string; shafer: boolean }>;
 }
 const IDX = rawIndex as RuntimeIndex;
 const CHEM = new Set(IDX.chemicalCats);
+const TOL = IDX.skusTolerant ?? {};
 
 export const V4_RESOLUTION_VERSION = IDX.meta.resolutionVersion;
 export type V4Path = 'v4_pair' | 'v3_fallback' | 'excluded_chemistry';
+export type V4Channel = 'primary' | 'own_ref_tolerant' | null;
 
 /** Catégorie consommable/chimie (aucun fitment véhicule TecDoc) → hors périmètre V4. */
 export function isChemicalCategory(slug: string): boolean { return CHEM.has(slug); }
 
-/** Identité pair-based (legacyArticleId) d'un produit, via normRef de son sku OU code. null = non résolu. */
-export function productLegacyIds(p: StockLike): number[] | null {
-  const a = normalizeRef(p.sku);
-  if (a && IDX.skus[a]) return IDX.skus[a];
-  const b = normalizeRef(p.code);
-  if (b && IDX.skus[b]) return IDX.skus[b];
-  return null;
+/** Identité pair-based d'un produit : { primary (own branded + jumeaux PRIMARY), tolerant (own_ref_tolerant) }. */
+export function productIdentity(p: StockLike): { primary: number[]; tolerant: number[] } {
+  const keys = [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean) as string[];
+  const primary = new Set<number>(); const tolerant = new Set<number>();
+  for (const k of keys) {
+    for (const id of IDX.skus[k] ?? []) primary.add(id);
+    for (const id of TOL[k] ?? []) tolerant.add(id);
+  }
+  return { primary: [...primary], tolerant: [...tolerant] };
 }
 
 /** Chemin V4 d'un produit AVANT tout appel réseau (pour la partition + le tag). */
-export function v4PathOf(p: StockLike, slug: string): { path: V4Path; ids: number[] | null } {
-  if (isChemicalCategory(slug)) return { path: 'excluded_chemistry', ids: null };
-  const ids = productLegacyIds(p);
-  if (ids && ids.length) return { path: 'v4_pair', ids };
-  return { path: 'v3_fallback', ids: null };
+export function v4PathOf(p: StockLike, slug: string): { path: V4Path; primary: number[]; tolerant: number[] } {
+  if (isChemicalCategory(slug)) return { path: 'excluded_chemistry', primary: [], tolerant: [] };
+  const { primary, tolerant } = productIdentity(p);
+  if (primary.length || tolerant.length) return { path: 'v4_pair', primary, tolerant };
+  return { path: 'v3_fallback', primary: [], tolerant: [] };
 }
 
 // ── Cache mémoire du set LIÉ par kType (clé s4-{tecdocVersion}-{resolutionVersion}) ───────────────
