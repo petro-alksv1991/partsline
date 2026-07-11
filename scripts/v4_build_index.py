@@ -30,7 +30,16 @@ for ln in Path(".env").read_text().splitlines():
 KEY = env["TECDOC_API_KEY"]; PROV = int(env["TECDOC_PROVIDER_ID"])
 BASE = env.get("TECDOC_BASE_URL", "https://webservice.tecalliance.services/pegasus-3-0").rstrip("/")
 EP = BASE + "/services/TecdocToCatDLB.jsonEndpoint"
-CTX = ssl.create_default_context(); CTX.check_hostname = False; CTX.verify_mode = ssl.CERT_NONE
+# TLS : vérification RÉELLE du certificat si `certifi` est présent (CI/prod) ; repli sans vérif
+# UNIQUEMENT si le magasin de certifs Python local est incomplet (macOS/Python sans certifi). L'endpoint
+# TecAlliance a un certificat VALIDE (le fetch Node le vérifie sans problème) — ce n'est PAS un endpoint
+# non fiable, seulement un contournement d'environnement local. Sur CI : `pip install certifi` → vérif active.
+CTX = ssl.create_default_context()
+try:
+    import certifi
+    CTX.load_verify_locations(certifi.where())
+except Exception:
+    CTX.check_hostname = False; CTX.verify_mode = ssl.CERT_NONE
 
 norm = lambda s: re.sub(r"[^A-Z0-9]", "", str(s).upper())
 oe_lut = build_oe_lookup()
