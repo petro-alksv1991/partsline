@@ -11,6 +11,7 @@ import { getCachedLinkedSet } from './cache';
 import { kTypeAllowedConstructors, kTypeGroups } from './constructor-groups';
 import { slugForGenericIds, isEngineSpecific } from './generic-ids';
 import { recordGenericFallback } from './fallback-log';
+import { v4PathOf, getLinkedLegacyIds, type V4Path, type V4Channel } from './v4';
 
 // Флаг толерантний: 'on' | 'true' | '1' (незалежно від регістру) = активний; решта = off.
 const FLAG_ON = new Set(['on', 'true', '1']);
@@ -24,13 +25,19 @@ export const MATCHING_OE_MULTI = () => FLAG_ON.has(String(process.env.MATCHING_O
 // MATCHING_BRIDGE_SHAFER_ONLY : le pont Shafer ne s'applique qu'aux produits Shafer (absents de TecDoc).
 // Un non-Shafer, catalogué TecDoc, doit être LINKED — pas repêché par le pont. Off par défaut = inchangé.
 export const MATCHING_BRIDGE_SHAFER_ONLY = () => FLAG_ON.has(String(process.env.MATCHING_BRIDGE_SHAFER_ONLY ?? '').trim().toLowerCase());
+// MATCHING_V4 : moteur pair-based (identité legacyArticleId, appel combiné). Off par défaut = V3 inchangé.
+// Chemins tagués (v4_pair / v3_fallback / excluded_chemistry). Voir lib/matching/v4.ts.
+export const MATCHING_V4 = () => FLAG_ON.has(String(process.env.MATCHING_V4 ?? '').trim().toLowerCase());
+// MATCHING_V4_NO_TOLERANT : coupe le canal own_ref_tolerant (identité ref-only des SKU sans marque TecDoc)
+// SI il génère des FP en QA. Off par défaut = canal actif. Le reste de V4 (identité primaire) inchangé.
+export const MATCHING_V4_NO_TOLERANT = () => FLAG_ON.has(String(process.env.MATCHING_V4_NO_TOLERANT ?? '').trim().toLowerCase());
 
 // Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
 let mv2Logged = false;
 function logMatchingV2Once(): void {
   if (mv2Logged) return; mv2Logged = true;
   // eslint-disable-next-line no-console
-  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'} · OE_MULTI: ${MATCHING_OE_MULTI() ? 'ON' : 'OFF'} · BRIDGE_SHAFER_ONLY: ${MATCHING_BRIDGE_SHAFER_ONLY() ? 'ON' : 'OFF'}`);
+  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'} · OE_MULTI: ${MATCHING_OE_MULTI() ? 'ON' : 'OFF'} · BRIDGE_SHAFER_ONLY: ${MATCHING_BRIDGE_SHAFER_ONLY() ? 'ON' : 'OFF'} · V4: ${MATCHING_V4() ? 'ON' : 'OFF'}`);
 }
 logMatchingV2Once();
 
@@ -78,6 +85,50 @@ export async function classifyStockBinary<T extends StockLike>(
       return { product, decision: decideBinary(product, set, { allowedConstructors, vehicleGroups, sensitive: opts.sensitiveOf(product), filter: gids ? getFilter(gids) : null, engineStrict: strictOn && isEngineSpecific(gids), oeMulti, bridgeShaferOnly }) };
     })
     .sort((a, b) => (Number(b.decision.compatible) - Number(a.decision.compatible)) || (REASON_RANK[a.decision.reason ?? 'IAM_XREF'] - REASON_RANK[b.decision.reason ?? 'IAM_XREF']));
+}
+
+// ── MATCHING_V4 : classification pair-based (identité legacyArticleId) ─────────
+export interface V4Classified<T extends StockLike> { product: T; decision: BinaryDecision; path: V4Path; channel?: V4Channel }
+/**
+ * Classification V4. Partitionne le stock :
+ *   v4_pair            → décision par intersection (appel combiné getLinkedLegacyIds). Canal tagué :
+ *                        'primary' (identité primaire) ou 'own_ref_tolerant' (ref-only, cuttable via flag).
+ *   v3_fallback + excluded_chemistry → chemin V3 INCHANGÉ (réutilise classifyStockBinary).
+ * Renvoie chaque produit tagué de son chemin+canal (traçabilité, cf. gap I8). Tri identique au binaire.
+ * Les overrides (denylist/allowlist) restent appliqués APRÈS, par le route (inchangé).
+ */
+export async function classifyStockV4<T extends StockLike>(
+  kType: number, nodeIds: number[], stock: T[], slug: string,
+  opts: { engineIds?: number[]; sensitiveOf: (p: T) => boolean; genericIdsOf?: (p: T) => number[] | null },
+): Promise<V4Classified<T>[]> {
+  const pair: { p: T; primary: number[]; tolerant: number[] }[] = [];
+  const v3: T[] = [];
+  const pathOf = new Map<T, V4Path>();
+  for (const p of stock) {
+    const r = v4PathOf(p, slug);
+    pathOf.set(p, r.path);
+    if (r.path === 'v4_pair') pair.push({ p, primary: r.primary, tolerant: r.tolerant });
+    else v3.push(p);
+  }
+
+  const out: V4Classified<T>[] = [];
+  if (pair.length) {
+    const noTol = MATCHING_V4_NO_TOLERANT();
+    const cand = pair.flatMap(x => noTol ? x.primary : [...x.primary, ...x.tolerant]);
+    const linked = await getLinkedLegacyIds(kType, cand, opts.engineIds);
+    for (const { p, primary, tolerant } of pair) {
+      const pMatch = primary.some(id => linked.has(id));
+      const tMatch = !noTol && tolerant.some(id => linked.has(id));
+      const ok = pMatch || tMatch;
+      const channel: V4Channel = pMatch ? 'primary' : tMatch ? 'own_ref_tolerant' : null;
+      out.push({ product: p, decision: { compatible: ok, reason: ok ? 'LINKED' : null }, path: 'v4_pair', channel });
+    }
+  }
+  if (v3.length) {
+    const v3res = await classifyStockBinary(kType, nodeIds, v3, opts);
+    for (const r of v3res) out.push({ product: r.product, decision: r.decision, path: pathOf.get(r.product) ?? 'v3_fallback' });
+  }
+  return out.sort((a, b) => (Number(b.decision.compatible) - Number(a.decision.compatible)) || (REASON_RANK[a.decision.reason ?? 'IAM_XREF'] - REASON_RANK[b.decision.reason ?? 'IAM_XREF']));
 }
 
 /** Отримує зв'язаний set (через версіонований кеш) і вирішує кожен продукт. Відсортовано. (застаріле 3-рівневе) */

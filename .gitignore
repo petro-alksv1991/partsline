@@ -13,8 +13,24 @@ skills-lock.json
 docs/.*.json
 
 # ── Hors production : audit, analyse, tooling dev, rapports (ne pas polluer le repo GitHub) ──
-/scripts/
-/docs/
+# Règle : scripts/ et docs/ ignorés PAR DÉFAUT. Le tooling V4 PÉRENNE (pipeline de build + suite de
+# non-régression + doctrine + runbook) est ré-inclus explicitement ci-dessous. Cf. scripts/README.md.
+/scripts/*
+!/scripts/README.md
+!/scripts/v4_build_index.py
+!/scripts/shafer_cross_pipeline.py
+!/scripts/v4_gen_runtime_index.py
+!/scripts/v4_gen_brand_taxonomy.py
+!/scripts/v4_shadow.ts
+!/scripts/v4_fixtures_assert.py
+!/scripts/v4_regression.sh
+/docs/*
+!/docs/V4_ROLLOUT_RUNBOOK.md
+!/docs/cross-artifacts/
+/docs/cross-artifacts/*
+!/docs/cross-artifacts/brands_to_map.json
+# Logs d'audit (traces API TecDoc + accès DB host/db) — jamais committés.
+/audit_logs/
 /AUDIT_TECDOC.md
 /IMPLEMENTATION_REPORT.md
 /IMPLEMENTATION_REPORT_BINARY.md

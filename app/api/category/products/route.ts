@@ -8,7 +8,7 @@ import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, countArticleVehicleLinkage, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
-import { MATCHING_V2, classifyStockBinary } from '@/lib/matching/apply';
+import { MATCHING_V2, MATCHING_V4, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
 import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
 import { genericIdsForSlug } from '@/lib/matching/generic-ids';
 import brandStatusJson from '@/lib/tecdoc-brand-status.json';
@@ -174,7 +174,12 @@ export async function GET(req: NextRequest) {
       // БІНАРНИЙ гібрид: чутлива (лише OE_BRAND) залежно від категорії відображуваної підкатегорії.
       const sensitive = isSensitiveSlug(sub || slug);
       const genericIds = genericIdsForSlug(sub || slug); // SENSIBLE_V2 : фільтр OE_SET за generic-id (null = pas de curation)
-      const results = await classifyStockBinary(ktype, usedNodeIds, allInCategory, { sensitiveOf: () => sensitive, genericIdsOf: () => genericIds });
+      // MATCHING_V4 (flag) : moteur pair-based (identité legacyArticleId). Off → V3 binaire inchangé.
+      // Les deux renvoient {product, decision} → même filtre override ci-dessous. V4 ajoute .path (traçabilité).
+      const v4on = MATCHING_V4();
+      const results = v4on
+        ? await classifyStockV4(ktype, usedNodeIds, allInCategory, sub || slug, { sensitiveOf: () => sensitive, genericIdsOf: () => genericIds })
+        : await classifyStockBinary(ktype, usedNodeIds, allInCategory, { sensitiveOf: () => sensitive, genericIdsOf: () => genericIds });
       // override 'incompatible' → прибрано; 'compatible' → примусово показано; інакше бінарне рішення.
       const visible = results.filter(r =>
         ovMap.get(r.product.id) !== 'incompatible' &&
@@ -187,7 +192,7 @@ export async function GET(req: NextRequest) {
         ok: true,
         // Бінарно: кожен показаний продукт = compatible. Жодного бейджа ймовірно/невизначено.
         products: pagedV2.map(r => toDTO(r.product, discountPct, userRole, false)),
-        totalCount: totalCountV2, totalPages: totalPagesV2, currentPage: page, filtered: true, matchingVersion: 'v2',
+        totalCount: totalCountV2, totalPages: totalPagesV2, currentPage: page, filtered: true, matchingVersion: v4on ? 'v4' : 'v2',
       });
     }
 

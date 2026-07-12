@@ -71,7 +71,7 @@ export interface StockLike { id: number; sku: string | null; code: string | null
 const PER_PAGE = 1000;          // перевірене макс. значення; далі пагінуємо
 const HARD_ARTICLE_CAP = 5000;  // жорсткий запобіжник на (kType,nodeId)
 
-type RawArticle = { articleNumber: string; mfrId?: number; mfrName?: string; oemNumbers?: { articleNumber: string; mfrId?: number; mfrName?: string }[]; genericArticles?: { genericArticleId?: number }[] };
+type RawArticle = { articleNumber: string; mfrId?: number; mfrName?: string; oemNumbers?: { articleNumber: string; mfrId?: number; mfrName?: string }[]; genericArticles?: { genericArticleId?: number; legacyArticleId?: number }[] };
 
 // Версія даних TecDoc (getPegasusVersionInfo2) — ключ інвалідації кешу. Кеш пам'яті 24г.
 // Стійкий репли: якщо виклик падає — тижневий bucket (кеш інвалідується щонайгірше щотижня).
@@ -164,6 +164,31 @@ export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], op
   const mExtra = new Set(mAll.map(a => normalizeRef(a.articleNumber)).filter(n => n && !pArtNos.has(n))).size;
 
   return { linkedRefs, artNoIndex, oeIndex, oeToConstructors, oeToGroups, genArtIds, artNoToGenerics, oeToGenerics, meta: { kType, nodeIds, engineIds, pArticles: p.articles.length, mArticles: mAll.length, mExtra, pages: p.pages + mPages, truncatedHard: hard } };
+}
+
+// ── MATCHING_V4 : combined call pair-based (getArticles legacyArticleIds × linkageTargetId) ──
+// L'identité pair-based d'un SKU = ses legacyArticleId (résolus offline, lib/matching/sku-legacy-index.json).
+// Ici on demande à TecDoc, parmi une liste de legacyArticleId candidats, lesquels sont LIÉS au véhicule
+// (P ∪ moteurs M). Retour = set des legacyArticleId liés → l'appelant teste l'intersection par SKU.
+// PAS de nodeIds (les legacyArticleId scopent déjà les articles précis — plus de résolution d'arbre).
+export const V4_CHUNK = 1000; // limite PROUVÉE (scripts/v4_probe.py) : ≥2000 = échec SILENCIEUX (0 résultat, pas d'erreur).
+export async function fetchLinkedLegacyIds(kType: number, candidateIds: number[], opts: { engineIds?: number[]; post?: Poster } = {}): Promise<Set<number>> {
+  const post = opts.post ?? defaultPost;
+  const { provider } = cfg();
+  const engineIds = opts.engineIds ?? await getEngineIds(kType, post);
+  const ids = [...new Set(candidateIds)].filter(n => Number.isFinite(n));
+  const linked = new Set<number>();
+  const targets: Array<[number, 'P' | 'M']> = [[kType, 'P'], ...engineIds.map(e => [e, 'M'] as [number, 'M'])];
+  for (const [id, type] of targets) {
+    for (let i = 0; i < ids.length; i += V4_CHUNK) {
+      const chunk = ids.slice(i, i + V4_CHUNK);
+      // GARDE-FOU (jamais atteint par construction) : ne JAMAIS envoyer >1000 (piège de l'échec silencieux ≥2000).
+      if (chunk.length > V4_CHUNK) throw new Error(`V4 legacyArticleIds chunk=${chunk.length} > ${V4_CHUNK} (piège ≥2000)`);
+      const j = await post({ getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 1000, page: 1, legacyArticleIds: chunk, linkageTargetId: id, linkageTargetType: type, includeGenericArticles: true } }).catch(() => null);
+      for (const a of (j?.articles ?? []) as RawArticle[]) for (const g of a.genericArticles ?? []) if (g.legacyArticleId != null) linked.add(g.legacyArticleId);
+    }
+  }
+  return linked;
 }
 
 // Кандидат-марка(и) з назви продукту (токени ≥3, літерні).
