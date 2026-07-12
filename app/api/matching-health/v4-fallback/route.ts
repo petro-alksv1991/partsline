@@ -1,5 +1,5 @@
-// I8 — export CSV des SKU « sans identité TecDoc » (v3_fallback). Lecture seule, statique (index × stock).
-// Ce sont les pièces mécaniques affichées via V3 faute d'identité pair-based — à requalifier au re-build.
+// I8 — експорт CSV для SKU «без ідентичності TecDoc» (v3_fallback). Лише читання, статично (індекс × сток).
+// Це механічні деталі, показані через V3 за браком pair-based ідентичності — перекваліфікувати при перебудові.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { computeV4Coverage } from "@/lib/matching/v4-coverage";
@@ -23,6 +23,6 @@ export async function GET() {
       },
     });
   } catch {
-    return NextResponse.json({ ok: false, error: "stock indisponible" }, { status: 503 });
+    return NextResponse.json({ ok: false, error: "сток недоступний" }, { status: 503 });
   }
 }

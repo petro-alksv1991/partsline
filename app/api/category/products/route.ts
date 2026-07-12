@@ -174,8 +174,8 @@ export async function GET(req: NextRequest) {
       // БІНАРНИЙ гібрид: чутлива (лише OE_BRAND) залежно від категорії відображуваної підкатегорії.
       const sensitive = isSensitiveSlug(sub || slug);
       const genericIds = genericIdsForSlug(sub || slug); // SENSIBLE_V2 : фільтр OE_SET за generic-id (null = pas de curation)
-      // MATCHING_V4 (flag) : moteur pair-based (identité legacyArticleId). Off → V3 binaire inchangé.
-      // Les deux renvoient {product, decision} → même filtre override ci-dessous. V4 ajoute .path (traçabilité).
+      // MATCHING_V4 (флаг): рушій pair-based (ідентичність legacyArticleId). Off → бінарний V3 без змін.
+      // Обидва повертають {product, decision} → той самий override-фільтр нижче. V4 додає .path (трасування).
       const v4on = MATCHING_V4();
       const results = v4on
         ? await classifyStockV4(ktype, usedNodeIds, allInCategory, sub || slug, { sensitiveOf: () => sensitive, genericIdsOf: () => genericIds })

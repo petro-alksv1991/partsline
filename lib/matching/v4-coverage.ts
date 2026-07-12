@@ -1,13 +1,13 @@
 /**
- * MATCHING_V4 — observabilité de couverture (gap I8 : « sans identité TecDoc » ≠ « incompatible »).
- * PURE OBSERVABILITÉ : calcule, pour le stock, le chemin V4 de chaque produit à partir de l'index figé
- * (lib/matching/sku-legacy-index.json) — AUCUN appel TecDoc, AUCUNE décision de matching, AUCUN VIS.
+ * MATCHING_V4 — спостережуваність покриття (gap I8: «без ідентичності TecDoc» ≠ «несумісний»).
+ * ЧИСТА СПОСТЕРЕЖУВАНІСТЬ: рахує для стоку шлях V4 кожного продукту з зафіксованого індексу
+ * (lib/matching/sku-legacy-index.json) — ЖОДНОГО виклику TecDoc, ЖОДНОГО рішення matching, ЖОДНОГО VIS.
  *
- * Chemins (cf. lib/matching/v4.ts) :
- *   v4_pair_primary    — identité pair-based (own branded + jumeaux PRIMARY) présente.
- *   v4_pair_tolerant   — identité seulement via own_ref_tolerant (SKU sans marque TecDoc).
- *   v3_fallback        — pièce mécanique SANS identité résolue → chemin V3 (PAS « incompatible »).
- *   excluded_chemistry — consommable/chimie (pas de fitment) → universel.
+ * Шляхи (див. lib/matching/v4.ts):
+ *   v4_pair_primary    — є pair-based ідентичність (own branded + близнюки PRIMARY).
+ *   v4_pair_tolerant   — ідентичність лише через own_ref_tolerant (SKU без марки в TecDoc).
+ *   v3_fallback        — механічна деталь БЕЗ розв'язаної ідентичності → шлях V3 (НЕ «несумісна»).
+ *   excluded_chemistry — консуматив/хімія (без fitment) → універсальний.
  */
 import { v4PathOf } from './v4';
 
@@ -16,7 +16,7 @@ export interface CatCoverage { v4_pair_primary: number; v4_pair_tolerant: number
 export interface V4Coverage {
   byCategory: Record<string, CatCoverage>;
   totals: CatCoverage;
-  fallbackSkus: { sku: string; slug: string }[];   // les « sans identité TecDoc » (v3_fallback), exportables
+  fallbackSkus: { sku: string; slug: string }[];   // «без ідентичності TecDoc» (v3_fallback), експортовані
 }
 
 export interface CoverageInput { sku: string | null; code: string | null; slug: string }
@@ -28,7 +28,7 @@ export function computeV4Coverage(products: CoverageInput[]): V4Coverage {
   const fallbackSkus: { sku: string; slug: string }[] = [];
 
   for (const p of products) {
-    const slug = p.slug || '(sans catégorie)';
+    const slug = p.slug || '(без категорії)';
     const r = v4PathOf({ id: 0, sku: p.sku, code: p.code, crossCode: null, title: '' }, slug);
     let key: CovKey;
     if (r.path === 'v4_pair') key = r.primary.length ? 'v4_pair_primary' : 'v4_pair_tolerant';

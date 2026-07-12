@@ -25,11 +25,11 @@ export const MATCHING_OE_MULTI = () => FLAG_ON.has(String(process.env.MATCHING_O
 // MATCHING_BRIDGE_SHAFER_ONLY : le pont Shafer ne s'applique qu'aux produits Shafer (absents de TecDoc).
 // Un non-Shafer, catalogué TecDoc, doit être LINKED — pas repêché par le pont. Off par défaut = inchangé.
 export const MATCHING_BRIDGE_SHAFER_ONLY = () => FLAG_ON.has(String(process.env.MATCHING_BRIDGE_SHAFER_ONLY ?? '').trim().toLowerCase());
-// MATCHING_V4 : moteur pair-based (identité legacyArticleId, appel combiné). Off par défaut = V3 inchangé.
-// Chemins tagués (v4_pair / v3_fallback / excluded_chemistry). Voir lib/matching/v4.ts.
+// MATCHING_V4 : рушій pair-based (ідентичність legacyArticleId, комбінований виклик). Off за замовч. = V3 без змін.
+// Шляхи тегуються (v4_pair / v3_fallback / excluded_chemistry). Див. lib/matching/v4.ts.
 export const MATCHING_V4 = () => FLAG_ON.has(String(process.env.MATCHING_V4 ?? '').trim().toLowerCase());
-// MATCHING_V4_NO_TOLERANT : coupe le canal own_ref_tolerant (identité ref-only des SKU sans marque TecDoc)
-// SI il génère des FP en QA. Off par défaut = canal actif. Le reste de V4 (identité primaire) inchangé.
+// MATCHING_V4_NO_TOLERANT : вимикає канал own_ref_tolerant (ref-only ідентичність SKU без марки в TecDoc)
+// ЯКЩО він дає FP у QA. Off за замовч. = канал активний. Решта V4 (первинна ідентичність) без змін.
 export const MATCHING_V4_NO_TOLERANT = () => FLAG_ON.has(String(process.env.MATCHING_V4_NO_TOLERANT ?? '').trim().toLowerCase());
 
 // Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
@@ -87,15 +87,15 @@ export async function classifyStockBinary<T extends StockLike>(
     .sort((a, b) => (Number(b.decision.compatible) - Number(a.decision.compatible)) || (REASON_RANK[a.decision.reason ?? 'IAM_XREF'] - REASON_RANK[b.decision.reason ?? 'IAM_XREF']));
 }
 
-// ── MATCHING_V4 : classification pair-based (identité legacyArticleId) ─────────
+// ── MATCHING_V4 : pair-based класифікація (ідентичність legacyArticleId) ─────────
 export interface V4Classified<T extends StockLike> { product: T; decision: BinaryDecision; path: V4Path; channel?: V4Channel }
 /**
- * Classification V4. Partitionne le stock :
- *   v4_pair            → décision par intersection (appel combiné getLinkedLegacyIds). Canal tagué :
- *                        'primary' (identité primaire) ou 'own_ref_tolerant' (ref-only, cuttable via flag).
- *   v3_fallback + excluded_chemistry → chemin V3 INCHANGÉ (réutilise classifyStockBinary).
- * Renvoie chaque produit tagué de son chemin+canal (traçabilité, cf. gap I8). Tri identique au binaire.
- * Les overrides (denylist/allowlist) restent appliqués APRÈS, par le route (inchangé).
+ * Класифікація V4. Розбиває сток:
+ *   v4_pair            → рішення через перетин (комбінований виклик getLinkedLegacyIds). Тегований канал:
+ *                        'primary' (первинна ідентичність) або 'own_ref_tolerant' (ref-only, вимикається флагом).
+ *   v3_fallback + excluded_chemistry → шлях V3 БЕЗ ЗМІН (перевикористовує classifyStockBinary).
+ * Повертає кожен продукт тегованим за шляхом+каналом (трасування, див. gap I8). Сортування як у бінарному.
+ * Overrides (denylist/allowlist) застосовуються ПІСЛЯ, роутом (без змін).
  */
 export async function classifyStockV4<T extends StockLike>(
   kType: number, nodeIds: number[], stock: T[], slug: string,
