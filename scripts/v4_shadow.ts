@@ -1,12 +1,12 @@
 /**
- * V4 SHADOW-DIFF — compare V3 (classifyStockBinary) vs V4 (classifyStockV4) sur des véhicules test.
- * Source stock = /tmp/allstock.tsv (stock prod actif, même source que le builder). AUCUNE DB (cache.ts
- * tolère l'absence de DB → build direct). AUCUN VIS (kType fournis). READ-ONLY.
+ * V4 SHADOW-DIFF — порівнює V3 (classifyStockBinary) з V4 (classifyStockV4) на тестових авто.
+ * Джерело стоку = /tmp/allstock.tsv (активний прод-сток, те саме джерело, що й builder). ЖОДНОЇ DB (cache.ts
+ * толерує відсутність DB → прямий build). ЖОДНОГО VIS (kType задані). READ-ONLY.
  *
- * Usage : npx tsx scripts/v4_shadow.ts [vehicles.json]
+ * Використання: npx tsx scripts/v4_shadow.ts [vehicles.json]
  *   vehicles.json = [{ "plate":"...", "kType":31536, "cats":["filtres-carburant", ...] }, ...]
- *   cats omis → toutes les catégories présentes dans le stock.
- * Sorties : audit_logs/v4_shadow.jsonl (diffs) + docs/V4_SHADOW_DIFF.md (synthèse).
+ *   cats пропущено → усі категорії, наявні в стоку.
+ * Виходи: audit_logs/v4_shadow.jsonl (diffs) + docs/V4_SHADOW_DIFF.md (зведення).
  */
 import 'dotenv/config';
 import { readFileSync, writeFileSync, appendFileSync } from 'fs';

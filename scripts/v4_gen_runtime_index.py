@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Génère (1) l'index runtime committé lib/matching/sku-legacy-index.json depuis le builder,
-(2) le rapport fusionné « SKU sans identité TecDoc » (171 mécaniques ∪ 19 zéro-cross)."""
+"""Генерує (1) закомічений runtime-індекс lib/matching/sku-legacy-index.json з builder,
+(2) зведений звіт «SKU без ідентичності TecDoc» (171 механічних ∪ 19 zéro-cross)."""
 import hashlib, json, re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -15,9 +15,9 @@ OUT_OF_LIC = {b["brand_canon"] for b in brands if b.get("taxonomy") == "OUT_OF_L
 norm = lambda s: re.sub(r"[^A-Z0-9]", "", str(s).upper())
 CHEM = re.compile(r"nettoyant|liquide|lubrifiant|^huile|graisse|cire|cleaner|additi|dsodorisant|"
                   r"desodorisant|adblue|fluide|efface|lave-glace|wax|cramique|ceramique|oil-additiv")
-# chimie/consommable = motif consommable ET couverture NULLE (une vraie pièce résout ≥1 SKU :
-# ex. « capteur-temp-liquide-refroidissement » couvre 100% → PAS chimie malgré le mot « liquide »).
-cov = defaultdict(lambda: [0, 0])   # cat -> [couverts, total]
+# хімія/консуматив = патерн консумативу ТА НУЛЬОВЕ покриття (справжня деталь розв'язує ≥1 SKU:
+# напр. «capteur-temp-liquide-refroidissement» покриває 100% → НЕ хімія попри слово «liquide»).
+cov = defaultdict(lambda: [0, 0])   # cat -> [покриті, всього]
 for v in idx.values():
     cov[v["cat"]][1] += 1
     if v["legacyIds"]:
@@ -26,9 +26,9 @@ chem_cats = sorted({c for c in cov if CHEM.search(c) and cov[c][0] == 0})
 def is_chem(cat):
     return cat in chem_cats
 
-# ── (1) index runtime compact ────────────────────────────────────────────────
-# skus = identité PRIMAIRE (own branded + jumeaux primaires) ; skusTolerant = canal own_ref_tolerant
-# (SÉPARÉ, cuttable seul en QA/prod si FP). no_identity = fallback V3 (mécanique sans identité).
+# ── (1) компактний runtime-індекс ────────────────────────────────────────────
+# skus = ПЕРВИННА ідентичність (own branded + первинні близнюки); skusTolerant = канал own_ref_tolerant
+# (ОКРЕМИЙ, вимикається окремо в QA/prod при FP). no_identity = fallback V3 (механіка без ідентичності).
 skus, skus_tolerant = {}, {}
 no_identity = {}
 for raw_sku, v in idx.items():
@@ -42,7 +42,7 @@ for raw_sku, v in idx.items():
         skus[key] = sorted(set(skus.get(key, [])) | set(prim))
     if tol:
         skus_tolerant[key] = sorted(set(skus_tolerant.get(key, [])) | set(tol))
-    if not v["legacyIds"] and not is_chem(v["cat"]):   # zéro mécanique = fallback V3 (chimie exclue)
+    if not v["legacyIds"] and not is_chem(v["cat"]):   # нуль механіка = fallback V3 (хімія виключена)
         no_identity[key] = {"cat": v["cat"], "cause": v["cause"], "shafer": v["shafer"]}
 
 covered_keys = set(skus) | set(skus_tolerant)
@@ -65,13 +65,13 @@ Path("lib/matching/sku-legacy-index.json").write_text(json.dumps(runtime, ensure
 print(f"index runtime écrit : {len(covered_keys)} SKU couverts (dont {len(skus_tolerant)} tolerant) · "
       f"{len(no_identity)} sans identité · {len(chem_cats)} cats chimie · resolutionVersion={res_hash}")
 
-# ── (2) rapport fusionné « SKU sans identité TecDoc » ─────────────────────────
+# ── (2) зведений звіт «SKU без ідентичності TecDoc» ─────────────────────────
 zc_skus = {norm(z["sku"]): z for z in zero_cross}
-# 171 mécaniques ∪ 19 zéro-cross (dédup par normRef)
+# 171 механічних ∪ 19 zéro-cross (дедуп за normRef)
 merged = dict(no_identity)
 for k, z in zc_skus.items():
     if k not in merged:
-        # récupère cat depuis l'index si présent
+        # бере cat з індексу, якщо є
         cat = idx.get(z["sku"], {}).get("cat", "?")
         merged[k] = {"cat": cat, "cause": "NO_CROSS (Phase A)", "shafer": True}
     else:
@@ -95,14 +95,14 @@ L = ["# SKU sans identité TecDoc — livrable versionné — 2026-07-11\n",
 for c, n in cause_ct.most_common():
     L.append(f"| {c} | {n} |")
 
-# note OUT_OF_LICENSE pour dossier commercial
+# нотатка OUT_OF_LICENSE для комерційного досьє
 oolic_hits = []
 for raw_sku, v in idx.items():
     if v["legacyIds"] or CHEM.search(v["cat"]):
         continue
-    # marques out-of-license citées dans ce SKU ?
+    # марки out-of-license, згадані в цьому SKU?
     pass
-# volume OUT_OF_LICENSE par marque (dossier commercial)
+# обсяг OUT_OF_LICENSE за маркою (комерційне досьє)
 L.append("\n## Note dossier commercial — marques OUT_OF_LICENSE (hors `getBrands`)\n")
 L.append(f"{len(OUT_OF_LIC)} marques hors licence détectées en Phase A. Un SKU dont TOUS les équivalents "
          "sont hors licence ne peut pas résoudre (pas d'article TecDoc accessible). "

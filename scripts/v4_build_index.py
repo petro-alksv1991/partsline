@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""V4 builder offline : sku -> Set<legacyArticleId>.
-Stratégie per-SKU : own-ref d'abord + jumeaux marque-connue par priorité, early-stop K=3.
-Cache de paires (did,ref)->[legacyIds] persisté (résumable). READ-ONLY TecDoc, zéro VIS, zéro DB.
-Entrée : /tmp/allstock.tsv (cat, code, crossCode, title). Sortie : docs/cross-artifacts/."""
+"""V4 builder offline: sku -> Set<legacyArticleId>.
+Стратегія per-SKU: спершу own-ref + близнюки відомих марок за пріоритетом, early-stop K=3.
+Кеш пар (did,ref)->[legacyIds] персистується (відновлюваний). READ-ONLY TecDoc, нуль VIS, нуль DB.
+Вхід: /tmp/allstock.tsv (cat, code, crossCode, title). Вихід: docs/cross-artifacts/."""
 import json, re, ssl, sys, time, urllib.error, urllib.request
 from pathlib import Path
 
@@ -14,12 +14,12 @@ ART = Path("docs/cross-artifacts")
 OUT = ART / "sku_legacy_index.json"
 CACHE_P = ART / "pair_resolve_cache.json"
 PROG = ART / "v4_build_progress.log"
-# BUILDER v3 — POLITIQUE : identité pair-based = own-ref + identité PRIMAIRE COMPLÈTE (sans cap) +
-# own-ref BRAND-TOLERANT pour les SKU sans marque TecDoc. La QA v2 (recovery loop) a prouvé que le cap
-# K=15 ratait 117 jumeaux liés dans la queue (14% FN) → on retire le cap. Agrégateurs restent exclus de
-# l'identité (cf. lib/matching/brand-taxonomy.json), donc l'ensemble reste ⊆ pont V3 (plus strict). Le
-# résidu = la vraie question oracle (sentinelles FE33826D/FM921 = doivent rester ABSENTS = anti-FP tient
-# sans cap). Le CAP=très grand → identity_truncated=False partout (plus de troncature, plus d'excuse en QA).
+# BUILDER v3 — ПОЛІТИКА: pair-based ідентичність = own-ref + ПОВНА ПЕРВИННА ідентичність (без cap) +
+# own-ref BRAND-TOLERANT для SKU без марки в TecDoc. QA v2 (recovery loop) довела, що cap
+# K=15 пропускав 117 зв'язаних близнюків у хвості (14% FN) → cap прибрано. Агрегатори лишаються поза
+# ідентичністю (див. lib/matching/brand-taxonomy.json), тож множина лишається ⊆ міст V3 (суворіше).
+# Залишок = справжнє питання-оракул (сентинелі FE33826D/FM921 = мусять лишатись ВІДСУТНІ = анти-FP
+# тримається без cap). CAP=дуже великий → identity_truncated=False всюди (без відсікання, без виправдань у QA).
 PRIMARY_CAP = 100000
 
 env = {}
@@ -30,10 +30,10 @@ for ln in Path(".env").read_text().splitlines():
 KEY = env["TECDOC_API_KEY"]; PROV = int(env["TECDOC_PROVIDER_ID"])
 BASE = env.get("TECDOC_BASE_URL", "https://webservice.tecalliance.services/pegasus-3-0").rstrip("/")
 EP = BASE + "/services/TecdocToCatDLB.jsonEndpoint"
-# TLS : vérification RÉELLE du certificat si `certifi` est présent (CI/prod) ; repli sans vérif
-# UNIQUEMENT si le magasin de certifs Python local est incomplet (macOS/Python sans certifi). L'endpoint
-# TecAlliance a un certificat VALIDE (le fetch Node le vérifie sans problème) — ce n'est PAS un endpoint
-# non fiable, seulement un contournement d'environnement local. Sur CI : `pip install certifi` → vérif active.
+# TLS: РЕАЛЬНА перевірка сертифіката, якщо є `certifi` (CI/prod); репли без перевірки
+# ЛИШЕ якщо локальне сховище сертифікатів Python неповне (macOS/Python без certifi). Ендпойнт
+# TecAlliance має ВАЛІДНИЙ сертифікат (fetch у Node перевіряє без проблем) — це НЕ ненадійний
+# ендпойнт, лише обхід локального середовища. На CI: `pip install certifi` → перевірка активна.
 CTX = ssl.create_default_context()
 try:
     import certifi
@@ -53,32 +53,32 @@ for b in brands:
             DID[b["brand_canon"]] = d[0] if isinstance(d, list) else d
         LICENSE[b["brand_canon"]] = b.get("taxonomy") or ("RESOLVED" if b.get("resolved") else "UNRESOLVED")
 
-# BUILDER v2 : identité = jumeaux PRIMARY only (agrégateurs exclus des cross-réfs). Doctrine versionnée.
+# BUILDER v2: ідентичність = лише близнюки PRIMARY (агрегатори виключені з cross-réf). Версіонована доктрина.
 _tax = json.loads(Path("lib/matching/brand-taxonomy.json").read_text(encoding="utf-8"))
 PRIMARY_BRANDS = set(_tax["primary"])
-# ORDRE D'AUTORITÉ : OE/tier-1 cross-domaines d'abord, puis leaders par famille → garantit que le
-# vrai jumeau (souvent une marque OE majeure) tombe dans le top PRIMARY_CAP. Non listé = rang 100.
+# ПОРЯДОК АВТОРИТЕТУ: спершу OE/tier-1 крос-доменні, потім лідери за родиною → гарантує, що
+# справжній близнюк (часто велика OE-марка) потрапляє в топ PRIMARY_CAP. Не в списку = ранг 100.
 AUTHORITY_ORDER = [
-    # OE giants cross-domaines
+    # OE-гіганти крос-доменні
     "BOSCH", "VALEO", "DENSO", "DELPHI", "CONTINENTAL", "MAGNETI MARELLI", "HELLA",
-    # filtres
+    # фільтри
     "MANN-FILTER", "KNECHT/MAHLE", "KNECHT-MAHLE", "HENGST FILTER", "FILTRON", "PURFLUX", "UFI",
     "MECAFILTER", "SOFIMA", "WIX", "FRAM", "CHAMPION", "COOPERSFIAAM FILTERS", "COOPERS FIAAM",
     "SOGEFIPRO", "PUROLATOR", "DONALDSON", "HIFI FILTER", "SAKURA AUTOMOTIVE", "FLEETGUARD", "BALDWIN",
-    # freins
+    # гальма
     "TRW", "TRW AUTOMOTIVE", "BREMBO", "FERODO", "ATE", "TEXTAR", "JURID", "PAGID", "MINTEX",
     "ZIMMERMANN", "BENDIX", "LPR", "METELLI", "CIFAM", "GALFER", "BRECK", "FREMAX", "WAGNER", "GIRLING", "ICER", "FTE",
-    # roulements / cardans
+    # підшипники / шруси
     "SKF", "FAG", "INA", "NSK", "NTN", "SNR", "TIMKEN", "GMB", "ILJIN", "SPIDAN",
-    # courroies / refroidissement
+    # ремені / охолодження
     "GATES", "CONTITECH", "DAYCO", "HUTCHINSON",
-    # direction / suspension / joints / moteur
+    # кермо / підвіска / сальники / двигун
     "LEMFORDER", "MONROE", "MOOG", "SASIC", "TEKNOROT", "TALOSA", "IMPERGOM", "CORTECO",
     "KOLBENSCHMIDT", "MANDO", "MOTORCRAFT", "AUTLOG", "MONARK", "LUCAS", "LUCAS FILTERS",
 ]
 AUTH = {b: i for i, b in enumerate(AUTHORITY_ORDER)}
 
-# ordre de priorité des marques (forte couverture TecDoc) -> canon
+# порядок пріоритету марок (сильне покриття TecDoc) -> canon
 PRIO_RAW = ["MANN-FILTER", "KNECHT", "MAHLE", "HENGST", "BOSCH", "FILTRON", "MECAFILTER",
             "PURFLUX", "WIX FILTERS", "UFI", "SOFIMA", "BLUE PRINT", "FEBI BILSTEIN",
             "CHAMPION", "FRAM", "KAMOKA", "CLEAN FILTERS", "VALEO", "DELPHI", "DENSO"]
@@ -92,7 +92,7 @@ cache = json.loads(CACHE_P.read_text()) if CACHE_P.exists() else {}
 _calls = [0]
 
 def resolve(did, ref):
-    """(did,ref) -> [legacyArticleId] via getArticles exact + includeGenericArticles. Caché."""
+    """(did,ref) -> [legacyArticleId] через getArticles exact + includeGenericArticles. Кешовано."""
     key = f"{did}|{ref}"
     if key in cache:
         return cache[key]
@@ -124,8 +124,8 @@ def resolve(did, ref):
     cache[key] = []; return []
 
 def resolve_tolerant(ref):
-    """own-ref BRAND-TOLERANT (canal ref-only, SKU sans marque TecDoc) : article(s) au n° EXACT toute
-    marque (searchType=0, searchMatchType=exact) -> [legacyArticleId]. Caché sous clé 'T|ref'."""
+    """own-ref BRAND-TOLERANT (канал ref-only, SKU без марки в TecDoc): артикул(и) з ТОЧНИМ номером будь-якої
+    марки (searchType=0, searchMatchType=exact) -> [legacyArticleId]. Кешовано під ключем 'T|ref'."""
     key = f"T|{ref}"
     if key in cache:
         return cache[key]
@@ -150,7 +150,7 @@ def resolve_tolerant(ref):
     cache[key] = []; return []
 
 def own_brand_canon(title, code):
-    """Extrait la marque propre depuis le titre (fenêtre 1-3 mots -> canon IAM résolu)."""
+    """Витягує власну марку з назви (вікно 1-3 слова -> розв'язаний IAM canon)."""
     toks = re.findall(r"[A-Za-zÀ-ÿ&+\-]{2,}", title)
     for w in (3, 2, 1):
         for i in range(len(toks) - w + 1):
@@ -161,12 +161,12 @@ def own_brand_canon(title, code):
     return None
 
 def parse_crosses(cc):
-    """crossCode -> [(brand_canon, ref)] jumeaux PRIMARY résolus, dédupliqués (v2 : agrégateurs exclus)."""
+    """crossCode -> [(brand_canon, ref)] розв'язані близнюки PRIMARY, дедупліковані (v2: агрегатори виключені)."""
     out = []
     for tok in cc.split(","):
         tok = tok.strip()
         if not tok or ":" not in tok:
-            continue  # réf nue sans marque = non résoluble en paire -> skip
+            continue  # голий номер без марки = не розв'язується в пару -> skip
         b, ref = tok.split(":", 1)
         ref = norm(ref)
         if len(ref) < 3:
@@ -188,25 +188,25 @@ def main():
         sku = r[1].strip() if len(r) > 1 else ""
         is_shafer = "shafer" in title.lower()
 
-        # candidats : own branded (si marque TecDoc) OU own_ref_tolerant (Shafer/Noname) + jumeaux PRIMARY
+        # кандидати: own branded (якщо марка в TecDoc) АБО own_ref_tolerant (Shafer/Noname) + близнюки PRIMARY
         cands = []  # (did, ref, brand_canon, source)
         seen = set()
-        ob = own_brand_canon(title, code)          # marque TecDoc du produit (None = Shafer/Noname)
+        ob = own_brand_canon(title, code)          # марка продукту в TecDoc (None = Shafer/Noname)
         tolerant_ids = []
         if ob and code and (DID[ob], code) not in seen:
             cands.append((DID[ob], code, ob, "own")); seen.add((DID[ob], code))
         elif ob is None and code and not (len(code) <= 6 and code.isdigit()):
-            # own-ref BRAND-TOLERANT : réservé aux SKU sans marque TecDoc, match EXACT, NUMERIC_LE6 exclu
+            # own-ref BRAND-TOLERANT: лише для SKU без марки в TecDoc, ТОЧНИЙ збіг, NUMERIC_LE6 виключено
             tolerant_ids = resolve_tolerant(code)
         primary = parse_crosses(cc)                             # PRIMARY only (v2)
-        primary.sort(key=lambda x: AUTH.get(x[0], 100))         # ordre d'autorité (le vrai fix)
-        # head DIVERSIFIÉ : round-robin ≤2 réfs/marque en ordre d'autorité → couvre ~8 marques dans 15
-        # slots (évite qu'une marque prolifique comme BOSCH inonde le head et éjecte le vrai jumeau TRW).
+        primary.sort(key=lambda x: AUTH.get(x[0], 100))         # порядок авторитету (справжній фікс)
+        # ДИВЕРСИФІКОВАНИЙ head: round-robin ≤2 réf/марку в порядку авторитету → покриває ~8 марок у 15
+        # слотах (щоб плідна марка як BOSCH не залила head і не викинула справжнього близнюка TRW).
         by_brand = {}
         for c, ref in primary:
             by_brand.setdefault(c, []).append(ref)
         head, PER_BRAND = [], 2
-        for lim in (PER_BRAND, None):                            # passe 1 : ≤2/marque ; passe 2 : le reste
+        for lim in (PER_BRAND, None):                            # прохід 1: ≤2/марку; прохід 2: решта
             for c, refs in by_brand.items():
                 for ref in (refs[:PER_BRAND] if lim else refs[PER_BRAND:]):
                     if len(head) < PRIMARY_CAP and (c, ref) not in head:
@@ -225,14 +225,14 @@ def main():
         for lid in tolerant_ids:                               # canal own_ref_tolerant (tagué, cuttable seul)
             legacy.setdefault(lid, {"did": None, "ref": code, "brand": None, "src": "own_ref_tolerant"})
 
-        # instrumentation d'audit : troncature tracée + queue non résolue (pour rattrapage chirurgical QA)
+        # інструментація аудиту: відсічення тегується + нерозв'язаний хвіст (для точкового доопрацювання в QA)
         identity_truncated = len(primary) > PRIMARY_CAP
         tail_pairs = [{"brand": c, "ref": ref} for c, ref in tail]
 
         if legacy:
             cause = None
         elif not cands:
-            # aucune paire résoluble : distingue OUT_OF_LICENSE / brand gap
+            # жодної розв'язної пари: розрізняє OUT_OF_LICENSE / brand gap
             lic = set()
             for tok in cc.split(","):
                 if ":" in tok:

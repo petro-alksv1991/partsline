@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Assertions de non-régression fixtures (builder v3), lues depuis le shadow fixtures.
-SENTINELLES anti-pollution : FE33826D & FM921 doivent rester ABSENTS (PERTE = v4 cache) sous full-primary
-= preuve que l'anti-FP tient sans cap. FN cap : FOE441D/FOE441DH/SB23723 doivent être PRÉSENTS (récupérés).
-Le trio Mégane (101654/FM834/FCS921) est niveau route (overrides inchangés)."""
+"""Асерти нерегресії fixtures (builder v3), читаються з shadow fixtures.
+СЕНТИНЕЛІ анти-забруднення: FE33826D & FM921 мусять лишатись ВІДСУТНІ (PERTE = v4 ховає) під full-primary
+= доказ, що анти-FP тримається без cap. FN cap: FOE441D/FOE441DH/SB23723 мусять бути ПРИСУТНІ (відновлені).
+Тріо Mégane (101654/FM834/FCS921) — на рівні роуту (overrides без змін)."""
 import json, sys
 from pathlib import Path
 
 diffs = [json.loads(l) for l in open("audit_logs/v4_shadow.jsonl") if l.strip() and '"dir"' in l]
 perte = {(d["sku"], d["kType"]) for d in diffs if "PERTE" in d["dir"]}
 
-# (sku, kType, attendu_absent) : absent=True → doit être PERTE (v4 cache) ; absent=False → NE doit PAS être perte
+# (sku, kType, attendu_absent): absent=True → має бути PERTE (v4 ховає); absent=False → НЕ має бути perte
 checks = [
-    ("FE33826D", 31536, True, "SENTINELLE anti-pollution"),
-    ("FE33826D", 117855, True, "SENTINELLE anti-pollution"),
-    ("FM921", 31536, True, "SENTINELLE anti-pollution"),
-    ("FM921", 117855, True, "SENTINELLE anti-pollution"),
-    ("FOE441D", 106266, False, "FN cap récupéré"),
-    ("FOE441DH", 106266, False, "FN cap récupéré"),
-    ("SB23723", 101110, False, "FN cap récupéré"),
+    ("FE33826D", 31536, True, "СЕНТИНЕЛЬ анти-забруднення"),
+    ("FE33826D", 117855, True, "СЕНТИНЕЛЬ анти-забруднення"),
+    ("FM921", 31536, True, "СЕНТИНЕЛЬ анти-забруднення"),
+    ("FM921", 117855, True, "СЕНТИНЕЛЬ анти-забруднення"),
+    ("FOE441D", 106266, False, "FN cap відновлений"),
+    ("FOE441DH", 106266, False, "FN cap відновлений"),
+    ("SB23723", 101110, False, "FN cap відновлений"),
 ]
 ok = True
 print("=== ASSERTIONS FIXTURES (shadow V3 vs V4) ===")

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Suite de non-régression V4 — UNE commande (npm run v4:regression). PASS/FAIL par assertion.
-# À exécuter AVANT toute bascule et APRÈS chaque re-build mensuel de l'index.
-# Exit 0 = tout PASS · 1 = au moins un FAIL. Zéro DB, zéro VIS (shadow sur /tmp/allstock.tsv).
+# Набір нерегресії V4 — ОДНА команда (npm run v4:regression). PASS/FAIL по кожному асерту.
+# Запускати ПЕРЕД будь-яким перемиканням і ПІСЛЯ кожної щомісячної перебудови індексу.
+# Exit 0 = все PASS · 1 = хоча б один FAIL. Нуль DB, нуль VIS (shadow на /tmp/allstock.tsv).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 

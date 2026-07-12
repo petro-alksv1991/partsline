@@ -8,7 +8,7 @@ from pathlib import Path
 b = json.loads(Path("docs/cross-artifacts/brands_to_map.json").read_text())
 mapped = sorted({x["brand_canon"] for x in b if x["channel"] == "IAM" and x.get("resolved") and x.get("data_supplier_id")})
 
-# PRIMARY = fabricant réel de la pièce, identité autoritaire ~1:1 (OE / tier-1 / vrai fabricant focalisé).
+# PRIMARY = справжній виробник деталі, авторитетна ідентичність ~1:1 (OE / tier-1 / справжній сфокусований виробник).
 PRIMARY = {
     # filtres
     "ALCO", "ALCO FILTER", "AMC FILTER", "BALDWIN", "CHAMPION", "COOPERS FIAAM", "COOPERSFIAAM FILTERS",
@@ -31,7 +31,7 @@ PRIMARY = {
     "MONARK", "CORTECO",
 }
 
-# AGGREGATOR = full-liner / distributeur / marque-maison / re-badge (catalogue dérivé large → pollution).
+# AGGREGATOR = full-liner / дистриб'ютор / марка-дім / re-badge (широкий похідний каталог → забруднення).
 AGGREGATOR = {
     "1A FIRST AUTOMOTIVE", "A.P.", "ABE", "ACKOJA", "AKRON-MALO", "AL-KO", "ALLIED NIPPON", "ALPHA FILTER",
     "ALPHA-FILTER", "AMC", "ASHIKA", "ASHUKI", "AS METAL", "ASMETAL", "ASVA", "AUTOMEGA", "AVS AUTOPARTS",
