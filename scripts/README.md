@@ -20,6 +20,14 @@ négations dans `.gitignore`. Cette règle doit survivre aux sessions futures �
 - `v4_shadow.ts` — compare V3 (`classifyStockBinary`) vs V4 (`classifyStockV4`) sur des véhicules test.
 - `v4_fixtures_assert.py` — sentinelles anti-pollution (FE33826D/FM921 absents) + FN cap récupérés + intégrité index.
 
+**Test de fiabilité before/after** (protocole FIGÉ, cf. baseline 2026-07-13) :
+- `v4_reliability_run.sh <tag>` — une commande : shadow sur config figée (99 véh × 49 cat,
+  `docs/cross-artifacts/v4_reliability_config_FROZEN.json`) + flags prod → rapport + JSON comparable.
+- `v4_reliability_report.py <tag> [counts] [diffs]` — taux de confirmation par linkage, candidats FP/FN,
+  cardinalité, split Shafer/OE par catégorie → `.md` + `.json`.
+- `v4_reliability_compare.py <before.json> <after.json>` — delta ligne à ligne (global + par catégorie).
+- Référence figée : `docs/V4_RELIABILITY_baseline_2026-07-13.json` + `v4_reliability_config_FROZEN.json`.
+
 **Donnée trackée** : `docs/cross-artifacts/brands_to_map.json` (mapping marque→dataSupplierId, Phase A, stable —
 dépendance-donnée du builder ; les autres artefacts restent locaux).
 

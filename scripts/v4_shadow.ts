@@ -18,6 +18,7 @@ import { genericIdsForSlug } from '../lib/matching/generic-ids';
 
 type Row = { id: number; sku: string; code: string; crossCode: string; title: string };
 const LOG = 'audit_logs/v4_shadow.jsonl';
+const COUNTS = 'audit_logs/v4_shadow_counts.jsonl';   // компактні лічильники по кожному combo (для рівня надійності)
 const stamp = new Date().toISOString();
 
 function loadStock(): Map<string, Row[]> {
@@ -37,6 +38,7 @@ async function main() {
   const vehicles: { plate?: string; kType: number; cats?: string[] }[] = JSON.parse(readFileSync(cfgPath, 'utf8'));
   const byCat = loadStock();
   writeFileSync(LOG, JSON.stringify({ ts: stamp, SESSION: 'V4 shadow', db: 'AUCUN (stock=/tmp/allstock.tsv)', vis: 'AUCUN' }) + '\n');
+  writeFileSync(COUNTS, '');
 
   const summary: string[] = [];
   summary.push(`# V4 shadow-diff V3 vs V4 — ${stamp}\n`);
@@ -74,6 +76,11 @@ async function main() {
         }
       }
       totDiff += diffs.length;
+      // compteurs par combo (для розрахунку рівня надійності): v3_shown, confirmés-liés (∩V4), non-confirmés, FN
+      const v3only = diffs.filter(d => d.dir.startsWith('PERTE')).length;   // V3 показує, V4 (linkage) ні = кандидат FP
+      const v4only = diffs.filter(d => d.dir.startsWith('GAIN')).length;    // V4 (linkage) показує, V3 ні = кандидат FN
+      appendFileSync(COUNTS, JSON.stringify({ kType: v.kType, plate: v.plate, slug,
+        v3_shown: v3vis, v4_shown: v4vis, confirmed: v3vis - v3only, fp_candidate: v3only, fn_candidate: v4only }) + '\n');
       if (v3vis !== v4vis || diffs.length) {
         perVeh.push(`  - **${slug}** : V3=${v3vis} → V4=${v4vis} (Δ${v4vis - v3vis}) · diffs=${diffs.length}` +
           diffs.slice(0, 12).map(d => `\n      · ${d.dir} ${d.sku} [${d.path}]`).join(''));
