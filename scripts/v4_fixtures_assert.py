@@ -29,6 +29,41 @@ for sku, kt, want_absent, why in checks:
     state = "ABSENT(perte)" if is_perte else "présent"
     print(f"  [{'OK ' if passed else 'FAIL'}] {sku} kt{kt} → {state} · attendu {'ABSENT' if want_absent else 'PRÉSENT'} ({why})")
 
+# ── SENTINELLES NÉGATIVES ANDRIJ (12 FP confirmés « не підходить » 2026-07-14) : ABSENTS de V4-shown ──
+# Ne touche PAS aux assertions FOE441D/FOE441DH/SB23723 ci-dessus (présents), gelées jusqu'à réponse Andrij 13-14.
+import re
+_n = lambda s: re.sub(r"[^A-Z0-9]", "", str(s).upper())
+shown = {}
+for _l in open("audit_logs/v4_shadow_shown.jsonl"):
+    if not _l.strip(): continue
+    _d = json.loads(_l); shown.setdefault((_d["kType"], _d["slug"]), set()).update(_n(x) for x in _d.get("shown", []))
+andrij = [
+    ("31434", 101110, "filtres-air"), ("C36030", 31997, "filtres-air"), ("DCF463P", 26848, "filtre-d-habitacle"),
+    ("GDB1982", 111920, "plaquettes-de-frein"), ("LP1920", 55508, "plaquettes-de-frein"),
+    ("32263", 10442, "compresseur-de-climatisation"), ("19-171593", 16882, "amortisseur"),
+    ("529052120", 10929, "composants-et-courroie-accessoire"), ("24.0112-0212.1", 33866, "disques-de-frein"),
+    ("4324901", 10878, "joints-rotule-et-composants-associs"),
+    ("5700237ASX", 59067, "bras-de-suspension-et-composants-associs"), ("5505644ASX", 10442, "composants-de-direction"),
+]
+# une denylist (T2-dur ∪ ANDRIJ) neutralise ce que V4 ne cache pas (ex. LINKED sur-déclaré LP1920×55508)
+denypairs = set()
+for _f in ("docs/DENYLIST_T2DUR_2026-07-14.csv", "docs/DENYLIST_ANDRIJ_2026-07-14.csv"):
+    try:
+        for _r in open(_f).read().strip().split("\n")[1:]:
+            _c = _r.split(","); denypairs.add((_n(_c[0]), int(_c[2])))
+    except Exception: pass
+print("=== SENTINELLES NÉGATIVES ANDRIJ (12 FP → neutralisés par V4 OU denylist) ===")
+for sku, kt, slug in andrij:
+    sh = shown.get((kt, slug))
+    v4_shows = (sh is not None) and (_n(sku) in sh)
+    covered = (_n(sku), kt) in denypairs
+    passed = (not v4_shows) or covered
+    if not v4_shows:               state = "absent de V4 ✓"
+    elif covered:                  state = "V4 le montre → neutralisé par denylist ✓"
+    else:                          state = "MONTRÉ par V4 ET hors denylist ⚠"
+    ok = ok and passed
+    print(f"  [{'OK ' if passed else 'FAIL'}] {sku} kt{kt} [{slug[:22]}] → {state}")
+
 # ── assertions de COUVERTURE (intégrité de l'index figé) ──
 print("=== ASSERTIONS COUVERTURE (index) ===")
 idx = json.loads(Path("lib/matching/sku-legacy-index.json").read_text())
