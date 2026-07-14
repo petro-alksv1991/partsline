@@ -207,3 +207,27 @@ SKU) → `v4_gen_runtime_index.py` → `npm run v4:regression` (doit PASSER) →
 > **Le chantier code passe en mode maintenance** : plus de développement sans besoin constaté. Les 3 leviers
 > d'optimisation TecDoc sont clos (`getVersion` ✅ ; supersession = fold mensuel ; `linkageCriteria` = NO-GO,
 > `docs/POC2_LINKAGE_CRITERIA_LINKED_2026-07-15.md`).
+
+### Grand test trafic réel (177 véhicules) + verrou hors-panel — 2026-07-15
+
+**`docs/GRAND_TEST_TRAFIC_2026-07-15.md`.** Test V3 vs V4 pondéré par le trafic réel (`/visquota` →
+`VehicleLookupCache`, 177 plaques / 159 kTypes / Σ325 recherches). **⚠ Correction de prémisse** : l'énoncé disait
+« V4 OFF » — **FAUX, V4 est ON en prod** (prouvé live : `SAK191S·kt10878` = GAIN V4 pur, ni allow ni deny, PRÉSENT
+live → seul le moteur V4 l'affiche). **V4 ON validé sur trafic réel** : couper V4 serait un downgrade (+7 547 pondéré
+de FP réapparus, −6 204 pondéré de gains linkage-confirmés). Cas spéciaux : PIAGGIO X8 (moto, servi vide = hors-scope
+stock), AIXAM CITY (subType V, partiel) — flux 'P' correct.
+
+**Verrou hors-panel appliqué** : triage T1/T2/T4 des 60 kTypes hors-panel → **818 FP prouvés** (601 T2-dur + 217
+cardinalité). **816 denylistés** (`DENYLIST_TRAFIC_HORSPANEL_2026-07-15.csv`, notes `triage-t2dur-2026-07-15` +
+`triage-card-2026-07-15`) ; **2 paires SA182 ambiguës** (`kt19444`, `kt122732` → 2 productId catalogue 4763/3019)
+**non appliquées** (doctrine both-productId non forcée à chaud — en attente de GO). **Prod : denylist 333 → 1149**
+(t2dur 924 + card 217 + andrij 8), allowlist 308, FM834 intact. **Zéro delta live** vérifié (V4 les cachait déjà) →
+le verrou = protection si V4 est un jour coupé + traçabilité, pas un changement client. `v4:regression` : +10
+sentinelles négatives trafic.
+
+**806 indécidables** (`ANDRIJ_TRAFIC_HORSPANEL_2026-07-15.csv`, quasi tous Shafer) = **RÉSERVE documentée, PAS
+envoyée à Andrij**. **Doctrine** : laisser Andrij tranquille → distillation par lots **après ses retours sur les
+192** (`ANDRIJ_INDECIDABLE_2026-07-15`). Ne pas solliciter avant.
+
+**Outillage** : `v4_override_counts.ts` + `v4_rollback_denylist.ts` reconnaissent désormais le préfixe
+`triage-card-` (plancher denylist = 1149). Rollback total réversible par préfixe de note.

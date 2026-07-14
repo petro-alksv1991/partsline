@@ -36,7 +36,17 @@ cat > /tmp/v4_fixtures.json <<'EOF'
  {"plate":"QA-SB24008-34931","kType":34931,"cats":["plaquettes-de-frein"]},
  {"plate":"QA-SB24008-107941","kType":107941,"cats":["plaquettes-de-frein"]},
  {"plate":"QA-SB24008-119852","kType":119852,"cats":["plaquettes-de-frein"]},
- {"plate":"QA-SB24008-131250","kType":131250,"cats":["plaquettes-de-frein"]}
+ {"plate":"QA-SB24008-131250","kType":131250,"cats":["plaquettes-de-frein"]},
+ {"plate":"AZ624RJ","kType":33307,"cats":["filtres-carburant"]},
+ {"plate":"AP903CN","kType":19453,"cats":["filtres-carburant"]},
+ {"plate":"BW099RJ","kType":713,"cats":["filtres-carburant"]},
+ {"plate":"CX206PJ","kType":19844,"cats":["filtres-air"]},
+ {"plate":"BL270LH","kType":19444,"cats":["filtres-carburant"]},
+ {"plate":"ET896TP","kType":122732,"cats":["roulement-de-roue-et-moyeu-de-roue"]},
+ {"plate":"FV270MY","kType":129081,"cats":["filtres-air"]},
+ {"plate":"HJ548BK","kType":17781,"cats":["filtres-carburant"]},
+ {"plate":"CL105JV","kType":19518,"cats":["filtres-carburant"]},
+ {"plate":"DB925NC","kType":32161,"cats":["filtres-carburant"]}
 ]
 EOF
 

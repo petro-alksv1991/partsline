@@ -12,7 +12,7 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
-const DENY_MIN = parseInt(process.argv[2] ?? '333', 10);
+const DENY_MIN = parseInt(process.argv[2] ?? '1149', 10);   // 333 + 816 verrous trafic (2 SA182 ambigus non appliqués)
 const ALLOW_MIN = parseInt(process.argv[3] ?? '308', 10);
 const raw = process.env.DATABASE_URL || '';
 if (!raw) { console.error('⛔ DATABASE_URL absent.'); process.exit(2); }
@@ -25,7 +25,7 @@ const prisma = new PrismaClient({ adapter });
 
 async function main() {
   console.log(`[garde-fou] host=${HOST} db=${DB} (READ-ONLY) · seuils deny≥${DENY_MIN} allow≥${ALLOW_MIN} fm834=1`);
-  const deny = await prisma.productKtypeOverride.count({ where: { OR: [{ note: { startsWith: 'triage-t2dur-' } }, { note: { startsWith: 'triage-andrij-' } }] } });
+  const deny = await prisma.productKtypeOverride.count({ where: { OR: [{ note: { startsWith: 'triage-t2dur-' } }, { note: { startsWith: 'triage-andrij-' } }, { note: { startsWith: 'triage-card-' } }] } });
   const allow = await prisma.productKtypeOverride.count({ where: { note: { startsWith: 'statuquo-' } } });
   const fm = await prisma.productKtypeOverride.count({ where: { note: { contains: 'FM834' } } });
   console.log(`  denylist=${deny}  allowlist=${allow}  FM834=${fm}`);

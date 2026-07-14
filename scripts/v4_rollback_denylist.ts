@@ -12,7 +12,7 @@ import { PrismaClient } from '@prisma/client';
 
 // симетричний rollback: за замовчуванням denylist+allowlist з тегами; --source=t2dur|andrij|statuquo для націлення
 // префікси (без дати) → відкат ловить УСІ партії будь-якої дати (2026-07-14, 2026-07-15, …)
-const PREFIXES = ['triage-t2dur-', 'triage-andrij-', 'statuquo-pending-andrij-'];
+const PREFIXES = ['triage-t2dur-', 'triage-card-', 'triage-andrij-', 'statuquo-pending-andrij-'];
 const srcArg = (process.argv.find(a => a.startsWith('--source=')) || '').split('=')[1];
 const TARGET_PREFIXES = srcArg ? PREFIXES.filter(n => n.includes(srcArg)) : PREFIXES;
 const APPLY = process.argv.includes('--apply');

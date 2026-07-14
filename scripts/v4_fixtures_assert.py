@@ -88,6 +88,26 @@ for kt, slug in sb24008:
     ok = ok and passed
     print(f"  [{'OK ' if passed else 'FAIL'}] SB24008 kt{kt} [{slug}] → {state}")
 
+# ── SENTINELLES NÉGATIVES TRAFIC HORS-PANEL (verrou 818 FP, 2026-07-15) ──
+# Échantillon des FP prouvés du grand test trafic (véhicules hors panel). V4 les cache DÉJÀ (PERTES) ; la
+# denylist trafic (DENYLIST_TRAFIC_HORSPANEL, captée par le glob denypairs) verrouille. Doivent rester ABSENTS.
+trafic = [("FE386", 33307, "filtres-carburant"), ("FM116", 19453, "filtres-carburant"),
+          ("FM780", 713, "filtres-carburant"), ("SX839", 19844, "filtres-air"),
+          ("FM181", 19444, "filtres-carburant"), ("SH154.13K", 122732, "roulement-de-roue-et-moyeu-de-roue"),
+          ("SX49047", 129081, "filtres-air"), ("FM2", 17781, "filtres-carburant"),
+          ("FE85DH", 19518, "filtres-carburant"), ("FC67", 32161, "filtres-carburant")]
+print("=== SENTINELLES NÉGATIVES TRAFIC HORS-PANEL (verrou 818 FP) ===")
+for sku, kt, slug in trafic:
+    sh = shown.get((kt, slug))
+    v4_shows = (sh is not None) and (_n(sku) in sh)
+    covered = (_n(sku), kt) in denypairs
+    passed = (not v4_shows) or covered
+    if not v4_shows:  state = "absent de V4 ✓"
+    elif covered:     state = "V4 le montre → neutralisé par denylist ✓"
+    else:             state = "MONTRÉ par V4 ET hors denylist ⚠"
+    ok = ok and passed
+    print(f"  [{'OK ' if passed else 'FAIL'}] {sku} kt{kt} [{slug[:22]}] → {state}")
+
 # ── assertions de COUVERTURE (intégrité de l'index figé) ──
 print("=== ASSERTIONS COUVERTURE (index) ===")
 idx = json.loads(Path("lib/matching/sku-legacy-index.json").read_text())

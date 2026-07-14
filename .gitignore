@@ -45,6 +45,9 @@ docs/.*.json
 # ── Outils des livrables d'analyse 2026-07-15 (reproductibilité) ──
 !/scripts/v4_poc_linkage_criteria.py
 !/scripts/v4_shadow_supersession.py
+# ── Grand test trafic 2026-07-15 (outils) ──
+!/scripts/traffic_analysis.py
+!/scripts/traffic_triage.py
 /docs/*
 !/docs/V4_ROLLOUT_RUNBOOK.md
 !/docs/V4_RELIABILITY_baseline_2026-07-13.json
@@ -69,6 +72,11 @@ docs/.*.json
 !/docs/POC_LINKAGE_CRITERIA_2026-07-15.md
 !/docs/POC2_LINKAGE_CRITERIA_LINKED_2026-07-15.md
 !/docs/SHADOW_SUPERSESSION_2026-07-15.md
+# ── Grand test trafic 2026-07-15 (livrables + données overrides) ──
+!/docs/GRAND_TEST_TRAFIC_2026-07-15.md
+!/docs/TRAFIC_VEHICULES_2026-07-15.csv
+!/docs/DENYLIST_TRAFIC_HORSPANEL_2026-07-15.csv
+!/docs/ANDRIJ_TRAFIC_HORSPANEL_2026-07-15.csv
 !/docs/cross-artifacts/
 /docs/cross-artifacts/*
 !/docs/cross-artifacts/brands_to_map.json
