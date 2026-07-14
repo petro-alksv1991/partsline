@@ -28,8 +28,27 @@ négations dans `.gitignore`. Cette règle doit survivre aux sessions futures �
 - `v4_reliability_compare.py <before.json> <after.json>` — delta ligne à ligne (global + par catégorie).
 - Référence figée : `docs/V4_RELIABILITY_baseline_2026-07-13.json` + `v4_reliability_config_FROZEN.json`.
 
-**Donnée trackée** : `docs/cross-artifacts/brands_to_map.json` (mapping marque→dataSupplierId, Phase A, stable —
-dépendance-donnée du builder ; les autres artefacts restent locaux).
+**Gestion des overrides prod — denylist/allowlist** (opérationnel + réversibilité, appliqué le 2026-07-14) :
+- `v4_apply_denylist.ts` — applique un/des CSV d'overrides à `productKtypeOverride` (prod DO). **DRY-RUN par défaut**,
+  `--apply` pour écrire, **refusé sur localhost**. Résolution ref→productId **normalisée** (index sku+code, strip
+  séparateurs/casse). Ne clobber jamais un override existant (convergence tracée sur note). Log host+db (garde-fou).
+  `preuve` du CSV → statut+note : `T2_DUR`/`ANDRIJ`→incompatible, `STATUQUO`→compatible.
+- `v4_rollback_denylist.ts` — rollback **symétrique** par note (`--source=t2dur|andrij|statuquo`), réverte aussi
+  la note de convergence. DRY-RUN défaut, `--apply` pour supprimer.
+- `v4_remove_allowlist_pairs.ts` — retrait **ciblé** des paires FE33826D/FM921 de l'allowlist (arbitrage Option B).
+- `v4_prod_check_incompatible.ts` — READ-ONLY : repère les paires d'un CSV déjà `incompatible` en prod (règle
+  d'exclusion allowlist).
+- `v4_allowlist_statuquo.py` — génère l'allowlist STATU-QUO (IND+TP visibles) + annexe d'exclusions (règle a/b/c).
+- `v4_andrij_verdicts.py` — génère les vérités terrain Andrij (`ANDRIJ_VERDICTS`) + la denylist ANDRIJ.
+- `v4_live_sonde.py` — **re-sonde LIVE** post-bascule via l'app déployée (DB-indépendante) : 12 FP absents,
+  FN-cap présents, statu-quo référence présents, FE33826D/FM921 absents. À lancer après `MATCHING_V4=on`.
+
+**Données trackées** :
+- `docs/cross-artifacts/brands_to_map.json` (mapping marque→dataSupplierId, Phase A, stable — dépendance du builder).
+- **Record des overrides prod du 2026-07-14** (reproductibilité + rollback) : `docs/DENYLIST_T2DUR_2026-07-14.csv`
+  (315 T2-dur), `docs/DENYLIST_ANDRIJ_2026-07-14.csv` (12+2 FP Andrij), `docs/ALLOWLIST_STATUQUO_2026-07-14.csv`
+  (308 statu-quo), `docs/ALLOWLIST_EXCLUSIONS_2026-07-14.csv`, `docs/ANDRIJ_VERDICTS_2026-07-14.csv`. Journal
+  d'opération dans `docs/V4_ROLLOUT_RUNBOOK.md`.
 
 ## Jetables (ignorés — audits/analyses one-shot, artefacts, logs)
 - Analyses one-shot : `v4_recheck_nocap.py`, `v4_diff_v1_v2.py`, `v4_recovery_loop.py`, `v4_probe.py`,

@@ -1,0 +1,9 @@
+ref,marque,ktype,vehicule,categorie,verdict_triage,raison_exclusion,override_prod_existant,date
+5703639SX,STELLOX,132326,AUDI A6 C8 Avant (4A5) [GG059DG],bras-de-suspension-et-composants-associs,INDÉCIDABLE,(a) déjà incompatible prod — reste denylisté,"QA 2026-06-30 faux positif multi-fit (bras-de-suspension) — réf partagée 4F0407151A,4F0407151 non liée au véhicule (searchType=0)",2026-07-14
+FE33826D,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],filtres-carburant,INDÉCIDABLE,"(b/c) verdict humain FP (Mégane) + sentinelle régression « absent » — V4 le cache par sa logique, pas d'override",,2026-07-14
+FE33826D,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],filtres-carburant,INDÉCIDABLE,"(b/c) verdict humain FP (Mégane) + sentinelle régression « absent » — V4 le cache par sa logique, pas d'override",,2026-07-14
+FE33826D,Shafer,117855,RENAULT MEGANE IV [EA063ZY],filtres-carburant,INDÉCIDABLE,"(b/c) verdict humain FP (Mégane) + sentinelle régression « absent » — V4 le cache par sa logique, pas d'override",,2026-07-14
+FM921,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],filtres-carburant,INDÉCIDABLE,"(b/c) sentinelle anti-pollution régression « absent » — V4 le cache par sa logique, pas d'override",,2026-07-14
+FM921,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],filtres-carburant,INDÉCIDABLE,"(b/c) sentinelle anti-pollution régression « absent » — V4 le cache par sa logique, pas d'override",,2026-07-14
+FM921,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtres-carburant,INDÉCIDABLE,"(b/c) sentinelle anti-pollution régression « absent » — V4 le cache par sa logique, pas d'override",,2026-07-14
+FM921,Shafer,117855,RENAULT MEGANE IV [EA063ZY],filtres-carburant,INDÉCIDABLE,"(b/c) sentinelle anti-pollution régression « absent » — V4 le cache par sa logique, pas d'override",,2026-07-14

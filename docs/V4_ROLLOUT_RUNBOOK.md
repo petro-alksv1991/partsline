@@ -74,3 +74,36 @@ hebdomadairement ; sur changement :
 - Flag off = neutralité stricte (V3 inchangé). Toute PR V4 reste **draft/WIP tant qu'Andrij n'a pas validé + PROD_VERIFY OK**.
 - Aucun **Force Rebuild** hors procédure. Les overrides (`productKtypeOverride`) restent le **dernier filtre**, inchangés.
 - `MATCHING_V4_NO_TOLERANT` = disjoncteur du seul canal ref-only, sans toucher au reste.
+
+---
+
+## JOURNAL — Mise en prod denylist triage (2026-07-14)
+
+**Opération** : application des denylists T2-dur + Andrij sur `productKtypeOverride` (prod DO `defaultdb`).
+Séquence stricte à gates chiffrées, exécution autonome (aucune improvisation).
+
+- **Paires appliquées** : **321 overrides `incompatible`** insérés — `triage-t2dur-2026-07-14` = 315, `triage-andrij-2026-07-14` = 6.
+- **Convergence** (1) : `5700237ASX·kt59067` (productId 42) était déjà `incompatible` (batch QA 2026-06-30) → note tracée double source `« … + confirmé ANDRIJ 2026-07-14 »` (seule écriture de note, réversible).
+- **Ambigus levés** (décision user) : `SA182·kt2481` → productIds **4763 + 3019** ; `SAK8·kt31136` → **4762 + 1187** (une pièce incompatible l'est sous toutes ses identités catalogue).
+- **Introuvables hors catalogue prod** (aucun insert, documentés) : `19-171593·kt16882` (BILSTEIN), `24.0112-0212.1·kt33866` (ATE).
+- **Dédup catalogue `SKU-178…` = backlog, hors scope denylist.**
+- **Allowlist FM834 intacte** (compatible, jamais écrasée). Les 3 FN-cap (FOE441D/FOE441DH/SB23723) sans override.
+
+**Sondes** (`scripts/v4_qa_probe.py`) :
+- *avant* : LP1920 **présent**, FOE441D/FOE441DH/SB23723 **présents** (baseline attendue).
+- *après* : les **12 FP Andrij absents** (LP1920 disparu via denylist), 3 FN-cap **présents**, Δ `55508|plaquettes 16→15`. **100 % PASS**.
+
+**Commit poussé** : `c8dae05` → `origin/feature/tecdoc-integration` (fast-forward, sans force). Flag off, comportement neutre.
+
+**Rollback** (réversible à 100 %) : `DATABASE_URL=<prod> npx tsx scripts/v4_rollback_denylist.ts --apply`
+→ supprime les 321 tagués + réverte la note de convergence. `--source=t2dur|andrij` pour cibler une partie.
+
+### Correctif 2026-07-14 (soir) — 2 FP « introuvables » = échec de résolution de format
+Les 2 « introuvables » de l'apply denylist du 14 (`19-171593`·kt16882, `24.0112-0212.1`·kt33866)
+**n'étaient PAS des absences catalogue** : les produits existent (codes stockés `19171593` / `24011202121`,
+id 4831 / 745), mais la résolution ref→productId en **exact-match** ratait le format tiret/point.
+Constat via la sonde LIVE (ils s'affichaient encore en prod). **Correctif systémique** : résolution
+**normalisée** (strip séparateurs, case-insensitive, index sku+code) dans `v4_apply_denylist.ts`.
+Re-scan complet des CSV (denylist T2DUR+ANDRIJ) : **seules ces 2 réfs** étaient concernées → denylistées
+(incompatible, note `triage-andrij-2026-07-14`). **Prod : denylist 321→323, allowlist 308, FM834 intact.**
+Les 12 FP Andrij sont désormais tous neutralisés.
