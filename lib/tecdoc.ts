@@ -9,6 +9,7 @@
  */
 
 import logger from './logger';
+import { getTecdocVersion } from './matching/tecdoc-version';
 
 // ─── Типи ────────────────────────────────────────────────────────────────────
 
@@ -160,15 +161,16 @@ interface RawGetArticlesResponse {
   status?: number;
 }
 
-// ─── Кеш у пам'яті процесу ────────────────────────────────────────────────────
-// getVehicleDetails і getAssemblyGroupFacets завжди повертають той самий результат
-// для заданого ktype → кешуємо на час життя процесу Node.js.
-// Ключ: kTypeNumber (number). Значення: результат або null.
-const vehicleDetailsCache  = new Map<number, VehicleDetails | null>();
+// ─── Кеш у пам'яті процесу (ВЕРСІОНОВАНИЙ) ─────────────────────────────────────
+// getVehicleDetails/getAssemblyGroupFacets/inferLinkageTargetType повертають те саме
+// для заданого kType, ПОКИ не зміниться версія даних TecDoc. Ключ префіксований
+// getTecdocVersion() (getVersion → supplierDataVersion) → bump версії = нові ключі,
+// старі записи стають недосяжні (нема змішування ст./нов. даних авто після оновлення TecDoc).
+const vehicleDetailsCache  = new Map<string, VehicleDetails | null>();
 const assemblyGroupCache   = new Map<string, Array<{ assemblyGroupNodeId: number; assemblyGroupName: string; count: number }>>();
-// Кеш реального типу linkage (subLinkageTargetType) за kType — щоб не повторювати
+// Кеш реального типу linkage (subLinkageTargetType) за (version,kType) — щоб не повторювати
 // getLinkageTargets на кожен запит. Наповнюється inferLinkageTargetType і getVehicleDetails.
-const kTypeLinkageCache    = new Map<number, LinkageTargetType>();
+const kTypeLinkageCache    = new Map<string, LinkageTargetType>();
 
 // ─── Дефолтні параметри ринку TecDoc (DRY) ───────────────────────────────────
 // Один центральний об'єкт для параметрів, що залежать від РИНКУ: articleCountry + lang.
@@ -384,7 +386,8 @@ function normalizeLinkageTargetType(v: unknown): LinkageTargetType {
  * (Moto 'B', колізії id між namespace).
  */
 export async function inferLinkageTargetType(kType: number): Promise<LinkageTargetType> {
-  const cached = kTypeLinkageCache.get(kType);
+  const vkey = `${await getTecdocVersion()}:${kType}`;
+  const cached = kTypeLinkageCache.get(vkey);
   if (cached) return cached;
 
   const { providerId } = getConfig();
@@ -407,7 +410,7 @@ export async function inferLinkageTargetType(kType: number): Promise<LinkageTarg
   } catch (err) {
     logger.warn({ kType, err: err instanceof Error ? err.message : err }, '[TecDoc] inferLinkageTargetType помилка → fallback P');
   }
-  kTypeLinkageCache.set(kType, type);
+  kTypeLinkageCache.set(vkey, type);
   return type;
 }
 
@@ -429,7 +432,7 @@ export async function getAssemblyGroupFacets(
   articleCountry: string = DEFAULT_TECDOC_PARAMS.articleCountry,
   lang: string = DEFAULT_TECDOC_PARAMS.lang,
 ): Promise<Array<{ assemblyGroupNodeId: number; assemblyGroupName: string; count: number }>> {
-  const cacheKey = `${kTypeNumber}:${linkageTargetType}:${articleCountry}:${lang}`;
+  const cacheKey = `${await getTecdocVersion()}:${kTypeNumber}:${linkageTargetType}:${articleCountry}:${lang}`;
   if (assemblyGroupCache.has(cacheKey)) return assemblyGroupCache.get(cacheKey)!;
 
   const { providerId } = getConfig();
@@ -505,7 +508,8 @@ function normalizeBodyStyle(raw: string): string {
 export async function getVehicleDetails(
   kTypeNumber: number,
 ): Promise<VehicleDetails | null> {
-  if (vehicleDetailsCache.has(kTypeNumber)) return vehicleDetailsCache.get(kTypeNumber)!;
+  const vkey = `${await getTecdocVersion()}:${kTypeNumber}`;
+  if (vehicleDetailsCache.has(vkey)) return vehicleDetailsCache.get(vkey)!;
 
   const { providerId } = getConfig();
 
@@ -528,7 +532,7 @@ export async function getVehicleDetails(
 
     const t = raw.linkageTargets?.[0];
     if (!t) {
-      vehicleDetailsCache.set(kTypeNumber, null);
+      vehicleDetailsCache.set(vkey, null);
       return null;
     }
 
@@ -557,12 +561,12 @@ export async function getVehicleDetails(
       engineCode:               str(engines?.[0]?.code),
       subLinkageTargetType:     subType,
     };
-    vehicleDetailsCache.set(kTypeNumber, details);
-    kTypeLinkageCache.set(kTypeNumber, subType);
+    vehicleDetailsCache.set(vkey, details);
+    kTypeLinkageCache.set(vkey, subType);
     return details;
   } catch (err) {
     logger.warn({ err: err instanceof Error ? err.message : err }, '[TecDoc] getVehicleDetails помилка');
-    vehicleDetailsCache.set(kTypeNumber, null);
+    vehicleDetailsCache.set(vkey, null);
     return null;
   }
 }

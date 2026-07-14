@@ -2,7 +2,9 @@
  * MATCHING_V2 — кеш зв'язаного set артикулів (P∪M) за (kType, nodeIds), ВЕРСІОНОВАНИЙ.
  * - Фронт у пам'яті процесу (швидко) + coalescing одночасних builds.
  * - Персистенція Prisma `TecdocLinkedSetCache`, ключ (kType, nodeIds, tecdocVersion).
- *   Зміна версії TecDoc (getPegasusVersionInfo2) = новий ключ → природна інвалідація.
+ *   Зміна версії TecDoc (`getVersion` → supplierDataVersion) = новий ключ → природна інвалідація.
+ *   Схема payload (SCHEMA) НЕ змінена міграцією getPegasus→getVersion → старі рядки лишаються
+ *   десеріалізовними й витісняються через SWR (нема змішування форматів payload).
  * - Stale-while-revalidate: віддає запис попередньої версії (якщо < TTL) і оновлює у фоні.
  * - Одночасність builds TecDoc обмежена 3. Запобіжний TTL 30 днів.
  * - Стійкість: будь-яка помилка DB (немає таблиці, міграцію не застосовано) → прямий build (пам'ять).

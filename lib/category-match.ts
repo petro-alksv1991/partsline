@@ -5,6 +5,7 @@
 
 import logger from './logger';
 import { getAssemblyGroupFacets, inferLinkageTargetType, type LinkageTargetType } from './tecdoc';
+import { getTecdocVersion } from './matching/tecdoc-version';
 
 // ── «Універсальні» категорії-консумативи (поза OEM-фільтром route.ts) ──────────
 // Універсальні товари не прив'язані до конкретного авто → у навігації по авто їх НЕ
@@ -459,10 +460,11 @@ export interface ResolveNodeIdsResult {
 }
 
 // Кеш: number[] усіх релевантних nodeId для пари kType:slug.
+// Ключ ВЕРСІОНОВАНИЙ `${tecdocVersion}:${ktype}:${slug}` (getVersion) → bump інвалідує.
 const nodeIdCache = new Map<string, number[]>();
 
 // Кеш сегментних nodeId, виявлених динамічним fallback (route.ts → cacheSegmentNodeIds).
-// Ключ: `${ktype}:${slug}`. Живе на час процесу; матеріал для ручного наповнення
+// Ключ: `${tecdocVersion}:${ktype}:${slug}`. Живе на час процесу; матеріал для ручного наповнення
 // SLUG_NODEID_OVERRIDE_BY_SEGMENT із логів NODEID_FALLBACK.
 const segmentNodeIdCache = new Map<string, number[]>();
 
@@ -551,7 +553,8 @@ function scoreFacetsToNodeIds(facets: Facet[], sub: string, ktype: number): Reso
  * getAssemblyGroupFacets має власний кеш (assemblyGroupCache у lib/tecdoc) → фасети не перезавантажуються.
  */
 export async function resolveNodeIds(ktype: number, sub: string): Promise<ResolveNodeIdsResult> {
-  const key = `${ktype}:${sub}`;
+  // ключ префіксований версією даних TecDoc → bump getVersion інвалідує (дерево авто могло змінитись)
+  const key = `${await getTecdocVersion()}:${ktype}:${sub}`;
   if (nodeIdCache.has(key)) return { nodeIds: nodeIdCache.get(key)!, bestMatch: '(cached)', bestScore: 0, via: 'cache' };
 
   const segCached = segmentNodeIdCache.get(key);
@@ -601,8 +604,9 @@ export async function resolveNodeIdsDynamic(
  * ту саму пару (kType+slug) одразу бере правильний node, минаючи fallback. Перезаписує
  * nodeIdCache (де міг лежати figé override, що дав 0 артикулів).
  */
-export function cacheSegmentNodeIds(ktype: number, sub: string, nodeIds: number[]): void {
-  const key = `${ktype}:${sub}`;
+export async function cacheSegmentNodeIds(ktype: number, sub: string, nodeIds: number[]): Promise<void> {
+  // même format de clé que resolveNodeIds (version:kType:sub) → cohérence lecture/écriture
+  const key = `${await getTecdocVersion()}:${ktype}:${sub}`;
   segmentNodeIdCache.set(key, nodeIds);
   nodeIdCache.set(key, nodeIds);
 }
