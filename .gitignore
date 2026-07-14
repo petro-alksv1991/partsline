@@ -42,6 +42,9 @@ docs/.*.json
 # ── Automatisation surveillance hebdo (GitHub Action v4-weekly-sonde) ──
 !/scripts/v4_check_data_version.py
 !/scripts/v4_override_counts.ts
+# ── Outils des livrables d'analyse 2026-07-15 (reproductibilité) ──
+!/scripts/v4_poc_linkage_criteria.py
+!/scripts/v4_shadow_supersession.py
 /docs/*
 !/docs/V4_ROLLOUT_RUNBOOK.md
 !/docs/V4_RELIABILITY_baseline_2026-07-13.json
@@ -60,6 +63,12 @@ docs/.*.json
 # ── Baselines de la sonde hebdo (référence statu-quo + version données TecDoc) ──
 !/docs/statuquo_reference.json
 !/docs/tecdoc_data_version_baseline.txt
+# ── Livrables d'analyse 2026-07-15 (bilan système + audit optim TecDoc + 3 POC leviers) ──
+!/docs/BILAN_MATCHING_2026-07-15.md
+!/docs/AUDIT_OPTIMISATION_TECDOC_2026-07-15.md
+!/docs/POC_LINKAGE_CRITERIA_2026-07-15.md
+!/docs/POC2_LINKAGE_CRITERIA_LINKED_2026-07-15.md
+!/docs/SHADOW_SUPERSESSION_2026-07-15.md
 !/docs/cross-artifacts/
 /docs/cross-artifacts/*
 !/docs/cross-artifacts/brands_to_map.json
