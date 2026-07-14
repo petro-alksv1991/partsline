@@ -24,11 +24,30 @@ docs/.*.json
 !/scripts/v4_shadow.ts
 !/scripts/v4_fixtures_assert.py
 !/scripts/v4_regression.sh
+!/scripts/v4_reliability_run.sh
+!/scripts/v4_reliability_report.py
+!/scripts/v4_reliability_compare.py
+# ── Gestion des overrides prod (denylist/allowlist) — opérationnel + réversibilité (2026-07-14) ──
+!/scripts/v4_apply_denylist.ts
+!/scripts/v4_rollback_denylist.ts
+!/scripts/v4_remove_allowlist_pairs.ts
+!/scripts/v4_prod_check_incompatible.ts
+!/scripts/v4_live_sonde.py
+!/scripts/v4_allowlist_statuquo.py
+!/scripts/v4_andrij_verdicts.py
 /docs/*
 !/docs/V4_ROLLOUT_RUNBOOK.md
+!/docs/V4_RELIABILITY_baseline_2026-07-13.json
+# ── Données des overrides prod appliqués le 2026-07-14 (record + rollback) ──
+!/docs/DENYLIST_T2DUR_2026-07-14.csv
+!/docs/DENYLIST_ANDRIJ_2026-07-14.csv
+!/docs/ALLOWLIST_STATUQUO_2026-07-14.csv
+!/docs/ALLOWLIST_EXCLUSIONS_2026-07-14.csv
+!/docs/ANDRIJ_VERDICTS_2026-07-14.csv
 !/docs/cross-artifacts/
 /docs/cross-artifacts/*
 !/docs/cross-artifacts/brands_to_map.json
+!/docs/cross-artifacts/v4_reliability_config_FROZEN.json
 # Logs d'audit (traces API TecDoc + accès DB host/db) — jamais committés.
 /audit_logs/
 /AUDIT_TECDOC.md
@@ -37,3 +56,6 @@ docs/.*.json
 /IMPLEMENTATION_REPORT_BINARY_FULL.md
 /RESULTS_BINARY_FULL.md
 /ReadmeAndrij.md
+
+# Cache incrémental TypeScript (artefact de build)
+tsconfig.tsbuildinfo

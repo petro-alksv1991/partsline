@@ -1,12 +1,12 @@
 /**
- * V4 SHADOW-DIFF — compare V3 (classifyStockBinary) vs V4 (classifyStockV4) sur des véhicules test.
- * Source stock = /tmp/allstock.tsv (stock prod actif, même source que le builder). AUCUNE DB (cache.ts
- * tolère l'absence de DB → build direct). AUCUN VIS (kType fournis). READ-ONLY.
+ * V4 SHADOW-DIFF — порівнює V3 (classifyStockBinary) з V4 (classifyStockV4) на тестових авто.
+ * Джерело стоку = /tmp/allstock.tsv (активний прод-сток, те саме джерело, що й builder). ЖОДНОЇ DB (cache.ts
+ * толерує відсутність DB → прямий build). ЖОДНОГО VIS (kType задані). READ-ONLY.
  *
- * Usage : npx tsx scripts/v4_shadow.ts [vehicles.json]
+ * Використання: npx tsx scripts/v4_shadow.ts [vehicles.json]
  *   vehicles.json = [{ "plate":"...", "kType":31536, "cats":["filtres-carburant", ...] }, ...]
- *   cats omis → toutes les catégories présentes dans le stock.
- * Sorties : audit_logs/v4_shadow.jsonl (diffs) + docs/V4_SHADOW_DIFF.md (synthèse).
+ *   cats пропущено → усі категорії, наявні в стоку.
+ * Виходи: audit_logs/v4_shadow.jsonl (diffs) + docs/V4_SHADOW_DIFF.md (зведення).
  */
 import 'dotenv/config';
 import { readFileSync, writeFileSync, appendFileSync } from 'fs';
@@ -18,6 +18,8 @@ import { genericIdsForSlug } from '../lib/matching/generic-ids';
 
 type Row = { id: number; sku: string; code: string; crossCode: string; title: string };
 const LOG = 'audit_logs/v4_shadow.jsonl';
+const COUNTS = 'audit_logs/v4_shadow_counts.jsonl';   // компактні лічильники по кожному combo (для рівня надійності)
+const SHOWN = 'audit_logs/v4_shadow_shown.jsonl';     // SKU показані V4 по кожному combo (для негативних сентинелей)
 const stamp = new Date().toISOString();
 
 function loadStock(): Map<string, Row[]> {
@@ -37,6 +39,8 @@ async function main() {
   const vehicles: { plate?: string; kType: number; cats?: string[] }[] = JSON.parse(readFileSync(cfgPath, 'utf8'));
   const byCat = loadStock();
   writeFileSync(LOG, JSON.stringify({ ts: stamp, SESSION: 'V4 shadow', db: 'AUCUN (stock=/tmp/allstock.tsv)', vis: 'AUCUN' }) + '\n');
+  writeFileSync(COUNTS, '');
+  writeFileSync(SHOWN, '');
 
   const summary: string[] = [];
   summary.push(`# V4 shadow-diff V3 vs V4 — ${stamp}\n`);
@@ -74,6 +78,14 @@ async function main() {
         }
       }
       totDiff += diffs.length;
+      // compteurs par combo (для розрахунку рівня надійності): v3_shown, confirmés-liés (∩V4), non-confirmés, FN
+      const v3only = diffs.filter(d => d.dir.startsWith('PERTE')).length;   // V3 показує, V4 (linkage) ні = кандидат FP
+      const v4only = diffs.filter(d => d.dir.startsWith('GAIN')).length;    // V4 (linkage) показує, V3 ні = кандидат FN
+      appendFileSync(COUNTS, JSON.stringify({ kType: v.kType, plate: v.plate, slug,
+        v3_shown: v3vis, v4_shown: v4vis, confirmed: v3vis - v3only, fp_candidate: v3only, fn_candidate: v4only }) + '\n');
+      // SKU montrés par V4 (compatibles) — pour les sentinelles négatives (FP doit être ABSENT de cette liste)
+      const shownSkus = v4.filter(r => r.decision.compatible).map(r => stock.find(s => s.id === r.product.id)?.sku).filter(Boolean);
+      appendFileSync(SHOWN, JSON.stringify({ kType: v.kType, slug, shown: shownSkus }) + '\n');
       if (v3vis !== v4vis || diffs.length) {
         perVeh.push(`  - **${slug}** : V3=${v3vis} → V4=${v4vis} (Δ${v4vis - v3vis}) · diffs=${diffs.length}` +
           diffs.slice(0, 12).map(d => `\n      · ${d.dir} ${d.sku} [${d.path}]`).join(''));

@@ -1,0 +1,316 @@
+ref,marque,ktype,vehicule,categorie,canal,preuve,raison_brute,date
+530020132,Schaeffler INA,19413,VW CRAFTER 30-50 Fourgon (2E_) [AQ302BG],courroie-de-distribution,OE_BRAND,T2_DUR,width=30.0∉[26.0-26.0]±3.0,2026-07-14
+530020132,Schaeffler INA,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],courroie-de-distribution,OE_BRAND,T2_DUR,width=30.0∉[25.0-25.0]±3.0,2026-07-14
+530020132,Schaeffler INA,119766,VW TIGUAN (AD1 AX1) [GA448XJ],courroie-de-distribution,OE_BRAND,T2_DUR,width=30.0∉[25.0-25.0]±3.0,2026-07-14
+530020133,Schaeffler INA,19413,VW CRAFTER 30-50 Fourgon (2E_) [AQ302BG],courroie-de-distribution,OE_BRAND,T2_DUR,width=30.0∉[26.0-26.0]±3.0,2026-07-14
+530020133,Schaeffler INA,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],courroie-de-distribution,OE_BRAND,T2_DUR,width=30.0∉[25.0-25.0]±3.0,2026-07-14
+530020133,Schaeffler INA,119766,VW TIGUAN (AD1 AX1) [GA448XJ],courroie-de-distribution,OE_BRAND,T2_DUR,width=30.0∉[25.0-25.0]±3.0,2026-07-14
+530069830,Schaeffler INA,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],courroie-de-distribution,OE_BRAND,T2_DUR,width=20.0∉[25.0-25.4]±3.0,2026-07-14
+530076030,Schaeffler INA,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],courroie-de-distribution,OE_BRAND,T2_DUR,width=20.0∉[25.0-25.4]±3.0,2026-07-14
+0986479009,BOSCH,105905,RENAULT TRAFIC III Fourgon (FG_) [GZ029MP],disques-de-frein,OE_BRAND,T2_DUR,outer=274.0∉[280.0-296.0]±2.0,2026-07-14
+0986479009,BOSCH,138027,RENAULT TRAFIC III Fourgon (FG_) [FP456BK],disques-de-frein,OE_BRAND,T2_DUR,outer=274.0∉[280.0-296.0]±2.0,2026-07-14
+0986479B78,BOSCH,10929,VW TIGUAN (5N_) [DG341TH],disques-de-frein,OE_BRAND,T2_DUR,outer=256.0∉[282.0-312.0]±2.0,2026-07-14
+0986479E77,BOSCH,31536,RENAULT MEGANE III K9K846 [CA177WY],disques-de-frein,OE_BRAND,T2_DUR,outer=296.0∉[260.0-280.0]±2.0,2026-07-14
+105789,FEBI BILSTEIN,119766,VW TIGUAN (AD1 AX1) [GA448XJ],filtre-d-habitacle,OE_BRAND,T2_DUR,"type=Cartouche filtrante∉['filtre à particules', 'filtre à charbon actif'] ; width=213.0∉[234.0-235.0]±3.0",2026-07-14
+105790,FEBI BILSTEIN,119766,VW TIGUAN (AD1 AX1) [GA448XJ],filtre-d-habitacle,OE_BRAND,T2_DUR,"type=Filtre de pollens∉['filtre à particules', 'filtre à charbon actif'] ; width=215.0∉[234.0-235.0]±3.0",2026-07-14
+32366,FEBI BILSTEIN,106266,OPEL VIVARO B [DS914AA],filtre-d-habitacle,OE_BRAND,T2_DUR,width=203.0∉[192.0-192.0]±3.0,2026-07-14
+48465,FEBI BILSTEIN,10929,VW TIGUAN (5N_) [DG341TH],filtre-d-habitacle,OE_BRAND,T2_DUR,"type=Filtre de pollens∉['filtre à particules', 'filtre à charbon actif'] ; width=235.0∉[215.0-215.0]±3.0",2026-07-14
+48540,FEBI BILSTEIN,117855,RENAULT MEGANE IV [EA063ZY],filtre-d-habitacle,OE_BRAND,T2_DUR,"type=avec effet antibactérien∉['filtre à particules', 'cartouche filtrante', 'filtre à charbon actif'] ; width=173.0∉[180.0-180.0]±3.0",2026-07-14
+7110615SX,STELLOX,117840,RENAULT TALISMAN (LP_) [EK072TT],filtre-d-habitacle,OE_BRAND,T2_DUR,"type=Filtre de pollens∉['filtre à particules', 'filtre à charbon actif avec polyphenol', 'cartouche filtrante'] ; width=248.0∉[180.0-180.0]±3.0",2026-07-14
+7110615SX,STELLOX,117855,RENAULT MEGANE IV [EA063ZY],filtre-d-habitacle,OE_BRAND,T2_DUR,"type=Filtre de pollens∉['filtre à particules', 'cartouche filtrante', 'filtre à charbon actif'] ; width=248.0∉[180.0-180.0]±3.0",2026-07-14
+CUK260282,MANN-FILTER,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],filtre-d-habitacle,OE_BRAND,T2_DUR,width=115.0∉[189.0-247.0]±3.0,2026-07-14
+CUK260282,MANN-FILTER,114486,MERCEDES GLC (X253) [DX242MG],filtre-d-habitacle,OE_BRAND,T2_DUR,width=115.0∉[189.0-247.0]±3.0,2026-07-14
+CUK260282,MANN-FILTER,118515,MERCEDES CLASSE E (W213) [FB769WJ],filtre-d-habitacle,OE_BRAND,T2_DUR,width=115.0∉[189.0-247.0]±3.0,2026-07-14
+DCF463P,DENSO,26848,AUDI A4 B8 (8K2) [AD591BQ],filtre-d-habitacle,OE_BRAND,T2_DUR,width=205.0∉[242.0-242.0]±3.0,2026-07-14
+E6902LC2,HENGST FILTER,10878,CITROEN DS5 [BV776KW],filtre-d-habitacle,OE_BRAND,T2_DUR,"width=82.0∉[96.0-96.0]±3.0 ; type=Filtre de pollens∉['filtre à particules', 'filtre à charbon actif']",2026-07-14
+ECO182,Shafer,2481,PORSCHE CAYENNE 92A [EM561AQ],filtre-d-habitacle,PONT,T2_DUR,height=30.0∉[41.0-44.0]±5.0,2026-07-14
+ECO888,Shafer,10929,VW TIGUAN (5N_) [DG341TH],filtre-d-habitacle,OE_BRAND,T2_DUR,width=233.0∉[215.0-215.0]±3.0,2026-07-14
+PURPC3034AG2,BOSCH,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],filtre-d-habitacle,OE_BRAND,T2_DUR,width=133.0∉[189.0-247.0]±3.0,2026-07-14
+PURPC3034AG2,BOSCH,114486,MERCEDES GLC (X253) [DX242MG],filtre-d-habitacle,OE_BRAND,T2_DUR,width=133.0∉[189.0-247.0]±3.0,2026-07-14
+PURPC3034AG2,BOSCH,118515,MERCEDES CLASSE E (W213) [FB769WJ],filtre-d-habitacle,OE_BRAND,T2_DUR,width=133.0∉[189.0-247.0]±3.0,2026-07-14
+SA1123,Shafer,105905,RENAULT TRAFIC III Fourgon (FG_) [GZ029MP],filtre-d-habitacle,PONT,T2_DUR,width=204.0∉[192.0-192.0]±3.0,2026-07-14
+SA1123,Shafer,138027,RENAULT TRAFIC III Fourgon (FG_) [FP456BK],filtre-d-habitacle,PONT,T2_DUR,width=204.0∉[192.0-195.0]±3.0,2026-07-14
+SA1123,Shafer,145525,RENAULT TRAFIC III Fourgon (FG_) [GF357XP],filtre-d-habitacle,PONT,T2_DUR,width=204.0∉[192.0-195.0]±3.0,2026-07-14
+SA1138,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtre-d-habitacle,PONT,T2_DUR,width=277.2∉[195.0-215.0]±3.0 ; height=40.0∉[29.0-30.0]±5.0,2026-07-14
+SA1139,Shafer,2481,PORSCHE CAYENNE 92A [EM561AQ],filtre-d-habitacle,PONT,T2_DUR,type=Filtre à particules∉['filtre à charbon actif'] ; width=213.0∉[218.0-219.0]±3.0 ; height=30.0∉[41.0-44.0]±5.0,2026-07-14
+SA120,Shafer,105905,RENAULT TRAFIC III Fourgon (FG_) [GZ029MP],filtre-d-habitacle,PONT,T2_DUR,width=216.0∉[192.0-192.0]±3.0,2026-07-14
+SA120,Shafer,138027,RENAULT TRAFIC III Fourgon (FG_) [FP456BK],filtre-d-habitacle,PONT,T2_DUR,width=216.0∉[192.0-195.0]±3.0,2026-07-14
+SA120,Shafer,145525,RENAULT TRAFIC III Fourgon (FG_) [GF357XP],filtre-d-habitacle,PONT,T2_DUR,width=216.0∉[192.0-195.0]±3.0,2026-07-14
+SA1811,Shafer,119766,VW TIGUAN (AD1 AX1) [GA448XJ],filtre-d-habitacle,OE_BRAND,T2_DUR,width=271.8∉[234.0-235.0]±3.0,2026-07-14
+SA182,Shafer,2481,PORSCHE CAYENNE 92A [EM561AQ],filtre-d-habitacle,PONT,T2_DUR,type=Filtre à particules∉['filtre à charbon actif'] ; height=30.0∉[41.0-44.0]±5.0,2026-07-14
+SA182,Shafer,2481,PORSCHE CAYENNE 92A [EM561AQ],filtre-d-habitacle,PONT,T2_DUR,type=Filtre à particules∉['filtre à charbon actif'] ; height=30.0∉[41.0-44.0]±5.0,2026-07-14
+SA25,Shafer,101110,FORD TRANSIT V363 [DG503JB],filtre-d-habitacle,PONT,T2_DUR,width=112.0∉[183.0-233.0]±3.0,2026-07-14
+SA31,Shafer,10929,VW TIGUAN (5N_) [DG341TH],filtre-d-habitacle,PONT,T2_DUR,width=205.0∉[215.0-215.0]±3.0 ; height=25.0∉[34.0-34.0]±5.0,2026-07-14
+SA347,Shafer,132326,AUDI A6 C8 Avant (4A5) [GG059DG],filtre-d-habitacle,PONT,T2_DUR,width=195.0∉[220.0-220.0]±3.0 ; height=38.0∉[30.0-31.0]±5.0,2026-07-14
+SA37,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtre-d-habitacle,PONT,T2_DUR,height=54.0∉[25.0-32.0]±5.0,2026-07-14
+SA382,Shafer,106266,OPEL VIVARO B [DS914AA],filtre-d-habitacle,PONT,T2_DUR,width=170.0∉[192.0-192.0]±3.0 ; height=30.0∉[36.0-36.0]±5.0,2026-07-14
+SA391S,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],filtre-d-habitacle,PONT,T2_DUR,width=99.5∉[154.0-154.0]±3.0 ; height=20.0∉[32.0-32.0]±5.0,2026-07-14
+SA463,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtre-d-habitacle,PONT,T2_DUR,width=190.0∉[195.0-215.0]±3.0 ; height=22.0∉[29.0-30.0]±5.0,2026-07-14
+SA463,Shafer,129833,TOYOTA RAV 4 IV (A4) [DY581VB],filtre-d-habitacle,PONT,T2_DUR,width=190.0∉[195.0-215.0]±3.0 ; height=22.0∉[29.0-30.0]±5.0,2026-07-14
+SA667,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],filtre-d-habitacle,PONT,T2_DUR,width=253.0∉[173.0-190.0]±3.0,2026-07-14
+SA667,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtre-d-habitacle,PONT,T2_DUR,"type=Filtre à charbon actif∉['filtre à particules', 'cartouche filtrante']",2026-07-14
+SA8,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtre-d-habitacle,PONT,T2_DUR,"type=Filtre de pollens∉['filtre à particules', 'filtre à charbon actif avec polyphenol', 'cartouche filtrante'] ; height=18.0∉[29.0-30.0]±5.0",2026-07-14
+SA888B,Shafer,10929,VW TIGUAN (5N_) [DG341TH],filtre-d-habitacle,OE_BRAND,T2_DUR,width=235.0∉[215.0-215.0]±3.0,2026-07-14
+SA896S,Shafer,132326,AUDI A6 C8 Avant (4A5) [GG059DG],filtre-d-habitacle,PONT,T2_DUR,width=97.0∉[220.0-220.0]±3.0 ; height=37.5∉[30.0-31.0]±5.0,2026-07-14
+SA93,Shafer,26848,AUDI A4 B8 (8K2) [AD591BQ],filtre-d-habitacle,PONT,T2_DUR,width=204.4∉[242.0-242.0]±3.0,2026-07-14
+SAK1003,Shafer,45231,LEXUS RX (U3) [DB590EF],filtre-d-habitacle,PONT,T2_DUR,width=231.5∉[214.0-217.0]±3.0 ; height=74.0∉[17.0-19.0]±5.0,2026-07-14
+SAK1139,Shafer,2481,PORSCHE CAYENNE 92A [EM561AQ],filtre-d-habitacle,PONT,T2_DUR,type=Filtre à particules∉['filtre à charbon actif'] ; width=213.0∉[218.0-219.0]±3.0 ; height=30.0∉[41.0-44.0]±5.0,2026-07-14
+SAK120,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtre-d-habitacle,PONT,T2_DUR,"type=Filtre à charbon actif∉['filtre à particules', 'cartouche filtrante']",2026-07-14
+SAK120,Shafer,105905,RENAULT TRAFIC III Fourgon (FG_) [GZ029MP],filtre-d-habitacle,PONT,T2_DUR,width=253.0∉[192.0-192.0]±3.0,2026-07-14
+SAK120,Shafer,138027,RENAULT TRAFIC III Fourgon (FG_) [FP456BK],filtre-d-habitacle,PONT,T2_DUR,width=253.0∉[192.0-195.0]±3.0,2026-07-14
+SAK120,Shafer,145525,RENAULT TRAFIC III Fourgon (FG_) [GF357XP],filtre-d-habitacle,PONT,T2_DUR,width=253.0∉[192.0-195.0]±3.0,2026-07-14
+SAK138,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtre-d-habitacle,PONT,T2_DUR,width=183.0∉[195.0-215.0]±3.0 ; height=36.0∉[29.0-30.0]±5.0,2026-07-14
+SAK1811,Shafer,119766,VW TIGUAN (AD1 AX1) [GA448XJ],filtre-d-habitacle,OE_BRAND,T2_DUR,width=271.8∉[234.0-235.0]±3.0,2026-07-14
+SAK182,Shafer,2481,PORSCHE CAYENNE 92A [EM561AQ],filtre-d-habitacle,PONT,T2_DUR,height=30.0∉[41.0-44.0]±5.0,2026-07-14
+SAK31,Shafer,10929,VW TIGUAN (5N_) [DG341TH],filtre-d-habitacle,PONT,T2_DUR,width=206.0∉[215.0-215.0]±3.0 ; height=25.0∉[34.0-34.0]±5.0,2026-07-14
+SAK37,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtre-d-habitacle,PONT,T2_DUR,"type=Filtre à charbon actif∉['filtre à particules', 'cartouche filtrante'] ; height=54.0∉[25.0-32.0]±5.0",2026-07-14
+SAK463,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtre-d-habitacle,PONT,T2_DUR,width=190.0∉[195.0-215.0]±3.0 ; height=20.0∉[29.0-30.0]±5.0,2026-07-14
+SAK463,Shafer,129833,TOYOTA RAV 4 IV (A4) [DY581VB],filtre-d-habitacle,PONT,T2_DUR,width=190.0∉[195.0-215.0]±3.0 ; height=20.0∉[29.0-30.0]±5.0,2026-07-14
+SAK684,Shafer,117855,RENAULT MEGANE IV [EA063ZY],filtre-d-habitacle,PONT,T2_DUR,width=260.0∉[180.0-180.0]±3.0,2026-07-14
+SAK8,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtre-d-habitacle,PONT,T2_DUR,height=20.0∉[29.0-30.0]±5.0,2026-07-14
+SAK8,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtre-d-habitacle,PONT,T2_DUR,height=20.0∉[29.0-30.0]±5.0,2026-07-14
+SAK896S,Shafer,132326,AUDI A6 C8 Avant (4A5) [GG059DG],filtre-d-habitacle,PONT,T2_DUR,width=97.0∉[220.0-220.0]±3.0 ; height=37.5∉[30.0-31.0]±5.0,2026-07-14
+SAK93,Shafer,26848,AUDI A4 B8 (8K2) [AD591BQ],filtre-d-habitacle,PONT,T2_DUR,width=205.0∉[242.0-242.0]±3.0,2026-07-14
+179908,FEBI BILSTEIN,117840,RENAULT TALISMAN (LP_) [EK072TT],filtres-air,OE_BRAND,T2_DUR,width=168.0∉[192.0-209.0]±3.0,2026-07-14
+31434,FEBI BILSTEIN,101110,FORD TRANSIT V363 [DG503JB],filtres-air,OE_BRAND,T2_DUR,width=140.0∉[302.0-303.0]±3.0 ; height=52.0∉[36.0-39.0]±5.0,2026-07-14
+C36030,MANN-FILTER,31997,CITROEN C5 III (RD_) [BD577NW],filtres-air,OE_BRAND,T2_DUR,width=180.0∉[150.0-169.0]±3.0,2026-07-14
+SX1075,Shafer,129833,TOYOTA RAV 4 IV (A4) [DY581VB],filtres-air,PONT,T2_DUR,width=167.0∉[181.0-187.0]±3.0,2026-07-14
+SX1140,Shafer,31011,BMW X3 (E83) [AS160HD],filtres-air,PONT,T2_DUR,outer=219.0∉[144.0-144.0]±2.0,2026-07-14
+SX1258,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtres-air,PONT,T2_DUR,width=83.0∉[140.0-173.0]±3.0,2026-07-14
+SX1266,Shafer,114486,MERCEDES GLC (X253) [DX242MG],filtres-air,PONT,T2_DUR,height=34.0∉[68.0-262.0]±5.0,2026-07-14
+SX1266M,Shafer,114486,MERCEDES GLC (X253) [DX242MG],filtres-air,PONT,T2_DUR,height=34.0∉[68.0-262.0]±5.0,2026-07-14
+SX1451,Shafer,10929,VW TIGUAN (5N_) [DG341TH],filtres-air,PONT,T2_DUR,width=102.0∉[135.0-191.0]±3.0,2026-07-14
+SX1573,Shafer,136153,HYUNDAI TUCSON (TL TLE) [FN311NP],filtres-air,PONT,T2_DUR,width=227.5∉[162.0-172.0]±3.0,2026-07-14
+SX1573NB,Shafer,136153,HYUNDAI TUCSON (TL TLE) [FN311NP],filtres-air,PONT,T2_DUR,width=227.5∉[162.0-172.0]±3.0,2026-07-14
+SX1586M,Shafer,101110,FORD TRANSIT V363 [DG503JB],filtres-air,OE_BRAND,T2_DUR,width=250.0∉[302.0-303.0]±3.0 ; height=46.5∉[36.0-39.0]±5.0,2026-07-14
+SX17220-R5A-A00,Shafer,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],filtres-air,PONT,T2_DUR,width=196.0∉[108.0-176.0]±3.0 ; height=50.0∉[68.0-138.0]±5.0,2026-07-14
+SX17220-R5A-A00,Shafer,114486,MERCEDES GLC (X253) [DX242MG],filtres-air,PONT,T2_DUR,width=196.0∉[105.0-176.0]±3.0 ; height=50.0∉[68.0-262.0]±5.0,2026-07-14
+SX18006,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],filtres-air,PONT,T2_DUR,height=146.0∉[46.0-60.0]±5.0,2026-07-14
+SX1845,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtres-air,PONT,T2_DUR,width=265.0∉[140.0-173.0]±3.0,2026-07-14
+SX1845M,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtres-air,PONT,T2_DUR,width=265.0∉[140.0-173.0]±3.0,2026-07-14
+SX1845MNB,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtres-air,PONT,T2_DUR,width=265.0∉[140.0-173.0]±3.0,2026-07-14
+SX1845NB,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtres-air,PONT,T2_DUR,width=265.0∉[140.0-173.0]±3.0,2026-07-14
+SX1915,Shafer,119766,VW TIGUAN (AD1 AX1) [GA448XJ],filtres-air,PONT,T2_DUR,height=45.5∉[58.0-71.2]±5.0,2026-07-14
+SX1955,Shafer,10929,VW TIGUAN (5N_) [DG341TH],filtres-air,PONT,T2_DUR,width=237.0∉[135.0-191.0]±3.0,2026-07-14
+SX1984,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtres-air,PONT,T2_DUR,width=143.0∉[150.0-178.0]±3.0,2026-07-14
+SX20494,Shafer,106279,VOLVO V40 Berline (525) [DL479JY],filtres-air,PONT,T2_DUR,width=162.0∉[226.0-266.0]±3.0 ; height=186.6∉[47.0-64.0]±5.0,2026-07-14
+SX208,Shafer,136153,HYUNDAI TUCSON (TL TLE) [FN311NP],filtres-air,PONT,T2_DUR,height=61.5∉[42.0-54.0]±5.0,2026-07-14
+SX2092D,Shafer,26848,AUDI A4 B8 (8K2) [AD591BQ],filtres-air,PONT,T2_DUR,height=167.0∉[60.0-67.0]±5.0,2026-07-14
+SX218,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],filtres-air,PONT,T2_DUR,width=135.0∉[139.0-205.0]±3.0,2026-07-14
+SX2631,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],filtres-air,PONT,T2_DUR,height=50.3∉[58.0-80.0]±5.0,2026-07-14
+SX2631,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],filtres-air,PONT,T2_DUR,height=50.3∉[58.0-80.0]±5.0,2026-07-14
+SX2631M,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],filtres-air,OE_BRAND,T2_DUR,height=50.3∉[58.0-80.0]±5.0,2026-07-14
+SX2631M,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],filtres-air,OE_BRAND,T2_DUR,height=50.3∉[58.0-80.0]±5.0,2026-07-14
+SX2631MNB,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],filtres-air,OE_BRAND,T2_DUR,height=50.3∉[58.0-80.0]±5.0,2026-07-14
+SX2631MNB,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],filtres-air,OE_BRAND,T2_DUR,height=50.3∉[58.0-80.0]±5.0,2026-07-14
+SX2631NB,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],filtres-air,PONT,T2_DUR,height=50.3∉[58.0-80.0]±5.0,2026-07-14
+SX2631NB,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],filtres-air,PONT,T2_DUR,height=50.3∉[58.0-80.0]±5.0,2026-07-14
+SX2648,Shafer,119766,VW TIGUAN (AD1 AX1) [GA448XJ],filtres-air,PONT,T2_DUR,width=236.0∉[1.0-213.0]±3.0,2026-07-14
+SX266,Shafer,106279,VOLVO V40 Berline (525) [DL479JY],filtres-air,PONT,T2_DUR,width=93.5∉[226.0-266.0]±3.0,2026-07-14
+SX2992,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtres-air,PONT,T2_DUR,width=182.0∉[150.0-178.0]±3.0,2026-07-14
+SX307,Shafer,141968,RENAULT CLIO V (B7_) [GB370JS],filtres-air,PONT,T2_DUR,width=168.0∉[128.0-140.0]±3.0,2026-07-14
+SX31051,Shafer,10878,CITROEN DS5 [BV776KW],filtres-air,PONT,T2_DUR,width=93.1∉[144.0-148.0]±3.0 ; height=79.3∉[41.0-44.5]±5.0,2026-07-14
+SX318811,Shafer,134022,VOLVO XC60 II (246) [GK740RH],filtres-air,PONT,T2_DUR,width=200.1∉[234.0-242.0]±3.0 ; height=42.3∉[50.0-60.0]±5.0,2026-07-14
+SX3369,Shafer,31011,BMW X3 (E83) [AS160HD],filtres-air,PONT,T2_DUR,height=32.0∉[45.0-378.0]±5.0,2026-07-14
+SX3542,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],filtres-air,PONT,T2_DUR,width=123.8∉[144.0-197.0]±3.0 ; height=52.0∉[58.0-80.0]±5.0,2026-07-14
+SX3542,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],filtres-air,PONT,T2_DUR,width=123.8∉[144.0-197.0]±3.0 ; height=52.0∉[58.0-80.0]±5.0,2026-07-14
+SX3542,Shafer,117855,RENAULT MEGANE IV [EA063ZY],filtres-air,PONT,T2_DUR,width=123.8∉[143.0-194.0]±3.0,2026-07-14
+SX3542SP,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],filtres-air,PONT,T2_DUR,width=123.8∉[144.0-197.0]±3.0 ; height=52.0∉[58.0-80.0]±5.0,2026-07-14
+SX3542SP,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],filtres-air,PONT,T2_DUR,width=123.8∉[144.0-197.0]±3.0 ; height=52.0∉[58.0-80.0]±5.0,2026-07-14
+SX3542SP,Shafer,117855,RENAULT MEGANE IV [EA063ZY],filtres-air,PONT,T2_DUR,width=123.8∉[143.0-194.0]±3.0,2026-07-14
+SX3811,Shafer,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],filtres-air,PONT,T2_DUR,height=40.0∉[68.0-138.0]±5.0,2026-07-14
+SX3811,Shafer,114486,MERCEDES GLC (X253) [DX242MG],filtres-air,PONT,T2_DUR,height=40.0∉[68.0-262.0]±5.0,2026-07-14
+SX3987,Shafer,2481,PORSCHE CAYENNE 92A [EM561AQ],filtres-air,PONT,T2_DUR,width=205.0∉[185.0-187.0]±3.0,2026-07-14
+SX4059,Shafer,119766,VW TIGUAN (AD1 AX1) [GA448XJ],filtres-air,PONT,T2_DUR,width=292.0∉[1.0-213.0]±3.0 ; height=44.0∉[58.0-71.2]±5.0,2026-07-14
+SX4060,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],filtres-air,PONT,T2_DUR,width=292.0∉[139.0-205.0]±3.0,2026-07-14
+SX4060,Shafer,119766,VW TIGUAN (AD1 AX1) [GA448XJ],filtres-air,PONT,T2_DUR,width=292.0∉[1.0-213.0]±3.0,2026-07-14
+SX4067,Shafer,26848,AUDI A4 B8 (8K2) [AD591BQ],filtres-air,PONT,T2_DUR,width=135.5∉[128.0-128.0]±3.0 ; height=53.4∉[60.0-67.0]±5.0,2026-07-14
+SX4212,Shafer,119852,FIAT DOBLO Cargo (263_) [FP271DD],filtres-air,PONT,T2_DUR,height=37.5∉[48.0-64.0]±5.0,2026-07-14
+SX46418,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],filtres-air,PONT,T2_DUR,height=198.0∉[46.0-60.0]±5.0,2026-07-14
+SX488,Shafer,141968,RENAULT CLIO V (B7_) [GB370JS],filtres-air,PONT,T2_DUR,width=102.0∉[128.0-140.0]±3.0,2026-07-14
+SX49047,Shafer,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],filtres-air,PONT,T2_DUR,width=164.0∉[177.0-177.0]±3.0 ; height=52.0∉[70.0-80.0]±5.0,2026-07-14
+SX49047,Shafer,119766,VW TIGUAN (AD1 AX1) [GA448XJ],filtres-air,PONT,T2_DUR,height=52.0∉[58.0-71.2]±5.0,2026-07-14
+SX49049,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtres-air,PONT,T2_DUR,width=227.0∉[140.0-173.0]±3.0,2026-07-14
+SX511M,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtres-air,PONT,T2_DUR,width=317.0∉[140.0-173.0]±3.0 ; height=70.0∉[30.0-58.0]±5.0,2026-07-14
+SX511MNB,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtres-air,PONT,T2_DUR,width=317.0∉[140.0-173.0]±3.0 ; height=70.0∉[30.0-58.0]±5.0,2026-07-14
+SX54,Shafer,129833,TOYOTA RAV 4 IV (A4) [DY581VB],filtres-air,PONT,T2_DUR,width=135.0∉[181.0-187.0]±3.0 ; height=57.0∉[35.0-39.0]±5.0,2026-07-14
+SX622,Shafer,118515,MERCEDES CLASSE E (W213) [FB769WJ],filtres-air,PONT,T2_DUR,height=57.0∉[35.0-49.0]±5.0,2026-07-14
+SX622M,Shafer,118515,MERCEDES CLASSE E (W213) [FB769WJ],filtres-air,PONT,T2_DUR,height=57.0∉[35.0-49.0]±5.0,2026-07-14
+SX622MNB,Shafer,118515,MERCEDES CLASSE E (W213) [FB769WJ],filtres-air,PONT,T2_DUR,height=57.0∉[35.0-49.0]±5.0,2026-07-14
+SX622NB,Shafer,118515,MERCEDES CLASSE E (W213) [FB769WJ],filtres-air,PONT,T2_DUR,height=57.0∉[35.0-49.0]±5.0,2026-07-14
+SX684,Shafer,117840,RENAULT TALISMAN (LP_) [EK072TT],filtres-air,PONT,T2_DUR,width=184.5∉[192.0-209.0]±3.0 ; height=50.3∉[75.0-80.0]±5.0,2026-07-14
+SX684NB,Shafer,117840,RENAULT TALISMAN (LP_) [EK072TT],filtres-air,PONT,T2_DUR,width=184.5∉[192.0-209.0]±3.0 ; height=50.3∉[75.0-80.0]±5.0,2026-07-14
+SX708NB,Shafer,119766,VW TIGUAN (AD1 AX1) [GA448XJ],filtres-air,OE_BRAND,T2_DUR,width=219.5∉[1.0-213.0]±3.0,2026-07-14
+SX823,Shafer,26848,AUDI A4 B8 (8K2) [AD591BQ],filtres-air,PONT,T2_DUR,height=378.0∉[60.0-67.0]±5.0,2026-07-14
+FC101,Shafer,136153,HYUNDAI TUCSON (TL TLE) [FN311NP],filtres-carburant,PONT,T2_DUR,"thread=M 8 x 1,25∉['m16 x 1,5', 'm12x1,5', 'm16x1.5-6h']",2026-07-14
+FC226,Shafer,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],filtres-carburant,PONT,T2_DUR,"type=Filtre vissé∉['filtre de conduite', 'cartouche filtrante', ""avec séparateur d'eau""] ; height=141.0∉[100.0-127.0]±5.0",2026-07-14
+FC226,Shafer,114486,MERCEDES GLC (X253) [DX242MG],filtres-carburant,PONT,T2_DUR,"type=Filtre vissé∉['filtre de conduite', 'cartouche filtrante', ""avec séparateur d'eau""] ; height=141.0∉[100.0-127.0]±5.0",2026-07-14
+FC67,Shafer,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],filtres-carburant,PONT,T2_DUR,"type=Filtre vissé∉['filtre de conduite', 'cartouche filtrante', ""avec séparateur d'eau""] ; height=153.0∉[100.0-127.0]±5.0",2026-07-14
+FC67,Shafer,114486,MERCEDES GLC (X253) [DX242MG],filtres-carburant,PONT,T2_DUR,"type=Filtre vissé∉['filtre de conduite', 'cartouche filtrante', ""avec séparateur d'eau""] ; height=153.0∉[100.0-127.0]±5.0",2026-07-14
+FE33822D,Shafer,117840,RENAULT TALISMAN (LP_) [EK072TT],filtres-carburant,PONT,T2_DUR,outer=32.0∉[83.0-121.0]±2.0,2026-07-14
+FE386,Shafer,2481,PORSCHE CAYENNE 92A [EM561AQ],filtres-carburant,PONT,T2_DUR,outer=76.0∉[80.0-94.0]±2.0 ; height=151.0∉[120.0-124.0]±5.0,2026-07-14
+FE87D,Shafer,31997,CITROEN C5 III (RD_) [BD577NW],filtres-carburant,PONT,T2_DUR,outer=83.0∉[90.0-91.0]±2.0,2026-07-14
+FM14,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],filtres-carburant,PONT,T2_DUR,height=68.0∉[113.0-186.0]±5.0,2026-07-14
+FM1694D,Shafer,106279,VOLVO V40 Berline (525) [DL479JY],filtres-carburant,PONT,T2_DUR,"type=Filtre vissé∉['filtre de conduite', 'cartouche filtrante', ""avec séparateur d'eau""]",2026-07-14
+FM431D,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],filtres-carburant,PONT,T2_DUR,outer=123.0∉[96.0-107.0]±2.0,2026-07-14
+FM431D,Shafer,31997,CITROEN C5 III (RD_) [BD577NW],filtres-carburant,PONT,T2_DUR,"type=Filtre de conduite∉['cartouche filtrante', ""avec raccord pour capteur d'eau""] ; height=126.0∉[77.0-77.0]±5.0 ; outer=123.0∉[90.0-91.0]±2.0",2026-07-14
+FM44018,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtres-carburant,PONT,T2_DUR,outer=102.0∉[75.0-99.0]±2.0,2026-07-14
+FM567,Shafer,119852,FIAT DOBLO Cargo (263_) [FP271DD],filtres-carburant,PONT,T2_DUR,inlet=10∉['8'] ; outlet=8∉['10'],2026-07-14
+FM569,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],filtres-carburant,PONT,T2_DUR,outer=123.0∉[96.0-107.0]±2.0,2026-07-14
+FM572,Shafer,10929,VW TIGUAN (5N_) [DG341TH],filtres-carburant,PONT,T2_DUR,type=avec raccord rapide∉['filtre de conduite'],2026-07-14
+FM763D,Shafer,31011,BMW X3 (E83) [AS160HD],filtres-carburant,PONT,T2_DUR,"inlet=14,6∉['13,5', '14']",2026-07-14
+FM780,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],filtres-carburant,PONT,T2_DUR,height=144.0∉[118.0-135.0]±5.0,2026-07-14
+FOE1231,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtres-huiles,PONT,T2_DUR,height=169.0∉[57.0-85.0]±5.0 ; outer=83.0∉[60.0-68.0]±2.0,2026-07-14
+FOE1231C,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtres-huiles,PONT,T2_DUR,height=169.0∉[57.0-85.0]±5.0 ; outer=83.0∉[60.0-68.0]±2.0,2026-07-14
+FOE1231M,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtres-huiles,PONT,T2_DUR,height=169.0∉[57.0-85.0]±5.0 ; outer=83.0∉[60.0-68.0]±2.0,2026-07-14
+FOE1351D,Shafer,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],filtres-huiles,PONT,T2_DUR,height=78.0∉[115.0-116.0]±5.0 ; outer=52.0∉[64.0-65.0]±2.0,2026-07-14
+FOE1351D,Shafer,114486,MERCEDES GLC (X253) [DX242MG],filtres-huiles,PONT,T2_DUR,height=78.0∉[110.0-116.0]±5.0 ; outer=52.0∉[64.0-65.0]±2.0,2026-07-14
+FOE193,Shafer,10878,CITROEN DS5 [BV776KW],filtres-huiles,PONT,T2_DUR,height=142.0∉[68.0-72.0]±5.0 ; outer=60.0∉[65.0-65.5]±2.0,2026-07-14
+FOE349AC,Shafer,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],filtres-huiles,PONT,T2_DUR,height=156.0∉[115.0-116.0]±5.0 ; outer=51.0∉[64.0-65.0]±2.0,2026-07-14
+FOE349AC,Shafer,114486,MERCEDES GLC (X253) [DX242MG],filtres-huiles,PONT,T2_DUR,height=156.0∉[110.0-116.0]±5.0 ; outer=51.0∉[64.0-65.0]±2.0,2026-07-14
+FOE384D,Shafer,101110,FORD TRANSIT V363 [DG503JB],filtres-huiles,PONT,T2_DUR,height=118.0∉[69.0-89.0]±5.0,2026-07-14
+FOE415D,Shafer,118515,MERCEDES CLASSE E (W213) [FB769WJ],filtres-huiles,PONT,T2_DUR,height=104.0∉[173.0-202.0]±5.0 ; outer=77.0∉[15.0-54.0]±2.0,2026-07-14
+FOM196,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],filtres-huiles,PONT,T2_DUR,type=Filtre vissé∉['cartouche filtrante'] ; outer=78.0∉[64.0-72.0]±2.0,2026-07-14
+FOM196,Shafer,26848,AUDI A4 B8 (8K2) [AD591BQ],filtres-huiles,PONT,T2_DUR,type=Filtre vissé∉['cartouche filtrante'] ; outer=78.0∉[65.0-71.0]±2.0,2026-07-14
+FOM205,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],filtres-huiles,PONT,T2_DUR,height=100.0∉[57.0-85.0]±5.0 ; outer=72.0∉[60.0-68.0]±2.0,2026-07-14
+FOM297,Shafer,26848,AUDI A4 B8 (8K2) [AD591BQ],filtres-huiles,PONT,T2_DUR,type=Filtre vissé∉['cartouche filtrante'] ; outer=93.0∉[65.0-71.0]±2.0,2026-07-14
+FOM470,Shafer,45231,LEXUS RX (U3) [DB590EF],filtres-huiles,PONT,T2_DUR,height=149.0∉[79.0-130.0]±5.0,2026-07-14
+FOM475,Shafer,141968,RENAULT CLIO V (B7_) [GB370JS],filtres-huiles,PONT,T2_DUR,type=Filtre vissé∉['cartouche filtrante'] ; outer=70.0∉[91.0-92.0]±2.0,2026-07-14
+FOM51,Shafer,45231,LEXUS RX (U3) [DB590EF],filtres-huiles,PONT,T2_DUR,height=141.0∉[79.0-130.0]±5.0,2026-07-14
+FOM617,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],filtres-huiles,PONT,T2_DUR,height=86.0∉[50.0-79.0]±5.0 ; outer=65.0∉[76.0-80.0]±2.0,2026-07-14
+FOM617,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],filtres-huiles,PONT,T2_DUR,height=86.0∉[50.0-79.0]±5.0 ; outer=65.0∉[76.0-80.0]±2.0,2026-07-14
+FOM617,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],filtres-huiles,PONT,T2_DUR,height=86.0∉[65.0-79.0]±5.0 ; outer=65.0∉[72.0-76.0]±2.0,2026-07-14
+FOM617,Shafer,117855,RENAULT MEGANE IV [EA063ZY],filtres-huiles,PONT,T2_DUR,height=86.0∉[65.0-79.0]±5.0 ; outer=65.0∉[72.0-76.0]±2.0,2026-07-14
+3827601,DELPHI,138027,RENAULT TRAFIC III Fourgon (FG_) [FP456BK],joints-rotule-et-composants-associs,OE_BRAND,T2_DUR,height=77.0∉[63.0-63.0]±5.0,2026-07-14
+3827601,DELPHI,145525,RENAULT TRAFIC III Fourgon (FG_) [GF357XP],joints-rotule-et-composants-associs,OE_BRAND,T2_DUR,height=77.0∉[63.0-63.0]±5.0,2026-07-14
+SM0155,Shafer,31997,CITROEN C5 III (RD_) [BD577NW],joints-rotule-et-composants-associs,PONT,T2_DUR,"thread=M 16 x 1,5∉['r-m12×1,25', 'm14 x 1,5', 'm14x1.5 rht']",2026-07-14
+SM2308,Shafer,138027,RENAULT TRAFIC III Fourgon (FG_) [FP456BK],joints-rotule-et-composants-associs,PONT,T2_DUR,height=88.0∉[63.0-63.0]±5.0,2026-07-14
+SM4539,Shafer,10929,VW TIGUAN (5N_) [DG341TH],joints-rotule-et-composants-associs,PONT,T2_DUR,thread=M18x1.5∉['m12x1.5 rht'],2026-07-14
+SM6668,Shafer,10929,VW TIGUAN (5N_) [DG341TH],joints-rotule-et-composants-associs,PONT,T2_DUR,thread=M18x1.5∉['m12x1.5 rht'],2026-07-14
+SM7219,Shafer,138027,RENAULT TRAFIC III Fourgon (FG_) [FP456BK],joints-rotule-et-composants-associs,PONT,T2_DUR,height=87.0∉[63.0-63.0]±5.0,2026-07-14
+SM7219,Shafer,145525,RENAULT TRAFIC III Fourgon (FG_) [GF357XP],joints-rotule-et-composants-associs,PONT,T2_DUR,height=87.0∉[63.0-63.0]±5.0,2026-07-14
+13046071882,ATE,106279,VOLVO V40 Berline (525) [DL479JY],plaquettes-de-frein,OE_BRAND,T2_DUR,thickness=20.6∉[16.0-18.5]±2.0,2026-07-14
+13046071942,ATE,101110,FORD TRANSIT V363 [DG503JB],plaquettes-de-frein,OE_BRAND,T2_DUR,width=123.0∉[136.9-172.0]±3.0 ; height=52.0∉[58.5-68.8]±5.0,2026-07-14
+13047028202,ATE,10878,CITROEN DS5 [BV776KW],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.6∉[103.8-180.1]±3.0,2026-07-14
+13047028202,ATE,10929,VW TIGUAN (5N_) [DG341TH],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.6∉[105.2-155.2]±3.0,2026-07-14
+13047028202,ATE,11130,PEUGEOT EXPERT Fourgon [HG634ZT],plaquettes-de-frein,OE_BRAND,T2_DUR,height=52.9∉[58.5-67.4]±5.0,2026-07-14
+13047028202,ATE,26848,AUDI A4 B8 (8K2) [AD591BQ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.6∉[155.2-187.9]±3.0 ; height=52.9∉[67.0-73.0]±5.0,2026-07-14
+13047028202,ATE,119766,VW TIGUAN (AD1 AX1) [GA448XJ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.6∉[123.0-175.1]±3.0,2026-07-14
+13047028202,ATE,132326,AUDI A6 C8 Avant (4A5) [GG059DG],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.6∉[129.0-251.0]±3.0 ; height=52.9∉[58.0-105.0]±5.0,2026-07-14
+2074701,TEXTAR,19413,VW CRAFTER 30-50 Fourgon (2E_) [AQ302BG],plaquettes-de-frein,OE_BRAND,T2_DUR,height=54.6∉[63.0-76.5]±5.0,2026-07-14
+2074701,TEXTAR,114486,MERCEDES GLC (X253) [DX242MG],plaquettes-de-frein,OE_BRAND,T2_DUR,width=148.7∉[122.5-142.0]±3.0 ; height=54.6∉[64.0-109.5]±5.0,2026-07-14
+2115201,TEXTAR,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],plaquettes-de-frein,OE_BRAND,T2_DUR,height=109.5∉[56.1-92.7]±5.0,2026-07-14
+2115201,TEXTAR,118515,MERCEDES CLASSE E (W213) [FB769WJ],plaquettes-de-frein,OE_BRAND,T2_DUR,height=109.5∉[55.4-92.7]±5.0,2026-07-14
+2210101,TEXTAR,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],plaquettes-de-frein,OE_BRAND,T2_DUR,width=118.8∉[160.1-175.1]±3.0 ; height=46.2∉[64.6-69.6]±5.0,2026-07-14
+2280301,TEXTAR,117855,RENAULT MEGANE IV [EA063ZY],plaquettes-de-frein,OE_BRAND,T2_DUR,width=142.1∉[87.0-129.0]±3.0,2026-07-14
+2281301,TEXTAR,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],plaquettes-de-frein,OE_BRAND,T2_DUR,width=155.3∉[137.0-137.0]±3.0 ; height=71.0∉[51.0-51.0]±5.0,2026-07-14
+2355402,TEXTAR,10929,VW TIGUAN (5N_) [DG341TH],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[105.2-155.2]±3.0,2026-07-14
+2355402,TEXTAR,11130,PEUGEOT EXPERT Fourgon [HG634ZT],plaquettes-de-frein,OE_BRAND,T2_DUR,height=53.0∉[58.5-67.4]±5.0,2026-07-14
+2355402,TEXTAR,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[137.0-137.0]±3.0,2026-07-14
+2355402,TEXTAR,26848,AUDI A4 B8 (8K2) [AD591BQ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[155.2-187.9]±3.0 ; height=53.0∉[67.0-73.0]±5.0,2026-07-14
+2355402,TEXTAR,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[160.1-175.1]±3.0 ; height=53.0∉[64.6-69.6]±5.0 ; thickness=17.2∉[19.9-20.0]±2.0,2026-07-14
+2355402,TEXTAR,119766,VW TIGUAN (AD1 AX1) [GA448XJ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[123.0-175.1]±3.0,2026-07-14
+2391401,TEXTAR,26848,AUDI A4 B8 (8K2) [AD591BQ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=105.5∉[155.2-187.9]±3.0 ; height=55.9∉[67.0-73.0]±5.0,2026-07-14
+2391401,TEXTAR,119766,VW TIGUAN (AD1 AX1) [GA448XJ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=105.5∉[123.0-175.1]±3.0,2026-07-14
+2433301,TEXTAR,2481,PORSCHE CAYENNE 92A [EM561AQ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=155.1∉[187.4-209.5]±3.0 ; thickness=20.0∉[14.2-17.2]±2.0,2026-07-14
+2433301,TEXTAR,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],plaquettes-de-frein,OE_BRAND,T2_DUR,width=155.1∉[160.1-175.1]±3.0,2026-07-14
+2456301,TEXTAR,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],plaquettes-de-frein,OE_BRAND,T2_DUR,width=109.4∉[160.1-175.1]±3.0 ; height=53.3∉[64.6-69.6]±5.0 ; thickness=17.7∉[19.9-20.0]±2.0,2026-07-14
+2470601,TEXTAR,10929,VW TIGUAN (5N_) [DG341TH],plaquettes-de-frein,OE_BRAND,T2_DUR,height=71.6∉[56.4-66.5]±5.0,2026-07-14
+2471001,TEXTAR,117840,RENAULT TALISMAN (LP_) [EK072TT],plaquettes-de-frein,OE_BRAND,T2_DUR,width=155.1∉[106.0-142.1]±3.0,2026-07-14
+2568301,TEXTAR,10929,VW TIGUAN (5N_) [DG341TH],plaquettes-de-frein,OE_BRAND,T2_DUR,width=160.2∉[105.2-155.2]±3.0,2026-07-14
+GDB1328,TRW,10929,VW TIGUAN (5N_) [DG341TH],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[105.2-155.2]±3.0,2026-07-14
+GDB1328,TRW,11130,PEUGEOT EXPERT Fourgon [HG634ZT],plaquettes-de-frein,OE_BRAND,T2_DUR,height=52.9∉[58.5-67.4]±5.0,2026-07-14
+GDB1328,TRW,26848,AUDI A4 B8 (8K2) [AD591BQ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[155.2-187.9]±3.0 ; height=52.9∉[67.0-73.0]±5.0,2026-07-14
+GDB1328,TRW,119766,VW TIGUAN (AD1 AX1) [GA448XJ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[123.0-175.1]±3.0,2026-07-14
+GDB1622,TRW,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],plaquettes-de-frein,OE_BRAND,T2_DUR,width=105.5∉[137.0-137.0]±3.0,2026-07-14
+GDB1622,TRW,26848,AUDI A4 B8 (8K2) [AD591BQ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=105.5∉[155.2-187.9]±3.0 ; height=56.0∉[67.0-73.0]±5.0,2026-07-14
+GDB1622,TRW,119766,VW TIGUAN (AD1 AX1) [GA448XJ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=105.5∉[123.0-175.1]±3.0,2026-07-14
+GDB1622,TRW,132326,AUDI A6 C8 Avant (4A5) [GG059DG],plaquettes-de-frein,OE_BRAND,T2_DUR,width=105.5∉[129.0-251.0]±3.0,2026-07-14
+GDB1683,TRW,31997,CITROEN C5 III (RD_) [BD577NW],plaquettes-de-frein,OE_BRAND,T2_DUR,height=72.0∉[57.0-66.4]±5.0,2026-07-14
+GDB1918,TRW,10929,VW TIGUAN (5N_) [DG341TH],plaquettes-de-frein,OE_BRAND,T2_DUR,width=175.2∉[105.2-155.2]±3.0,2026-07-14
+GDB1926,TRW,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],plaquettes-de-frein,OE_BRAND,T2_DUR,height=59.3∉[51.0-51.0]±5.0,2026-07-14
+GDB1982,TRW,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],plaquettes-de-frein,OE_BRAND,T2_DUR,width=169.1∉[137.0-137.0]±3.0 ; height=69.1∉[51.0-51.0]±5.0,2026-07-14
+GDB2042,TRW,119766,VW TIGUAN (AD1 AX1) [GA448XJ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=104.2∉[123.0-175.1]±3.0,2026-07-14
+GDB2086,TRW,101110,FORD TRANSIT V363 [DG503JB],plaquettes-de-frein,OE_BRAND,T2_DUR,width=123.1∉[136.9-172.0]±3.0 ; height=52.0∉[58.5-68.8]±5.0,2026-07-14
+GDB2152,TRW,117855,RENAULT MEGANE IV [EA063ZY],plaquettes-de-frein,OE_BRAND,T2_DUR,width=142.0∉[87.0-129.0]±3.0,2026-07-14
+GDB2193,TRW,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],plaquettes-de-frein,OE_BRAND,T2_DUR,width=155.2∉[137.0-137.0]±3.0 ; height=70.5∉[51.0-51.0]±5.0,2026-07-14
+LP1423,DELPHI,31011,BMW X3 (E83) [AS160HD],plaquettes-de-frein,OE_BRAND,T2_DUR,height=43.7∉[59.0-64.2]±5.0,2026-07-14
+LP1920,DELPHI,26848,AUDI A4 B8 (8K2) [AD591BQ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=116.4∉[155.2-187.9]±3.0 ; height=59.0∉[67.0-73.0]±5.0,2026-07-14
+LP2709,DELPHI,119766,VW TIGUAN (AD1 AX1) [GA448XJ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=104.1∉[123.0-175.1]±3.0,2026-07-14
+SB20961,Shafer,10929,VW TIGUAN (5N_) [DG341TH],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[105.2-155.2]±3.0,2026-07-14
+SB20961,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[137.0-137.0]±3.0,2026-07-14
+SB20961,Shafer,26848,AUDI A4 B8 (8K2) [AD591BQ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[155.2-187.9]±3.0 ; height=53.0∉[67.0-73.0]±5.0,2026-07-14
+SB20961,Shafer,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],plaquettes-de-frein,OE_BRAND,T2_DUR,width=87.0∉[160.1-175.1]±3.0 ; height=53.0∉[64.6-69.6]±5.0 ; thickness=17.0∉[19.9-20.0]±2.0,2026-07-14
+SB21190,Shafer,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],plaquettes-de-frein,PONT,T2_DUR,width=156.5∉[160.1-175.1]±3.0 ; height=52.2∉[64.6-69.6]±5.0,2026-07-14
+SB23131,Shafer,19413,VW CRAFTER 30-50 Fourgon (2E_) [AQ302BG],plaquettes-de-frein,PONT,T2_DUR,height=54.7∉[63.0-76.5]±5.0,2026-07-14
+SB23224,Shafer,11130,PEUGEOT EXPERT Fourgon [HG634ZT],plaquettes-de-frein,OE_BRAND,T2_DUR,height=51.0∉[58.5-67.4]±5.0,2026-07-14
+SB23224,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],plaquettes-de-frein,OE_BRAND,T2_DUR,width=95.0∉[137.0-137.0]±3.0,2026-07-14
+SB23234,Shafer,10929,VW TIGUAN (5N_) [DG341TH],plaquettes-de-frein,PONT,T2_DUR,height=51.0∉[56.4-66.5]±5.0,2026-07-14
+SB23482,Shafer,101110,FORD TRANSIT V363 [DG503JB],plaquettes-de-frein,OE_BRAND,T2_DUR,height=51.8∉[58.5-68.8]±5.0 ; width=122.8∉[136.9-172.0]±3.0,2026-07-14
+SB23914,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],plaquettes-de-frein,OE_BRAND,T2_DUR,width=106.0∉[137.0-137.0]±3.0,2026-07-14
+SB23914,Shafer,26848,AUDI A4 B8 (8K2) [AD591BQ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=106.0∉[155.2-187.9]±3.0 ; height=56.0∉[67.0-73.0]±5.0,2026-07-14
+SB24332,Shafer,2481,PORSCHE CAYENNE 92A [EM561AQ],plaquettes-de-frein,OE_BRAND,T2_DUR,thickness=19.5∉[14.2-17.2]±2.0 ; width=155.3∉[187.4-209.5]±3.0,2026-07-14
+SB24332,Shafer,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],plaquettes-de-frein,OE_BRAND,T2_DUR,width=155.3∉[160.1-175.1]±3.0,2026-07-14
+SB24483,Shafer,26848,AUDI A4 B8 (8K2) [AD591BQ],plaquettes-de-frein,OE_BRAND,T2_DUR,width=106.0∉[155.2-187.9]±3.0 ; height=56.0∉[67.0-73.0]±5.0,2026-07-14
+SB24765,Shafer,19354,PEUGEOT 207/207+ (WA_ WC_) [DE.683EF],plaquettes-de-frein,OE_BRAND,T2_DUR,thickness=15.0∉[19.0-19.0]±2.0 ; width=87.5∉[137.0-137.0]±3.0,2026-07-14
+SB29200,Shafer,31136,TOYOTA RAV 4 III (A3) [AC160HD],plaquettes-de-frein,PONT,T2_DUR,width=169.0∉[96.5-146.4]±3.0 ; height=73.0∉[49.0-57.0]±5.0 ; thickness=21.0∉[15.2-17.8]±2.0,2026-07-14
+SB29200,Shafer,114486,MERCEDES GLC (X253) [DX242MG],plaquettes-de-frein,PONT,T2_DUR,width=169.0∉[122.5-142.0]±3.0 ; thickness=21.0∉[16.1-18.9]±2.0,2026-07-14
+SH140.87,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=18.0∉[78.0-96.0]±3.0 ; outer=62.0∉[198.5-208.0]±2.0,2026-07-14
+SH140.94,Shafer,19413,VW CRAFTER 30-50 Fourgon (2E_) [AQ302BG],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=24.56∉[90.5-94.5]±3.0 ; outer=89.92∉[152.0-175.0]±2.0,2026-07-14
+SH141.05K,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=39.0∉[78.0-96.0]±3.0 ; outer=74.0∉[198.5-208.0]±2.0,2026-07-14
+SH141.08,Shafer,11130,PEUGEOT EXPERT Fourgon [HG634ZT],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,width=40.0∉[44.0-44.0]±3.0,2026-07-14
+SH141.09,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,width=57.0∉[78.0-96.0]±3.0 ; outer=78.0∉[198.5-208.0]±2.0,2026-07-14
+SH141.47K,Shafer,19413,VW CRAFTER 30-50 Fourgon (2E_) [AQ302BG],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=23.0∉[90.5-94.5]±3.0 ; outer=100.0∉[152.0-175.0]±2.0,2026-07-14
+SH150.19,Shafer,31011,BMW X3 (E83) [AS160HD],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=37.0∉[41.0-45.1]±3.0 ; outer=75.0∉[85.0-90.3]±2.0,2026-07-14
+SH150.19K,Shafer,31011,BMW X3 (E83) [AS160HD],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=37.0∉[41.0-45.1]±3.0 ; outer=75.0∉[85.0-90.3]±2.0,2026-07-14
+SH150.40,Shafer,31011,BMW X3 (E83) [AS160HD],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=84.0∉[41.0-45.1]±3.0 ; outer=147.0∉[85.0-90.3]±2.0,2026-07-14
+SH150.40K,Shafer,31011,BMW X3 (E83) [AS160HD],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=84.0∉[41.0-45.1]±3.0 ; outer=147.0∉[85.0-90.3]±2.0,2026-07-14
+SH150.46,Shafer,31011,BMW X3 (E83) [AS160HD],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,outer=100.0∉[85.0-90.3]±2.0,2026-07-14
+SH150.46K,Shafer,31011,BMW X3 (E83) [AS160HD],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,outer=100.0∉[85.0-90.3]±2.0,2026-07-14
+SH151.08,Shafer,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.76∉[68.0-84.0]±3.0 ; outer=59.13∉[136.0-137.0]±2.0,2026-07-14
+SH151.08,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.76∉[78.0-96.0]±3.0 ; outer=59.13∉[198.5-208.0]±2.0,2026-07-14
+SH151.08K,Shafer,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.76∉[68.0-84.0]±3.0 ; outer=59.13∉[136.0-137.0]±2.0,2026-07-14
+SH151.08K,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.76∉[78.0-96.0]±3.0 ; outer=59.13∉[198.5-208.0]±2.0,2026-07-14
+SH151.14,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.76∉[78.0-96.0]±3.0 ; outer=59.13∉[198.5-208.0]±2.0,2026-07-14
+SH151.14K,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.76∉[78.0-96.0]±3.0 ; outer=59.13∉[198.5-208.0]±2.0,2026-07-14
+SH151.24,Shafer,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.64∉[79.0-79.0]±3.0 ; outer=59.98∉[148.0-148.0]±2.0,2026-07-14
+SH151.36,Shafer,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=18.5∉[79.0-79.0]±3.0 ; outer=50.0∉[148.0-148.0]±2.0,2026-07-14
+SH151.36K,Shafer,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=18.5∉[79.0-79.0]±3.0 ; outer=50.0∉[148.0-148.0]±2.0,2026-07-14
+SH151.38,Shafer,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=20.13∉[79.0-79.0]±3.0 ; outer=67.93∉[148.0-148.0]±2.0,2026-07-14
+SH151.38K,Shafer,108006,MERCEDES CLASSE C T-Model (S205) [DR860EY],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=20.13∉[79.0-79.0]±3.0 ; outer=67.93∉[148.0-148.0]±2.0,2026-07-14
+SH152.02K,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.76∉[78.0-96.0]±3.0 ; outer=59.13∉[198.5-208.0]±2.0,2026-07-14
+SH152.59K,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,outer=189.0∉[198.5-208.0]±2.0,2026-07-14
+SH153.14,Shafer,119852,FIAT DOBLO Cargo (263_) [FP271DD],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,outer=64.0∉[74.0-120.0]±2.0,2026-07-14
+SH153.14,Shafer,141968,RENAULT CLIO V (B7_) [GB370JS],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,outer=64.0∉[72.0-122.5]±2.0,2026-07-14
+SH153.14K,Shafer,119852,FIAT DOBLO Cargo (263_) [FP271DD],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,outer=64.0∉[74.0-120.0]±2.0,2026-07-14
+SH153.16,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.76∉[78.0-96.0]±3.0 ; outer=59.13∉[198.5-208.0]±2.0,2026-07-14
+SH153.16K,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.76∉[78.0-96.0]±3.0 ; outer=59.13∉[198.5-208.0]±2.0,2026-07-14
+SH153.60K,Shafer,10878,CITROEN DS5 [BV776KW],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,outer=58.0∉[82.0-129.0]±2.0,2026-07-14
+SH154.10K,Shafer,132326,AUDI A6 C8 Avant (4A5) [GG059DG],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=50.0∉[40.5-40.5]±3.0 ; outer=96.0∉[102.0-102.0]±2.0,2026-07-14
+SH154.13K,Shafer,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=14.73∉[68.0-84.0]±3.0 ; outer=50.29∉[136.0-137.0]±2.0,2026-07-14
+SH154.17K,Shafer,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=14.73∉[68.0-84.0]±3.0 ; outer=50.29∉[136.0-137.0]±2.0,2026-07-14
+SH154.23,Shafer,10929,VW TIGUAN (5N_) [DG341TH],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,width=37.0∉[70.0-70.0]±3.0 ; outer=66.0∉[136.0-136.0]±2.0,2026-07-14
+SH154.23K,Shafer,10929,VW TIGUAN (5N_) [DG341TH],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,width=37.0∉[70.0-70.0]±3.0 ; outer=66.0∉[136.0-136.0]±2.0,2026-07-14
+SH154.26K,Shafer,106279,VOLVO V40 Berline (525) [DL479JY],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,width=37.0∉[60.0-92.0]±3.0 ; outer=68.0∉[136.0-138.0]±2.0,2026-07-14
+SH154.50K,Shafer,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.64∉[68.0-84.0]±3.0 ; outer=50.29∉[136.0-137.0]±2.0,2026-07-14
+SH154.50K,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=16.64∉[78.0-96.0]±3.0 ; outer=50.29∉[198.5-208.0]±2.0,2026-07-14
+SH154.65,Shafer,10929,VW TIGUAN (5N_) [DG341TH],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=48.0∉[70.0-70.0]±3.0 ; outer=88.0∉[136.0-136.0]±2.0,2026-07-14
+SH154.65K,Shafer,10929,VW TIGUAN (5N_) [DG341TH],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=48.0∉[70.0-70.0]±3.0 ; outer=88.0∉[136.0-136.0]±2.0,2026-07-14
+SH155.77K,Shafer,29956,RENAULT MEGANE III (BZ0/1_ B3_) [DF541KN],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=45.0∉[39.0-39.0]±3.0 ; outer=55.0∉[80.0-80.0]±2.0,2026-07-14
+SH155.77K,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=45.0∉[39.0-39.0]±3.0 ; outer=55.0∉[80.0-80.0]±2.0,2026-07-14
+SH155.78,Shafer,117855,RENAULT MEGANE IV [EA063ZY],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,outer=55.0∉[80.0-136.0]±2.0,2026-07-14
+SH155.78K,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=48.0∉[39.0-39.0]±3.0 ; outer=55.0∉[80.0-80.0]±2.0,2026-07-14
+SH155.78K,Shafer,117855,RENAULT MEGANE IV [EA063ZY],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,outer=55.0∉[80.0-136.0]±2.0,2026-07-14
+SH157.12,Shafer,59067,VW GOLF VII (5G1 BQ1 BE1 BE2) [DY581ZT],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=15.49∉[68.0-84.0]±3.0 ; outer=50.29∉[136.0-137.0]±2.0,2026-07-14
+SH157.12,Shafer,101110,FORD TRANSIT V363 [DG503JB],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=15.49∉[78.0-96.0]±3.0 ; outer=50.29∉[198.5-208.0]±2.0,2026-07-14
+SH157.12K,Shafer,31011,BMW X3 (E83) [AS160HD],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,width=15.49∉[41.0-45.1]±3.0 ; outer=50.29∉[85.0-90.3]±2.0,2026-07-14
+SH159.31,Shafer,11130,PEUGEOT EXPERT Fourgon [HG634ZT],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,width=37.0∉[44.0-44.0]±3.0 ; outer=82.5∉[86.0-86.0]±2.0,2026-07-14
+SH159.31K,Shafer,11130,PEUGEOT EXPERT Fourgon [HG634ZT],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=37.0∉[44.0-44.0]±3.0 ; outer=82.5∉[86.0-86.0]±2.0,2026-07-14
+SH159.37,Shafer,11130,PEUGEOT EXPERT Fourgon [HG634ZT],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,width=59.2∉[44.0-44.0]±3.0 ; outer=128.0∉[86.0-86.0]±2.0,2026-07-14
+SH159.44,Shafer,31997,CITROEN C5 III (RD_) [BD577NW],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,width=36.0∉[44.0-44.0]±3.0,2026-07-14
+SH159.44K,Shafer,31997,CITROEN C5 III (RD_) [BD577NW],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=36.0∉[44.0-44.0]±3.0,2026-07-14
+SH159.53K,Shafer,31536,RENAULT MEGANE III K9K846 [CA177WY],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=48.0∉[39.0-39.0]±3.0 ; outer=62.0∉[80.0-80.0]±2.0,2026-07-14
+SH159.54,Shafer,31997,CITROEN C5 III (RD_) [BD577NW],roulement-de-roue-et-moyeu-de-roue,PONT,T2_DUR,width=51.0∉[44.0-44.0]±3.0 ; outer=62.0∉[83.0-83.0]±2.0,2026-07-14
+SH168.91K,Shafer,34725,NISSAN JUKE (F15) [DY581ZR],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=40.7∉[75.2-97.5]±3.0 ; outer=93.0∉[136.0-148.0]±2.0,2026-07-14
+SH178.05,Shafer,132326,AUDI A6 C8 Avant (4A5) [GG059DG],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=82.4∉[40.5-40.5]±3.0 ; outer=66.0∉[102.0-102.0]±2.0,2026-07-14
+SH178.05K,Shafer,132326,AUDI A6 C8 Avant (4A5) [GG059DG],roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,width=82.4∉[40.5-40.5]±3.0 ; outer=66.0∉[102.0-102.0]±2.0,2026-07-14

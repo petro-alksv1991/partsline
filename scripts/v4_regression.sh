@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Suite de non-régression V4 — UNE commande (npm run v4:regression). PASS/FAIL par assertion.
-# À exécuter AVANT toute bascule et APRÈS chaque re-build mensuel de l'index.
-# Exit 0 = tout PASS · 1 = au moins un FAIL. Zéro DB, zéro VIS (shadow sur /tmp/allstock.tsv).
+# Набір нерегресії V4 — ОДНА команда (npm run v4:regression). PASS/FAIL по кожному асерту.
+# Запускати ПЕРЕД будь-яким перемиканням і ПІСЛЯ кожної щомісячної перебудови індексу.
+# Exit 0 = все PASS · 1 = хоча б один FAIL. Нуль DB, нуль VIS (shadow на /tmp/allstock.tsv).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,7 +17,17 @@ cat > /tmp/v4_fixtures.json <<'EOF'
  {"plate":"EM561AQ","kType":2481,"cats":["compresseur-de-climatisation","filtres-carburant","filtres-huiles","filtres-air","plaquettes-de-frein"]},
  {"plate":"DG503JB","kType":101110,"cats":["filtres-carburant","filtres-huiles","filtres-air","plaquettes-de-frein","disques-de-frein"]},
  {"plate":"DS914AA","kType":106266,"cats":["compresseur-de-climatisation","filtres-carburant","filtres-huiles","filtres-air","plaquettes-de-frein"]},
- {"plate":"CA177WY","kType":31536,"cats":["filtres-carburant","filtres-huiles","plaquettes-de-frein"]}
+ {"plate":"CA177WY","kType":31536,"cats":["filtres-carburant","filtres-huiles","plaquettes-de-frein"]},
+ {"plate":"BD577NW","kType":31997,"cats":["filtres-air"]},
+ {"plate":"AD591BQ","kType":26848,"cats":["filtre-d-habitacle"]},
+ {"plate":"DG341TH","kType":10929,"cats":["composants-et-courroie-accessoire"]},
+ {"plate":"DY581ZT","kType":59067,"cats":["bras-de-suspension-et-composants-associs"]},
+ {"plate":"BV776KW","kType":10878,"cats":["joints-rotule-et-composants-associs"]},
+ {"plate":"QA-kt111920","kType":111920,"cats":["plaquettes-de-frein"]},
+ {"plate":"QA-kt55508","kType":55508,"cats":["plaquettes-de-frein"]},
+ {"plate":"QA-kt10442","kType":10442,"cats":["compresseur-de-climatisation","composants-de-direction"]},
+ {"plate":"QA-kt16882","kType":16882,"cats":["amortisseur"]},
+ {"plate":"QA-kt33866","kType":33866,"cats":["disques-de-frein"]}
 ]
 EOF
 

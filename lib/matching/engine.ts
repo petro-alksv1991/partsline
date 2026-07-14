@@ -166,12 +166,12 @@ export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], op
   return { linkedRefs, artNoIndex, oeIndex, oeToConstructors, oeToGroups, genArtIds, artNoToGenerics, oeToGenerics, meta: { kType, nodeIds, engineIds, pArticles: p.articles.length, mArticles: mAll.length, mExtra, pages: p.pages + mPages, truncatedHard: hard } };
 }
 
-// ── MATCHING_V4 : combined call pair-based (getArticles legacyArticleIds × linkageTargetId) ──
-// L'identité pair-based d'un SKU = ses legacyArticleId (résolus offline, lib/matching/sku-legacy-index.json).
-// Ici on demande à TecDoc, parmi une liste de legacyArticleId candidats, lesquels sont LIÉS au véhicule
-// (P ∪ moteurs M). Retour = set des legacyArticleId liés → l'appelant teste l'intersection par SKU.
-// PAS de nodeIds (les legacyArticleId scopent déjà les articles précis — plus de résolution d'arbre).
-export const V4_CHUNK = 1000; // limite PROUVÉE (scripts/v4_probe.py) : ≥2000 = échec SILENCIEUX (0 résultat, pas d'erreur).
+// ── MATCHING_V4 : pair-based комбінований виклик (getArticles legacyArticleIds × linkageTargetId) ──
+// Pair-based ідентичність SKU = його legacyArticleId (розв'язані offline, lib/matching/sku-legacy-index.json).
+// Тут питаємо TecDoc, які з переліку кандидатів legacyArticleId ЗВ'ЯЗАНІ з авто
+// (P ∪ двигуни M). Повертається set зв'язаних legacyArticleId → викликач перевіряє перетин по SKU.
+// БЕЗ nodeIds (legacyArticleId уже точно окреслюють артикули — жодної резолюції дерева).
+export const V4_CHUNK = 1000; // ДОВЕДЕНА межа (scripts/v4_probe.py): ≥2000 = ТИХИЙ збій (0 результатів, без помилки).
 export async function fetchLinkedLegacyIds(kType: number, candidateIds: number[], opts: { engineIds?: number[]; post?: Poster } = {}): Promise<Set<number>> {
   const post = opts.post ?? defaultPost;
   const { provider } = cfg();
@@ -182,7 +182,7 @@ export async function fetchLinkedLegacyIds(kType: number, candidateIds: number[]
   for (const [id, type] of targets) {
     for (let i = 0; i < ids.length; i += V4_CHUNK) {
       const chunk = ids.slice(i, i + V4_CHUNK);
-      // GARDE-FOU (jamais atteint par construction) : ne JAMAIS envoyer >1000 (piège de l'échec silencieux ≥2000).
+      // ЗАПОБІЖНИК (за конструкцією недосяжний): НІКОЛИ не слати >1000 (пастка тихого збою ≥2000).
       if (chunk.length > V4_CHUNK) throw new Error(`V4 legacyArticleIds chunk=${chunk.length} > ${V4_CHUNK} (piège ≥2000)`);
       const j = await post({ getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 1000, page: 1, legacyArticleIds: chunk, linkageTargetId: id, linkageTargetType: type, includeGenericArticles: true } }).catch(() => null);
       for (const a of (j?.articles ?? []) as RawArticle[]) for (const g of a.genericArticles ?? []) if (g.legacyArticleId != null) linked.add(g.legacyArticleId);

@@ -9,7 +9,7 @@ import { computeV4Coverage, type V4Coverage } from "@/lib/matching/v4-coverage";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-// ── I8 : couverture V4 (statique, index × stock — « sans identité TecDoc » ≠ « incompatible ») ──
+// ── I8 : покриття V4 (статично, індекс × сток — «без ідентичності TecDoc» ≠ «несумісний») ──
 async function loadV4Coverage(): Promise<{ cov: V4Coverage | null; error: string | null }> {
   try {
     const products = await prisma.product.findMany({
@@ -50,7 +50,7 @@ export default async function MatchingHealthPage() {
     <main style={{ maxWidth: 1000, margin: "0 auto", padding: "2rem 1rem", fontFamily: "system-ui, sans-serif" }}>
       <h1 style={{ fontSize: "1.5rem", marginBottom: ".25rem" }}>Santé du matching — couverture V4 & fallback</h1>
 
-      {/* ── I8 : couverture V4 (identité pair-based vs sans identité vs chimie) ── */}
+      {/* ── I8 : покриття V4 (pair-based ідентичність vs без ідентичності vs хімія) ── */}
       <section style={{ marginBottom: "2.5rem" }}>
         <h2 style={{ fontSize: "1.15rem", marginBottom: ".25rem" }}>Couverture V4 (identité pair-based)</h2>
         <p style={{ color: "#666", marginTop: 0, fontSize: ".9rem" }}>

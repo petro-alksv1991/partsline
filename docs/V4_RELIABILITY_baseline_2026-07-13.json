@@ -1,0 +1,361 @@
+{
+ "tag": "baseline_2026-07-13",
+ "vehicules": 99,
+ "combos": 4851,
+ "global": {
+  "v3_shown": 7280,
+  "confirmed": 4469,
+  "conf_rate": 61.39,
+  "fp_candidate": 2811,
+  "fp_rate": 38.61,
+  "fn_candidate": 1986,
+  "fp_shafer": 1417,
+  "fp_nonshafer": 1394,
+  "cardinality_excess": 2190
+ },
+ "by_category": {
+  "amortisseur": {
+   "v3": 50,
+   "conf": 35,
+   "conf_rate": 70.0,
+   "fp": 15,
+   "fn": 0
+  },
+  "arbres-de-transmission-et-diffrentiels": {
+   "v3": 9,
+   "conf": 3,
+   "conf_rate": 33.3,
+   "fp": 6,
+   "fn": 10
+  },
+  "barre-stabilisatrice-et-composants-associs": {
+   "v3": 162,
+   "conf": 104,
+   "conf_rate": 64.2,
+   "fp": 58,
+   "fn": 7
+  },
+  "batterie": {
+   "v3": 17,
+   "conf": 17,
+   "conf_rate": 100.0,
+   "fp": 0,
+   "fn": 0
+  },
+  "botier-de-filtre-huile": {
+   "v3": 34,
+   "conf": 22,
+   "conf_rate": 64.7,
+   "fp": 12,
+   "fn": 0
+  },
+  "bras-de-suspension-et-composants-associs": {
+   "v3": 311,
+   "conf": 120,
+   "conf_rate": 38.6,
+   "fp": 191,
+   "fn": 7
+  },
+  "capteur-abs": {
+   "v3": 32,
+   "conf": 24,
+   "conf_rate": 75.0,
+   "fp": 8,
+   "fn": 0
+  },
+  "capteurs-relais-units-de-commande": {
+   "v3": 11,
+   "conf": 7,
+   "conf_rate": 63.6,
+   "fp": 4,
+   "fn": 35
+  },
+  "cardan": {
+   "v3": 41,
+   "conf": 18,
+   "conf_rate": 43.9,
+   "fp": 23,
+   "fn": 4
+  },
+  "carter-de-distribution": {
+   "v3": 20,
+   "conf": 15,
+   "conf_rate": 75.0,
+   "fp": 5,
+   "fn": 0
+  },
+  "cleaner": {
+   "v3": 0,
+   "conf": 0,
+   "conf_rate": 0,
+   "fp": 0,
+   "fn": 0
+  },
+  "composants-de-direction": {
+   "v3": 174,
+   "conf": 120,
+   "conf_rate": 69.0,
+   "fp": 54,
+   "fn": 3
+  },
+  "composants-de-recirculation-des-gaz-d-chappement": {
+   "v3": 78,
+   "conf": 75,
+   "conf_rate": 96.2,
+   "fp": 3,
+   "fn": 0
+  },
+  "composants-et-courroie-accessoire": {
+   "v3": 274,
+   "conf": 99,
+   "conf_rate": 36.1,
+   "fp": 175,
+   "fn": 145
+  },
+  "compresseur-de-climatisation": {
+   "v3": 114,
+   "conf": 69,
+   "conf_rate": 60.5,
+   "fp": 45,
+   "fn": 0
+  },
+  "condenseur-de-climatisation": {
+   "v3": 10,
+   "conf": 8,
+   "conf_rate": 80.0,
+   "fp": 2,
+   "fn": 0
+  },
+  "coupelle-d-amortisseur": {
+   "v3": 51,
+   "conf": 24,
+   "conf_rate": 47.1,
+   "fp": 27,
+   "fn": 0
+  },
+  "courroie-de-distribution": {
+   "v3": 248,
+   "conf": 76,
+   "conf_rate": 30.6,
+   "fp": 172,
+   "fn": 0
+  },
+  "culbuteur": {
+   "v3": 90,
+   "conf": 55,
+   "conf_rate": 61.1,
+   "fp": 35,
+   "fn": 0
+  },
+  "disques-de-frein": {
+   "v3": 93,
+   "conf": 66,
+   "conf_rate": 71.0,
+   "fp": 27,
+   "fn": 1
+  },
+  "dsodorisant-voiture": {
+   "v3": 0,
+   "conf": 0,
+   "conf_rate": 0,
+   "fp": 0,
+   "fn": 0
+  },
+  "etrier-de-frein": {
+   "v3": 44,
+   "conf": 32,
+   "conf_rate": 72.7,
+   "fp": 12,
+   "fn": 0
+  },
+  "filtre-d-habitacle": {
+   "v3": 762,
+   "conf": 558,
+   "conf_rate": 73.2,
+   "fp": 204,
+   "fn": 129
+  },
+  "filtre-de-transmission-automatique": {
+   "v3": 119,
+   "conf": 99,
+   "conf_rate": 83.2,
+   "fp": 20,
+   "fn": 16
+  },
+  "filtres-air": {
+   "v3": 858,
+   "conf": 459,
+   "conf_rate": 53.5,
+   "fp": 399,
+   "fn": 87
+  },
+  "filtres-carburant": {
+   "v3": 435,
+   "conf": 328,
+   "conf_rate": 75.4,
+   "fp": 107,
+   "fn": 203
+  },
+  "filtres-huiles": {
+   "v3": 618,
+   "conf": 463,
+   "conf_rate": 74.9,
+   "fp": 155,
+   "fn": 236
+  },
+  "injecteur": {
+   "v3": 106,
+   "conf": 89,
+   "conf_rate": 84.0,
+   "fp": 17,
+   "fn": 43
+  },
+  "joint": {
+   "v3": 0,
+   "conf": 0,
+   "conf_rate": 0,
+   "fp": 0,
+   "fn": 7
+  },
+  "joint-d-tanchit-vilebrequin": {
+   "v3": 43,
+   "conf": 34,
+   "conf_rate": 79.1,
+   "fp": 9,
+   "fn": 0
+  },
+  "joint-de-cache-culbuteurs": {
+   "v3": 55,
+   "conf": 38,
+   "conf_rate": 69.1,
+   "fp": 17,
+   "fn": 0
+  },
+  "joint-spi-diffrentiel": {
+   "v3": 0,
+   "conf": 0,
+   "conf_rate": 0,
+   "fp": 0,
+   "fn": 62
+  },
+  "joints-rotule-et-composants-associs": {
+   "v3": 179,
+   "conf": 121,
+   "conf_rate": 67.6,
+   "fp": 58,
+   "fn": 291
+  },
+  "kit-de-protection-d-amortisseur-et-bute-lastique-de-suspension": {
+   "v3": 22,
+   "conf": 21,
+   "conf_rate": 95.5,
+   "fp": 1,
+   "fn": 0
+  },
+  "kit-de-rparation-trier-de-frein": {
+   "v3": 10,
+   "conf": 5,
+   "conf_rate": 50.0,
+   "fp": 5,
+   "fn": 130
+  },
+  "kit-de-vidange-d-huile-pour-transmission-automatique": {
+   "v3": 43,
+   "conf": 36,
+   "conf_rate": 83.7,
+   "fp": 7,
+   "fn": 7
+  },
+  "liquide-de-refroidissement": {
+   "v3": 0,
+   "conf": 0,
+   "conf_rate": 0,
+   "fp": 0,
+   "fn": 0
+  },
+  "liquides-de-transmission": {
+   "v3": 0,
+   "conf": 0,
+   "conf_rate": 0,
+   "fp": 0,
+   "fn": 0
+  },
+  "lubrifiants-moteurs": {
+   "v3": 5,
+   "conf": 5,
+   "conf_rate": 100.0,
+   "fp": 0,
+   "fn": 0
+  },
+  "moteur": {
+   "v3": 23,
+   "conf": 3,
+   "conf_rate": 13.0,
+   "fp": 20,
+   "fn": 0
+  },
+  "nettoyant-plastique": {
+   "v3": 0,
+   "conf": 0,
+   "conf_rate": 0,
+   "fp": 0,
+   "fn": 0
+  },
+  "plaquettes-de-frein": {
+   "v3": 1050,
+   "conf": 672,
+   "conf_rate": 64.0,
+   "fp": 378,
+   "fn": 472
+  },
+  "plaquettes-de-frein-de-stationnement": {
+   "v3": 15,
+   "conf": 14,
+   "conf_rate": 93.3,
+   "fp": 1,
+   "fn": 0
+  },
+  "pompe-eau-et-composants": {
+   "v3": 64,
+   "conf": 28,
+   "conf_rate": 43.8,
+   "fp": 36,
+   "fn": 0
+  },
+  "rcepteur-d-embrayage": {
+   "v3": 16,
+   "conf": 10,
+   "conf_rate": 62.5,
+   "fp": 6,
+   "fn": 18
+  },
+  "roulement-de-roue-et-moyeu-de-roue": {
+   "v3": 854,
+   "conf": 419,
+   "conf_rate": 49.1,
+   "fp": 435,
+   "fn": 52
+  },
+  "soufflet-de-cardan": {
+   "v3": 43,
+   "conf": 11,
+   "conf_rate": 25.6,
+   "fp": 32,
+   "fn": 21
+  },
+  "support-moteur": {
+   "v3": 54,
+   "conf": 34,
+   "conf_rate": 63.0,
+   "fp": 20,
+   "fn": 0
+  },
+  "tmoin-d-usure-plaquette-de-frein": {
+   "v3": 43,
+   "conf": 33,
+   "conf_rate": 76.7,
+   "fp": 10,
+   "fn": 0
+  }
+ }
+}
