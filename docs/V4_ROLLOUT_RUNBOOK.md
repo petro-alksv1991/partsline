@@ -126,3 +126,48 @@ sonde live → SB23723 retiré des FN-cap). Preuve d'origine = V4-gain shadow `v
 
 **Dette : branche `feature/tecdoc-integration` en retard sur `main`** (tout PR #41→#63 : product-sale, home, banner,
 repair-order, product-search async, migrations…). **Rattrapage à planifier** avant tout futur build depuis cette branche.
+
+### Cas FA-067-BG résolu + denylist SB24008 — 2026-07-15
+
+**FA-067-BG = PLAQUE du Fiat Doblo Cargo `kt119852`, PAS une réf pièce.** Le « поганий підбір » signalé par Andrij
+portait sur **ce véhicule**, pas sur un code catalogue à retrouver. La re-recherche `FA067BG` (exacte, fuzzy, cross-OE)
+restait vide car ce n'est pas un article — c'est l'immatriculation qui désigne le kType à auditer. Levée d'ambiguïté
+définitive : **le vrai signal = un mauvais fit SUR le Doblo**, à chercher par triage des pièces affichées sur `kt119852`.
+
+**FP réel trouvé et traité : `SB24008`** (Shafer, « Plaquettes arrière avec plaque », id 2327 · identité cross VALEO 872008,
+dims **L102·H50·É19**). Le véhicule Doblo a des plaquettes arrière LINKED de **L[137–156,5]·H[57–71]** → SB24008 est
+**physiquement trop petit sur 2 dimensions** (T2-dur). C'est une **sur-déclaration** du legacyArticleId Shafer (fichier
+large). **Denylisté** : `productKtypeOverride(id 2327, kt119852, incompatible, note='triage-t2dur-2026-07-15')`.
+→ **Prod : denylist 323 → 324**, allowlist 308, FM834 intact. **Vérifié live** : SB24008 **absent** de `kt119852·plaquettes`.
+
+**Récidive SB24008 (panel + live)** : le même legacyArticleId affiche SB24008 sur **18 combos panel** (tous plaquettes).
+Triage T2 par véhicule → **9 FP additionnels prouvés** (`kt15965, kt19354, kt19413, kt30942, kt32870, kt34931, kt101110,
+kt107941, kt131250` — largeur/hauteur hors gabarit LINKED) + 8 INDÉCIDABLE (T2 MATCH → laissés visibles, prudence Shafer).
+Live confirmé : SB24008 **présent** sur kt101110/kt19413/kt15965 (FP client-facing). **Dry-run** :
+`docs/DENYLIST_SB24008_RECIDIVE_2026-07-15.csv` (9 paires) — **APPLY EN ATTENTE DE GO** (`scripts/v4_recidive.py`).
+
+**Statu-quo Doblo vérifié** : les 6 pièces zone-grise de `kt119852` (`530069130, SX3773, SX1612, FM566, FOE3553D, 171745`)
+sont **toutes `compatible · statuquo-pending-andrij`** (allowlist, visibles) — **aucune n'est denylistée**, aucun conflit
+avec SB24008. État kt119852 : 19 overrides (3 legacy QA + 4 t2dur-07-14 + **1 t2dur-07-15 SB24008** + 11 statuquo).
+
+### Fix granularité de type habitacle (outil seul, zéro prod) — 2026-07-15
+
+Le triage T2 était **trop strict sur le TYPE** de filtre d'habitacle : `SAK306` (« filtre à charbon actif avec polyphénol »)
+était classé FP alors que ses dimensions **fittent** le Doblo (L215∈[175–265]·H21∈[20–30]). Cause : comparaison de type
+en exact-match, sans hiérarchie. **Fix** (`scripts/v4_triage.py`, `norm_filter_type`) : les **variantes de charbon actif**
+(polyphénol/antibactérien/biofonctionnel/antiallergène…) sont **repliées sur la famille de base « charbon actif »**
+(`'charbon actif avec polyphénol' ⊆ 'charbon actif'`). **Portée volontairement étroite** : charbon ≠ particules/pollen
+(familles distinctes) **reste** un mismatch → on ne relâche pas les vraies divergences.
+
+- **Validation** : `SAK306·kt119852` bascule **FP_PROUVÉ → INDÉCIDABLE** (T2 = MATCH). Faux-FP corrigé.
+- **Re-scan denylist T2-dur (58 paires habitacle, seule catégorie affectée)** via `scripts/v4_denylist_rescan.py` :
+  **0 candidat au rollback**. Chaque entrée garde une **preuve dimensionnelle indépendante** (ex. `48540` : le type
+  « antibactérien » est désormais toléré mais `width=173∉[180]` prouve seul le FP). Les 2 seules entrées « type-only »
+  (`SA667/SAK120·kt34725`) sont *charbon ∉ [particules, cartouche]* = charbon-vs-particule, **non** une spécialisation
+  charbon → **correctement maintenues** denylistées.
+- **Conclusion** : le fix corrige l'**outil** (plus de faux-FP type SAK306 aux prochains scans) **sans invalider la
+  denylist actuelle**. Aucun rollback nécessaire.
+
+**Outillage MàJ** : `v4_apply_denylist.ts` dérive désormais la **date de note du nom de CSV** (`DENYLIST_*_YYYY-MM-DD.csv`
+→ `triage-t2dur-YYYY-MM-DD`) ; `v4_rollback_denylist.ts` matche par **préfixe de note** (`triage-t2dur-`, `triage-andrij-`,
+`statuquo-pending-andrij-`) → capture **toutes les partitions de date** (07-14, 07-15, …). Rollback total = **324 tagués**.

@@ -35,6 +35,10 @@ docs/.*.json
 !/scripts/v4_live_sonde.py
 !/scripts/v4_allowlist_statuquo.py
 !/scripts/v4_andrij_verdicts.py
+!/scripts/v4_recidive.py
+!/scripts/v4_denylist_rescan.py
+!/scripts/v4_audit.py
+!/scripts/v4_triage.py
 /docs/*
 !/docs/V4_ROLLOUT_RUNBOOK.md
 !/docs/V4_RELIABILITY_baseline_2026-07-13.json
@@ -44,6 +48,12 @@ docs/.*.json
 !/docs/ALLOWLIST_STATUQUO_2026-07-14.csv
 !/docs/ALLOWLIST_EXCLUSIONS_2026-07-14.csv
 !/docs/ANDRIJ_VERDICTS_2026-07-14.csv
+# ── Données/livrables du 2026-07-15 (denylist SB24008 récidive + audit post-bascule + backlog Andrij v2) ──
+!/docs/DENYLIST_T2DUR_2026-07-15.csv
+!/docs/DENYLIST_SB24008_RECIDIVE_2026-07-15.csv
+!/docs/AUDIT_V3_VS_V4_2026-07-15.md
+!/docs/ANDRIJ_INDECIDABLE_2026-07-15.csv
+!/docs/ANDRIJ_INDECIDABLE_2026-07-15.md
 !/docs/cross-artifacts/
 /docs/cross-artifacts/*
 !/docs/cross-artifacts/brands_to_map.json

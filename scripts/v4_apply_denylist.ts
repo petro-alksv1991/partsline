@@ -50,13 +50,16 @@ function parseCsv(): Array<{ ref: string; ktype: number; note: string; src: stri
   const files = CSVS.length ? CSVS : DEFAULT_CSVS.filter(f => { try { readFileSync(f); return true; } catch { return false; } });
   const seen = new Set<string>(); const out: Array<{ ref: string; ktype: number; note: string; src: string }> = [];
   for (const CSV of files) {
+    // дата note береться з імені CSV (YYYY-MM-DD) → одна логіка для партій різних дат
+    const cdate = (CSV.match(/(\d{4}-\d{2}-\d{2})/) || [, '2026-07-14'])[1];
     const lines = readFileSync(CSV, 'utf8').trim().split('\n').slice(1);
     for (const ln of lines) {
       const cols = ln.split(','); const ref = cols[0].trim(); const ktype = parseInt(cols[2], 10);
       const preuve = (cols[6] || 'T2_DUR').trim();
       const key = `${ref}|${ktype}`;
-      if (seen.has(key)) continue; seen.add(key);         // дедуп пар (sku,kType) TOUTES sources confondues
-      out.push({ ref, ktype, note: NOTE_OF[preuve] || `triage-${preuve.toLowerCase()}-2026-07-14`, src: preuve });
+      if (seen.has(key)) continue; seen.add(key);         // дедуп пар (sku,kType) ВСІ джерела разом
+      const note = (NOTE_OF[preuve] || `triage-${preuve.toLowerCase()}-2026-07-14`).replace('2026-07-14', cdate);
+      out.push({ ref, ktype, note, src: preuve });
     }
   }
   console.log(`[csv] sources : ${files.join(', ')}`);

@@ -27,7 +27,16 @@ cat > /tmp/v4_fixtures.json <<'EOF'
  {"plate":"QA-kt55508","kType":55508,"cats":["plaquettes-de-frein"]},
  {"plate":"QA-kt10442","kType":10442,"cats":["compresseur-de-climatisation","composants-de-direction"]},
  {"plate":"QA-kt16882","kType":16882,"cats":["amortisseur"]},
- {"plate":"QA-kt33866","kType":33866,"cats":["disques-de-frein"]}
+ {"plate":"QA-kt33866","kType":33866,"cats":["disques-de-frein"]},
+ {"plate":"QA-SB24008-15965","kType":15965,"cats":["plaquettes-de-frein"]},
+ {"plate":"QA-SB24008-19354","kType":19354,"cats":["plaquettes-de-frein"]},
+ {"plate":"QA-SB24008-19413","kType":19413,"cats":["plaquettes-de-frein"]},
+ {"plate":"QA-SB24008-30942","kType":30942,"cats":["plaquettes-de-frein"]},
+ {"plate":"QA-SB24008-32870","kType":32870,"cats":["plaquettes-de-frein"]},
+ {"plate":"QA-SB24008-34931","kType":34931,"cats":["plaquettes-de-frein"]},
+ {"plate":"QA-SB24008-107941","kType":107941,"cats":["plaquettes-de-frein"]},
+ {"plate":"QA-SB24008-119852","kType":119852,"cats":["plaquettes-de-frein"]},
+ {"plate":"QA-SB24008-131250","kType":131250,"cats":["plaquettes-de-frein"]}
 ]
 EOF
 

@@ -11,9 +11,10 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
 // симетричний rollback: за замовчуванням denylist+allowlist з тегами; --source=t2dur|andrij|statuquo для націлення
-const NOTES = ['triage-t2dur-2026-07-14', 'triage-andrij-2026-07-14', 'statuquo-pending-andrij-2026-07-14'];
+// префікси (без дати) → відкат ловить УСІ партії будь-якої дати (2026-07-14, 2026-07-15, …)
+const PREFIXES = ['triage-t2dur-', 'triage-andrij-', 'statuquo-pending-andrij-'];
 const srcArg = (process.argv.find(a => a.startsWith('--source=')) || '').split('=')[1];
-const TARGET_NOTES = srcArg ? NOTES.filter(n => n.includes(srcArg)) : NOTES;
+const TARGET_PREFIXES = srcArg ? PREFIXES.filter(n => n.includes(srcArg)) : PREFIXES;
 const APPLY = process.argv.includes('--apply');
 
 if (!process.env.DATABASE_URL) {
@@ -40,7 +41,7 @@ async function main() {
     process.exit(2);
   }
   const CONFIRM_SUFFIX = ' + confirmé ANDRIJ 2026-07-14';
-  const where = { note: { in: TARGET_NOTES } };   // за note (усі статуси: denylist=incompatible, allowlist=compatible)
+  const where = { OR: TARGET_PREFIXES.map(p => ({ note: { startsWith: p } })) };   // за префіксом note (усі дати, усі статуси)
   const targets = await prisma.productKtypeOverride.findMany({ where, select: { id: true, note: true } });
   const byNote: Record<string, number> = {};
   for (const t of targets) byNote[t.note ?? '∅'] = (byNote[t.note ?? '∅'] || 0) + 1;
