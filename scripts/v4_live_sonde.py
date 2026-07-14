@@ -36,7 +36,9 @@ def load_csv(path, cols):
     except Exception: return []
 
 fp12 = [(r[0], int(r[2]), r[5]) for r in load_csv("docs/ANDRIJ_VERDICTS_2026-07-14.csv", ["ref", "marque", "ktype", "plaque", "vehicule", "categorie", "verdict", "source", "date"])]
-fncap = [("FOE441D", 106266, "filtres-huiles"), ("FOE441DH", 106266, "filtres-huiles"), ("SB23723", 101110, "plaquettes-de-frein")]
+# FN-cap відновлені V4, У СТОКУ й видимі live. SB23723 прибрано: коректний V4-gain (kt31536, не kt101110!),
+# але поза стоком (quantityStock=0) → фантом, відфільтрований route.ts:126. Тому не є валідним live-present-чеком.
+fncap = [("FOE441D", 106266, "filtres-huiles"), ("FOE441DH", 106266, "filtres-huiles")]
 sentinelles = [("FE33826D", 29956, "filtres-carburant"), ("FE33826D", 31536, "filtres-carburant"), ("FE33826D", 117855, "filtres-carburant"),
                ("FM921", 29956, "filtres-carburant"), ("FM921", 31536, "filtres-carburant"), ("FM921", 34725, "filtres-carburant"), ("FM921", 117855, "filtres-carburant")]
 allow = load_csv("docs/ALLOWLIST_STATUQUO_2026-07-14.csv", ["ref", "marque", "ktype", "vehicule", "categorie", "canal", "preuve", "raison_brute", "date"])

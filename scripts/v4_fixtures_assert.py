@@ -18,7 +18,10 @@ checks = [
     ("FM921", 117855, True, "СЕНТИНЕЛЬ анти-забруднення"),
     ("FOE441D", 106266, False, "FN cap відновлений"),
     ("FOE441DH", 106266, False, "FN cap відновлений"),
-    ("SB23723", 101110, False, "FN cap відновлений"),
+    # SB23723: виправлено 2026-07-15 — це pad Mégane (kt31536), а НЕ Transit (kt101110). Shadow підтверджує
+    # V4-gain на kt31536 (v4_pair). Але продукт поза стоком live (quantityStock=0) → фантом (route.ts:126),
+    # тож live-невидимий і НЕ є actionable FN. Тримаємо перевірку на правильному kType (shadow-рівень).
+    ("SB23723", 31536, False, "FN cap: V4-gain shadow на kt31536 (поза стоком live)"),
 ]
 ok = True
 print("=== ASSERTIONS FIXTURES (shadow V3 vs V4) ===")

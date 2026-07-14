@@ -107,3 +107,22 @@ Constat via la sonde LIVE (ils s'affichaient encore en prod). **Correctif systé
 Re-scan complet des CSV (denylist T2DUR+ANDRIJ) : **seules ces 2 réfs** étaient concernées → denylistées
 (incompatible, note `triage-andrij-2026-07-14`). **Prod : denylist 321→323, allowlist 308, FM834 intact.**
 Les 12 FP Andrij sont désormais tous neutralisés.
+
+### Bascule V4 EFFECTIVE — 2026-07-14/15
+**`MATCHING_V4=on` actif en prod** via **PR #63** (`feature/matching-v4` → `main`, build `3c59989`) : moteur pair-based
+branché (`route.ts:179` → `classifyStockV4`), index `sku-legacy-index.json` inchangé. Confirmé par le comportement
+live (FE33826D caché par V4 · FM834 gardé visible par allowlist · FM921 caché).
+
+**Sonde live post-bascule (`scripts/v4_live_sonde.py`) = ✅ PASS** (référence : `audit_logs/triage/live_sonde_postbascule.txt`) :
+- 12 FP Andrij absents (denylist 323, dont 19-171593/24.0112 après correctif de format) ;
+- FN-cap FOE441D/FOE441DH présents ;
+- **10 statu-quo de référence restent présents sous V4** → l'allowlist statu-quo protège la zone grise (zéro FN sur les pièces en stock) ;
+- FE33826D/FM921 absents (Option B).
+
+**SB23723 — artefact, PAS un FN** : (1) l'assertion régression `kt101110` était le **mauvais kType** (SB23723 est un pad
+Mégane `kt31536`, pas Transit) ; (2) sur `kt31536` il est **hors stock** (`quantityStock=0`) → filtré comme fantôme
+(`route.ts:126`), donc live-invisible même si V4 le lie. Assertions corrigées (régression → kt31536 shadow-level ;
+sonde live → SB23723 retiré des FN-cap). Preuve d'origine = V4-gain shadow `v4_pair` sur kt31536.
+
+**Dette : branche `feature/tecdoc-integration` en retard sur `main`** (tout PR #41→#63 : product-sale, home, banner,
+repair-order, product-search async, migrations…). **Rattrapage à planifier** avant tout futur build depuis cette branche.
