@@ -37,6 +37,3 @@ docs/.*.json
 /IMPLEMENTATION_REPORT_BINARY_FULL.md
 /RESULTS_BINARY_FULL.md
 /ReadmeAndrij.md
-
-# Artefact de build TypeScript incrémental — jamais versionné (conflits de merge à répétition)
-tsconfig.tsbuildinfo
