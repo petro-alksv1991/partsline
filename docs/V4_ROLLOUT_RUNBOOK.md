@@ -171,3 +171,39 @@ en exact-match, sans hiérarchie. **Fix** (`scripts/v4_triage.py`, `norm_filter_
 **Outillage MàJ** : `v4_apply_denylist.ts` dérive désormais la **date de note du nom de CSV** (`DENYLIST_*_YYYY-MM-DD.csv`
 → `triage-t2dur-YYYY-MM-DD`) ; `v4_rollback_denylist.ts` matche par **préfixe de note** (`triage-t2dur-`, `triage-andrij-`,
 `statuquo-pending-andrij-`) → capture **toutes les partitions de date** (07-14, 07-15, …). Rollback total = **324 tagués**.
+
+### Surveillance automatisée — GitHub Action `v4-weekly-sonde` (2026-07-15)
+
+**Garde hebdomadaire** (`.github/workflows/v4-weekly-sonde.yml`, `cron: lundi 06:00 UTC` + `workflow_dispatch`).
+**Choix GitHub Action vs cron serveur** : dépôt déjà sur GitHub → schedule natif + alerte native (issue via
+`GITHUB_TOKEN`, aucun secret mail) + zéro infra à maintenir. TecDoc s'authentifie par **clé API** → `getVersion`
+marche depuis n'importe quel runner.
+
+**Ce que l'Action vérifie** :
+1. **Sonde live** (`v4_live_sonde.py --base https://partsline.net --ref docs/statuquo_reference.json`) : 12 FP Andrij
+   + 10 SB24008 + FE33826D/FM921 **absents**, FN-cap **présents**, 10 statu-quo de référence **présents**. →
+   **vérification COMPORTEMENTALE de l'intégrité des overrides** (un override denylist perdu = un FP réapparaît =
+   FAIL ; une allowlist perdue = un statu-quo disparaît = FAIL). PASS/FAIL par point, exit code capté.
+2. **Version données TecDoc + couverture** (`v4_check_data_version.py`) : `getVersion` vs
+   `docs/tecdoc_data_version_baseline.txt` → **issue « re-build requis »** si `supplierDataVersion` change ;
+   couverture V4 (index meta) ≥ 4500 sinon FAIL.
+
+**Alertes** : FAIL sonde/couverture → issue `⚠ V4 sonde FAIL` (labels `v4-sonde`,`alert`) ; changement de version →
+issue `🔄 V4 re-build requis` (label `v4-rebuild`).
+
+**Secrets requis** (Settings → Secrets → Actions) : `TECDOC_API_KEY`, `TECDOC_PROVIDER_ID`.
+
+**⚠ Compte exact d'overrides (333/308/1)** : la BD PROD est **IP-whitelistée** (egress) → **inaccessible depuis un
+runner GitHub**. Donc en CI l'intégrité des overrides est **comportementale** (sonde). Le **compte exact** =
+`scripts/v4_override_counts.ts` (sémantique de PLANCHER : FAIL si denylist<333 / allowlist<308 / FM834≠1 →
+détecte une PERTE ; les ajouts sont OK) — à lancer **depuis un contexte whitelisté** (machine user / console DO) :
+`DATABASE_URL=<PROD> npx tsx scripts/v4_override_counts.ts`. Mettre à jour les planchers quand des overrides sont
+ajoutés (ex. après récidive SB24008 : 333/308/1).
+
+**Re-build mensuel** (déclenché par l'issue « re-build requis ») : `v4_build_index.py` (supersession
+`includeReplacedByArticles/Replaces` **à intégrer** — cf. `docs/SHADOW_SUPERSESSION_2026-07-15.md`, gain marginal ~309
+SKU) → `v4_gen_runtime_index.py` → `npm run v4:regression` (doit PASSER) → MAJ `docs/tecdoc_data_version_baseline.txt`.
+
+> **Le chantier code passe en mode maintenance** : plus de développement sans besoin constaté. Les 3 leviers
+> d'optimisation TecDoc sont clos (`getVersion` ✅ ; supersession = fold mensuel ; `linkageCriteria` = NO-GO,
+> `docs/POC2_LINKAGE_CRITERIA_LINKED_2026-07-15.md`).

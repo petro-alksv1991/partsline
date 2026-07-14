@@ -39,6 +39,9 @@ docs/.*.json
 !/scripts/v4_denylist_rescan.py
 !/scripts/v4_audit.py
 !/scripts/v4_triage.py
+# ── Automatisation surveillance hebdo (GitHub Action v4-weekly-sonde) ──
+!/scripts/v4_check_data_version.py
+!/scripts/v4_override_counts.ts
 /docs/*
 !/docs/V4_ROLLOUT_RUNBOOK.md
 !/docs/V4_RELIABILITY_baseline_2026-07-13.json
@@ -54,6 +57,9 @@ docs/.*.json
 !/docs/AUDIT_V3_VS_V4_2026-07-15.md
 !/docs/ANDRIJ_INDECIDABLE_2026-07-15.csv
 !/docs/ANDRIJ_INDECIDABLE_2026-07-15.md
+# ── Baselines de la sonde hebdo (référence statu-quo + version données TecDoc) ──
+!/docs/statuquo_reference.json
+!/docs/tecdoc_data_version_baseline.txt
 !/docs/cross-artifacts/
 /docs/cross-artifacts/*
 !/docs/cross-artifacts/brands_to_map.json
