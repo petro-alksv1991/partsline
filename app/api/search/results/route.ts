@@ -377,13 +377,22 @@ export async function POST(req: Request) {
       // (сторінка-категорія швидка бо 1 категорія/запит; сторінка-плака охоплює всі). Стосується лише
       // каналу v4_pair (v4on); v3_fallback (~1,6%) лишається як є. Кандидати = ідентичність pair-based.
       if (v4on) {
-        const allCand: number[] = [];
+        const candSet = new Set<number>();
         for (const p of specific) {
           const { primary, tolerant } = productIdentity({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title });
-          for (const id of primary) allCand.push(id);
-          for (const id of tolerant) allCand.push(id);
+          for (const id of primary) candSet.add(id);
+          for (const id of tolerant) candSet.add(id);
         }
-        if (allCand.length) await getLinkedLegacyIds(kTypeNumber, allCand, engineIds).catch(() => {});
+        // Reverse-join getLinkedLegacyIds chunké EN SÉRIE domine le cold (~60s pour ~24k candidats catalogue).
+        // Chunks de 1000 en PARALLÈLE BORNÉ (pool 8) → ~6× plus rapide (offline 60→10s), set linked IDENTIQUE.
+        // Pool borné = doux pour TecAlliance (pas de rafale de 25 appels d'un coup). Warm ensuite = cache mémoire.
+        const uniq = [...candSet];
+        const CHUNK = 1000, POOL = 8;
+        const chunks: number[][] = [];
+        for (let i = 0; i < uniq.length; i += CHUNK) chunks.push(uniq.slice(i, i + CHUNK));
+        for (let i = 0; i < chunks.length; i += POOL) {
+          await Promise.all(chunks.slice(i, i + POOL).map(c => getLinkedLegacyIds(kTypeNumber, c, engineIds).catch(() => {})));
+        }
       }
       // Пре-прогрів дерева assembly-group (перший resolveNodeIds тягне getAssemblyGroupFacets, далі кеш)
       // → безпечно розпаралелити категорії нижче без гонки на кеш фасетів.
