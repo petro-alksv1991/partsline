@@ -48,39 +48,27 @@ docs/.*.json
 # ── Grand test trafic 2026-07-15 (outils) ──
 !/scripts/traffic_analysis.py
 !/scripts/traffic_triage.py
+# ── Pipeline résolution fitment Shafer (zone grise) + garde sentinelle — 2026-07-16 ──
+!/scripts/v4_shafer_resolve.py
 /docs/*
+# ── Repo docs = STRICT minimum objectif : runbook + baselines CI + denylists (record + régression) + configs build ──
 !/docs/V4_ROLLOUT_RUNBOOK.md
 !/docs/V4_RELIABILITY_baseline_2026-07-13.json
-# ── Données des overrides prod appliqués le 2026-07-14 (record + rollback) ──
-!/docs/DENYLIST_T2DUR_2026-07-14.csv
-!/docs/DENYLIST_ANDRIJ_2026-07-14.csv
-!/docs/ALLOWLIST_STATUQUO_2026-07-14.csv
-!/docs/ALLOWLIST_EXCLUSIONS_2026-07-14.csv
-!/docs/ANDRIJ_VERDICTS_2026-07-14.csv
-# ── Données/livrables du 2026-07-15 (denylist SB24008 récidive + audit post-bascule + backlog Andrij v2) ──
-!/docs/DENYLIST_T2DUR_2026-07-15.csv
-!/docs/DENYLIST_SB24008_RECIDIVE_2026-07-15.csv
-!/docs/AUDIT_V3_VS_V4_2026-07-15.md
-!/docs/ANDRIJ_INDECIDABLE_2026-07-15.csv
-!/docs/ANDRIJ_INDECIDABLE_2026-07-15.md
-# ── Baselines de la sonde hebdo (référence statu-quo + version données TecDoc) ──
+# baselines sonde hebdo (CI)
 !/docs/statuquo_reference.json
 !/docs/tecdoc_data_version_baseline.txt
-# ── Livrables d'analyse 2026-07-15 (bilan système + audit optim TecDoc + 3 POC leviers) ──
-!/docs/BILAN_MATCHING_2026-07-15.md
-!/docs/AUDIT_OPTIMISATION_TECDOC_2026-07-15.md
-!/docs/POC_LINKAGE_CRITERIA_2026-07-15.md
-!/docs/POC2_LINKAGE_CRITERIA_LINKED_2026-07-15.md
-!/docs/SHADOW_SUPERSESSION_2026-07-15.md
-# ── Grand test trafic 2026-07-15 (livrables + données overrides) ──
-!/docs/GRAND_TEST_TRAFIC_2026-07-15.md
-!/docs/TRAFIC_VEHICULES_2026-07-15.csv
+# DENYLIST appliqués en prod (record + chargés par glob dans v4:regression pour les sentinelles négatives)
+!/docs/DENYLIST_T2DUR_2026-07-14.csv
+!/docs/DENYLIST_ANDRIJ_2026-07-14.csv
+!/docs/DENYLIST_T2DUR_2026-07-15.csv
+!/docs/DENYLIST_SB24008_RECIDIVE_2026-07-15.csv
 !/docs/DENYLIST_TRAFIC_HORSPANEL_2026-07-15.csv
-!/docs/ANDRIJ_TRAFIC_HORSPANEL_2026-07-15.csv
+# configs de build (index builder + reliability figée)
 !/docs/cross-artifacts/
 /docs/cross-artifacts/*
 !/docs/cross-artifacts/brands_to_map.json
 !/docs/cross-artifacts/v4_reliability_config_FROZEN.json
+# Tout le reste de docs/ (snapshots d'analyse, livrables Andrij, drafts, dumps) = LOCAL uniquement.
 # Logs d'audit (traces API TecDoc + accès DB host/db) — jamais committés.
 /audit_logs/
 /AUDIT_TECDOC.md

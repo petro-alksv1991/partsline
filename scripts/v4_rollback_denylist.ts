@@ -12,7 +12,7 @@ import { PrismaClient } from '@prisma/client';
 
 // симетричний rollback: за замовчуванням denylist+allowlist з тегами; --source=t2dur|andrij|statuquo для націлення
 // префікси (без дати) → відкат ловить УСІ партії будь-якої дати (2026-07-14, 2026-07-15, …)
-const PREFIXES = ['triage-t2dur-', 'triage-card-', 'triage-andrij-', 'statuquo-pending-andrij-'];
+const PREFIXES = ['triage-t2dur-', 'triage-card-', 'triage-andrij-', 'statuquo-pending-andrij-', 'equivalence-oe-'];
 const srcArg = (process.argv.find(a => a.startsWith('--source=')) || '').split('=')[1];
 const TARGET_PREFIXES = srcArg ? PREFIXES.filter(n => n.includes(srcArg)) : PREFIXES;
 const APPLY = process.argv.includes('--apply');
@@ -41,6 +41,7 @@ async function main() {
     process.exit(2);
   }
   const CONFIRM_SUFFIX = ' + confirmé ANDRIJ 2026-07-14';
+  const EQUIV_SUFFIX = ' + equivalence-oe-2026-07-16';
   const where = { OR: TARGET_PREFIXES.map(p => ({ note: { startsWith: p } })) };   // за префіксом note (усі дати, усі статуси)
   const targets = await prisma.productKtypeOverride.findMany({ where, select: { id: true, note: true } });
   const byNote: Record<string, number> = {};
@@ -49,14 +50,24 @@ async function main() {
   const converged = await prisma.productKtypeOverride.findMany({
     where: { note: { endsWith: CONFIRM_SUFFIX } }, select: { id: true, productId: true, kTypeNumber: true, note: true },
   });
+  // re-notation équivalence-oe : ne réverter que si on cible equivalence SANS aussi cibler statuquo (sinon ces entrées
+  // statuquo sont déjà supprimées par le deleteMany → pas de trace à retirer).
+  const equivTargeted = TARGET_PREFIXES.includes('equivalence-oe-') && !TARGET_PREFIXES.includes('statuquo-pending-andrij-');
+  const equivRenoted = equivTargeted
+    ? await prisma.productKtypeOverride.findMany({ where: { note: { endsWith: EQUIV_SUFFIX } }, select: { id: true, note: true } })
+    : [];
   console.log(`[rollback] ${targets.length} override tagués à supprimer ` + JSON.stringify(byNote));
   console.log(`[rollback] ${converged.length} note(s) de convergence à réverter (retrait « ${CONFIRM_SUFFIX.trim()} »)`);
+  console.log(`[rollback] ${equivRenoted.length} note(s) équiv-oe à réverter (retrait « ${EQUIV_SUFFIX.trim()} », statuquo d'origine préservé)`);
   if (APPLY) {
     const r = await prisma.productKtypeOverride.deleteMany({ where });
     for (const c of converged) {
       await prisma.productKtypeOverride.update({ where: { id: c.id }, data: { note: (c.note ?? '').slice(0, -CONFIRM_SUFFIX.length) } });
     }
-    console.log(`  ✅ supprimés : ${r.count} · notes révertées : ${converged.length}`);
+    for (const c of equivRenoted) {
+      await prisma.productKtypeOverride.update({ where: { id: c.id }, data: { note: (c.note ?? '').slice(0, -EQUIV_SUFFIX.length) } });
+    }
+    console.log(`  ✅ supprimés : ${r.count} · notes convergence révertées : ${converged.length} · notes équiv-oe révertées : ${equivRenoted.length}`);
   } else {
     console.log('  → DRY-RUN : aucune suppression. Relancer avec --apply (et DATABASE_URL=prod).');
   }

@@ -26,7 +26,7 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   console.log(`[garde-fou] host=${HOST} db=${DB} (READ-ONLY) · seuils deny≥${DENY_MIN} allow≥${ALLOW_MIN} fm834=1`);
   const deny = await prisma.productKtypeOverride.count({ where: { OR: [{ note: { startsWith: 'triage-t2dur-' } }, { note: { startsWith: 'triage-andrij-' } }, { note: { startsWith: 'triage-card-' } }] } });
-  const allow = await prisma.productKtypeOverride.count({ where: { note: { startsWith: 'statuquo-' } } });
+  const allow = await prisma.productKtypeOverride.count({ where: { OR: [{ note: { startsWith: 'statuquo-' } }, { note: { startsWith: 'equivalence-oe-' } }] } });
   const fm = await prisma.productKtypeOverride.count({ where: { note: { contains: 'FM834' } } });
   console.log(`  denylist=${deny}  allowlist=${allow}  FM834=${fm}`);
   const fail = deny < DENY_MIN || allow < ALLOW_MIN || fm !== 1;
