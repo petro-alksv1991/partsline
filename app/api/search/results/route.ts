@@ -24,6 +24,7 @@ import {
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import { MATCHING_V2, MATCHING_V4, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
 import { getEngineIds } from '@/lib/matching/engine';
+import { productIdentity, getLinkedLegacyIds } from '@/lib/matching/v4';
 import { resolveNodeIds } from '@/lib/category-match';
 import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
 import { genericIdsForSlug } from '@/lib/matching/generic-ids';
@@ -369,8 +370,26 @@ export async function POST(req: Request) {
       // engineIds раз на авто (classifyStockV4 інакше зробить refetch по кожній категорії).
       const engineIds = await getEngineIds(kTypeNumber).catch(() => [] as number[]);
       const v4on = MATCHING_V4();
-      const specificV2: StockProduct[] = [];
-      for (const [slug, group] of bySlug) {
+      // ── PRE-WARM продуктивності (обов'язково для сторінки-плаки, ~90 категорій) ──────────────
+      // Один комбінований мережевий виклик getLinkedLegacyIds на ВЕСЬ véhicule (чанк 1000 всередині)
+      // заповнює кеш memLinked за kType ПЕРЕД циклом → per-category classifyStockV4 читає з кешу,
+      // 0 мережевих викликів на категорію. Без цього ~90 категорій × 1 виклик ПОСЛІДОВНО = 20-40с
+      // (сторінка-категорія швидка бо 1 категорія/запит; сторінка-плака охоплює всі). Стосується лише
+      // каналу v4_pair (v4on); v3_fallback (~1,6%) лишається як є. Кандидати = ідентичність pair-based.
+      if (v4on) {
+        const allCand: number[] = [];
+        for (const p of specific) {
+          const { primary, tolerant } = productIdentity({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title });
+          for (const id of primary) allCand.push(id);
+          for (const id of tolerant) allCand.push(id);
+        }
+        if (allCand.length) await getLinkedLegacyIds(kTypeNumber, allCand, engineIds).catch(() => {});
+      }
+      // Пре-прогрів дерева assembly-group (перший resolveNodeIds тягне getAssemblyGroupFacets, далі кеш)
+      // → безпечно розпаралелити категорії нижче без гонки на кеш фасетів.
+      await resolveNodeIds(kTypeNumber, bySlug.keys().next().value ?? '').catch(() => ({ nodeIds: [] as number[] }));
+      // Категорії паралельно: після pre-warm кожна ітерація читає кеш (getLinkedLegacyIds + фасети) → CPU-bound.
+      const perCat = await Promise.all([...bySlug].map(async ([slug, group]) => {
         const { nodeIds } = await resolveNodeIds(kTypeNumber, slug).catch(() => ({ nodeIds: [] as number[] }));
         const shaped = group.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title }));
         const opts = { engineIds, sensitiveOf: () => isSensitiveSlug(slug), genericIdsOf: () => genericIdsForSlug(slug) };
@@ -378,13 +397,16 @@ export async function POST(req: Request) {
           ? await classifyStockV4(kTypeNumber, nodeIds, shaped, slug, opts)
           : await classifyStockBinary(kTypeNumber, nodeIds, shaped, opts);
         // Бінарно: показано = compatible. Override 'incompatible' ховає; 'compatible' примусово показує.
+        const out: StockProduct[] = [];
         for (const r of results) {
           const ov = ktypeOverrideMap.get(r.product.id);
           if (ov !== 'incompatible' && (r.decision.compatible || ov === 'compatible')) {
-            specificV2.push(toStockProduct(byId.get(r.product.id)!, false));
+            out.push(toStockProduct(byId.get(r.product.id)!, false));
           }
         }
-      }
+        return out;
+      }));
+      const specificV2 = perCat.flat();
       return NextResponse.json({
         ok: true, kTypeNumber, allVehicles,
         vehicle: { carName, mfrName, details: vehicleDetails },
