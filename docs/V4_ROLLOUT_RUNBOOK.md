@@ -314,3 +314,35 @@ des 37 (`docs/ALLOWLIST_COWORK_60_100_2026-07-16.csv`, note `equivalence-oe-cowo
 **Zone grise : 1081 → 901 couples** (180 résolus : 163 compatibles + 15 FP-sentinelle + 2 FP-dur). Fichier Andrij
 régénéré `docs/ANDRIJ_ZONE_GRISE_2026-07-16.xlsx` (901 couples restants : 49 FP-candidat + 115 indécidable + 737 non
 encore traité = fiches fitment à remplir).
+
+### ⚠ Périmètre des DEUX fichiers Andrij (à ne pas confondre) — 2026-07-16
+
+| Fichier | Couples | Périmètre | Usage |
+|---|--:|---|---|
+| `docs/ANDRIJ_ZONE_GRISE_2026-07-16.xlsx` | **901** | zone grise **COMPLÈTE** = **481 Shafer + 420 non-Shafer** | **suivi INTERNE** de tout le gris résiduel |
+| `docs/ANDRIJ_NON_SHAFER_2026-07-16.xlsx` | **433** | **non-Shafer UNIQUEMENT** (0 Shafer) = 420 non-Shafer + 13 ambigus | **fichier à ENVOYER à Andrij** |
+
+**Relation exacte** : `NON_SHAFER` **n'est PAS** un sous-ensemble de `ZONE_GRISE`. Ils partagent 420 couples non-Shafer ;
+`NON_SHAFER` garde **13 ambigus en plus** (INA/SKF sur-déclarés — allowlistés mais à confirmer) que `ZONE_GRISE` avait
+exclus comme « résolus compatibles ». `ZONE_GRISE` contient **en plus** les **481 couples Shafer**.
+
+**À ENVOYER À ANDRIJ MAINTENANT = `ANDRIJ_NON_SHAFER_2026-07-16.xlsx` (433).** Raison : **les Shafer sont dans le
+fichier de collecte séparé** géré par l'utilisateur (shafer.ua) → Andrij ne doit PAS recevoir de Shafer ici. Le
+`ZONE_GRISE` (901, avec Shafer) reste l'image interne complète, **pas pour Andrij tel quel**.
+
+### ⛔ DOCTRINE — leviers d'identité/référence inopérants sur le gris multi-plateforme — 2026-07-16
+
+Au même titre que **NO_DATA≠MATCH** et la **GARDE SENTINELLE** (invariants §6) :
+
+> **Les leviers d'identité/référence (`referenceTypeKey`, supersession `includeReplacedBy`/`includeReplaces`) sont
+> structurellement INOPÉRANTS sur le gris multi-plateforme — ils décrivent l'identité de la PIÈCE, jamais le fitment
+> pièce↔VÉHICULE. Seuls le LINKAGE TecDoc DIRECT et l'ORACLE humain (Andrij) tranchent ce résidu. Ne pas ré-évaluer
+> un nouveau levier TecDoc de cette famille sans un mécanisme d'usage réellement DIFFÉRENT (pas juste un nouveau
+> champ).**
+
+Preuves (POC READ-ONLY, 2026-07-16) : `referenceTypeKey` → **0 bascule** sur INA (meilleur candidat, couverture
+≥50 %), cf. `docs/POC_INA_REFERENCETYPEKEY_2026-07-16.md` ; supersession → **0 bascule** sur 305 paires non-Shafer
+(seules 6/117 réfs ont une chaîne, aucune linkée au kType gris), cf. `docs/POC_SUPERSESSION_NONSHAFER_2026-07-16.md`.
+Même raison de fond dans les deux cas : la supersession/interchangeabilité **préserve** l'ensemble d'applicabilité —
+elle ne crée pas de nouveau linkage véhicule. Cross-checks sentinelle **propres** (0 FP soutenu). La réduction du gris
+non-Shafer résiduel passe désormais par **Andrij**, pas par un champ TecDoc.

@@ -53,8 +53,9 @@ docs/.*.json
 /docs/*
 # ── Repo docs = STRICT minimum objectif : runbook + baselines CI + denylists (record + régression) + configs build ──
 !/docs/V4_ROLLOUT_RUNBOOK.md
-# doctrine matching : levier referenceTypeKey évalué et écarté (POC-INA) — record pérenne
+# doctrine matching : leviers d'identité/référence évalués et écartés (POC-INA + supersession) — record pérenne
 !/docs/POC_INA_REFERENCETYPEKEY_2026-07-16.md
+!/docs/POC_SUPERSESSION_NONSHAFER_2026-07-16.md
 !/docs/V4_RELIABILITY_baseline_2026-07-13.json
 # baselines sonde hebdo (CI)
 !/docs/statuquo_reference.json
