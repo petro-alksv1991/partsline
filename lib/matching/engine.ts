@@ -73,23 +73,10 @@ const HARD_ARTICLE_CAP = 5000;  // жорсткий запобіжник на (k
 
 type RawArticle = { articleNumber: string; mfrId?: number; mfrName?: string; oemNumbers?: { articleNumber: string; mfrId?: number; mfrName?: string }[]; genericArticles?: { genericArticleId?: number; legacyArticleId?: number }[] };
 
-// Версія даних TecDoc (getPegasusVersionInfo2) — ключ інвалідації кешу. Кеш пам'яті 24г.
-// Стійкий репли: якщо виклик падає — тижневий bucket (кеш інвалідується щонайгірше щотижня).
-let versionCache: { v: string; at: number } | null = null;
-export async function getTecdocVersion(post: Poster = defaultPost): Promise<string> {
-  if (versionCache && Date.now() - versionCache.at < 24 * 60 * 60 * 1000) return versionCache.v;
-  const { provider } = cfg();
-  let v = '';
-  try {
-    const j = await post({ getPegasusVersionInfo2: { provider } });
-    // напр. { dataVersion:"07-2026", build:2044, revision:5 } → "07-2026-b2044r5"
-    if (j?.dataVersion) v = `${j.dataVersion}-b${j.build ?? 0}r${j.revision ?? 0}`.slice(0, 40);
-    else v = String(j?.pegasusVersion ?? j?.version ?? '').slice(0, 40);
-  } catch { /* репли нижче */ }
-  if (!v) v = `wk-${new Date().getUTCFullYear()}-${Math.floor(Date.now() / (7 * 86400000))}`;
-  versionCache = { v, at: Date.now() };
-  return v;
-}
+// Версія даних TecDoc — ключ інвалідації кешу. Перенесено в ізольований `tecdoc-version.ts`
+// (getVersion, не застарілий getPegasusVersionInfo2) + без циклу імпортів. Ре-експорт для сумісності
+// (cache.ts імпортує getTecdocVersion саме звідси).
+export { getTecdocVersion } from './tecdoc-version';
 
 // Резолюція двигунів (engineIds) — type:'P' резолвить VP І LCV (доведено Transit 101110 + Mégane 117855).
 export async function getEngineIds(kType: number, post: Poster = defaultPost): Promise<number[]> {

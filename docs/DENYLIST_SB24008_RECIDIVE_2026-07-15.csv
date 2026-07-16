@@ -1,0 +1,10 @@
+ref,marque,ktype,vehicule,categorie,canal,preuve,raison_brute,date
+SB24008,Shafer,15965,DG007YC,plaquettes-de-frein,v4_pair,T2_DUR,width=102.0∉[136.8-163.3]±3.0 ; height=50.0∉[63.0-67.1]±5.0,2026-07-15
+SB24008,Shafer,19354,DE.683EF,plaquettes-de-frein,v4_pair,T2_DUR,width=102.0∉[137.0-137.0]±3.0,2026-07-15
+SB24008,Shafer,19413,AQ302BG,plaquettes-de-frein,v4_pair,T2_DUR,width=102.0∉[136.8-169.3]±3.0 ; height=50.0∉[63.0-76.5]±5.0,2026-07-15
+SB24008,Shafer,30942,DT825LT,plaquettes-de-frein,v4_pair,T2_DUR,width=102.0∉[136.8-163.3]±3.0 ; height=50.0∉[63.0-67.1]±5.0,2026-07-15
+SB24008,Shafer,32870,DX791MH,plaquettes-de-frein,v4_pair,T2_DUR,width=102.0∉[136.8-163.3]±3.0 ; height=50.0∉[63.0-67.1]±5.0,2026-07-15
+SB24008,Shafer,34931,BS717AN,plaquettes-de-frein,v4_pair,T2_DUR,width=102.0∉[108.7-151.0]±3.0,2026-07-15
+SB24008,Shafer,101110,DG503JB,plaquettes-de-frein,v4_pair,T2_DUR,width=102.0∉[136.9-172.0]±3.0 ; height=50.0∉[58.5-68.8]±5.0,2026-07-15
+SB24008,Shafer,107941,EE831VR,plaquettes-de-frein,v4_pair,T2_DUR,height=50.0∉[56.0-61.5]±5.0,2026-07-15
+SB24008,Shafer,131250,FJ269YW,plaquettes-de-frein,v4_pair,T2_DUR,width=102.0∉[148.6-169.3]±3.0,2026-07-15

@@ -9,8 +9,10 @@ import sys, json, re, csv, random, ssl, urllib.request, urllib.parse
 from pathlib import Path
 
 BASE = "https://partsline.net"
+_REF_ARG = None
 for i, a in enumerate(sys.argv):
     if a == "--base" and i + 1 < len(sys.argv): BASE = sys.argv[i + 1].rstrip("/")
+    if a == "--ref" and i + 1 < len(sys.argv): _REF_ARG = sys.argv[i + 1]   # référence statu-quo (CI = copie trackée)
 _n = lambda s: re.sub(r"[^a-z0-9]", "", str(s or "").lower())
 try:  # macOS: Python.framework не використовує системний keychain → CA через certifi, якщо є
     import certifi; CTX = ssl.create_default_context(cafile=certifi.where())
@@ -44,7 +46,7 @@ sentinelles = [("FE33826D", 29956, "filtres-carburant"), ("FE33826D", 31536, "fi
 allow = load_csv("docs/ALLOWLIST_STATUQUO_2026-07-14.csv", ["ref", "marque", "ktype", "vehicule", "categorie", "canal", "preuve", "raison_brute", "date"])
 random.seed("live-2026-07-14")
 sq_all = [(r[0], int(r[2]), r[4]) for r in allow]
-REF_FILE = Path("audit_logs/triage/statuquo_reference.json")
+REF_FILE = Path(_REF_ARG) if _REF_ARG else Path("audit_logs/triage/statuquo_reference.json")
 
 ok = True; ncalls = 0
 _cache = {}

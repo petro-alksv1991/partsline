@@ -35,19 +35,40 @@ docs/.*.json
 !/scripts/v4_live_sonde.py
 !/scripts/v4_allowlist_statuquo.py
 !/scripts/v4_andrij_verdicts.py
+!/scripts/v4_recidive.py
+!/scripts/v4_denylist_rescan.py
+!/scripts/v4_audit.py
+!/scripts/v4_triage.py
+# ── Automatisation surveillance hebdo (GitHub Action v4-weekly-sonde) ──
+!/scripts/v4_check_data_version.py
+!/scripts/v4_override_counts.ts
+# ── Outils des livrables d'analyse 2026-07-15 (reproductibilité) ──
+!/scripts/v4_poc_linkage_criteria.py
+!/scripts/v4_shadow_supersession.py
+# ── Grand test trafic 2026-07-15 (outils) ──
+!/scripts/traffic_analysis.py
+!/scripts/traffic_triage.py
+# ── Pipeline résolution fitment Shafer (zone grise) + garde sentinelle — 2026-07-16 ──
+!/scripts/v4_shafer_resolve.py
 /docs/*
+# ── Repo docs = STRICT minimum objectif : runbook + baselines CI + denylists (record + régression) + configs build ──
 !/docs/V4_ROLLOUT_RUNBOOK.md
 !/docs/V4_RELIABILITY_baseline_2026-07-13.json
-# ── Données des overrides prod appliqués le 2026-07-14 (record + rollback) ──
+# baselines sonde hebdo (CI)
+!/docs/statuquo_reference.json
+!/docs/tecdoc_data_version_baseline.txt
+# DENYLIST appliqués en prod (record + chargés par glob dans v4:regression pour les sentinelles négatives)
 !/docs/DENYLIST_T2DUR_2026-07-14.csv
 !/docs/DENYLIST_ANDRIJ_2026-07-14.csv
-!/docs/ALLOWLIST_STATUQUO_2026-07-14.csv
-!/docs/ALLOWLIST_EXCLUSIONS_2026-07-14.csv
-!/docs/ANDRIJ_VERDICTS_2026-07-14.csv
+!/docs/DENYLIST_T2DUR_2026-07-15.csv
+!/docs/DENYLIST_SB24008_RECIDIVE_2026-07-15.csv
+!/docs/DENYLIST_TRAFIC_HORSPANEL_2026-07-15.csv
+# configs de build (index builder + reliability figée)
 !/docs/cross-artifacts/
 /docs/cross-artifacts/*
 !/docs/cross-artifacts/brands_to_map.json
 !/docs/cross-artifacts/v4_reliability_config_FROZEN.json
+# Tout le reste de docs/ (snapshots d'analyse, livrables Andrij, drafts, dumps) = LOCAL uniquement.
 # Logs d'audit (traces API TecDoc + accès DB host/db) — jamais committés.
 /audit_logs/
 /AUDIT_TECDOC.md

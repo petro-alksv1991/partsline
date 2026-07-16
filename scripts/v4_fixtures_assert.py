@@ -48,9 +48,11 @@ andrij = [
     ("4324901", 10878, "joints-rotule-et-composants-associs"),
     ("5700237ASX", 59067, "bras-de-suspension-et-composants-associs"), ("5505644ASX", 10442, "composants-de-direction"),
 ]
-# une denylist (T2-dur ∪ ANDRIJ) neutralise ce que V4 ne cache pas (ex. LINKED sur-déclaré LP1920×55508)
+# une denylist (T2-dur ∪ ANDRIJ, TOUTES partitions de date) neutralise ce que V4 ne cache pas
+# (ex. LINKED sur-déclaré LP1920×55508, SB24008×10). Glob → capture 07-14, 07-15 et futures partitions.
+import glob
 denypairs = set()
-for _f in ("docs/DENYLIST_T2DUR_2026-07-14.csv", "docs/DENYLIST_ANDRIJ_2026-07-14.csv"):
+for _f in sorted(glob.glob("docs/DENYLIST_*.csv")):
     try:
         for _r in open(_f).read().strip().split("\n")[1:]:
             _c = _r.split(","); denypairs.add((_n(_c[0]), int(_c[2])))
@@ -64,6 +66,45 @@ for sku, kt, slug in andrij:
     if not v4_shows:               state = "absent de V4 ✓"
     elif covered:                  state = "V4 le montre → neutralisé par denylist ✓"
     else:                          state = "MONTRÉ par V4 ET hors denylist ⚠"
+    ok = ok and passed
+    print(f"  [{'OK ' if passed else 'FAIL'}] {sku} kt{kt} [{slug[:22]}] → {state}")
+
+# ── SENTINELLES NÉGATIVES SB24008 (Doblo kt119852 + 9 récidive, 2026-07-15) ──
+# Sur-déclaration du legacyArticleId Shafer (VALEO 872008) : plaquette arr. L102·H50·É19 déclarée sur des
+# véhicules aux plaquettes LINKED bien plus grandes (T2-dur). V4-engine les MONTRE (gain), la denylist les
+# neutralise → prod = ABSENT. Non-régression : un rebuild qui viderait la denylist (v4_shows ET hors denylist)
+# FAIL. Si l'engine cesse de les montrer (not v4_shows) → OK aussi (double sécurité).
+sb24008 = [(kt, "plaquettes-de-frein") for kt in
+           (119852, 15965, 19354, 19413, 30942, 32870, 34931, 101110, 107941, 131250)]
+print("=== SENTINELLES NÉGATIVES SB24008 (Doblo + 9 récidive → denylist) ===")
+for kt, slug in sb24008:
+    sh = shown.get((kt, slug))
+    v4_shows = (sh is not None) and (_n("SB24008") in sh)
+    covered = (_n("SB24008"), kt) in denypairs
+    passed = (not v4_shows) or covered
+    if not v4_shows:  state = "absent de V4 ✓"
+    elif covered:     state = "V4 le montre → neutralisé par denylist ✓"
+    else:             state = "MONTRÉ par V4 ET hors denylist ⚠"
+    ok = ok and passed
+    print(f"  [{'OK ' if passed else 'FAIL'}] SB24008 kt{kt} [{slug}] → {state}")
+
+# ── SENTINELLES NÉGATIVES TRAFIC HORS-PANEL (verrou 818 FP, 2026-07-15) ──
+# Échantillon des FP prouvés du grand test trafic (véhicules hors panel). V4 les cache DÉJÀ (PERTES) ; la
+# denylist trafic (DENYLIST_TRAFIC_HORSPANEL, captée par le glob denypairs) verrouille. Doivent rester ABSENTS.
+trafic = [("FE386", 33307, "filtres-carburant"), ("FM116", 19453, "filtres-carburant"),
+          ("FM780", 713, "filtres-carburant"), ("SX839", 19844, "filtres-air"),
+          ("FM181", 19444, "filtres-carburant"), ("SH154.13K", 122732, "roulement-de-roue-et-moyeu-de-roue"),
+          ("SX49047", 129081, "filtres-air"), ("FM2", 17781, "filtres-carburant"),
+          ("FE85DH", 19518, "filtres-carburant"), ("FC67", 32161, "filtres-carburant")]
+print("=== SENTINELLES NÉGATIVES TRAFIC HORS-PANEL (verrou 818 FP) ===")
+for sku, kt, slug in trafic:
+    sh = shown.get((kt, slug))
+    v4_shows = (sh is not None) and (_n(sku) in sh)
+    covered = (_n(sku), kt) in denypairs
+    passed = (not v4_shows) or covered
+    if not v4_shows:  state = "absent de V4 ✓"
+    elif covered:     state = "V4 le montre → neutralisé par denylist ✓"
+    else:             state = "MONTRÉ par V4 ET hors denylist ⚠"
     ok = ok and passed
     print(f"  [{'OK ' if passed else 'FAIL'}] {sku} kt{kt} [{slug[:22]}] → {state}")
 
