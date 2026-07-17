@@ -66,6 +66,7 @@ docs/.*.json
 !/docs/DENYLIST_T2DUR_2026-07-15.csv
 !/docs/DENYLIST_SB24008_RECIDIVE_2026-07-15.csv
 !/docs/DENYLIST_TRAFIC_HORSPANEL_2026-07-15.csv
+!/docs/DENYLIST_ANDRIJ_2026-07-16.csv
 # configs de build (index builder + reliability figée)
 !/docs/cross-artifacts/
 /docs/cross-artifacts/*

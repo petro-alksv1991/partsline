@@ -346,3 +346,26 @@ Preuves (POC READ-ONLY, 2026-07-16) : `referenceTypeKey` → **0 bascule** sur I
 Même raison de fond dans les deux cas : la supersession/interchangeabilité **préserve** l'ensemble d'applicabilité —
 elle ne crée pas de nouveau linkage véhicule. Cross-checks sentinelle **propres** (0 FP soutenu). La réduction du gris
 non-Shafer résiduel passe désormais par **Andrij**, pas par un champ TecDoc.
+
+### FOE441D·kt106266 — FN-cap calibré TP → FP confirmé Andrij — 2026-07-16
+
+**Motif** : verdict Andrij **direct** sur cette paire (« FOE це масляний фільтр, **Не підходить** ») — réponse
+répondant uniquement à cette question précise. **Ce n'est PAS une erreur de catégorisation** : FOE441D est en base
+`filtres-huiles` (categoryId 39), et **les 201 réfs FOE sont TOUTES filtres-huiles** (100 %, aucun outlier) — Andrij
+confirme « huile », notre classement est correct. C'est un **FP de fitment** sur kt106266.
+
+**Ampleur catégorisation** : **0 réf FOE mal classée** (vérifié en base). Rien à corriger côté catégorie.
+
+**Actions** (2026-07-16, GO utilisateur) :
+- Retiré des **FN-cap** dans `v4_fixtures_assert.py` / `v4_live_sonde.py` / `v4_qa_probe.py` (uniquement ce couple ;
+  FOE441DH et FOE441D sur d'autres véhicules **intacts**). CALIB `v4_triage.py` retirée (verdict oracle non dérivable
+  du triage, qui calcule TP car linkage génuine). Contrôle `v4_andrij_calibrated.py` « так » → « ні ».
+- Converti en **sentinelle NÉGATIVE** dans `v4_fixtures_assert.py` (« V4 le montre → neutralisé par denylist »).
+- Vérité terrain : `docs/DENYLIST_ANDRIJ_2026-07-16.csv` (note `triage-andrij-2026-07-16`, source ANDRIJ).
+- `npm run v4:regression` → **✅ PASS** (FOE441DH conservé présent, FOE441D neutralisé, couverture OK).
+- Dépendance implicite vérifiée : **aucune allowlist** ne force FOE441D·kt106266 visible ; **aucun override prod**
+  préexistant (dry-run : insert 1, 0 conflit). Il n'était visible que par **linkage V4 génuine**.
+- **Dry-run OK** (prod, insert 1 / 0 conflit / 0 ambigu).
+- **APPLIQUÉ EN PROD 2026-07-17** (GO utilisateur) : `v4_apply_denylist.ts docs/DENYLIST_ANDRIJ_2026-07-16.csv --apply`
+  → insert 1 override incompatible. **Sonde live post-apply : FOE441D·kt106266 ABSENT ✓** (filtres-huiles kt106266),
+  FOE441DH toujours présent ✓, effet chirurgical (kt101110/kt31536 inchangés). Prod overrides denylist 1201 → **1202**.
