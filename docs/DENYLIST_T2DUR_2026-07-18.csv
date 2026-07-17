@@ -1,0 +1,42 @@
+ref,marque,ktype,vehicule,categorie,canal,preuve,raison,date
+SX1016000577,Shafer,19453,AP903CN AUDI TT (8J3),filtres-air,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SX1016000577NB,Shafer,19453,AP903CN AUDI TT (8J3),filtres-air,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SX25020,Shafer,31006,AB791VJ BMW X6 (E71  E72),filtres-air,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SX25020NB,Shafer,31006,AB791VJ BMW X6 (E71  E72),filtres-air,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SX853,Shafer,16882,AK066KV AUDI A4 B6 (8E2),filtres-air,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SX853,Shafer,19844,CX206PJ AUDI A4 B7 Avant (8ED),filtres-air,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SH141.29K,Shafer,16740,DV532DW FIAT DUCATO Camion plate-forme/Châssis (244_),roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SH155.62,Shafer,17845,DX235XA OPEL ASTRA H (A04),roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SH159.19K,Shafer,5645,BW776KW RENAULT CLIO I (B/C57_  5/357_),roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SH169.73K,Shafer,57607,DC356VF MAZDA 6 Break (GJ  GL),roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SH184.05,Shafer,17781,HJ548BK FORD TRANSIT Camion plate-forme/Châssis (FM_ _  FN_ _),roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SH184.05,Shafer,17845,DX235XA OPEL ASTRA H (A04),roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SH184.05,Shafer,19444,BL270LH FORD S-MAX (WA6),roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SH184.55,Shafer,129081,FV270MY VW POLO VI (AW1  BZ1  AE1),roulement-de-roue-et-moyeu-de-roue,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SB23241,Shafer,119122,ES653DB HYUNDAI TUCSON (TL  TLE),plaquettes-de-frein,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+GP1053,Shafer,32805,FK977WQ RENAULT KANGOO Express (FW0/1_),composants-et-courroie-accessoire,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+SM7156,Shafer,11585,CD533KP PORSCHE CAYENNE (92A),bras-de-suspension-et-composants-associs,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE1281D,Shafer,32161,DB925NC MERCEDES-BENZ CLASSE E (W212),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE1281D,Shafer,107506,FN395JH MERCEDES-BENZ VITO Fourgon (W447),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE1281D,Shafer,112348,EE008HM MERCEDES-BENZ CLASSE C (W205),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE1281D,Shafer,114488,DY397AN MERCEDES-BENZ GLC (X253),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE1281D,Shafer,119579,EL443MM MERCEDES-BENZ SPRINTER 3-t Fourgon (B906),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D1,Shafer,32161,DB925NC MERCEDES-BENZ CLASSE E (W212),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D1,Shafer,107506,FN395JH MERCEDES-BENZ VITO Fourgon (W447),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D1,Shafer,112348,EE008HM MERCEDES-BENZ CLASSE C (W205),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D1,Shafer,114488,DY397AN MERCEDES-BENZ GLC (X253),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D1,Shafer,119579,EL443MM MERCEDES-BENZ SPRINTER 3-t Fourgon (B906),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D1H,Shafer,32161,DB925NC MERCEDES-BENZ CLASSE E (W212),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D1H,Shafer,107506,FN395JH MERCEDES-BENZ VITO Fourgon (W447),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D1H,Shafer,112348,EE008HM MERCEDES-BENZ CLASSE C (W205),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D1H,Shafer,114488,DY397AN MERCEDES-BENZ GLC (X253),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D1H,Shafer,119579,EL443MM MERCEDES-BENZ SPRINTER 3-t Fourgon (B906),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D2,Shafer,32161,DB925NC MERCEDES-BENZ CLASSE E (W212),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D2,Shafer,107506,FN395JH MERCEDES-BENZ VITO Fourgon (W447),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D2,Shafer,112348,EE008HM MERCEDES-BENZ CLASSE C (W205),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D2,Shafer,114488,DY397AN MERCEDES-BENZ GLC (X253),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOE153D2,Shafer,119579,EL443MM MERCEDES-BENZ SPRINTER 3-t Fourgon (B906),filtres-huiles,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FOM194,Shafer,142006,FW156SH TOYOTA YARIS (_P21_  _PA1_  _PH1_),filtres-huiles,OE_BRAND,T2_DUR,FORT (dims hors tolérance),2026-07-18
+FE201D,Shafer,17849,BS169EQ PEUGEOT 407 (6D_),filtres-carburant,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FE201DH,Shafer,17849,BS169EQ PEUGEOT 407 (6D_),filtres-carburant,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18
+FE586D,Shafer,2113,CX312PX RENAULT EXPRESS Camionnette/Monospace (F40_  G40_),filtres-carburant,OE_BRAND,T2_DUR,MOYEN (marque kType hors applications OE + 0 overlap),2026-07-18

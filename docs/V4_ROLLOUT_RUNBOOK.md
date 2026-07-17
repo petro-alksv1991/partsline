@@ -369,3 +369,20 @@ confirme « huile », notre classement est correct. C'est un **FP de fitment** s
 - **APPLIQUÉ EN PROD 2026-07-17** (GO utilisateur) : `v4_apply_denylist.ts docs/DENYLIST_ANDRIJ_2026-07-16.csv --apply`
   → insert 1 override incompatible. **Sonde live post-apply : FOE441D·kt106266 ABSENT ✓** (filtres-huiles kt106266),
   FOE441DH toujours présent ✓, effet chirurgical (kt101110/kt31536 inchangés). Prod overrides denylist 1201 → **1202**.
+
+### Collecte Shafer COMPLÈTE (positions 1-487) → applies — 2026-07-18
+
+**Source de vérité = `SHAFER_FITMENT_COLLECTE.numbers`** (7 colonnes, sans « Statut » ; l'ancien `.xlsx` 8-col était
+une export figée périmée → re-synchronisé depuis le `.numbers`). **Toujours lire le `.numbers`.** Résolution complète
+(`v4_shafer_resolve_{1_230,231_363,364_487}.py`, garde sentinelle) : **479 paires** → 103 COMPATIBLE + 71 FP +
+178 indécidable + 127 sentinelle.
+
+**Appliqué en prod (GO utilisateur, sonde OK)** : `DENYLIST_T2DUR_2026-07-18.csv` (**41 FP** : 40 « marque hors
+applications OE » MOYEN + 1 T2-dur FORT) + `ALLOWLIST_EQUIV_OE_2026-07-18.csv` (**10 COMPATIBLE** overlap-OE + sém.).
+Dry-run insert 51 / 0 conflit. **Sonde live : 6/6 FP ABSENTS ✓ · 8/10 compat PRÉSENTS** (2 compat = stock=0 → cachés
+par le filtre stock malgré l'allowlist, s'afficheront quand Andrij les stocke ; override bien posé). Overrides prod
+≈ 1622 → **1673** (denylist ≈ 1243 / allowlist ≈ 429).
+
+**Fichier Andrij DÉFINITIF** `docs/ANDRIJ_ZONE_GRISE_FINALE_2026-07-18.xlsx` = **557 paires** (356 non-Shafer +
+201 Shafer indécidables/non-enrichis). Collecte close (ce qui n'est pas rempli = introuvable Shafer) → ce reliquat
+est le **plancher définitif** du gris : ni TecDoc ni collecte ne le tranchent, seul l'oracle Andrij reste.
