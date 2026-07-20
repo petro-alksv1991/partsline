@@ -4,9 +4,9 @@
 // récupèrent pas → aucune variante, tous les produits gardés). Ne modifie JAMAIS la décision de matching.
 // Activé uniquement par le flag BRAKE_VARIANT_FILTER sur une catégorie freinage. Cf. SPEC 2026-07-20.
 import { productIdentity } from './v4';
-import { fetchBrakeCritMap } from './engine';
+import { fetchBrakeCritMap, fetchSkuBrakeCrit } from './engine';
 import type { StockLike } from './engine';
-import { computeBrakeVariants, filterByVariant, type BrakeVariant, type BrakeCrit } from './brake-variants';
+import { computeBrakeVariants, filterByVariant, isUncategorized, type BrakeVariant, type BrakeCrit } from './brake-variants';
 
 // Slugs freinage (nœuds SLUG_NODEID_OVERRIDE : plaquettes 100030, disques 100032, freinage 100006, frein-parking 100034).
 const BRAKE_VARIANT_SLUGS = new Set([
@@ -30,13 +30,23 @@ export async function brakeVariantFacet<T extends StockLike>(
   } catch {
     return { variants: [], filtered: products };            // fail-open : jamais bloquer l'affichage
   }
-  // critère par produit = celui du 1er de ses legacyArticleId présent dans la mappe
+  // critère par produit = celui du 1er de ses legacyArticleId présent dans la mappe des LIÉS
   const critOfId = new Map<number, BrakeCrit>();
   for (const p of products) {
     const { primary, tolerant } = productIdentity(p);
-    for (const id of [...primary, ...tolerant]) {
-      const c = critMap.get(id);
-      if (c) { critOfId.set(p.id, c); break; }
+    for (const id of [...primary, ...tolerant]) { const c = critMap.get(id); if (c && !isUncategorized(c)) { critOfId.set(p.id, c); break; } }
+  }
+  // P2 — les produits BRIDGE (montrés via pont OE, SANS legacyId → absents de critMap) restent non
+  // catégorisés. On tente de les catégoriser via LEUR PROPRE article (searchType exact), avec
+  // désambiguïsation par la marque du titre (FN-safe : si marque non concordante → on ne catégorise pas).
+  const bridge = products.filter(p => !critOfId.has(p.id)).map(p => ({ ref: p.sku || p.code || '', title: p.title }));
+  if (bridge.some(b => b.ref)) {
+    let skuMap: Map<string, BrakeCrit>;
+    try { skuMap = await fetchSkuBrakeCrit(bridge.filter(b => b.ref)); } catch { skuMap = new Map(); }
+    for (const p of products) {
+      if (critOfId.has(p.id)) continue;
+      const c = skuMap.get(p.sku || p.code || '');
+      if (c && !isUncategorized(c)) critOfId.set(p.id, c);
     }
   }
   const critOf = (id: number) => critOfId.get(id);
