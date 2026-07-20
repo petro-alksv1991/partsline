@@ -16,37 +16,21 @@ export interface BrakeCrit {
 }
 
 export interface BrakeVariant {
-  key:        string;      // identité de variante (essieu + cluster dimension)
+  key:        string;      // identité STABLE de variante (essieu + ancre dimension du cluster)
   axle:       Axle;
-  disc:       number | null; // Ø disque si homogène dans la variante (sinon null)
+  disc:       number | null; // Ø disque si homogène dans la variante (propagé au cluster), sinon null
   size:       string | null; // "122×56"
   label:      string;        // "Arrière · Ø317 (122×56)"
   productIds: number[];
 }
 
+// Tolérance de regroupement : deux pièces de la MÊME variante varient de ≤~3 mm selon la marque, alors
+// que deux variantes DIFFÉRENTES diffèrent de ≥~8 mm. Clustering par proximité à l'ANCRE (pas de grille
+// fixe) → pas de split à cheval sur une frontière (bug 106,2 vs 107), pas de chaînage (comparé à l'ancre).
+export const BRAKE_DIM_TOL_MM = 4;
+
 const AX_LABEL: Record<'AV' | 'AR', string> = { AV: 'Avant', AR: 'Arrière' };
 const r1 = (n: number): number => Math.round(n * 10) / 10;
-
-// Bucket de dimension (mm). Deux pièces de la MÊME variante varient de ≤~2 mm selon la marque, alors que
-// deux variantes DIFFÉRENTES diffèrent de ≥~8 mm. Un bucket de 3 mm groupe donc les mêmes (122,4 & 122,5)
-// sans fusionner les autres (106 vs 122) — évite un split qui créerait des FN. Déterministe par pièce.
-export const BRAKE_DIM_BUCKET_MM = 3;
-const bkt = (n: number): number => Math.round(n / BRAKE_DIM_BUCKET_MM) * BRAKE_DIM_BUCKET_MM;
-
-const sizeOf = (c: BrakeCrit): string | null =>
-  c.w != null && c.h != null ? `${r1(c.w)}×${r1(c.h)}` : null;
-
-/**
- * Clé de variante = essieu + cluster DIMENSION (largeur×hauteur bucketées à {@link BRAKE_DIM_BUCKET_MM}).
- * La dimension est la clé primaire car TOUJOURS présente sur l'article ; le Ø disque (souvent absent) ne
- * sert qu'à enrichir le libellé. Produit sans essieu ni dims → bucket « non catégorisé ».
- */
-export function variantKey(c: BrakeCrit): string {
-  const ax = c.axle ?? '?';
-  if (c.w != null && c.h != null) return `${ax}|s${bkt(c.w)}x${bkt(c.h)}`;
-  if (c.disc != null)             return `${ax}|d${c.disc}`;
-  return `${ax}|uncat`;
-}
 
 /** True si le produit n'a aucun critère exploitable → ne doit JAMAIS être masqué par le filtre. */
 export const isUncategorized = (c?: BrakeCrit): boolean =>
@@ -59,29 +43,47 @@ function labelOf(axle: Axle, disc: number | null, size: string | null): string {
   return `${ax} · non catégorisé`;
 }
 
+interface Cluster { w: number; h: number; discs: Set<number>; ids: number[] }
+
 /**
- * Groupe les produits affichés en variantes de freinage.
+ * Groupe les produits affichés en variantes de freinage. Par essieu, puis clustering par proximité des
+ * dimensions (ancre ± {@link BRAKE_DIM_TOL_MM} mm). Le Ø disque est propagé au cluster pour l'étiquette
+ * (souvent renseigné sur une partie seulement des pièces d'une même variante).
  * @param productIds ids des produits AFFICHÉS (LINKED ∪ COMPATIBLE) de la catégorie freinage
- * @param critOf     accès aux critères freinage d'un produit (undefined = inconnu → ignoré ici)
+ * @param critOf     accès aux critères freinage d'un produit (undefined/vide = ignoré ici, jamais masqué)
  */
 export function computeBrakeVariants(
   productIds: number[],
   critOf: (id: number) => BrakeCrit | undefined,
 ): BrakeVariant[] {
-  const byKey = new Map<string, { axle: Axle; discs: Set<number>; size: string | null; ids: number[] }>();
+  // 1) regroupement par essieu ('AV' | 'AR' | '?' pour essieu inconnu)
+  const byAxle = new Map<string, Array<{ id: number; c: BrakeCrit }>>();
   for (const id of productIds) {
     const c = critOf(id);
-    if (!c || isUncategorized(c)) continue; // sans critère → hors chips (mais toujours affiché, cf. filterByVariant)
-    const key = variantKey(c);
-    let g = byKey.get(key);
-    if (!g) { g = { axle: c.axle, discs: new Set(), size: sizeOf(c), ids: [] }; byKey.set(key, g); }
-    if (c.disc != null) g.discs.add(c.disc);
-    g.ids.push(id);
+    if (!c || isUncategorized(c)) continue;      // sans critère → hors chips (mais toujours affiché, cf. filterByVariant)
+    const k = c.axle ?? '?';
+    (byAxle.get(k) ?? byAxle.set(k, []).get(k)!).push({ id, c });
   }
   const out: BrakeVariant[] = [];
-  for (const [key, g] of byKey) {
-    const disc = g.discs.size === 1 ? [...g.discs][0] : null; // Ø homogène → label ; sinon on n'affiche pas de Ø
-    out.push({ key, axle: g.axle, disc, size: g.size, label: labelOf(g.axle, disc, g.size), productIds: g.ids });
+  for (const [axKey, list] of byAxle) {
+    // tri stable (w puis h) pour un clustering greedy déterministe
+    list.sort((a, b) => (a.c.w ?? 0) - (b.c.w ?? 0) || (a.c.h ?? 0) - (b.c.h ?? 0));
+    const clusters: Cluster[] = [];
+    for (const { id, c } of list) {
+      const near = clusters.find(cl =>
+        (c.w == null || Math.abs(cl.w - c.w) <= BRAKE_DIM_TOL_MM) &&
+        (c.h == null || Math.abs(cl.h - c.h) <= BRAKE_DIM_TOL_MM));
+      const cl = near ?? (() => { const n = { w: c.w ?? 0, h: c.h ?? 0, discs: new Set<number>(), ids: [] as number[] }; clusters.push(n); return n; })();
+      if (c.disc != null) cl.discs.add(c.disc);
+      cl.ids.push(id);
+    }
+    const axle: Axle = axKey === '?' ? null : (axKey as Axle);
+    for (const cl of clusters) {
+      const disc = cl.discs.size === 1 ? [...cl.discs][0] : null; // Ø homogène → étiquette ; sinon pas de Ø
+      const size = `${r1(cl.w)}×${r1(cl.h)}`;
+      const key  = `${axKey}|s${Math.round(cl.w)}x${Math.round(cl.h)}`; // ancre du cluster = clé stable
+      out.push({ key, axle, disc, size, label: labelOf(axle, disc, size), productIds: cl.ids });
+    }
   }
   // tri : Avant avant Arrière, puis Ø croissant, puis taille
   return out.sort((a, b) =>
@@ -91,8 +93,9 @@ export function computeBrakeVariants(
 }
 
 /**
- * Filtrage FN-safe : garde un produit SSI (a) sa variante == selectedKey, ou (b) il n'a aucun critère
- * exploitable (bucket « non catégorisé » → jamais masqué). selectedKey null = aucun filtre (tout).
+ * Filtrage FN-safe par APPARTENANCE : garde un produit SSI (a) il est membre de la variante sélectionnée,
+ * ou (b) il n'a aucun critère exploitable (bucket « non catégorisé » → jamais masqué). selectedKey null =
+ * aucun filtre (tout). Recalcule les variantes du même set → clusters identiques → clés cohérentes.
  */
 export function filterByVariant(
   productIds: number[],
@@ -100,9 +103,7 @@ export function filterByVariant(
   critOf: (id: number) => BrakeCrit | undefined,
 ): number[] {
   if (!selectedKey) return productIds;
-  return productIds.filter(id => {
-    const c = critOf(id);
-    if (isUncategorized(c)) return true;      // garde-fou FN : jamais masquer sans critère
-    return variantKey(c!) === selectedKey;
-  });
+  const variants = computeBrakeVariants(productIds, critOf);
+  const selected = new Set(variants.find(v => v.key === selectedKey)?.productIds ?? []);
+  return productIds.filter(id => selected.has(id) || isUncategorized(critOf(id)));
 }

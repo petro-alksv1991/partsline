@@ -1,0 +1,48 @@
+// ─── Orchestration du facet « variante de freinage » (route-level) ──────────────────────────────
+// Relie : identité produit (v4.productIdentity) → critères TecDoc (engine.fetchBrakeCritMap) →
+// groupement/filtre (brake-variants). PUREMENT ADDITIF & FN-safe : fail-open (si les critères ne se
+// récupèrent pas → aucune variante, tous les produits gardés). Ne modifie JAMAIS la décision de matching.
+// Activé uniquement par le flag BRAKE_VARIANT_FILTER sur une catégorie freinage. Cf. SPEC 2026-07-20.
+import { productIdentity } from './v4';
+import { fetchBrakeCritMap } from './engine';
+import type { StockLike } from './engine';
+import { computeBrakeVariants, filterByVariant, type BrakeVariant, type BrakeCrit } from './brake-variants';
+
+// Slugs freinage (nœuds SLUG_NODEID_OVERRIDE : plaquettes 100030, disques 100032, freinage 100006, frein-parking 100034).
+const BRAKE_VARIANT_SLUGS = new Set([
+  'plaquettes-de-frein', 'disques-de-frein', 'freinage', 'plaquettes-de-frein-de-stationnement',
+]);
+export const isBrakeVariantSlug = (slug: string): boolean => BRAKE_VARIANT_SLUGS.has(slug);
+
+export interface BrakeFacet<T> { variants: BrakeVariant[]; filtered: T[] }
+
+/**
+ * Calcule les variantes cliquables des produits AFFICHÉS (compatibles) et applique le filtre `?variant=`.
+ * @param products       produits compatibles de la catégorie freinage
+ * @param selectedVariant clé de variante choisie (null = aucun filtre → tous)
+ */
+export async function brakeVariantFacet<T extends StockLike>(
+  products: T[], kType: number, nodeIds: number[], selectedVariant: string | null, engineIds?: number[],
+): Promise<BrakeFacet<T>> {
+  let critMap: Map<number, BrakeCrit>;
+  try {
+    critMap = await fetchBrakeCritMap(kType, nodeIds, { engineIds });
+  } catch {
+    return { variants: [], filtered: products };            // fail-open : jamais bloquer l'affichage
+  }
+  // critère par produit = celui du 1er de ses legacyArticleId présent dans la mappe
+  const critOfId = new Map<number, BrakeCrit>();
+  for (const p of products) {
+    const { primary, tolerant } = productIdentity(p);
+    for (const id of [...primary, ...tolerant]) {
+      const c = critMap.get(id);
+      if (c) { critOfId.set(p.id, c); break; }
+    }
+  }
+  const critOf = (id: number) => critOfId.get(id);
+  const ids = products.map(p => p.id);
+  const variants = computeBrakeVariants(ids, critOf);
+  if (!selectedVariant) return { variants, filtered: products };
+  const keep = new Set(filterByVariant(ids, selectedVariant, critOf));
+  return { variants, filtered: products.filter(p => keep.has(p.id)) };
+}
