@@ -386,3 +386,44 @@ par le filtre stock malgré l'allowlist, s'afficheront quand Andrij les stocke ;
 **Fichier Andrij DÉFINITIF** `docs/ANDRIJ_ZONE_GRISE_FINALE_2026-07-18.xlsx` = **557 paires** (356 non-Shafer +
 201 Shafer indécidables/non-enrichis). Collecte close (ce qui n'est pas rempli = introuvable Shafer) → ce reliquat
 est le **plancher définitif** du gris : ni TecDoc ni collecte ne le tranchent, seul l'oracle Andrij reste.
+
+### Q5 — inférence FORT par linkageCriteria du set lié (validé Patrik) → chemin Andrij-first — 2026-07-20
+
+**Origine.** Question de fond posée à Patrik (levier de précision n°5 sur le volet 2 · Cross-Reference Resolution) :
+le `linkageCriteria` **mandatory** du set DÉJÀ lié à un véhicule (ex. *Côté d'assemblage*) peut-il servir de preuve
+d'applicabilité pour une pièce **non liée en direct** ? **Réponse Patrik : OUI** — linkageCriteria mandatory du set lié
++ **même genericArticleId** + articleCriteria concordants = preuve d'applicabilité valide. (Q1 restait NON : generic+OE
+seuls ≠ fiable ; Q5 ajoute la **position mandatory** + set riche → verrou.)
+
+**POC `scripts/v4_poc_q5.py` (READ-ONLY).** Sur les paires grises des catégories position-discriminées (bras,
+roulement, direction), Q5 confirme COMPATIBLE SSI **(1)** overlap OE long (≥8 car.) **(2)** genericArticleId de la pièce
+∈ generics du set lié **riche (≥10 même-generic)** **(3)** *Côté d'assemblage* de la pièce == mandatory du set lié.
+Cross-check **sentinelle obligatoire** (FE33826D/FM921 + denylist + Andrij) : **0 slip**.
+
+**Calibration corrigée (bug majeur).** Premier run : `piece()` cherchait la réf en `searchType=0` exact SANS
+`dataSupplierIds` → renvoyait 3 marques (AUGER/FARCOM/FEBI), prenait `[0]`=AUGER (mauvaise marque, côté vide) →
+overlap=0 partout. **Fix** : `own_did(ref)` (provenance `own` du `sku_legacy_index`) → `dataSupplierIds=[did]` pour
+cibler NOTRE marque. Re-run : FEBI 107886/Kuga → COMPATIBLE_Q5 (overlap=4, AVG). La leçon = **toujours cibler le
+dataSupplier** sinon `[0]` = autre marque, données fausses.
+
+**Résultat POC.** 269 paires testées → **50 bascules INDÉCIDABLE→COMPATIBLE_Q5**, 0 slip sentinelle. Split par seuil
+d'overlap :
+- **36 FORT (overlap ≥2, 17 réfs)** → envoyées à Andrij pour validation. Fichier `docs/ANDRIJ_Q5_VALIDATION_2026-07-20.{xlsx,csv,md}`
+  (réf, marque, véhicule, kType, catégorie, colonne *так/ні*, note). Marques : Stellox, FEBI, Mertz, Delphi, Lemförder, Meyle.
+- **14 FAIBLE (overlap =1, 7 réfs)** → **REJETÉES du mécanisme Q5** : 1 seul OE partagé = risque de pattern
+  **multi-fit** (OE générique partagé par de nombreuses pièces). Conservées en INDÉCIDABLE standard, **non envoyées**.
+
+**Intégration `scripts/v4_shafer_resolve.py`.** Q5 ajouté comme **niveau de preuve FORT** (helpers `_q5_piece_position`,
+`_q5_vehicle_mandatory`, `q5_proof` portés du POC ; branche `(g)` dans `resolve_pair`). Un `TOUJOURS_INDÉCIDABLE`
+devient `CONFIRMÉ_COMPATIBLE` niveau **« FORT (Q5 — inférence critères TecAlliance, attend validation Andrij) »** SSI
+overlap ≥2 + generic riche + position mandatory concordante ET sem ≠ MISMATCH. **Jamais** en remplacement de la garde
+sentinelle (court-circuit en tête de `resolve_pair`, prioritaire). Doctrine inscrite en tête du module (au même titre
+que `NO_DATA≠MATCH`).
+
+> **DOCTRINE Q5** : inférence haute-confiance sanctionnée par TecAlliance (linkageCriteria mandatory du set lié + même
+> genericArticleId + overlap OE ≥2), **pas un linkage direct** — reste soumis à la garde sentinelle et à validation
+> Andrij avant le **premier apply**. Seuil overlap **≥2** (1-OE = multi-fit, rejeté).
+
+**Statut = ANDRIJ-FIRST, AUCUN apply prod.** Rien n'est appliqué tant qu'Andrij n'a pas rendu les verdicts sur les 17.
+Au retour : dry-run allowlist des **confirmées uniquement** (note `equivalence-criteria-q5-confirme-andrij`) + GO
+utilisateur explicite + sonde post-apply. Les « ні » → sentinelles négatives (Q5 ne les rejoue jamais).
