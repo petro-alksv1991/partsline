@@ -455,3 +455,34 @@ Diagnostic READ-ONLY (jointure inverse V4 + critères TecDoc, 3 véhicules à v�
 > remède n'est donc **pas** une denylist ni une correction moteur, mais un **filtre initié par l'utilisateur** (chips
 > « essieu + Ø disque / taille », auto-générés depuis les critères de lien). Cf. spec
 > `docs/SPEC_FILTRE_DISQUE_FREINAGE_2026-07-20.md`. Chantier **produit/UI** séparé, n'invalide ni Q5 ni V4 ni le pont.
+
+### PERF — cache persistant V4 (fin du cold 12-15 s à chaque restart) — 2026-07-20
+
+**Cause racine mesurée sur la vraie prod** (`partsline.net`, appels par kType) : **cold 12-15 s** (1er hit) vs
+**warm <1 s** (répétition). Tout l'écart = la jointure-inverse TecDoc (~128 appels × 0,44 s), mise en cache
+**MÉMOIRE seule** (`memLinked`, v4.ts) → vidée à chaque redémarrage / instance / auto-scaling DigitalOcean → Andrij
+retombe sans cesse sur les 12-15 s. Le cache V3 avait déjà une persistance DB ; le **moteur V4 actif ne l'avait pas**.
+
+**Fix (`425d7ab`, poussé, NON déployé)** : `getLinkedLegacyIds` construit l'ensemble lié UNE fois sur l'univers
+COMPLET des candidats (candidat-indépendant → stable) puis le **persiste dans `TecdocLinkedSetCache`** (clé
+`v4|kType|version`). Repeat (toute instance, après restart) = lecture DB → **<1 s**. Coalescing inflight, build
+chunké+pool 8, fail-open DB. **Matching INCHANGÉ** : `full ∩ candidats == reverse-join(candidats)` — validé **0 écart**
+(kt115150=234, kt55508=622). ⚠ **`forward-full` ÉCARTÉ** (validé : FN massifs 58-446 → aurait caché des compatibles ;
+ne jamais rejouer). ⚠ **À DÉPLOYER** (merge→main / redeploy DO) pour que la prod en bénéficie.
+
+### FP « largeur Shafer » (identité pure-cross sur-large) + gate géométrique — 2026-07-20
+
+**SB23746** (plaquette Shafer) s'affichait sur la Proace (kt139230) et **305 véhicules** : identité **100 % cross-réf**
+(53 jumeaux, 0 identité propre) ; **14 jumeaux errants** de géométrie ≠ 156×75 (ex. DELPHI LX0439 → 505 véhicules) le
+tirent sur des véhicules où il ne va pas. `fp_only` = 305 kTypes atteints SEULEMENT par errants (0 TP) ; 213 kTypes via
+jumeaux cohérents = TP gardés. **Stopgap denylist appliqué prod** (`8e703ff`, `DENYLIST_SB23746_GEOM_2026-07-20.csv`,
+305 kTypes, override 1672→1977, vérifié absent kt139230/1769/10691, **0 FN par construction**).
+
+**Gate géométrique (fix racine tenté, ÉCARTÉ mid-cycle)** : garder le cluster de dimension dominant/own par réf, retirer
+les outliers. Dry-run : 178 réfs / 550 jumeaux dimensionnés retirables (famille). **MAIS limite de fond** : les pires
+jumeaux errants (LX0439…) **n'ont AUCUNE dimension dans TecDoc** (même après enrichissement par réf, 6161/7688) → gate
+FN-safe ne peut pas les juger → ils échappent (SB23746 : seulement 53→51). **Conclusion** : le gate ne règle que les
+errants DIMENSIONNÉS, pas les no-dims (souvent les pires) → **fix partiel, pas déployé** (risque cœur matching + partiel).
+Doctrine : **no-dims errants = denylist** (mécanisme fiable) ; gate géométrique = option future à **replier dans le build
+mensuel** (`v4_build_index.py`, endroit sûr) avec validation 0-FN, PAS un patch d'index runtime. Outil local
+`scripts/v4_geometry_gate.py`.
