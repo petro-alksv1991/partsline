@@ -44,6 +44,15 @@ interface CatalogArticle {
   imageUrl?: string;
 }
 
+interface BrakeVariant {
+  key: string;
+  axle: 'AV' | 'AR' | null;
+  disc: number | null;
+  size: string | null;
+  label: string;
+  productIds: number[];
+}
+
 interface SearchResult {
   ok: true;
   kTypeNumber: number;
@@ -53,6 +62,7 @@ interface SearchResult {
   totalFromTecDoc: number;
   catalogResults: CatalogArticle[];
   stockResults: StockProduct[];
+  brakeVariants?: Record<string, BrakeVariant[]>; // facette freinage par slug (optionnelle, flag serveur)
 }
 
 // ─── Хелпери ─────────────────────────────────────────────────────────────────
@@ -140,6 +150,9 @@ export default function SearchResultsPage() {
   // оновлюють result.totalFromTecDoc, але cachedTotal залишається незмінним
   const [baseStockResults, setBaseStockResults] = useState<StockProduct[]>([]);
   const [cachedTotal,      setCachedTotal]      = useState<number>(0);
+  // Facette freinage capturée à l'init (comme baseStockResults) pour survivre aux clics catégorie.
+  const [baseBrakeVariants, setBaseBrakeVariants] = useState<Record<string, BrakeVariant[]>>({});
+  const [selectedVariant,   setSelectedVariant]   = useState<string | null>(null);
 
   // ── Стан бокової панелі TecDoc (каталог) ─────────────────────────────────
   const [activeTecDocNodeId,    setActiveTecDocNodeId]    = useState<number | null>(null);
@@ -191,6 +204,8 @@ export default function SearchResultsPage() {
     setSortOrder('none');
     setBrandFilter(null);
     setBaseStockResults([]);
+    setBaseBrakeVariants({});
+    setSelectedVariant(null);
     setLoading(true);
     setError(null);
 
@@ -206,6 +221,7 @@ export default function SearchResultsPage() {
             setResult(data);
             setCachedGroups(data.assemblyGroups ?? []);
             setBaseStockResults(data.stockResults ?? []);
+            setBaseBrakeVariants(data.brakeVariants ?? {});
             setCachedTotal(data.totalFromTecDoc);
             setResolvedKType(data.kTypeNumber);
             setLoading(false);
@@ -222,6 +238,7 @@ export default function SearchResultsPage() {
           setResult(sr);
           setCachedGroups(sr.assemblyGroups ?? []);
           setBaseStockResults(sr.stockResults ?? []);
+          setBaseBrakeVariants(sr.brakeVariants ?? {});
           setCachedTotal(sr.totalFromTecDoc);
           setResolvedKType(sr.kTypeNumber);
         }
@@ -349,14 +366,41 @@ export default function SearchResultsPage() {
     return [parent.id, ...parent.childIds];
   }, [activeDbParentId, activeDbChildId]);
 
-  const displayedStock = useMemo(() => {
-    const base = activeDbCategoryIds.length === 0
+  // base filtré par catégorie (AVANT le filtre variante) — sert aussi à détecter les variantes pertinentes
+  const categoryBase = useMemo(() =>
+    activeDbCategoryIds.length === 0
       ? baseStockResults
-      : baseStockResults.filter(p => activeDbCategoryIds.includes(p.categoryId));
+      : baseStockResults.filter(p => activeDbCategoryIds.includes(p.categoryId)),
+    [baseStockResults, activeDbCategoryIds]);
+
+  // Variantes de freinage présentes dans la catégorie active (intersection par productIds → pas besoin
+  // de mapper categoryId→slug). productIds restreints aux produits réellement affichés.
+  const activeVariants = useMemo(() => {
+    const all = Object.values(baseBrakeVariants).flat();
+    if (all.length === 0) return [];
+    const ids = new Set(categoryBase.map(p => p.id));
+    return all
+      .map(v => ({ ...v, productIds: v.productIds.filter(id => ids.has(id)) }))
+      .filter(v => v.productIds.length > 0);
+  }, [baseBrakeVariants, categoryBase]);
+
+  // Reset du filtre variante quand la catégorie active change (évite un filtre orphelin d'une autre catégorie).
+  useEffect(() => { setSelectedVariant(null); }, [activeDbCategoryIds]);
+
+  const displayedStock = useMemo(() => {
+    let base = categoryBase;
+    if (selectedVariant && activeVariants.length > 1) {
+      const sel = activeVariants.find(v => v.key === selectedVariant);
+      if (sel) {
+        const inSel = new Set(sel.productIds);
+        const categorized = new Set(activeVariants.flatMap(v => v.productIds));
+        base = base.filter(p => inSel.has(p.id) || !categorized.has(p.id)); // variante + non-catégorisés (FN-safe)
+      }
+    }
     if (sortOrder === 'asc')  return [...base].sort((a, b) => a.price - b.price);
     if (sortOrder === 'desc') return [...base].sort((a, b) => b.price - a.price);
     return base;
-  }, [baseStockResults, activeDbCategoryIds, sortOrder]);
+  }, [categoryBase, selectedVariant, activeVariants, sortOrder]);
 
   const catalogBrands = useMemo(() => {
     if (!result) return [];
@@ -635,6 +679,34 @@ export default function SearchResultsPage() {
           {/* ── En stock tab ── */}
           {activeTab === "stock" && (
             <section>
+              {/* Filtre « variante de freinage » (essieu + Ø disque/taille) — présent seulement si la
+                  catégorie active expose ≥2 variantes. Filtrage CLIENT via productIds (0 re-fetch). */}
+              {activeVariants.length > 1 && (
+                <div className="mb-4">
+                  <p className="text-xs text-gray-500 mb-2">Filtrer par disque / taille de frein :</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => setSelectedVariant(null)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                        selectedVariant === null ? 'bg-black text-white border-black' : 'border-gray-300 text-gray-700 hover:border-gray-500'
+                      }`}
+                    >
+                      Tout
+                    </button>
+                    {activeVariants.map(v => (
+                      <button
+                        key={v.key}
+                        onClick={() => setSelectedVariant(v.key === selectedVariant ? null : v.key)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                          selectedVariant === v.key ? 'bg-black text-white border-black' : 'border-gray-300 text-gray-700 hover:border-gray-500'
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {displayedStock.length > 0 ? (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {displayedStock.map(p => <StockProductCard key={p.id} product={p} />)}

@@ -22,7 +22,9 @@ import {
   type VehicleDetails,
 } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import { MATCHING_V2, MATCHING_V4, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
+import { MATCHING_V2, MATCHING_V4, BRAKE_VARIANT_FILTER, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
+import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-variant-facet';
+import type { BrakeVariant } from '@/lib/matching/brake-variants';
 import { getEngineIds } from '@/lib/matching/engine';
 import { productIdentity, getLinkedLegacyIds } from '@/lib/matching/v4';
 import { resolveNodeIds } from '@/lib/category-match';
@@ -93,6 +95,8 @@ export interface UnifiedSearchResponse {
   }>;
   stockResults: StockProduct[];
   visQuotaRemaining?: number;
+  // Facet freinage (flag BRAKE_VARIANT_FILTER) : slug → variantes (essieu+Ø disque/taille). Filtrage client via productIds.
+  brakeVariants?: Record<string, BrakeVariant[]>;
 }
 
 // ─── POST обробник ────────────────────────────────────────────────────────────
@@ -398,6 +402,7 @@ export async function POST(req: Request) {
       // → безпечно розпаралелити категорії нижче без гонки на кеш фасетів.
       await resolveNodeIds(kTypeNumber, bySlug.keys().next().value ?? '').catch(() => ({ nodeIds: [] as number[] }));
       // Категорії паралельно: після pre-warm кожна ітерація читає кеш (getLinkedLegacyIds + фасети) → CPU-bound.
+      const brakeOn = BRAKE_VARIANT_FILTER();
       const perCat = await Promise.all([...bySlug].map(async ([slug, group]) => {
         const { nodeIds } = await resolveNodeIds(kTypeNumber, slug).catch(() => ({ nodeIds: [] as number[] }));
         const shaped = group.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title }));
@@ -407,15 +412,24 @@ export async function POST(req: Request) {
           : await classifyStockBinary(kTypeNumber, nodeIds, shaped, opts);
         // Бінарно: показано = compatible. Override 'incompatible' ховає; 'compatible' примусово показує.
         const out: StockProduct[] = [];
+        const compat: typeof shaped = [];
         for (const r of results) {
           const ov = ktypeOverrideMap.get(r.product.id);
           if (ov !== 'incompatible' && (r.decision.compatible || ov === 'compatible')) {
             out.push(toStockProduct(byId.get(r.product.id)!, false));
+            compat.push(r.product);
           }
         }
-        return out;
+        // Facet freinage (flag off = rien) : variantes par slug, filtrage côté client via productIds (0 re-fetch).
+        let variants: BrakeVariant[] | undefined;
+        if (brakeOn && isBrakeVariantSlug(slug) && compat.length) {
+          variants = (await brakeVariantFacet(compat, kTypeNumber, nodeIds, null, engineIds)).variants;
+        }
+        return { slug, out, variants };
       }));
-      const specificV2 = perCat.flat();
+      const specificV2 = perCat.flatMap(x => x.out);
+      const brakeVariantsBySlug: Record<string, BrakeVariant[]> = {};
+      for (const x of perCat) if (x.variants?.length) brakeVariantsBySlug[x.slug] = x.variants;
       return NextResponse.json({
         ok: true, kTypeNumber, allVehicles,
         vehicle: { carName, mfrName, details: vehicleDetails },
@@ -423,6 +437,7 @@ export async function POST(req: Request) {
         catalogResults: tecDocArticles.map(a => ({ dataSupplierId: a.dataSupplierId, articleNumber: a.articleNumber, mfrId: a.mfrId, mfrName: a.mfrName, genericArticleDescription: a.genericArticleDescription ?? '', genericArticleId: a.genericArticleId ?? 0, legacyArticleId: a.legacyArticleId || 0, imageUrl: a.imageUrl })),
         stockResults: [...universalV2, ...specificV2],
         visQuotaRemaining,
+        ...(Object.keys(brakeVariantsBySlug).length ? { brakeVariants: brakeVariantsBySlug } : {}),
       } as UnifiedSearchResponse, { status: 200, headers: { 'Cache-Control': 'no-store' } });
     }
 

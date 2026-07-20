@@ -13,6 +13,7 @@ import { normalizeRef } from './normalizeRef';
 import { getRefs } from '../oem-match';
 import { inCrossIndex, crossEquivalents, isShaferRef } from './shafer-cross';
 import { brandNameGroups } from './constructor-groups';
+import type { BrakeCrit } from './brake-variants';
 
 // ─── Виділений транспорт TecDoc (ізольований від legacy для флага) ────────────
 const BASE = (process.env.TECDOC_BASE_URL ?? 'https://webservice.tecalliance.services/pegasus-3-0').replace(/\/$/, '');
@@ -176,6 +177,101 @@ export async function fetchLinkedLegacyIds(kType: number, candidateIds: number[]
     }
   }
   return linked;
+}
+
+// ── Критерії гальмування (вісь / Ø диска / розмір) за legacyArticleId — фасет варіантів ──────────
+// Викликається ЛИШЕ під флагом BRAKE_VARIANT_FILTER + гальмівна категорія (route). Forward-запит P∪M з
+// includeArticleCriteria+includeLinkages; ключ = genericArticles[].legacyArticleId (простір індексу, як
+// fetchLinkedLegacyIds). Кеш у пам'яті за (kType,nodeIds). НІКОЛИ не впливає на рішення сумісності;
+// помилка → порожня мапа (fail-open, фасет просто не з'явиться).
+type BrakeRawArticle = RawArticle & {
+  articleCriteria?: { criteriaDescription?: string; formattedValue?: string; rawValue?: string }[];
+  linkages?: { linkageCriteria?: { criteriaDescription?: string; formattedValue?: string; rawValue?: string }[] }[];
+};
+const memBrakeCrit = new Map<string, Map<number, BrakeCrit>>();
+const numOrNull = (v: unknown): number | null => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+function parseBrakeCrit(a: BrakeRawArticle): BrakeCrit {
+  let axle: BrakeCrit['axle'] = null, disc: number | null = null, w: number | null = null, h: number | null = null;
+  for (const c of a.articleCriteria ?? []) {
+    const d = (c.criteriaDescription ?? '').toLowerCase();
+    const v = c.formattedValue ?? c.rawValue ?? '';
+    if (d.includes('côté') || d.includes('cote') || d.includes('essieu') || d.includes('axe')) {
+      const s = String(v).toLowerCase();                 // « Côté d'assemblage » OU « Axe de carrosserie »
+      if (s.includes('arrièr') || s.includes('arrier') || s.includes('rear')) axle = 'AR';
+      else if (s.includes('avant') || s.includes('front') || s.includes('devant')) axle = 'AV';
+    }
+    if (w == null && (d.includes('largeur') || d.includes('width'))) w = numOrNull(v);
+    if (h == null && (d.includes('hauteur') || d.includes('height'))) h = numOrNull(v);
+  }
+  for (const lk of a.linkages ?? [])
+    for (const c of lk.linkageCriteria ?? []) {
+      const d = (c.criteriaDescription ?? '').toLowerCase();
+      const v = String(c.formattedValue ?? c.rawValue ?? '');
+      if (d.includes('diamètre du disque') || d.includes('diametre du disque')) {
+        const m = v.match(/\d{3}/); if (m) disc = parseInt(m[0], 10);
+      }
+      // l'essieu (« Côté d'assemblage » / « Axe de carrosserie ») est souvent porté par le LIEN → le lire ici aussi
+      if (axle == null && (d.includes('côté') || d.includes('cote') || d.includes('essieu') || d.includes('axe'))) {
+        const s = v.toLowerCase();
+        if (s.includes('arrièr') || s.includes('arrier') || s.includes('rear')) axle = 'AR';
+        else if (s.includes('avant') || s.includes('front') || s.includes('devant')) axle = 'AV';
+      }
+    }
+  return { axle, disc, w, h };
+}
+const mergeBrakeCrit = (a: BrakeCrit, b: BrakeCrit): BrakeCrit => ({ axle: a.axle ?? b.axle, disc: a.disc ?? b.disc, w: a.w ?? b.w, h: a.h ?? b.h });
+
+export async function fetchBrakeCritMap(kType: number, nodeIds: number[], opts: { engineIds?: number[]; post?: Poster } = {}): Promise<Map<number, BrakeCrit>> {
+  const key = `${kType}|${[...nodeIds].sort((a, b) => a - b).join(',')}`;
+  const hit = memBrakeCrit.get(key);
+  if (hit) return hit;
+  const post = opts.post ?? defaultPost;
+  const { provider } = cfg();
+  const engineIds = opts.engineIds ?? await getEngineIds(kType, post);
+  const targets: Array<[number, 'P' | 'M']> = [[kType, 'P'], ...engineIds.map(e => [e, 'M'] as [number, 'M'])];
+  const map = new Map<number, BrakeCrit>();
+  for (const [id, type] of targets) {
+    for (let page = 1; page <= 6; page++) {
+      const j = await post({ getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 100, page, linkageTargetId: id, linkageTargetType: type, ...(nodeIds.length ? { assemblyGroupNodeIds: nodeIds } : {}), includeGenericArticles: true, includeArticleCriteria: true, includeLinkages: true } }).catch(() => null);
+      const arts = (j?.articles ?? []) as BrakeRawArticle[];
+      for (const a of arts) {
+        const crit = parseBrakeCrit(a);
+        for (const g of a.genericArticles ?? []) {
+          if (g.legacyArticleId == null) continue;
+          const prev = map.get(g.legacyArticleId);
+          map.set(g.legacyArticleId, prev ? mergeBrakeCrit(prev, crit) : crit);
+        }
+      }
+      if (arts.length < 100) break;
+    }
+  }
+  memBrakeCrit.set(key, map);
+  return map;
+}
+
+// ── Критерії гальмування з ВЛАСНОГО артикула за SKU — для bridge-продуктів БЕЗ legacyId-ідентичності ──
+// Продукт, показаний через міст OE (v3_fallback), не має legacyId в індексі → відсутній у fetchBrakeCritMap.
+// Тягнемо вісь+розмір з ЙОГО артикула через searchType=exact. ДЕЗАМБІГУАЦІЯ МАРКИ: беремо статтю, чия
+// mfrName присутня в назві продукту (title) — інакше (кілька марок, жодна не збігається) НЕ категоризуємо
+// (лишається «некатегоризованим» = завжди показаний, FN-safe). Ø диска = критерій лінка → тут null. Кеш за ref.
+const memSkuBrakeCrit = new Map<string, BrakeCrit | null>();
+export async function fetchSkuBrakeCrit(items: { ref: string; title: string }[], opts: { post?: Poster } = {}): Promise<Map<string, BrakeCrit>> {
+  const post = opts.post ?? defaultPost;
+  const { provider } = cfg();
+  const out = new Map<string, BrakeCrit>();
+  for (const { ref, title } of items) {
+    if (!ref) continue;
+    if (memSkuBrakeCrit.has(ref)) { const c = memSkuBrakeCrit.get(ref); if (c) out.set(ref, c); continue; }
+    const j = await post({ getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 5, page: 1, searchQuery: ref.replace(/\s+/g, ''), searchType: 0, searchMatchType: 'exact', includeArticleCriteria: true } }).catch(() => null);
+    const arts = (j?.articles ?? []) as BrakeRawArticle[];
+    const up = title.toUpperCase();
+    const a = arts.find(x => x.mfrName && up.includes(x.mfrName.toUpperCase()))   // marque du titre → sûr
+      ?? (arts.length === 1 ? arts[0] : undefined);                                // sinon 1 seul article = non-ambigu
+    const crit = a ? parseBrakeCrit(a) : null;
+    memSkuBrakeCrit.set(ref, crit);
+    if (crit) out.set(ref, crit);
+  }
+  return out;
 }
 
 // Кандидат-марка(и) з назви продукту (токени ≥3, літерні).

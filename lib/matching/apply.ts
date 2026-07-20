@@ -31,6 +31,10 @@ export const MATCHING_V4 = () => FLAG_ON.has(String(process.env.MATCHING_V4 ?? '
 // MATCHING_V4_NO_TOLERANT : вимикає канал own_ref_tolerant (ref-only ідентичність SKU без марки в TecDoc)
 // ЯКЩО він дає FP у QA. Off за замовч. = канал активний. Решта V4 (первинна ідентичність) без змін.
 export const MATCHING_V4_NO_TOLERANT = () => FLAG_ON.has(String(process.env.MATCHING_V4_NO_TOLERANT ?? '').trim().toLowerCase());
+// BRAKE_VARIANT_FILTER : facette « variante de freinage » (essieu + Ø disque/taille) sur catégories freinage.
+// PUREMENT ADDITIF (ajoute `variants` à la réponse + filtre optionnel `?variant=`), 0 impact hors freinage,
+// OFF par défaut = comportement inchangé. Ne modifie JAMAIS la décision de matching. Cf. lib/matching/brake-variants.ts.
+export const BRAKE_VARIANT_FILTER = () => FLAG_ON.has(String(process.env.BRAKE_VARIANT_FILTER ?? '').trim().toLowerCase());
 
 // Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
 let mv2Logged = false;

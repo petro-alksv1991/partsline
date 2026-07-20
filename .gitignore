@@ -53,6 +53,9 @@ docs/.*.json
 /docs/*
 # ── Repo docs = STRICT minimum objectif : runbook + baselines CI + denylists (record + régression) + configs build ──
 !/docs/V4_ROLLOUT_RUNBOOK.md
+# doctrine matching : leviers d'identité/référence évalués et écartés (POC-INA + supersession) — record pérenne
+!/docs/POC_INA_REFERENCETYPEKEY_2026-07-16.md
+!/docs/POC_SUPERSESSION_NONSHAFER_2026-07-16.md
 !/docs/V4_RELIABILITY_baseline_2026-07-13.json
 # baselines sonde hebdo (CI)
 !/docs/statuquo_reference.json
@@ -63,6 +66,9 @@ docs/.*.json
 !/docs/DENYLIST_T2DUR_2026-07-15.csv
 !/docs/DENYLIST_SB24008_RECIDIVE_2026-07-15.csv
 !/docs/DENYLIST_TRAFIC_HORSPANEL_2026-07-15.csv
+!/docs/DENYLIST_ANDRIJ_2026-07-16.csv
+!/docs/DENYLIST_T2DUR_2026-07-18.csv
+!/docs/ALLOWLIST_EQUIV_OE_2026-07-18.csv
 # configs de build (index builder + reliability figée)
 !/docs/cross-artifacts/
 /docs/cross-artifacts/*

@@ -31,12 +31,23 @@ interface ProductDTO {
   compatibilityUncertain?: boolean; // score=0 : OEM lié au véhicule mais famille moteur différente
 }
 
+// Variante de freinage (essieu + Ø disque/taille) — présent seulement si le flag serveur est actif.
+interface BrakeVariant {
+  key:   string;
+  axle:  'AV' | 'AR' | null;
+  disc:  number | null;
+  size:  string | null;
+  label: string;
+  productIds: number[];
+}
+
 interface ApiResponse {
   ok:          boolean;
   products:    ProductDTO[];
   totalCount:  number;
   totalPages:  number;
   currentPage: number;
+  variants?:   BrakeVariant[]; // facette freinage (optionnelle)
 }
 
 interface Subcategory {
@@ -64,9 +75,15 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   const [brandsOpen,       setBrandsOpen]       = useState(false);
   const [mobileSortOpen,   setMobileSortOpen]   = useState(false);
   const [desktopBrandsOpen, setDesktopBrandsOpen] = useState(false);
+  const [selectedVariant, setSelectedVariant] = useState<string | null>(null); // filtre variante freinage (serveur)
+
+  // Reset du filtre variante à chaque changement de sous-catégorie / véhicule (effet séparé → pas de boucle
+  // avec le fetch qui, lui, DÉPEND de selectedVariant).
+  useEffect(() => { setSelectedVariant(null); }, [sub, selectedVehicle?.kTypeNumber]);
 
   useEffect(() => {
     if (!sub) return; // вид індексу — не завантажувати продукти без підкатегорії
+    let ignore = false; // garde anti-stale (le chip clické peut relancer avant la fin du précédent)
 
     // Скидання UI при зміні навігації (sub/page/авто). Це навмисний reset, не похідний стан:
     // залежності ефекту не містять цих state → каскадний ререндер без ризику циклу.
@@ -79,16 +96,19 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
     const params = new URLSearchParams({ slug, page: String(currentPage) });
     params.set('sub', sub);
     if (selectedVehicle?.kTypeNumber) params.set('ktype', String(selectedVehicle.kTypeNumber));
+    if (selectedVariant) params.set('variant', selectedVariant);
 
     fetch(`/api/category/products?${params}`)
       .then(r => r.json())
       .then((d: ApiResponse) => {
+        if (ignore) return;
         if (d.ok) setData(d);
         else      setError("Erreur lors du chargement des produits.");
       })
-      .catch(() => setError("Erreur de connexion au serveur."))
-      .finally(() => setLoading(false));
-  }, [slug, sub, currentPage, selectedVehicle?.kTypeNumber]);
+      .catch(() => { if (!ignore) setError("Erreur de connexion au serveur."); })
+      .finally(() => { if (!ignore) setLoading(false); });
+    return () => { ignore = true; };
+  }, [slug, sub, currentPage, selectedVehicle?.kTypeNumber, selectedVariant]);
 
   function buildHref(page: number) {
     const sp = new URLSearchParams();
@@ -282,6 +302,37 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
               )}
             </div>
           </div>
+
+          {/* Filtre « variante de freinage » (essieu + Ø disque/taille) — présent seulement si le serveur
+              renvoie des variantes (flag actif + catégorie freinage + ≥2 variantes). Filtrage SERVEUR. */}
+          {data.variants && data.variants.length > 1 && (
+            <div className="mt-4">
+              <p className="text-xs text-gray-500 mb-2">Filtrer par disque / taille de frein :</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => setSelectedVariant(null)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                    selectedVariant === null ? 'text-white' : 'border-gray-300 text-gray-700 hover:border-gray-500'
+                  }`}
+                  style={selectedVariant === null ? { backgroundColor: ORANGE, borderColor: ORANGE } : {}}
+                >
+                  Tout
+                </button>
+                {data.variants.map(v => (
+                  <button
+                    key={v.key}
+                    onClick={() => setSelectedVariant(v.key === selectedVariant ? null : v.key)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                      selectedVariant === v.key ? 'text-white' : 'border-gray-300 text-gray-700 hover:border-gray-500'
+                    }`}
+                    style={selectedVariant === v.key ? { backgroundColor: ORANGE, borderColor: ORANGE } : {}}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {sortedProducts.length === 0 ? (
             <div className="mt-10 py-10 text-center text-gray-500">
