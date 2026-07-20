@@ -427,3 +427,31 @@ que `NO_DATA≠MATCH`).
 **Statut = ANDRIJ-FIRST, AUCUN apply prod.** Rien n'est appliqué tant qu'Andrij n'a pas rendu les verdicts sur les 17.
 Au retour : dry-run allowlist des **confirmées uniquement** (note `equivalence-criteria-q5-confirme-andrij`) + GO
 utilisateur explicite + sonde post-apply. Les « ні » → sentinelles négatives (Q5 ne les rejoue jamais).
+
+### FP « granularité freinage » — multi-variante disque (≠ bug matching) — 2026-07-20
+
+**Signal Andrij** : « FP presque sur chaque véhicule » en plaquettes (ex. Proace kt139230, Q8 kt132151, Evoque kt115150).
+Diagnostic READ-ONLY (jointure inverse V4 + critères TecDoc, 3 véhicules à vérité terrain) :
+
+- **Canal des FP = lien TecDoc DIRECT (P), pas le pont Shafer ni le moteur.** Mesure : sur l'Evoque, 7/8 plaquettes
+  affichées sont **liées P par TecDoc** (M=0 partout) ; sur le Q8 le « FP » P85154 est lié P (le correct 2230701 vient du pont).
+  Donc ce **ne sont pas des erreurs de notre matching** : c'est TecDoc qui lie **plusieurs variantes de freinage** au même kType.
+- **Cause = granularité du kType.** Un kType regroupe 2-3 Ø disque par essieu (options/finitions). Chaque lien porte le
+  critère `pour diamètre du disque de frein [mm]` (+ `Dimension de la jante`, `N° châssis VIN`), **que notre matching
+  n'applique pas** → on montre toutes les variantes. **86 %** des véhicules (12/14 échantillon) ont ≥2 Ø/essieu.
+- **Le VIN ne peut PAS trancher** : `getVehiclesByVIN` (lib/tecdoc.ts) renvoie seulement le kType (et 3-8 candidats),
+  **0 champ frein/disque/équipement**. → **aucun filtre automatique possible** ; le disque réel n'est nulle part.
+- **POC filtre `essieu + dimension`** (vérité terrain Andrij) : **6/7 FP retirés, 0 FN**, 1 résiduel (dims identiques,
+  disque différent → 7363.2 vs 7326.2 ; nécessite le critère Ø disque).
+
+**DOCTRINE (nouvelle famille de FP, à ne pas confondre) :**
+| Famille | Source | Fix |
+|---|---|---|
+| FP pont Shafer | notre niveau 2 (équivalence) | denylist / Q5 / gate |
+| **FP granularité freinage** | **TecDoc niveau 1 (P) + critères de lien non appliqués** | **filtre utilisateur (Ø disque/taille)** |
+| Trou catalogue | pas de donnée TecDoc | oracle Andrij |
+
+> **« show-all » = SANS FN.** La bonne pièce est toujours présente ; masquer en aveugle créerait des FN (pire). Le
+> remède n'est donc **pas** une denylist ni une correction moteur, mais un **filtre initié par l'utilisateur** (chips
+> « essieu + Ø disque / taille », auto-générés depuis les critères de lien). Cf. spec
+> `docs/SPEC_FILTRE_DISQUE_FREINAGE_2026-07-20.md`. Chantier **produit/UI** séparé, n'invalide ni Q5 ni V4 ni le pont.
