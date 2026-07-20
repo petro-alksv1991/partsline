@@ -8,9 +8,13 @@ import { fetchBrakeCritMap, fetchSkuBrakeCrit } from './engine';
 import type { StockLike } from './engine';
 import { computeBrakeVariants, filterByVariant, isUncategorized, type BrakeVariant, type BrakeCrit } from './brake-variants';
 
-// Slugs freinage (nœuds SLUG_NODEID_OVERRIDE : plaquettes 100030, disques 100032, freinage 100006, frein-parking 100034).
+// Catégories à granularité kType (un kType = plusieurs variantes physiques → filtre dimension utilisateur).
+// Freins (essieu + Ø disque) ET filtres (L×l×H) : même mécanisme de chips par dimension.
 const BRAKE_VARIANT_SLUGS = new Set([
+  // freinage
   'plaquettes-de-frein', 'disques-de-frein', 'freinage', 'plaquettes-de-frein-de-stationnement',
+  // filtration (multi-variante taille/forme selon motorisation)
+  'filtres-air', 'filtres-huiles', 'filtres-carburant', 'filtre-d-habitacle',
 ]);
 export const isBrakeVariantSlug = (slug: string): boolean => BRAKE_VARIANT_SLUGS.has(slug);
 

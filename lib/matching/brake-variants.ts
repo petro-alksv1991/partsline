@@ -1,16 +1,18 @@
-// ─── Variantes de freinage (essieu + Ø disque / dimension) ──────────────────────────────────────
-// Un même kType est lié par TecDoc à plusieurs variantes de freinage (2-3 Ø disque/essieu selon
-// finition). L'identification véhicule (kType/VIN) ne descend pas au disque → on affiche toutes les
-// variantes. Ce module GROUPE les produits affichés en variantes cliquables ; le filtrage est INITIÉ
-// par l'utilisateur et ne fait que RESTREINDRE. Il ne masque JAMAIS un produit sans critère (FN-safe).
+// ─── Variantes par dimension (freinage : essieu+Ø disque ; filtres : L×l×H) ──────────────────────
+// Un même kType est lié par TecDoc à plusieurs variantes physiques (freins : 2-3 Ø disque/essieu ;
+// filtres à air/huile : plusieurs tailles/formes selon la motorisation). L'identification véhicule
+// (kType/VIN) ne descend pas à la variante → on affiche tout. Ce module GROUPE les produits affichés en
+// variantes cliquables (par dimension) ; le filtrage est INITIÉ par l'utilisateur et ne fait que
+// RESTREINDRE. Il ne masque JAMAIS un produit sans critère (FN-safe). Générique freins + filtres.
 // Cf. docs/SPEC_FILTRE_DISQUE_FREINAGE_2026-07-20.md. Détection READ-ONLY, aucune décision de matching.
 
 export type Axle = 'AV' | 'AR' | null;
 
-/** Critères freinage d'un produit, extraits des article/linkageCriteria TecDoc. */
+/** Critères dimensionnels d'un produit, extraits des article/linkageCriteria TecDoc. */
 export interface BrakeCrit {
-  axle: Axle;          // « Côté d'assemblage / Essieu » → AV | AR | null
-  disc: number | null; // linkageCriteria « pour diamètre du disque de frein [mm] » (null si absent)
+  axle: Axle;          // freins : « Côté d'assemblage / Essieu » → AV | AR | null (filtres : null)
+  disc: number | null; // freins : « pour Ø disque de frein [mm] » (null si absent)
+  l:    number | null; // longueur [mm] (filtres : dim discriminante ; freins : null)
   w:    number | null; // largeur [mm]
   h:    number | null; // hauteur [mm]
 }
@@ -34,58 +36,63 @@ const r1 = (n: number): number => Math.round(n * 10) / 10;
 
 /** True si le produit n'a aucun critère exploitable → ne doit JAMAIS être masqué par le filtre. */
 export const isUncategorized = (c?: BrakeCrit): boolean =>
-  !c || (c.axle == null && c.w == null && c.h == null && c.disc == null);
+  !c || (c.axle == null && c.l == null && c.w == null && c.h == null && c.disc == null);
 
+const sizeStr = (l: number | null, w: number | null, h: number | null): string | null => {
+  const parts = [l, w, h].filter((x): x is number => x != null).map(r1);
+  return parts.length ? parts.join('×') : null;
+};
 function labelOf(axle: Axle, disc: number | null, size: string | null): string {
-  const ax = axle ? AX_LABEL[axle] : 'Essieu ?';
-  if (disc != null) return `${ax} · Ø${disc}${size ? ` (${size})` : ''}`;
-  if (size)         return `${ax} · ${size} mm`;
-  return `${ax} · non catégorisé`;
+  const ax = axle ? AX_LABEL[axle] : null;
+  const head = ax ? `${ax} · ` : '';
+  if (disc != null) return `${head}Ø${disc}${size ? ` (${size})` : ''}`;
+  if (size)         return `${head}${size} mm`;
+  return `${head || 'Variante '}non catégorisé`;
 }
 
-interface Cluster { w: number; h: number; discs: Set<number>; ids: number[] }
+interface Cluster { l: number | null; w: number | null; h: number | null; discs: Set<number>; ids: number[] }
+// dimension exploitable pour le clustering : ≥2 des (l,w,h) présentes (une seule dim ne discrimine pas).
+const dimN = (c: BrakeCrit): number => [c.l, c.w, c.h].filter(x => x != null).length;
 
 /**
- * Groupe les produits affichés en variantes de freinage. Par essieu, puis clustering par proximité des
- * dimensions (ancre ± {@link BRAKE_DIM_TOL_MM} mm). Le Ø disque est propagé au cluster pour l'étiquette
- * (souvent renseigné sur une partie seulement des pièces d'une même variante).
- * @param productIds ids des produits AFFICHÉS (LINKED ∪ COMPATIBLE) de la catégorie freinage
- * @param critOf     accès aux critères freinage d'un produit (undefined/vide = ignoré ici, jamais masqué)
+ * Groupe les produits affichés en variantes par DIMENSION (freins : par essieu ; filtres : essieu null).
+ * Clustering par proximité à l'ancre (± {@link BRAKE_DIM_TOL_MM} mm sur chaque dim présente des DEUX côtés).
+ * Le Ø disque (freins) est propagé au cluster pour l'étiquette. Générique freins + filtres (L×l×H).
+ * @param productIds ids des produits AFFICHÉS (LINKED ∪ COMPATIBLE) de la catégorie
+ * @param critOf     accès aux critères d'un produit (undefined/vide/1-dim = ignoré ici, jamais masqué)
  */
 export function computeBrakeVariants(
   productIds: number[],
   critOf: (id: number) => BrakeCrit | undefined,
 ): BrakeVariant[] {
-  // 1) regroupement par essieu ('AV' | 'AR' | '?' pour essieu inconnu)
   const byAxle = new Map<string, Array<{ id: number; c: BrakeCrit }>>();
   for (const id of productIds) {
     const c = critOf(id);
-    if (!c || isUncategorized(c)) continue;      // sans critère → hors chips (mais toujours affiché, cf. filterByVariant)
+    if (!c || isUncategorized(c) || dimN(c) < 2) continue; // <2 dims → pas de chip mais toujours affiché
     const k = c.axle ?? '?';
     (byAxle.get(k) ?? byAxle.set(k, []).get(k)!).push({ id, c });
   }
+  const T = BRAKE_DIM_TOL_MM;
+  const close = (a: number | null, b: number | null): boolean => a == null || b == null || Math.abs(a - b) <= T;
   const out: BrakeVariant[] = [];
   for (const [axKey, list] of byAxle) {
-    // tri stable (w puis h) pour un clustering greedy déterministe
-    list.sort((a, b) => (a.c.w ?? 0) - (b.c.w ?? 0) || (a.c.h ?? 0) - (b.c.h ?? 0));
+    list.sort((a, b) => (a.c.l ?? 0) - (b.c.l ?? 0) || (a.c.w ?? 0) - (b.c.w ?? 0) || (a.c.h ?? 0) - (b.c.h ?? 0));
     const clusters: Cluster[] = [];
     for (const { id, c } of list) {
-      const near = clusters.find(cl =>
-        (c.w == null || Math.abs(cl.w - c.w) <= BRAKE_DIM_TOL_MM) &&
-        (c.h == null || Math.abs(cl.h - c.h) <= BRAKE_DIM_TOL_MM));
-      const cl = near ?? (() => { const n = { w: c.w ?? 0, h: c.h ?? 0, discs: new Set<number>(), ids: [] as number[] }; clusters.push(n); return n; })();
+      const near = clusters.find(cl => close(cl.l, c.l) && close(cl.w, c.w) && close(cl.h, c.h));
+      const cl = near ?? (() => { const n: Cluster = { l: c.l, w: c.w, h: c.h, discs: new Set<number>(), ids: [] }; clusters.push(n); return n; })();
       if (c.disc != null) cl.discs.add(c.disc);
       cl.ids.push(id);
     }
     const axle: Axle = axKey === '?' ? null : (axKey as Axle);
     for (const cl of clusters) {
-      const disc = cl.discs.size === 1 ? [...cl.discs][0] : null; // Ø homogène → étiquette ; sinon pas de Ø
-      const size = `${r1(cl.w)}×${r1(cl.h)}`;
-      const key  = `${axKey}|s${Math.round(cl.w)}x${Math.round(cl.h)}`; // ancre du cluster = clé stable
+      const disc = cl.discs.size === 1 ? [...cl.discs][0] : null;
+      const size = sizeStr(cl.l, cl.w, cl.h);
+      const b = (x: number | null) => x == null ? 'n' : Math.round(x);
+      const key  = `${axKey}|s${b(cl.l)}_${b(cl.w)}_${b(cl.h)}`; // ancre du cluster = clé stable
       out.push({ key, axle, disc, size, label: labelOf(axle, disc, size), productIds: cl.ids });
     }
   }
-  // tri : Avant avant Arrière, puis Ø croissant, puis taille
   return out.sort((a, b) =>
     (a.axle ?? 'z').localeCompare(b.axle ?? 'z')
     || (a.disc ?? 1e9) - (b.disc ?? 1e9)
