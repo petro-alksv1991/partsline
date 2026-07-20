@@ -31,7 +31,6 @@ export async function getPendingOrdersCount() {
   return prisma.order.count({
     where: {
       status: OrderStatus.PENDING,
-      paymentStatus: PaymentStatus.PENDING,
     },
   });
 }
