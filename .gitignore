@@ -42,6 +42,7 @@ docs/.*.json
 # ── Automatisation surveillance hebdo (GitHub Action v4-weekly-sonde) ──
 !/scripts/v4_check_data_version.py
 !/scripts/v4_override_counts.ts
+!/scripts/v4_warm_cache.ts
 # ── Outils des livrables d'analyse 2026-07-15 (reproductibilité) ──
 !/scripts/v4_poc_linkage_criteria.py
 !/scripts/v4_shadow_supersession.py
