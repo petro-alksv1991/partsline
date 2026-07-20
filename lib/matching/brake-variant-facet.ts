@@ -8,13 +8,11 @@ import { fetchBrakeCritMap, fetchSkuBrakeCrit } from './engine';
 import type { StockLike } from './engine';
 import { computeBrakeVariants, filterByVariant, isUncategorized, type BrakeVariant, type BrakeCrit } from './brake-variants';
 
-// Catégories à granularité kType (un kType = plusieurs variantes physiques → filtre dimension utilisateur).
-// Freins (essieu + Ø disque) ET filtres (L×l×H) : même mécanisme de chips par dimension.
+// Filtre-dimension (chips « Filtrer par disque / taille de frein ») : UNIQUEMENT la page plaquettes de
+// frein (décision produit 2026-07-21). Le module reste générique (longueur incluse) mais n'est activé que
+// pour ce slug ; les filtres/disques/frein-parking passent par la voie normale (gate OE à venir pour les FP).
 const BRAKE_VARIANT_SLUGS = new Set([
-  // freinage
-  'plaquettes-de-frein', 'disques-de-frein', 'freinage', 'plaquettes-de-frein-de-stationnement',
-  // filtration (multi-variante taille/forme selon motorisation)
-  'filtres-air', 'filtres-huiles', 'filtres-carburant', 'filtre-d-habitacle',
+  'plaquettes-de-frein',
 ]);
 export const isBrakeVariantSlug = (slug: string): boolean => BRAKE_VARIANT_SLUGS.has(slug);
 
