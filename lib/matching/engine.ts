@@ -191,7 +191,7 @@ type BrakeRawArticle = RawArticle & {
 const memBrakeCrit = new Map<string, Map<number, BrakeCrit>>();
 const numOrNull = (v: unknown): number | null => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
 function parseBrakeCrit(a: BrakeRawArticle): BrakeCrit {
-  let axle: BrakeCrit['axle'] = null, disc: number | null = null, w: number | null = null, h: number | null = null;
+  let axle: BrakeCrit['axle'] = null, disc: number | null = null, l: number | null = null, w: number | null = null, h: number | null = null;
   for (const c of a.articleCriteria ?? []) {
     const d = (c.criteriaDescription ?? '').toLowerCase();
     const v = c.formattedValue ?? c.rawValue ?? '';
@@ -200,6 +200,7 @@ function parseBrakeCrit(a: BrakeRawArticle): BrakeCrit {
       if (s.includes('arrièr') || s.includes('arrier') || s.includes('rear')) axle = 'AR';
       else if (s.includes('avant') || s.includes('front') || s.includes('devant')) axle = 'AV';
     }
+    if (l == null && (d.includes('longueur') || d.includes('length'))) l = numOrNull(v);
     if (w == null && (d.includes('largeur') || d.includes('width'))) w = numOrNull(v);
     if (h == null && (d.includes('hauteur') || d.includes('height'))) h = numOrNull(v);
   }
@@ -217,7 +218,7 @@ function parseBrakeCrit(a: BrakeRawArticle): BrakeCrit {
         else if (s.includes('avant') || s.includes('front') || s.includes('devant')) axle = 'AV';
       }
     }
-  return { axle, disc, w, h };
+  return { axle, disc, l, w, h };
 }
 const mergeBrakeCrit = (a: BrakeCrit, b: BrakeCrit): BrakeCrit => ({ axle: a.axle ?? b.axle, disc: a.disc ?? b.disc, w: a.w ?? b.w, h: a.h ?? b.h });
 
