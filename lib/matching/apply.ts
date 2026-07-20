@@ -35,6 +35,10 @@ export const MATCHING_V4_NO_TOLERANT = () => FLAG_ON.has(String(process.env.MATC
 // PUREMENT ADDITIF (ajoute `variants` à la réponse + filtre optionnel `?variant=`), 0 impact hors freinage,
 // OFF par défaut = comportement inchangé. Ne modifie JAMAIS la décision de matching. Cf. lib/matching/brake-variants.ts.
 export const BRAKE_VARIANT_FILTER = () => FLAG_ON.has(String(process.env.BRAKE_VARIANT_FILTER ?? '').trim().toLowerCase());
+// MATCHING_OE_GATE : post-filtre anti sur-largeur (cache une pièce compatible qui n'a NI lien propre TecDoc
+// NI OE constructeur du véhicule → montrée seulement via jumeau cross-réf = FP). OFF par défaut = comportement
+// inchangé, INDÉPENDANT des autres flags (no-op total tant qu'off). Fail-open. Cf. lib/matching/oe-gate.ts.
+export const MATCHING_OE_GATE = () => FLAG_ON.has(String(process.env.MATCHING_OE_GATE ?? '').trim().toLowerCase());
 
 // Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
 let mv2Logged = false;

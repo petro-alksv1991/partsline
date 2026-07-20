@@ -22,8 +22,9 @@ import {
   type VehicleDetails,
 } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import { MATCHING_V2, MATCHING_V4, BRAKE_VARIANT_FILTER, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
+import { MATCHING_V2, MATCHING_V4, BRAKE_VARIANT_FILTER, MATCHING_OE_GATE, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
 import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-variant-facet';
+import { oeGateHidden } from '@/lib/matching/oe-gate';
 import type { BrakeVariant } from '@/lib/matching/brake-variants';
 import { getEngineIds } from '@/lib/matching/engine';
 import { productIdentity, getLinkedLegacyIds } from '@/lib/matching/v4';
@@ -403,6 +404,7 @@ export async function POST(req: Request) {
       await resolveNodeIds(kTypeNumber, bySlug.keys().next().value ?? '').catch(() => ({ nodeIds: [] as number[] }));
       // Категорії паралельно: після pre-warm кожна ітерація читає кеш (getLinkedLegacyIds + фасети) → CPU-bound.
       const brakeOn = BRAKE_VARIANT_FILTER();
+      const oeGateOn = MATCHING_OE_GATE();
       const perCat = await Promise.all([...bySlug].map(async ([slug, group]) => {
         const { nodeIds } = await resolveNodeIds(kTypeNumber, slug).catch(() => ({ nodeIds: [] as number[] }));
         const shaped = group.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title }));
@@ -411,14 +413,24 @@ export async function POST(req: Request) {
           ? await classifyStockV4(kTypeNumber, nodeIds, shaped, slug, opts)
           : await classifyStockBinary(kTypeNumber, nodeIds, shaped, opts);
         // Бінарно: показано = compatible. Override 'incompatible' ховає; 'compatible' примусово показує.
-        const out: StockProduct[] = [];
-        const compat: typeof shaped = [];
+        const compatEntries: Array<{ prod: typeof shaped[number]; forced: boolean }> = [];
         for (const r of results) {
           const ov = ktypeOverrideMap.get(r.product.id);
           if (ov !== 'incompatible' && (r.decision.compatible || ov === 'compatible')) {
-            out.push(toStockProduct(byId.get(r.product.id)!, false));
-            compat.push(r.product);
+            compatEntries.push({ prod: r.product, forced: ov === 'compatible' });
           }
+        }
+        // Gate OE (flag off = inchangé) : cache la sur-largeur (montré via jumeau sans OE), sauf allowlist forcé.
+        let hidden = new Set<number>();
+        if (oeGateOn && compatEntries.length) {
+          hidden = await oeGateHidden(compatEntries.map(e => e.prod), kTypeNumber, nodeIds, engineIds);
+        }
+        const out: StockProduct[] = [];
+        const compat: typeof shaped = [];
+        for (const e of compatEntries) {
+          if (hidden.has(e.prod.id) && !e.forced) continue;
+          out.push(toStockProduct(byId.get(e.prod.id)!, false));
+          compat.push(e.prod);
         }
         // Facet freinage (flag off = rien) : variantes par slug, filtrage côté client via productIds (0 re-fetch).
         let variants: BrakeVariant[] | undefined;

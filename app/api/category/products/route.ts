@@ -8,8 +8,9 @@ import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, countArticleVehicleLinkage, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
-import { MATCHING_V2, MATCHING_V4, BRAKE_VARIANT_FILTER, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
+import { MATCHING_V2, MATCHING_V4, BRAKE_VARIANT_FILTER, MATCHING_OE_GATE, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
 import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-variant-facet';
+import { oeGateHidden } from '@/lib/matching/oe-gate';
 import type { BrakeVariant } from '@/lib/matching/brake-variants';
 import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
 import { genericIdsForSlug } from '@/lib/matching/generic-ids';
@@ -187,18 +188,26 @@ export async function GET(req: NextRequest) {
         ovMap.get(r.product.id) !== 'incompatible' &&
         (r.decision.compatible || ovMap.get(r.product.id) === 'compatible'),
       );
+      // ── Gate OE (flag MATCHING_OE_GATE, off = inchangé) — cache la sur-largeur (montré via jumeau
+      //   cross-réf SANS OE constructeur ni lien propre TecDoc = FP). Fail-open, ne touche pas les
+      //   overrides (allowlist reste visible). Cf. lib/matching/oe-gate.ts.
+      let visibleG = visible;
+      if (MATCHING_OE_GATE()) {
+        const hidden = await oeGateHidden(visible.map(r => r.product), ktype, usedNodeIds);
+        if (hidden.size) visibleG = visible.filter(r => ovMap.get(r.product.id) === 'compatible' || !hidden.has(r.product.id));
+      }
       // ── Facet « variante de freinage » (flag BRAKE_VARIANT_FILTER, off = inchangé) ──────────────
       // Additif : ajoute `variants` (chips essieu+Ø disque/taille) et filtre optionnel `?variant=`.
       // FN-safe & fail-open (cf. brake-variant-facet). N'affecte QUE les catégories freinage.
-      let visibleF = visible;
+      let visibleF = visibleG;
       let brakeVariants: BrakeVariant[] | undefined;
       if (BRAKE_VARIANT_FILTER() && isBrakeVariantSlug(sub || slug)) {
         const variantParam = sp.get('variant');
-        const facet = await brakeVariantFacet(visible.map(r => r.product), ktype, usedNodeIds, variantParam);
+        const facet = await brakeVariantFacet(visibleG.map(r => r.product), ktype, usedNodeIds, variantParam);
         brakeVariants = facet.variants;
         if (variantParam) {
           const keep = new Set(facet.filtered.map(p => p.id));
-          visibleF = visible.filter(r => keep.has(r.product.id));
+          visibleF = visibleG.filter(r => keep.has(r.product.id));
         }
       }
       const totalCountV2 = visibleF.length;
