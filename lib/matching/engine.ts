@@ -220,7 +220,7 @@ function parseBrakeCrit(a: BrakeRawArticle): BrakeCrit {
     }
   return { axle, disc, l, w, h };
 }
-const mergeBrakeCrit = (a: BrakeCrit, b: BrakeCrit): BrakeCrit => ({ axle: a.axle ?? b.axle, disc: a.disc ?? b.disc, w: a.w ?? b.w, h: a.h ?? b.h });
+const mergeBrakeCrit = (a: BrakeCrit, b: BrakeCrit): BrakeCrit => ({ axle: a.axle ?? b.axle, disc: a.disc ?? b.disc, l: a.l ?? b.l, w: a.w ?? b.w, h: a.h ?? b.h });
 
 export async function fetchBrakeCritMap(kType: number, nodeIds: number[], opts: { engineIds?: number[]; post?: Poster } = {}): Promise<Map<number, BrakeCrit>> {
   const key = `${kType}|${[...nodeIds].sort((a, b) => a - b).join(',')}`;
