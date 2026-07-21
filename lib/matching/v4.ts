@@ -27,11 +27,13 @@ interface RuntimeIndex {
   chemicalCats: string[];
   skus: Record<string, number[]>;
   skusTolerant?: Record<string, number[]>;   // канал own_ref_tolerant (ОКРЕМИЙ, вимикається окремо)
+  skusOwn?: Record<string, number[]>;         // legacyId d'identité PROPRE (marque en TecDoc) — pour le gate OE
   noIdentity: Record<string, { cat: string; cause: string; shafer: boolean }>;
 }
 const IDX = rawIndex as RuntimeIndex;
 const CHEM = new Set(IDX.chemicalCats);
 const TOL = IDX.skusTolerant ?? {};
+const OWN = IDX.skusOwn ?? {};
 
 export const V4_RESOLUTION_VERSION = IDX.meta.resolutionVersion;
 export type V4Path = 'v4_pair' | 'v3_fallback' | 'excluded_chemistry';
@@ -49,6 +51,15 @@ export function productIdentity(p: StockLike): { primary: number[]; tolerant: nu
     for (const id of TOL[k] ?? []) tolerant.add(id);
   }
   return { primary: [...primary], tolerant: [...tolerant] };
+}
+
+/** legacyId d'identité PROPRE (marque du produit en TecDoc) — vide pour les pièces sans marque TecDoc
+ *  (Shafer/aftermarket). Utilisé par le gate OE pour distinguer « lié en direct » de « lié via jumeau ». */
+export function productOwnIdentity(p: StockLike): number[] {
+  const own = new Set<number>();
+  for (const k of [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean) as string[])
+    for (const id of OWN[k] ?? []) own.add(id);
+  return [...own];
 }
 
 /** Шлях V4 продукту ПЕРЕД будь-яким мережевим викликом (для розбиття + тегування). */
