@@ -24,7 +24,7 @@ import {
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import { MATCHING_V2, MATCHING_V4, BRAKE_VARIANT_FILTER, MATCHING_OE_GATE, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
 import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-variant-facet';
-import { oeGateHidden } from '@/lib/matching/oe-gate';
+import { oeGateHidden, isOeGateSlug } from '@/lib/matching/oe-gate';
 import type { BrakeVariant } from '@/lib/matching/brake-variants';
 import { getEngineIds } from '@/lib/matching/engine';
 import { productIdentity, getLinkedLegacyIds } from '@/lib/matching/v4';
@@ -422,7 +422,7 @@ export async function POST(req: Request) {
         }
         // Gate OE (flag off = inchangé) : cache la sur-largeur (montré via jumeau sans OE), sauf allowlist forcé.
         let hidden = new Set<number>();
-        if (oeGateOn && compatEntries.length) {
+        if (oeGateOn && isOeGateSlug(slug) && compatEntries.length) {
           hidden = await oeGateHidden(compatEntries.map(e => e.prod), kTypeNumber, nodeIds, engineIds);
         }
         const out: StockProduct[] = [];

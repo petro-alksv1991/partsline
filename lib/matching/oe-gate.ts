@@ -10,6 +10,14 @@ import { productIdentity, productOwnIdentity, getLinkedLegacyIds } from './v4';
 import { fetchVehicleOeSet, fetchArticleOeSet } from './engine';
 import type { StockLike } from './engine';
 
+// Périmètre du gate : catégories où la mesure shadow prod (2026-07-21) prouve un retrait PROPRE à faible
+// risque FN — filtres : 2-6 % cachés, OE constructeur + lien propre fiables. On EXCLUT les plaquettes
+// (shadow = 25 % cachés MAIS FN-risqué : beaucoup de plaquettes n'exposent pas d'OE et le lien propre
+// échoue par écart de marque → la granularité freinage relève des chips dimension, pas du gate). Élargir
+// ce set UNIQUEMENT avec une mesure shadow à l'appui de la catégorie ajoutée.
+const OE_GATE_SLUGS = new Set(['filtres-air', 'filtre-d-habitacle', 'filtres-huiles', 'filtres-carburant']);
+export const isOeGateSlug = (slug: string | null | undefined): boolean => OE_GATE_SLUGS.has(String(slug ?? ''));
+
 /**
  * Renvoie l'ensemble des ids produits à CACHER (montrés seulement via jumeau, sans OE véhicule ni lien
  * propre). FN-safe : un produit sans OE exploitable N'EST caché que s'il n'a PAS non plus de lien propre.

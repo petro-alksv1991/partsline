@@ -10,7 +10,7 @@ import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs
 import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
 import { MATCHING_V2, MATCHING_V4, BRAKE_VARIANT_FILTER, MATCHING_OE_GATE, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
 import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-variant-facet';
-import { oeGateHidden } from '@/lib/matching/oe-gate';
+import { oeGateHidden, isOeGateSlug } from '@/lib/matching/oe-gate';
 import type { BrakeVariant } from '@/lib/matching/brake-variants';
 import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
 import { genericIdsForSlug } from '@/lib/matching/generic-ids';
@@ -192,7 +192,7 @@ export async function GET(req: NextRequest) {
       //   cross-réf SANS OE constructeur ni lien propre TecDoc = FP). Fail-open, ne touche pas les
       //   overrides (allowlist reste visible). Cf. lib/matching/oe-gate.ts.
       let visibleG = visible;
-      if (MATCHING_OE_GATE()) {
+      if (MATCHING_OE_GATE() && isOeGateSlug(sub || slug)) {
         const hidden = await oeGateHidden(visible.map(r => r.product), ktype, usedNodeIds);
         if (hidden.size) visibleG = visible.filter(r => ovMap.get(r.product.id) === 'compatible' || !hidden.has(r.product.id));
       }
