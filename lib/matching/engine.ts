@@ -330,6 +330,24 @@ export async function fetchBrakeCritMap(kType: number, nodeIds: number[], opts: 
   return map;
 }
 
+// ── T2 GATE : critères dimensionnels par legacyArticleId (transport pur, SANS DB). Sert à récupérer les dims
+// PROPRES d'un SKU (own legacyIds) pour les comparer aux variantes liées du véhicule. Le cache PERSISTANT
+// (ArticleCriteriaCache) est géré une couche au-dessus (lib/matching/t2-gate.ts), comme le cache V4 (v4.ts). ──
+export async function fetchArticleBrakeCritRaw(legacyIds: number[], opts: { post?: Poster } = {}): Promise<Map<number, BrakeCrit>> {
+  const post = opts.post ?? defaultPost; const { provider } = cfg();
+  const out = new Map<number, BrakeCrit>();
+  const ids = [...new Set(legacyIds)].filter(n => Number.isFinite(n));
+  for (let i = 0; i < ids.length; i += V4_CHUNK) {
+    const chunk = ids.slice(i, i + V4_CHUNK);
+    const j = await post({ getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 1000, page: 1, legacyArticleIds: chunk, includeGenericArticles: true, includeArticleCriteria: true, includeLinkages: true } }).catch(() => null);
+    for (const a of (j?.articles ?? []) as BrakeRawArticle[]) {
+      const crit = parseBrakeCrit(a);
+      for (const g of a.genericArticles ?? []) { const lid = g.legacyArticleId; if (lid != null) out.set(lid, crit); }
+    }
+  }
+  return out;
+}
+
 // ── Критерії гальмування з ВЛАСНОГО артикула за SKU — для bridge-продуктів БЕЗ legacyId-ідентичності ──
 // Продукт, показаний через міст OE (v3_fallback), не має legacyId в індексі → відсутній у fetchBrakeCritMap.
 // Тягнемо вісь+розмір з ЙОГО артикула через searchType=exact. ДЕЗАМБІГУАЦІЯ МАРКИ: беремо статтю, чия

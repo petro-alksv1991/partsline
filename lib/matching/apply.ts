@@ -13,6 +13,7 @@ import { slugForGenericIds, isEngineSpecific } from './generic-ids';
 import { recordGenericFallback } from './fallback-log';
 import { v4PathOf, productOwnIdentity, getLinkedLegacyIds, type V4Path, type V4Channel } from './v4';
 import { isProxyJumeauOnly } from './explain';
+import { t2GateHidden, isT2Slug } from './t2-gate';
 
 // Флаг толерантний: 'on' | 'true' | '1' (незалежно від регістру) = активний; решта = off.
 const FLAG_ON = new Set(['on', 'true', '1']);
@@ -50,13 +51,18 @@ export const MATCHING_OWN_LINK_STRICT = () => FLAG_ON.has(String(process.env.MAT
 // (couverture S1b). NÉGATIF-only (ne peut que masquer → sentinel-safe). Overrides s'appliquent après, inchangés
 // (allowlist rescousse la classe NRF 320024, denylist final). OFF = byte-identique. Cf. SHADOW_STRICT_SCOPED.
 export const MATCHING_STRICT_SCOPED = () => FLAG_ON.has(String(process.env.MATCHING_STRICT_SCOPED ?? '').trim().toLowerCase());
+// MATCHING_T2_GATE (défaut OFF) : gate dimensionnel runtime (freinage), NÉGATIF-only. Sur les SKU montrés via
+// PROXY (own non lié) dans plaquettes/disques, cache ceux dont les dims PROPRES ne correspondent à AUCUNE
+// variante liée du véhicule (mismatch dur, ex. SB24008). Fail-open sur donnée absente. Précédence : avant
+// strict-scoped. OFF = byte-identique. Cf. lib/matching/t2-gate.ts + SHADOW_T2.
+export const MATCHING_T2_GATE = () => FLAG_ON.has(String(process.env.MATCHING_T2_GATE ?? '').trim().toLowerCase());
 
 // Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
 let mv2Logged = false;
 function logMatchingV2Once(): void {
   if (mv2Logged) return; mv2Logged = true;
   // eslint-disable-next-line no-console
-  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'} · OE_MULTI: ${MATCHING_OE_MULTI() ? 'ON' : 'OFF'} · BRIDGE_SHAFER_ONLY: ${MATCHING_BRIDGE_SHAFER_ONLY() ? 'ON' : 'OFF'} · V4: ${MATCHING_V4() ? 'ON' : 'OFF'} · OWN_LINK_STRICT: ${MATCHING_OWN_LINK_STRICT() ? 'ON' : 'OFF'} · STRICT_SCOPED: ${MATCHING_STRICT_SCOPED() ? 'ON' : 'OFF'}`);
+  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'} · OE_MULTI: ${MATCHING_OE_MULTI() ? 'ON' : 'OFF'} · BRIDGE_SHAFER_ONLY: ${MATCHING_BRIDGE_SHAFER_ONLY() ? 'ON' : 'OFF'} · V4: ${MATCHING_V4() ? 'ON' : 'OFF'} · OWN_LINK_STRICT: ${MATCHING_OWN_LINK_STRICT() ? 'ON' : 'OFF'} · STRICT_SCOPED: ${MATCHING_STRICT_SCOPED() ? 'ON' : 'OFF'} · T2_GATE: ${MATCHING_T2_GATE() ? 'ON' : 'OFF'}`);
 }
 logMatchingV2Once();
 
@@ -138,6 +144,13 @@ export async function classifyStockV4<T extends StockLike>(
     const cand = pair.flatMap(x => noTol ? x.primary : [...x.primary, ...x.tolerant]);
     const linked = await getLinkedLegacyIds(kType, cand, opts.engineIds);
     const isLinked = (id: number) => linked.has(id);
+    // Gate T2 (négatif-only, freinage) — pré-calcul de l'ensemble à cacher (mismatch dimensionnel dur sur proxy).
+    // OFF ou hors freinage → set vide → aucun effet (byte-identique). Fail-open à l'intérieur (voir t2-gate).
+    let t2Hidden = new Set<number>();
+    if (MATCHING_T2_GATE() && isT2Slug(slug)) {
+      const r = await t2GateHidden(pair.map(x => ({ id: x.p.id, sku: x.p.sku, code: x.p.code, title: x.p.title, own: x.own, primary: x.primary, tolerant: x.tolerant })), kType, nodeIds, opts.engineIds, linked).catch(() => null);
+      if (r) t2Hidden = r.hidden;
+    }
     for (const { p, own, primary, tolerant } of pair) {
       const pMatch = primary.some(isLinked);
       const tMatch = !noTol && tolerant.some(isLinked);
@@ -147,12 +160,11 @@ export async function classifyStockV4<T extends StockLike>(
       let ok = primaryOk || tMatch;
       let reason: BinaryReason = ok ? 'LINKED' : null;
       const channel: V4Channel = primaryOk ? 'primary' : tMatch ? 'own_ref_tolerant' : null;
-      // ── Gate STRICT_SCOPED (négatif-only, OFF = inchangé) — cache own-présent montré via JUMEAU SEUL.
-      //   Précédence : après T2 (Workstream B), avant la couche override du route (denylist>allowlist>gates).
-      //   Sémantique proxy-jumeau partagée avec classifyProof (isProxyJumeauOnly) → aucune duplication.
-      if (ok && scopedStrict && own.length > 0 && isProxyJumeauOnly(own, primary, tolerant, isLinked)) {
-        ok = false; reason = 'strict_scoped_hidden';
-      }
+      // ── Précédence des gates (négatif-only) : T2 (dimension PROUVÉE) AVANT strict-scoped (heuristique). Puis
+      //   la couche override du route (denylist>allowlist>gates, INCHANGÉE) tranche en dernier. T2 donne la
+      //   raison dimensionnelle ; strict-scoped rattrape les fail-open own-présent. isProxyJumeauOnly partagé.
+      if (ok && t2Hidden.has(p.id)) { ok = false; reason = 't2_dimension_mismatch'; }
+      else if (ok && scopedStrict && own.length > 0 && isProxyJumeauOnly(own, primary, tolerant, isLinked)) { ok = false; reason = 'strict_scoped_hidden'; }
       out.push({ product: p, decision: { compatible: ok, reason }, path: 'v4_pair', channel });
     }
   }

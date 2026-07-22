@@ -12,6 +12,8 @@
 import 'dotenv/config';
 import { classifyProof, isProxyJumeauOnly, type ProofInput } from '../lib/matching/explain';
 import { productIdentity, productOwnIdentity, v4PathOf } from '../lib/matching/v4';
+import { couldMatch, isT2Slug } from '../lib/matching/t2-gate';
+import type { BrakeCrit } from '../lib/matching/brake-variants';
 
 let ok = true;
 const check = (name: string, pass: boolean) => { ok = ok && pass; console.log(`  [${pass ? 'OK ' : 'FAIL'}] ${name}`); };
@@ -56,6 +58,18 @@ const routeVisible = (gatedCompatible: boolean, ov: 'incompatible' | 'compatible
 check('gate cache own-présent jumeau-seul + denylist → caché', routeVisible(false, 'incompatible') === false);
 check('FE33826D (own absent, base visible) + denylist → caché (denylist>gate)', routeVisible(true, 'incompatible') === false);
 check('gate cache + allowlist → RESCOUSSÉ visible (classe NRF)', routeVisible(false, 'compatible') === true);
+
+// ── E. Gate T2 (négatif-only, dimension) : couldMatch + scope + précédence ──
+console.log('=== E. Gate T2 (négatif-only, dimension) : couldMatch + scope + précédence ===');
+const bc = (o: Partial<BrakeCrit>): BrakeCrit => ({ axle: null, disc: null, l: null, w: null, h: null, ...o });
+check('couldMatch: dims proches (±4mm) → true (même variante)',      couldMatch(bc({ l: 120, w: 56 }), bc({ l: 122, w: 56 }), 4) === true);
+check('couldMatch: dims éloignées (>4mm) → false (SB24008 L102 vs 137)', couldMatch(bc({ l: 102, w: 50 }), bc({ l: 137, w: 60 }), 4) === false);
+check('couldMatch: essieu discordant → false',                        couldMatch(bc({ axle: 'AV', l: 120, w: 56 }), bc({ axle: 'AR', l: 120, w: 56 }), 4) === false);
+check('couldMatch: aucune dim partagée → false (pas de preuve, fail-open en amont)', couldMatch(bc({ l: 120, w: 56 }), bc({ disc: 280 }), 4) === false);
+check('T2 scope : plaquettes-de-frein ∈ scope',                       isT2Slug('plaquettes-de-frein') === true);
+check('T2 scope : filtres-air ∉ scope',                               isT2Slug('filtres-air') === false);
+// T2 négatif-only → ne peut RIEN montrer ; denylist > T2 (déjà couvert par routeVisible). KL248=v3_fallback→hors v4_pair→T2 ne le touche pas.
+check('T2 négatif-only : pair denylistée jamais montrée (denylist > T2)', routeVisible(false, 'incompatible') === false);
 
 // ── C. Garde 404 de l'endpoint explain ──
 console.log('=== C. Garde 404 endpoint explain (flag off / secret absent / faux) ===');
