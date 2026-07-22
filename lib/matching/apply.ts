@@ -11,7 +11,7 @@ import { getCachedLinkedSet } from './cache';
 import { kTypeAllowedConstructors, kTypeGroups } from './constructor-groups';
 import { slugForGenericIds, isEngineSpecific } from './generic-ids';
 import { recordGenericFallback } from './fallback-log';
-import { v4PathOf, getLinkedLegacyIds, type V4Path, type V4Channel } from './v4';
+import { v4PathOf, productOwnIdentity, getLinkedLegacyIds, type V4Path, type V4Channel } from './v4';
 
 // Флаг толерантний: 'on' | 'true' | '1' (незалежно від регістру) = активний; решта = off.
 const FLAG_ON = new Set(['on', 'true', '1']);
@@ -39,13 +39,19 @@ export const BRAKE_VARIANT_FILTER = () => FLAG_ON.has(String(process.env.BRAKE_V
 // NI OE constructeur du véhicule → montrée seulement via jumeau cross-réf = FP). OFF par défaut = comportement
 // inchangé, INDÉPENDANT des autres flags (no-op total tant qu'off). Fail-open. Cf. lib/matching/oe-gate.ts.
 export const MATCHING_OE_GATE = () => FLAG_ON.has(String(process.env.MATCHING_OE_GATE ?? '').trim().toLowerCase());
+// MATCHING_OWN_LINK_STRICT (SHADOW, default OFF) : le verdict du canal v4_pair exige un lien d'identité
+// PROPRE (own legacyId ∈ set lié P∪M). Un match uniquement via JUMEAU cross-réf (analogue MANN/Bosch/Knecht)
+// devient incompatible. Le canal own_ref_tolerant reste CONSERVÉ (ref propre du SKU = own-équivalent, pas un
+// jumeau). own ⊆ primary (vérifié, index) → strict ne peut que RETIRER (sous-ensemble strict), et le set
+// réseau `linked` est INCHANGÉ (own déjà dans les candidats). OFF par défaut = byte-identique. Cf. sprint parity.
+export const MATCHING_OWN_LINK_STRICT = () => FLAG_ON.has(String(process.env.MATCHING_OWN_LINK_STRICT ?? '').trim().toLowerCase());
 
 // Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
 let mv2Logged = false;
 function logMatchingV2Once(): void {
   if (mv2Logged) return; mv2Logged = true;
   // eslint-disable-next-line no-console
-  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'} · OE_MULTI: ${MATCHING_OE_MULTI() ? 'ON' : 'OFF'} · BRIDGE_SHAFER_ONLY: ${MATCHING_BRIDGE_SHAFER_ONLY() ? 'ON' : 'OFF'} · V4: ${MATCHING_V4() ? 'ON' : 'OFF'}`);
+  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'} · OE_MULTI: ${MATCHING_OE_MULTI() ? 'ON' : 'OFF'} · BRIDGE_SHAFER_ONLY: ${MATCHING_BRIDGE_SHAFER_ONLY() ? 'ON' : 'OFF'} · V4: ${MATCHING_V4() ? 'ON' : 'OFF'} · OWN_LINK_STRICT: ${MATCHING_OWN_LINK_STRICT() ? 'ON' : 'OFF'}`);
 }
 logMatchingV2Once();
 
@@ -109,26 +115,30 @@ export async function classifyStockV4<T extends StockLike>(
   kType: number, nodeIds: number[], stock: T[], slug: string,
   opts: { engineIds?: number[]; sensitiveOf: (p: T) => boolean; genericIdsOf?: (p: T) => number[] | null },
 ): Promise<V4Classified<T>[]> {
-  const pair: { p: T; primary: number[]; tolerant: number[] }[] = [];
+  const pair: { p: T; own: number[]; primary: number[]; tolerant: number[] }[] = [];
   const v3: T[] = [];
   const pathOf = new Map<T, V4Path>();
   for (const p of stock) {
     const r = v4PathOf(p, slug);
     pathOf.set(p, r.path);
-    if (r.path === 'v4_pair') pair.push({ p, primary: r.primary, tolerant: r.tolerant });
+    if (r.path === 'v4_pair') pair.push({ p, own: productOwnIdentity(p), primary: r.primary, tolerant: r.tolerant });
     else v3.push(p);
   }
 
   const out: V4Classified<T>[] = [];
   if (pair.length) {
     const noTol = MATCHING_V4_NO_TOLERANT();
+    const strict = MATCHING_OWN_LINK_STRICT();
     const cand = pair.flatMap(x => noTol ? x.primary : [...x.primary, ...x.tolerant]);
     const linked = await getLinkedLegacyIds(kType, cand, opts.engineIds);
-    for (const { p, primary, tolerant } of pair) {
+    for (const { p, own, primary, tolerant } of pair) {
       const pMatch = primary.some(id => linked.has(id));
       const tMatch = !noTol && tolerant.some(id => linked.has(id));
-      const ok = pMatch || tMatch;
-      const channel: V4Channel = pMatch ? 'primary' : tMatch ? 'own_ref_tolerant' : null;
+      // MATCHING_OWN_LINK_STRICT (off = inchangé) : en strict, le canal primaire ne compte QUE si un
+      // legacyId PROPRE est lié (own ∩ linked) → retire les matchs uniquement-jumeau. Tolerant CONSERVÉ.
+      const primaryOk = strict ? own.some(id => linked.has(id)) : pMatch;
+      const ok = primaryOk || tMatch;
+      const channel: V4Channel = primaryOk ? 'primary' : tMatch ? 'own_ref_tolerant' : null;
       out.push({ product: p, decision: { compatible: ok, reason: ok ? 'LINKED' : null }, path: 'v4_pair', channel });
     }
   }

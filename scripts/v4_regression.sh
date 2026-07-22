@@ -58,4 +58,11 @@ if [ $? -ne 0 ]; then echo "❌ FAIL : le shadow n'a pas tourné."; exit 1; fi
 
 # 3) assertions (sentinelles anti-pollution + FN cap récupérés + intégrité index)
 python3 scripts/v4_fixtures_assert.py
-exit $?
+rc_fix=$?
+
+# 4) sentinelles sprint parity (garde denylist FE33826D + garde 404 endpoint explain) — pur, sans réseau/DB
+echo "▶ sentinelles parity…"
+npx tsx scripts/v4_parity_sentinels.ts
+rc_par=$?
+
+[ $rc_fix -eq 0 ] && [ $rc_par -eq 0 ] && exit 0 || exit 1

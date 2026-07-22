@@ -1,6 +1,8 @@
 node_modules
 .next
 .env
+# Certificat CA DO (TLS vérifié pour lecture live des overrides — jamais commité, jamais dans le bundle)
+prisma/ca-certificate.crt
 .DS_Store
 .vscode
 dist
@@ -24,6 +26,7 @@ docs/.*.json
 !/scripts/v4_shadow.ts
 !/scripts/v4_fixtures_assert.py
 !/scripts/v4_regression.sh
+!/scripts/v4_parity_sentinels.ts
 !/scripts/v4_reliability_run.sh
 !/scripts/v4_reliability_report.py
 !/scripts/v4_reliability_compare.py
