@@ -10,7 +10,7 @@
  *  C. GARDE 404 de l'endpoint explain : flag off / secret absent / secret faux → 404 (jamais 401, ne révèle rien).
  */
 import 'dotenv/config';
-import { classifyProof, type ProofInput } from '../lib/matching/explain';
+import { classifyProof, isProxyJumeauOnly, type ProofInput } from '../lib/matching/explain';
 import { productIdentity, productOwnIdentity, v4PathOf } from '../lib/matching/v4';
 
 let ok = true;
@@ -43,6 +43,19 @@ check('OWN_LINK proofClass correct',            classifyProof(base(null, [1], [1
 check('PROXY_M_ONLY proofClass correct',        classifyProof(base(null, [1], [1, 2], [], [1])).proofClass === 'PROXY_M_ONLY');
 check('PROXY_JUMEAU proofClass + own présent',  (() => { const p = classifyProof(base(null, [1], [1, 2], [2])); return p.proofClass === 'PROXY_JUMEAU' && p.ownIdentityPresent === true; })());
 check('PROXY_JUMEAU sans own → ownIdentityPresent=false', (() => { const p = classifyProof(base(null, [], [1, 2], [2])); return p.proofClass === 'PROXY_JUMEAU' && p.ownIdentityPresent === false; })());
+
+// ── D. Gate STRICT_SCOPED : sémantique partagée + précédence override (denylist > allowlist > gate) ──
+console.log('=== D. Gate STRICT_SCOPED (négatif-only) : sémantique + précédence ===');
+const L = (ids: number[]) => (id: number) => ids.includes(id);
+check('isProxyJumeauOnly: own présent, jumeau-seul → true', isProxyJumeauOnly([1], [1, 2], [], L([2])) === true);
+check('isProxyJumeauOnly: own lié → false',                  isProxyJumeauOnly([1], [1, 2], [], L([1])) === false);
+check('isProxyJumeauOnly: tolerant lié → false',             isProxyJumeauOnly([1], [1, 2], [3], L([3])) === false);
+check('isProxyJumeauOnly: own absent, jumeau lié → true (mais gate exige own.length>0)', isProxyJumeauOnly([], [1, 2], [], L([2])) === true);
+// Précédence route (inchangée) : denylist > allowlist > gate. Le gate est négatif-only → ne peut RIEN montrer.
+const routeVisible = (gatedCompatible: boolean, ov: 'incompatible' | 'compatible' | null) => ov !== 'incompatible' && (gatedCompatible || ov === 'compatible');
+check('gate cache own-présent jumeau-seul + denylist → caché', routeVisible(false, 'incompatible') === false);
+check('FE33826D (own absent, base visible) + denylist → caché (denylist>gate)', routeVisible(true, 'incompatible') === false);
+check('gate cache + allowlist → RESCOUSSÉ visible (classe NRF)', routeVisible(false, 'compatible') === true);
 
 // ── C. Garde 404 de l'endpoint explain ──
 console.log('=== C. Garde 404 endpoint explain (flag off / secret absent / faux) ===');

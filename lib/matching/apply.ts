@@ -6,12 +6,13 @@
  * classifyStockBinary — бінарне рішення (COMPATIBLE / приховано); роути фільтрують `compatible`.
  * Версіонований кеш вставляється на рівні getCachedLinkedSet.
  */
-import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, buildGenericFilter, type Decision, type BinaryDecision, type StockLike, type LinkedArticleSet, type GenericFilter } from './engine';
+import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, buildGenericFilter, type Decision, type BinaryDecision, type BinaryReason, type StockLike, type LinkedArticleSet, type GenericFilter } from './engine';
 import { getCachedLinkedSet } from './cache';
 import { kTypeAllowedConstructors, kTypeGroups } from './constructor-groups';
 import { slugForGenericIds, isEngineSpecific } from './generic-ids';
 import { recordGenericFallback } from './fallback-log';
 import { v4PathOf, productOwnIdentity, getLinkedLegacyIds, type V4Path, type V4Channel } from './v4';
+import { isProxyJumeauOnly } from './explain';
 
 // Флаг толерантний: 'on' | 'true' | '1' (незалежно від регістру) = активний; решта = off.
 const FLAG_ON = new Set(['on', 'true', '1']);
@@ -39,19 +40,23 @@ export const BRAKE_VARIANT_FILTER = () => FLAG_ON.has(String(process.env.BRAKE_V
 // NI OE constructeur du véhicule → montrée seulement via jumeau cross-réf = FP). OFF par défaut = comportement
 // inchangé, INDÉPENDANT des autres flags (no-op total tant qu'off). Fail-open. Cf. lib/matching/oe-gate.ts.
 export const MATCHING_OE_GATE = () => FLAG_ON.has(String(process.env.MATCHING_OE_GATE ?? '').trim().toLowerCase());
-// MATCHING_OWN_LINK_STRICT (SHADOW, default OFF) : le verdict du canal v4_pair exige un lien d'identité
-// PROPRE (own legacyId ∈ set lié P∪M). Un match uniquement via JUMEAU cross-réf (analogue MANN/Bosch/Knecht)
-// devient incompatible. Le canal own_ref_tolerant reste CONSERVÉ (ref propre du SKU = own-équivalent, pas un
-// jumeau). own ⊆ primary (vérifié, index) → strict ne peut que RETIRER (sous-ensemble strict), et le set
-// réseau `linked` est INCHANGÉ (own déjà dans les candidats). OFF par défaut = byte-identique. Cf. sprint parity.
+// ⚠️ MATCHING_OWN_LINK_STRICT — DÉPRÉCIÉ, MORT. Le strict GLOBAL retire 85% de collatéral (couverture Shafer
+// sans own = S1b, mesuré sprint parity : 3452/4070). RESTE OFF À JAMAIS ; conservé pour la valeur harnais/test
+// (shadow de référence). NE PAS activer, NE PAS retirer. Remplacé par MATCHING_STRICT_SCOPED (chirurgical).
 export const MATCHING_OWN_LINK_STRICT = () => FLAG_ON.has(String(process.env.MATCHING_OWN_LINK_STRICT ?? '').trim().toLowerCase());
+// MATCHING_STRICT_SCOPED (défaut OFF) : remplaçant CHIRURGICAL du strict global. Cache UNIQUEMENT les SKU à
+// identité PROPRE présente (own.length>0) montrés via JUMEAU SEUL (proxy pur : own non lié ∧ tolerant non lié)
+// → cible les 618 S1 (vraie sur-largeur, own existe mais non lié), ÉPARGNE les Shafer/aftermarket sans own
+// (couverture S1b). NÉGATIF-only (ne peut que masquer → sentinel-safe). Overrides s'appliquent après, inchangés
+// (allowlist rescousse la classe NRF 320024, denylist final). OFF = byte-identique. Cf. SHADOW_STRICT_SCOPED.
+export const MATCHING_STRICT_SCOPED = () => FLAG_ON.has(String(process.env.MATCHING_STRICT_SCOPED ?? '').trim().toLowerCase());
 
 // Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
 let mv2Logged = false;
 function logMatchingV2Once(): void {
   if (mv2Logged) return; mv2Logged = true;
   // eslint-disable-next-line no-console
-  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'} · OE_MULTI: ${MATCHING_OE_MULTI() ? 'ON' : 'OFF'} · BRIDGE_SHAFER_ONLY: ${MATCHING_BRIDGE_SHAFER_ONLY() ? 'ON' : 'OFF'} · V4: ${MATCHING_V4() ? 'ON' : 'OFF'} · OWN_LINK_STRICT: ${MATCHING_OWN_LINK_STRICT() ? 'ON' : 'OFF'}`);
+  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'} · OE_MULTI: ${MATCHING_OE_MULTI() ? 'ON' : 'OFF'} · BRIDGE_SHAFER_ONLY: ${MATCHING_BRIDGE_SHAFER_ONLY() ? 'ON' : 'OFF'} · V4: ${MATCHING_V4() ? 'ON' : 'OFF'} · OWN_LINK_STRICT: ${MATCHING_OWN_LINK_STRICT() ? 'ON' : 'OFF'} · STRICT_SCOPED: ${MATCHING_STRICT_SCOPED() ? 'ON' : 'OFF'}`);
 }
 logMatchingV2Once();
 
@@ -59,7 +64,7 @@ export interface Classified<T extends StockLike> { product: T; decision: Decisio
 
 // ── БІНАРНИЙ ПЕРЕМИКАЧ (продакшн) — єдина точка входу роутів ──────────────────
 export interface BinaryClassified<T extends StockLike> { product: T; decision: BinaryDecision }
-const REASON_RANK: Record<string, number> = { LINKED: 0, OE_BRAND: 1, IAM_XREF: 2 };
+const REASON_RANK: Record<string, number> = { LINKED: 0, OE_BRAND: 1, IAM_XREF: 2, strict_scoped_hidden: 8, t2_dimension_mismatch: 8 };
 /**
  * Бінарне гібридне рішення на продукт. `sensitiveOf(product)` → чутлива категорія (лише OE_BRAND) чи ні
  * (OE_BRAND ∪ IAM_XREF). Повертає ВІДСОРТОВАНО (LINKED, потім OE_BRAND, потім IAM_XREF). Роути фільтрують `compatible`.
@@ -128,18 +133,27 @@ export async function classifyStockV4<T extends StockLike>(
   const out: V4Classified<T>[] = [];
   if (pair.length) {
     const noTol = MATCHING_V4_NO_TOLERANT();
-    const strict = MATCHING_OWN_LINK_STRICT();
+    const strict = MATCHING_OWN_LINK_STRICT();       // ⚠️ déprécié/mort (voir flag) — laissé pour le harnais
+    const scopedStrict = MATCHING_STRICT_SCOPED();
     const cand = pair.flatMap(x => noTol ? x.primary : [...x.primary, ...x.tolerant]);
     const linked = await getLinkedLegacyIds(kType, cand, opts.engineIds);
+    const isLinked = (id: number) => linked.has(id);
     for (const { p, own, primary, tolerant } of pair) {
-      const pMatch = primary.some(id => linked.has(id));
-      const tMatch = !noTol && tolerant.some(id => linked.has(id));
+      const pMatch = primary.some(isLinked);
+      const tMatch = !noTol && tolerant.some(isLinked);
       // MATCHING_OWN_LINK_STRICT (off = inchangé) : en strict, le canal primaire ne compte QUE si un
       // legacyId PROPRE est lié (own ∩ linked) → retire les matchs uniquement-jumeau. Tolerant CONSERVÉ.
-      const primaryOk = strict ? own.some(id => linked.has(id)) : pMatch;
-      const ok = primaryOk || tMatch;
+      const primaryOk = strict ? own.some(isLinked) : pMatch;
+      let ok = primaryOk || tMatch;
+      let reason: BinaryReason = ok ? 'LINKED' : null;
       const channel: V4Channel = primaryOk ? 'primary' : tMatch ? 'own_ref_tolerant' : null;
-      out.push({ product: p, decision: { compatible: ok, reason: ok ? 'LINKED' : null }, path: 'v4_pair', channel });
+      // ── Gate STRICT_SCOPED (négatif-only, OFF = inchangé) — cache own-présent montré via JUMEAU SEUL.
+      //   Précédence : après T2 (Workstream B), avant la couche override du route (denylist>allowlist>gates).
+      //   Sémantique proxy-jumeau partagée avec classifyProof (isProxyJumeauOnly) → aucune duplication.
+      if (ok && scopedStrict && own.length > 0 && isProxyJumeauOnly(own, primary, tolerant, isLinked)) {
+        ok = false; reason = 'strict_scoped_hidden';
+      }
+      out.push({ product: p, decision: { compatible: ok, reason }, path: 'v4_pair', channel });
     }
   }
   if (v3.length) {

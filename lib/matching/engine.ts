@@ -404,7 +404,9 @@ export function compareDecisions(a: Decision, b: Decision): number {
 // COMPATIBLE якщо LINKED. Інакше: ЧУТЛИВА категорія → COMPATIBLE якщо OE_BRAND (OE виробника
 // групи kType), інакше приховано. Нечутлива категорія → COMPATIBLE якщо OE_BRAND ∪ IAM_XREF, інакше приховано.
 // Жодних рівнів «ймовірно/невизначено». reason = трасування для підтримки (ніколи не бейдж).
-export type BinaryReason = 'LINKED' | 'LINKED_BRIDGE' | 'OE_BRAND' | 'IAM_XREF' | null;
+// LINKED/… = raisons d'AFFICHAGE ; strict_scoped_hidden/t2_dimension_mismatch = raisons de MASQUAGE par gate
+// (compatible=false). Un seul champ : quand compatible, reason = pourquoi montré ; quand caché par gate, pourquoi caché.
+export type BinaryReason = 'LINKED' | 'LINKED_BRIDGE' | 'OE_BRAND' | 'IAM_XREF' | 'strict_scoped_hidden' | 't2_dimension_mismatch' | null;
 // MATCHING_V3 actif ? (pont de cross-référence Shafer inversé + gate). Éteint → comportement V2 inchangé.
 const V3_ON = () => process.env.MATCHING_V3 === 'on' || process.env.MATCHING_V3 === 'true' || process.env.MATCHING_V3 === '1';
 export interface BinaryDecision { compatible: boolean; reason: BinaryReason }

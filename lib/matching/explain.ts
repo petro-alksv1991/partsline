@@ -150,3 +150,15 @@ export async function getLinkedByChannelForKType(kType: number, engineIds?: numb
 }
 
 export function clearExplainCache(): void { memCh.clear(); }
+
+/**
+ * Cœur set-math PARTAGÉ « PROXY_JUMEAU pur » : le SKU est montré UNIQUEMENT via un jumeau cross-réf
+ * (aucun legacyId propre lié, aucun tolerant lié). Prend un prédicat `isLinked` → réutilisable avec le set
+ * fusionné (classifyStockV4 : `id => linked.has(id)`) OU le split P/M (diagnostic). PAS de duplication de la
+ * logique own/jumeau (sprint final levers, Workstream A). Le gate strict-scoped masque ces SKU SI own présent.
+ */
+export function isProxyJumeauOnly(own: number[], primary: number[], tolerant: number[], isLinked: (id: number) => boolean): boolean {
+  if (own.some(isLinked)) return false;        // own lié → OWN_LINK/PROXY_M_ONLY, jamais un proxy-jumeau pur
+  if (tolerant.some(isLinked)) return false;   // tolerant lié → TOLERANT_REF (conservé)
+  return primary.some(isLinked);               // reste : lié via jumeau seul (own exclu ci-dessus)
+}

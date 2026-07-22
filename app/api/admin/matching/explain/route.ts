@@ -160,27 +160,37 @@ export async function GET(req: NextRequest) {
   }
   const meta = matchedIds.size ? await fetchArticleMetaByLegacyId([...matchedIds]).catch(() => new Map()) : new Map();
 
+  const GATE_REASONS = new Set(['strict_scoped_hidden', 't2_dimension_mismatch']);
   const products = capped.map(p => {
     const idn = idnByProduct.get(p.id)!;
     const proof = proofByProduct.get(p.id)!;
     const dec = decById.get(p.id)?.decision;
+    const ovStatus = ovMap.get(p.id) ?? null;
     const ownSet = new Set(idn.own);
     const jumeauIds = idn.primary.filter(id => !ownSet.has(id));
     const m = (id: number) => meta.get(id) as { mfrName: string; articleNumber: string } | undefined;
-    // Garde de parité : le verdict recalculé (classifyProof) doit == la décision prod (flag OFF).
-    const verdictParityOk = idn.path !== 'v4_pair' ? true : (proof.verdict === 'compatible') === Boolean(dec?.compatible);
+    // Gate actif (STRICT_SCOPED / T2) → dec.compatible reflète le masquage ; classifyProof (base) ne le voit pas.
+    const gateReason = GATE_REASONS.has(String(dec?.reason)) ? (dec!.reason as string) : null;
+    const engineCompatible = Boolean(dec?.compatible);                 // gate-aware (classifyStockV4)
+    const finalVisible = ovStatus !== 'incompatible' && (engineCompatible || ovStatus === 'compatible'); // = route
+    const finalReason = gateReason && !engineCompatible && ovStatus !== 'compatible'
+      ? `Caché par gate ${gateReason}.` : (gateReason && ovStatus === 'compatible'
+        ? `Gate ${gateReason} mais rescoussé par allowlist.` : proof.finalReason);
+    // Garde de parité : classifyProof (base) == décision moteur. Si un gate a masqué, la base était compatible.
+    const verdictParityOk = idn.path !== 'v4_pair' ? true : gateReason ? (proof.verdict === 'compatible') : ((proof.verdict === 'compatible') === engineCompatible);
     return {
       productId: p.id, sku: p.sku, code: p.code, brand: brandOf(p.title),
       path: idn.path, channel: proof.channel, proofClass: proof.proofClass, verdict: proof.verdict, comparable: proof.comparable, ownIdentityPresent: proof.ownIdentityPresent,
+      gateReason,
       identity: {
         ownLegacyIds: idn.own,
         jumeauLegacyIds: jumeauIds.map(id => ({ legacyId: id, brand: m(id)?.mfrName ?? null, articleNumber: m(id)?.articleNumber ?? null })),
         tolerantLegacyIds: idn.tolerant,
       },
       matchedLegacyIds: proof.matchedLegacyIds.map(x => ({ ...x, brand: m(x.legacyId)?.mfrName ?? null, articleNumber: m(x.legacyId)?.articleNumber ?? null })),
-      override: { status: ovMap.get(p.id) ?? null },
-      finalVisible: proof.finalVisible,
-      finalReason: proof.finalReason,
+      override: { status: ovStatus },
+      finalVisible,
+      finalReason,
       verdictParityOk,
     };
   });
