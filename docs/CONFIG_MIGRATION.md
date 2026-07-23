@@ -42,3 +42,24 @@ Les 6 scripts d'audit gitignorés (`garde-famille`, `garde-valid`, `prod-fn-gene
 **mémoïsée**, cette mutation mid-run n'a plus d'effet sur le runtime : ces scripts (stale, hors prod) devraient
 passer par `__setMatchingConfigForTest()` s'ils sont ré-exploités. Non bloquant (jamais exécutés en prod ni CI).
 Les sentinelles trackées (`v4_parity_sentinels.ts`) utilisent déjà l'override programmatique.
+
+## ⚠️ Dépendances runtime INVISIBLES (post-incident 2026-07-23, digest 1920719292)
+
+Certaines dépendances de prod ne sont référencées NULLE PART dans le code committé — seulement dans une **variable
+d'env DO** — donc invisibles à une lecture du repo. Toute suppression de fichier doit être vérifiée contre elles.
+
+**`prisma/ca-certificate.crt` (CA publique DO) — REQUIS AU RUNTIME, DOIT RESTER TRACKÉ :**
+- `lib/prisma.ts` construit le client via `new PrismaPg({ connectionString: process.env.DATABASE_URL })`
+  (adaptateur node-postgres). Le driver `pg` lit `sslrootcert` **depuis la chaîne de connexion**.
+- Le `DATABASE_URL` **prod (DO)** a la forme :
+  `postgresql://…@partsline-db-…ondigitalocean.com:25060/defaultdb?sslmode=verify-full&sslrootcert=./prisma/ca-certificate.crt`
+  → chemin **RELATIF** résolu depuis le CWD de l'app **au runtime**. Le fichier doit exister dans le build déployé.
+- **Incident** : ce cert était committé et déployé « depuis toujours ». Le sprint parité l'a retiré du suivi git
+  (`git rm --cached` + gitignore) → au déploiement suivant, ENOENT sur chaque appel Prisma → **500 site-wide**
+  (digest 1920719292). Rollback DO. **Restauré** (`git add -f` + ligne gitignore remplacée par un commentaire
+  d'avertissement). Le cert étant une CA PUBLIQUE (non secret), le tracker est sûr.
+
+**Option B — durcissement FUTUR (pas maintenant)** : écrire le cert depuis une variable d'env chiffrée
+(`DB_CA_CERT_B64`) dans un fichier temp au boot (ex. dans `lib/prisma.ts` avant la création du client, ou un
+script `prestart`), et pointer `sslrootcert` dessus. Supprime la dépendance « fichier dans le repo » et garde le
+cert hors de l'arbre git. À évaluer plus tard ; l'Option A (tracké) est la correction immédiate retenue.

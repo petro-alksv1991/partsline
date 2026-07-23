@@ -1,8 +1,10 @@
 node_modules
 .next
 .env
-# Certificat CA DO (TLS vérifié pour lecture live des overrides — jamais commité, jamais dans le bundle)
-prisma/ca-certificate.crt
+# ⚠️ NE PAS gitignorer prisma/ca-certificate.crt — DÉPENDANCE RUNTIME PROD. Le DATABASE_URL prod (DO) contient
+# `sslrootcert=./prisma/ca-certificate.crt` (chemin RELATIF résolu au runtime par PrismaPg/pg, cf. lib/prisma.ts).
+# Ce cert (CA publique DO, non secret) DOIT rester TRACKÉ et déployé, sinon ENOENT → Prisma 500 site-wide
+# (incident 2026-07-23, digest 1920719292). Cf. docs/CONFIG_MIGRATION.md §« Dépendances runtime invisibles ».
 .DS_Store
 .vscode
 dist
