@@ -59,6 +59,8 @@ docs/.*.json
 !/scripts/traffic_triage.py
 # ── Pipeline résolution fitment Shafer (zone grise) + garde sentinelle — 2026-07-16 ──
 !/scripts/v4_shafer_resolve.py
+# ── Ingestion fichier fournisseur Shafer (scaffold prêt-à-brancher, selftest en CI) — 2026-07-23 ──
+!/scripts/shafer_ingest.py
 /docs/*
 # ── Repo docs = STRICT minimum objectif : runbook + baselines CI + denylists (record + régression) + configs build ──
 !/docs/index_builds/
@@ -68,6 +70,7 @@ docs/.*.json
 !/docs/CONFIG_MIGRATION.md
 !/docs/PERF_BASELINE.md
 !/docs/V4_ROLLOUT_RUNBOOK.md
+!/docs/SHAFER_INGEST_PIPELINE.md
 # doctrine matching : leviers d'identité/référence évalués et écartés (POC-INA + supersession) — record pérenne
 !/docs/POC_INA_REFERENCETYPEKEY_2026-07-16.md
 !/docs/POC_SUPERSESSION_NONSHAFER_2026-07-16.md
