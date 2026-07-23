@@ -17,6 +17,29 @@ Rien ici ne s'exécute automatiquement. Aucun Force Rebuild sans validation.
   dans `route.ts` : `const v4on = MATCHING_V4() && v4CategoriesAllow(sub||slug)`. **Sans ce gate, la bascule est
   tout-ou-rien.**
 
+## 0bis. Checklist PR — DÉPENDANCES RUNTIME (obligatoire avant tout commit/PR)
+
+Post-incident 2026-07-23 (cert supprimé du suivi → ENOENT → 500 site-wide, digest 1920719292). Certaines
+dépendances de prod ne vivent QUE dans une variable d'env DO (invisibles au repo). **Toute suppression / renommage
+de fichier doit être grepée contre les références de config runtime AVANT de committer :**
+
+```bash
+# 1) Lister les fichiers supprimés/renommés dans le diff
+git diff --cached --name-status | grep -E '^(D|R)'
+# 2) Pour CHAQUE fichier supprimé, grep son chemin dans les références runtime (repo + rappel : vérifier le DATABASE_URL DO !)
+grep -rn "<chemin-du-fichier>" --include='*.ts' --include='*.js' --include='*.json' --include='*.prisma' --include='*.env*' --include='*.yml' . | grep -v node_modules
+```
+
+Références runtime CONNUES à ne jamais casser :
+- **`prisma/ca-certificate.crt`** — référencé par le **`DATABASE_URL` prod DO** (`sslrootcert=./prisma/ca-certificate.crt`,
+  chemin relatif résolu au runtime par PrismaPg/pg). DOIT rester TRACKÉ + déployé. Cf. `docs/CONFIG_MIGRATION.md`.
+- `lib/matching/sku-legacy-index.json`, `lib/matching/shafer-cross.json`, `lib/matching/brand-taxonomy.json`,
+  `docs/cross-artifacts/brands_to_map.json` — index/données chargés au runtime par le matching.
+- Fixtures/snapshots référencés par les scripts pérennes (ex. `scripts/data/allstock.snapshot.tsv.gz`).
+
+⚠️ Le grep repo ne suffit PAS pour les refs en **env var** (DATABASE_URL, secrets DO) : vérifier explicitement
+qu'aucun fichier supprimé n'est cité dans la config DO (Settings → env). En cas de doute → NE PAS supprimer.
+
 ## 1. Pré-flight (jour J, avant activation)
 1. **`npm run v4:regression`** → **toutes assertions PASS** (sentinelles anti-pollution + FN cap + intégrité index).
    Si un seul FAIL → STOP.
