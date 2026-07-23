@@ -40,3 +40,21 @@ domine). Vrai baseline prod = lire le header Server-Timing / le log `PERF search
 3. **Sur-fetch `crossCode`** : fetch paresseux pour les seuls SKU v3_fallback (préserver le verdict v3, prouver
    diff-0). Gain transfert potentiellement le plus gros.
 4. **Payload** : mesurer `catalogResults`/`stockResults` (KB) ; trimmer les champs non lus par le front.
+
+## P2 — investigation index DB (RÉSULTAT : déjà optimal, aucune modif)
+EXPLAIN sur la DB prod (CA-vérifié) :
+- **`ProductKtypeOverride`** : possède déjà `@@index([kTypeNumber])` → **Index Scan** (cost 0.28..19.76), pas de
+  seq scan. Rien à ajouter.
+- **`Product` (requête stock)** : renvoie ~5281 lignes (≈ toute la table active-en-stock) → un **seq scan est
+  OPTIMAL** (un index serait ignoré par le planner). Ajouter un index (isActive, quantity*) n'aiderait PAS.
+→ **Le coût `db_stock_override` n'est PAS un problème d'index** : c'est le TRANSFERT de données (5281 lignes ×
+`crossCode` énorme), amplifié par la latence locale→DO. Pas de gain d'index à prendre. **Aucun changement de
+code fait** (on ne trade pas la correction contre une micro-opt non mesurable en local).
+
+## Conclusion P (honnête)
+Le seul vrai levier data-transfer = **fetch paresseux de `crossCode`** (v3_fallback seulement) — mais il touche
+le verdict v3 et **ne peut PAS être prouvé verdict-diff-0 ni mesuré de façon fiable depuis le local** (le bruit
+réseau domine). **Recommandation : NE PAS optimiser à l'aveugle.** Prendre d'abord un baseline PROD (header
+`Server-Timing` / log `PERF search/results` activé 24h depuis l'app DO co-localisée) → il dira si le problème
+d'Andrij est (a) le transfert stock, (b) le cold v3_fallback, ou (c) le rendu front (API rapide mais page lente).
+Les optimisations P2 (fetch paresseux crossCode prouvé diff-0, pré-warm v3, trim payload) suivront CE baseline.
