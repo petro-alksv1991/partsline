@@ -61,6 +61,10 @@ docs/.*.json
 # ── Repo docs = STRICT minimum objectif : runbook + baselines CI + denylists (record + régression) + configs build ──
 !/docs/index_builds/
 !/docs/ROLLOUT_FINAL_LEVERS.md
+!/docs/T2_RECONCILIATION.md
+!/docs/T2_ANDRIJ_VALIDATION.csv
+!/docs/CONFIG_MIGRATION.md
+!/docs/PERF_BASELINE.md
 !/docs/V4_ROLLOUT_RUNBOOK.md
 # doctrine matching : leviers d'identité/référence évalués et écartés (POC-INA + supersession) — record pérenne
 !/docs/POC_INA_REFERENCETYPEKEY_2026-07-16.md
