@@ -43,7 +43,7 @@ type MaintenanceDossiersTableProps = {
 }
 
 function formatMileage(mileage: number) {
-  return `${mileage.toLocaleString("uk-UA")} км`
+  return `${mileage} км`
 }
 
 function stopRowClick(e: MouseEvent) {
