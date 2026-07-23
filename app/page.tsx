@@ -16,6 +16,7 @@ export default async function Home() {
     title: c.name,
     slug: c.slug,
     image: c.image ?? null,
+    description: c.description ?? null,
     items: Array.isArray(c.children) ? c.children : [],
   }));
 

@@ -1,8 +1,8 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { ChevronRight, Package } from "lucide-react";
 import { BRANDS } from "@/components/common/Brands";
 import { VehicleSearchWidget } from "@/components/search/VehicleSearchForms";
 import { BannerCarousel } from "@/components/home/banner-carousel";
@@ -13,6 +13,7 @@ export type UICategory = {
   title: string;
   slug: string;
   image?: string | null;
+  description?: string | null;
   items: UICategory[];
   icon?: ReactNode;
   name?: string;
@@ -31,12 +32,6 @@ type Props = {
 };
 
 export function HomeInner({ cats, contact }: Props) {
-  const [openSlug, setOpenSlug] = useState<string | null>(null);
-
-  function toggleCategory(slug: string) {
-    setOpenSlug((prev) => (prev === slug ? null : slug));
-  }
-
   return (
     <div className="min-h-screen bg-white text-gray-900">
       <BannerCarousel />
@@ -96,51 +91,50 @@ export function HomeInner({ cats, contact }: Props) {
           Pièces détachées automobile par famille de produit
         </p>
 
-        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {cats.map((cat, index) => {
-            const isOpen = openSlug === cat.slug;
             const subListId = `home-sub-${cat.slug}`;
 
             return (
-              <article key={cat.slug} className="border rounded-2xl p-4">
-                <button
-                  type="button"
-                  className="md:hidden w-full text-left"
-                  onClick={() => toggleCategory(cat.slug)}
-                  aria-expanded={isOpen}
-                  aria-controls={subListId}
-                >
-                  <div className="mb-3 relative aspect-[16/9] rounded-lg overflow-hidden">
+              <article
+                key={cat.slug}
+                className="rounded-2xl border bg-white p-4 shadow-sm md:shadow-none"
+              >
+                <div className="md:hidden flex items-stretch gap-4">
+                  <div className="flex min-w-0 flex-1 flex-col justify-center py-1">
+                    <h3 className="text-base font-bold uppercase leading-snug text-gray-900 break-words">
+                      {cat.title}
+                    </h3>
+                    {cat.description ? (
+                      <p className="mt-2 text-sm leading-relaxed text-gray-600 break-words whitespace-pre-wrap">
+                        {cat.description}
+                      </p>
+                    ) : null}
+                    <Link
+                      href={`/category/${cat.slug}`}
+                      className="mt-4 inline-flex w-fit items-center gap-1 rounded-md bg-orange-600 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition-colors hover:bg-orange-700"
+                    >
+                      Voir
+                      <ChevronRight size={14} aria-hidden />
+                    </Link>
+                  </div>
+                  <div className="relative w-[58%] shrink-0 min-h-52 self-stretch">
                     {cat.image ? (
                       <Image
                         src={cat.image}
                         alt={cat.title}
                         fill
                         priority={index === 0}
-                        sizes="100vw"
-                        style={{ objectFit: "contain" }}
+                        sizes="58vw"
+                        style={{ objectFit: "contain", objectPosition: "center right" }}
                       />
                     ) : (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        {cat.icon}
+                      <div className="absolute inset-0 flex items-center justify-center text-orange-600">
+                        {cat.icon ?? <Package size={32} strokeWidth={1.5} />}
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-orange-600 font-semibold uppercase text-sm">
-                      {cat.title}
-                    </h3>
-                    {cat.items.length > 0 && (
-                      <span className="text-gray-400 shrink-0">
-                        {isOpen ? (
-                          <ChevronDown size={18} />
-                        ) : (
-                          <ChevronRight size={18} />
-                        )}
-                      </span>
-                    )}
-                  </div>
-                </button>
+                </div>
 
                 <div className="hidden md:block">
                   <div className="mb-3 relative h-40 rounded-lg bg-gray-100 overflow-hidden">
@@ -166,7 +160,7 @@ export function HomeInner({ cats, contact }: Props) {
 
                 <ul
                   id={subListId}
-                  className={`mt-3 space-y-2 text-sm ${isOpen ? "block" : "hidden"} md:block`}
+                  className="mt-3 hidden space-y-2 text-sm md:block"
                 >
                   {cat.items.map((it) => (
                     <li
