@@ -3,9 +3,9 @@ const nextConfig = {
   serverExternalPackages: ['pino', 'pino-pretty'],
   experimental: {
     serverActions: {
-      bodySizeLimit: '50mb',
+      bodySizeLimit: '15mb',
     },
-    proxyClientMaxBodySize: '50mb',
+    proxyClientMaxBodySize: '15mb',
   },
   images: {
     formats: ['image/avif', 'image/webp'],
