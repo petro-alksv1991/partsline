@@ -12,6 +12,7 @@ import {
   Cog,
   CheckCircle2,
   Info,
+  Phone,
 } from 'lucide-react';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import {
@@ -224,15 +225,32 @@ export default function GaragePage() {
             className="h-20 sm:h-28 w-auto max-w-[min(100%,360px)] object-contain"
           />
         </div>
-        <div className="space-y-2 text-sm text-gray-700 leading-relaxed">
-          <p>Nos partenaires pour la réparation et l&apos;entretien automobile AUTO CLUB FR</p>
-          <p>Pour prendre rendez-vous, veuillez nous contacter :</p>
-          <div className="space-y-1">
-            <p>+33 7 80 40 06 12</p>
-            <p>+33 6 66 04 95 53</p>
+        <div className="space-y-3 text-sm leading-relaxed">
+          <p className="font-bold text-gray-900">
+            Nos partenaires pour la réparation et l&apos;entretien automobile AUTO CLUB FR
+          </p>
+          <p className="text-gray-700">
+            Pour prendre rendez-vous, veuillez nous contacter :
+          </p>
+          <div className="flex flex-col items-center gap-1">
+            <a
+              href="tel:+33780400612"
+              className="inline-flex items-center gap-2 font-bold text-gray-900"
+            >
+              <Phone className="size-4 text-red-500" />
+              +33 7 80 40 06 12
+            </a>
+            <a
+              href="tel:+33666049553"
+              className="inline-flex items-center gap-2 font-bold text-gray-900"
+            >
+              <Phone className="size-4 text-red-500" />
+              +33 6 66 04 95 53
+            </a>
           </div>
-          <p className="pt-1 font-medium text-gray-900">
-            Historique d&apos;entretien de votre véhicule :
+          <hr className="border-gray-200" />
+          <p className="pt-1 font-bold text-gray-900">
+            Historique d&apos;entretien de votre véhicule
           </p>
         </div>
       </div>
