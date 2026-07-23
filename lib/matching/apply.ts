@@ -14,57 +14,25 @@ import { recordGenericFallback } from './fallback-log';
 import { v4PathOf, productOwnIdentity, getLinkedLegacyIds, type V4Path, type V4Channel } from './v4';
 import { isProxyJumeauOnly } from './explain';
 import { t2GateHidden, isT2Slug } from './t2-gate';
+import { getMatchingConfig } from './config';
 
-// Флаг толерантний: 'on' | 'true' | '1' (незалежно від регістру) = активний; решта = off.
-const FLAG_ON = new Set(['on', 'true', '1']);
-export const MATCHING_V2 = () => FLAG_ON.has(String(process.env.MATCHING_V2 ?? '').trim().toLowerCase());
-// MATCHING_ENGINE_STRICT : catégories moteur-spécifiques (filtre carburant/huile, injecteur) →
-// interdit le chemin OE_BRAND (OE partagé trompeur). Off par défaut = comportement inchangé.
-export const MATCHING_ENGINE_STRICT = () => FLAG_ON.has(String(process.env.MATCHING_ENGINE_STRICT ?? '').trim().toLowerCase());
-// MATCHING_OE_MULTI : OE_BRAND exige ≥2 OE partagés distincts (au lieu de ≥1) → retire les matchs
-// à 1 seul OE partagé (collision multi-fit, ex. STELLOX …SX). Off par défaut = comportement inchangé.
-export const MATCHING_OE_MULTI = () => FLAG_ON.has(String(process.env.MATCHING_OE_MULTI ?? '').trim().toLowerCase());
-// MATCHING_BRIDGE_SHAFER_ONLY : le pont Shafer ne s'applique qu'aux produits Shafer (absents de TecDoc).
-// Un non-Shafer, catalogué TecDoc, doit être LINKED — pas repêché par le pont. Off par défaut = inchangé.
-export const MATCHING_BRIDGE_SHAFER_ONLY = () => FLAG_ON.has(String(process.env.MATCHING_BRIDGE_SHAFER_ONLY ?? '').trim().toLowerCase());
-// MATCHING_V4 : рушій pair-based (ідентичність legacyArticleId, комбінований виклик). Off за замовч. = V3 без змін.
-// Шляхи тегуються (v4_pair / v3_fallback / excluded_chemistry). Див. lib/matching/v4.ts.
-export const MATCHING_V4 = () => FLAG_ON.has(String(process.env.MATCHING_V4 ?? '').trim().toLowerCase());
-// MATCHING_V4_NO_TOLERANT : вимикає канал own_ref_tolerant (ref-only ідентичність SKU без марки в TecDoc)
-// ЯКЩО він дає FP у QA. Off за замовч. = канал активний. Решта V4 (первинна ідентичність) без змін.
-export const MATCHING_V4_NO_TOLERANT = () => FLAG_ON.has(String(process.env.MATCHING_V4_NO_TOLERANT ?? '').trim().toLowerCase());
-// BRAKE_VARIANT_FILTER : facette « variante de freinage » (essieu + Ø disque/taille) sur catégories freinage.
-// PUREMENT ADDITIF (ajoute `variants` à la réponse + filtre optionnel `?variant=`), 0 impact hors freinage,
-// OFF par défaut = comportement inchangé. Ne modifie JAMAIS la décision de matching. Cf. lib/matching/brake-variants.ts.
-export const BRAKE_VARIANT_FILTER = () => FLAG_ON.has(String(process.env.BRAKE_VARIANT_FILTER ?? '').trim().toLowerCase());
-// MATCHING_OE_GATE : post-filtre anti sur-largeur (cache une pièce compatible qui n'a NI lien propre TecDoc
-// NI OE constructeur du véhicule → montrée seulement via jumeau cross-réf = FP). OFF par défaut = comportement
-// inchangé, INDÉPENDANT des autres flags (no-op total tant qu'off). Fail-open. Cf. lib/matching/oe-gate.ts.
-export const MATCHING_OE_GATE = () => FLAG_ON.has(String(process.env.MATCHING_OE_GATE ?? '').trim().toLowerCase());
-// ⚠️ MATCHING_OWN_LINK_STRICT — DÉPRÉCIÉ, MORT. Le strict GLOBAL retire 85% de collatéral (couverture Shafer
-// sans own = S1b, mesuré sprint parity : 3452/4070). RESTE OFF À JAMAIS ; conservé pour la valeur harnais/test
-// (shadow de référence). NE PAS activer, NE PAS retirer. Remplacé par MATCHING_STRICT_SCOPED (chirurgical).
-export const MATCHING_OWN_LINK_STRICT = () => FLAG_ON.has(String(process.env.MATCHING_OWN_LINK_STRICT ?? '').trim().toLowerCase());
-// MATCHING_STRICT_SCOPED (défaut OFF) : remplaçant CHIRURGICAL du strict global. Cache UNIQUEMENT les SKU à
-// identité PROPRE présente (own.length>0) montrés via JUMEAU SEUL (proxy pur : own non lié ∧ tolerant non lié)
-// → cible les 618 S1 (vraie sur-largeur, own existe mais non lié), ÉPARGNE les Shafer/aftermarket sans own
-// (couverture S1b). NÉGATIF-only (ne peut que masquer → sentinel-safe). Overrides s'appliquent après, inchangés
-// (allowlist rescousse la classe NRF 320024, denylist final). OFF = byte-identique. Cf. SHADOW_STRICT_SCOPED.
-export const MATCHING_STRICT_SCOPED = () => FLAG_ON.has(String(process.env.MATCHING_STRICT_SCOPED ?? '').trim().toLowerCase());
-// MATCHING_T2_GATE (défaut OFF) : gate dimensionnel runtime (freinage), NÉGATIF-only. Sur les SKU montrés via
-// PROXY (own non lié) dans plaquettes/disques, cache ceux dont les dims PROPRES ne correspondent à AUCUNE
-// variante liée du véhicule (mismatch dur, ex. SB24008). Fail-open sur donnée absente. Précédence : avant
-// strict-scoped. OFF = byte-identique. Cf. lib/matching/t2-gate.ts + SHADOW_T2.
-export const MATCHING_T2_GATE = () => FLAG_ON.has(String(process.env.MATCHING_T2_GATE ?? '').trim().toLowerCase());
+// ── Config matching : SOURCE UNIQUE = lib/matching/config.ts (préréglage MATCHING_MODE + overrides debug). ──
+// Les accesseurs restent l'API (routes/engine) mais lisent la config MÉMOÏSÉE — plus AUCUNE lecture
+// process.env.MATCHING_* / BRAKE_VARIANT_FILTER ici (grep-prouvé, sprint E). Doctrine des flags : cf. config.ts.
+export const MATCHING_V2 = () => getMatchingConfig().v2;
+export const MATCHING_ENGINE_STRICT = () => getMatchingConfig().engineStrict;
+export const MATCHING_OE_MULTI = () => getMatchingConfig().oeMulti;
+export const MATCHING_BRIDGE_SHAFER_ONLY = () => getMatchingConfig().bridgeShaferOnly;
+export const MATCHING_V4 = () => getMatchingConfig().v4;
+export const MATCHING_V4_NO_TOLERANT = () => getMatchingConfig().v4NoTolerant;
+export const BRAKE_VARIANT_FILTER = () => getMatchingConfig().brakeVariantFilter;
+export const MATCHING_OE_GATE = () => getMatchingConfig().oeGate;                  // mort (repassé OFF le 21/07)
+export const MATCHING_OWN_LINK_STRICT = () => getMatchingConfig().ownLinkStrict;   // déprécié/mort (forcé off par config)
+export const MATCHING_STRICT_SCOPED = () => getMatchingConfig().strictScoped;
+export const MATCHING_T2_GATE = () => getMatchingConfig().t2Gate;
 
-// Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
-let mv2Logged = false;
-function logMatchingV2Once(): void {
-  if (mv2Logged) return; mv2Logged = true;
-  // eslint-disable-next-line no-console
-  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'} · OE_MULTI: ${MATCHING_OE_MULTI() ? 'ON' : 'OFF'} · BRIDGE_SHAFER_ONLY: ${MATCHING_BRIDGE_SHAFER_ONLY() ? 'ON' : 'OFF'} · V4: ${MATCHING_V4() ? 'ON' : 'OFF'} · OWN_LINK_STRICT: ${MATCHING_OWN_LINK_STRICT() ? 'ON' : 'OFF'} · STRICT_SCOPED: ${MATCHING_STRICT_SCOPED() ? 'ON' : 'OFF'} · T2_GATE: ${MATCHING_T2_GATE() ? 'ON' : 'OFF'}`);
-}
-logMatchingV2Once();
+// Boot : résout + logge la config effective UNE fois (config.ts logOnce ; secret JAMAIS loggé).
+getMatchingConfig();
 
 export interface Classified<T extends StockLike> { product: T; decision: Decision }
 

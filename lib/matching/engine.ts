@@ -1,7 +1,7 @@
 /**
  * MATCHING_V2 — рушій рішення сумісності продукт↔авто (єдине джерело).
  * Споживається /api/search/results І /api/category/products (кінець дубльованої логіки).
- * Активний лише якщо process.env.MATCHING_V2 === 'on' (поступовий rollout); інакше старий флоу.
+ * Активний лише якщо la config MATCHING_V2 est on (getMatchingConfig, poступовий rollout); інакше старий флоу.
  *
  * Принцип: істина = множина артикулів,
  * РЕАЛЬНО зв'язаних з авто на сервері TecDoc (P ∪ двигуни 'M'), НЕ «спільна ≥1 OE».
@@ -13,6 +13,7 @@ import { normalizeRef } from './normalizeRef';
 import { getRefs } from '../oem-match';
 import { inCrossIndex, crossEquivalents, isShaferRef } from './shafer-cross';
 import { brandNameGroups } from './constructor-groups';
+import { getMatchingConfig } from './config';
 import type { BrakeCrit } from './brake-variants';
 
 // ─── Виділений транспорт TecDoc (ізольований від legacy для флага) ────────────
@@ -426,7 +427,7 @@ export function compareDecisions(a: Decision, b: Decision): number {
 // (compatible=false). Un seul champ : quand compatible, reason = pourquoi montré ; quand caché par gate, pourquoi caché.
 export type BinaryReason = 'LINKED' | 'LINKED_BRIDGE' | 'OE_BRAND' | 'IAM_XREF' | 'strict_scoped_hidden' | 't2_dimension_mismatch' | null;
 // MATCHING_V3 actif ? (pont de cross-référence Shafer inversé + gate). Éteint → comportement V2 inchangé.
-const V3_ON = () => process.env.MATCHING_V3 === 'on' || process.env.MATCHING_V3 === 'true' || process.env.MATCHING_V3 === '1';
+const V3_ON = () => getMatchingConfig().v3;   // sprint E : lecture via config unique (plus de process.env ici)
 export interface BinaryDecision { compatible: boolean; reason: BinaryReason }
 const isNumericShort = (n: string) => n.length <= 6 && /^[0-9]+$/.test(n);
 

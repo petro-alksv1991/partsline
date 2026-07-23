@@ -22,17 +22,18 @@ import { classifyProof, type ProofInput, type OverrideStatus } from '@/lib/match
 import { resolveNodeIds } from '@/lib/category-match';
 import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
 import { genericIdsForSlug } from '@/lib/matching/generic-ids';
+import { getMatchingConfig, effectiveConfigPublic } from '@/lib/matching/config';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const FLAG_ON = new Set(['on', 'true', '1']);
-const enabled = () => FLAG_ON.has(String(process.env.MATCHING_EXPLAIN_ENABLED ?? '').trim().toLowerCase());
+// Auth endpoint via le sous-bloc explain de la config unique (sprint E) — plus de process.env ici.
+const enabled = () => getMatchingConfig().explain.enabled;
 const notFound = () => new NextResponse('Not Found', { status: 404 });
 
 // Comparaison à temps ~constant du secret (évite l'oracle de timing ; longueurs différentes → false direct).
 function secretOk(got: string | null): boolean {
-  const want = process.env.MATCHING_EXPLAIN_SECRET ?? '';
+  const want = getMatchingConfig().explain.secret;
   if (!want || !got || got.length !== want.length) return false;
   let diff = 0;
   for (let i = 0; i < want.length; i++) diff |= got.charCodeAt(i) ^ want.charCodeAt(i);
@@ -200,6 +201,7 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({
     ok: true,
+    effectiveConfig: effectiveConfigPublic(),   // mode + booléens résolus (secret exclu) — on sait ce que prod exécute
     vehicle: { input: { plate, ktype: ktypeRaw ? kType : undefined }, ktypeResolved: kType, cacheHit, visVehicle, vehicleDescription, engineTargets: engineIds },
     category: { slug: category, nodeIds },
     linkedSet: { source: 'live', countP: linkedP.size, countM: linkedM.size },

@@ -76,10 +76,11 @@ console.log('=== C. Garde 404 endpoint explain (flag off / secret absent / faux)
 async function guard() {
   const { NextRequest } = await import('next/server');
   const { GET } = await import('../app/api/admin/matching/explain/route');
+  const { __setMatchingConfigForTest } = await import('../lib/matching/config');   // sprint E : override programmatique (pas d'env mid-run)
   const url = 'http://localhost/api/admin/matching/explain?ktype=31536&category=filtres-carburant';
-  delete process.env.MATCHING_EXPLAIN_ENABLED; process.env.MATCHING_EXPLAIN_SECRET = 'topsecret';
+  __setMatchingConfigForTest({ explain: { enabled: false, secret: 'topsecret' } });
   check('flag off → 404', (await GET(new NextRequest(url, { headers: { 'x-explain-secret': 'topsecret' } }))).status === 404);
-  process.env.MATCHING_EXPLAIN_ENABLED = 'on';
+  __setMatchingConfigForTest({ explain: { enabled: true, secret: 'topsecret' } });
   check('secret absent → 404', (await GET(new NextRequest(url))).status === 404);
   check('secret faux → 404', (await GET(new NextRequest(url, { headers: { 'x-explain-secret': 'wrong' } }))).status === 404);
 }
