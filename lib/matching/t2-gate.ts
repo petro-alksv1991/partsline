@@ -68,7 +68,12 @@ export interface T2Result { hidden: Set<number>; failOpen: number; failOpenIds: 
  */
 export async function t2GateHidden(products: T2Product[], kType: number, nodeIds: number[], engineIds: number[] | undefined, linked: Set<number>): Promise<T2Result> {
   const hidden = new Set<number>(); const failOpenIds = new Set<number>(); let evaluated = 0;
-  const proxies = products.filter(p => !p.own.some(id => linked.has(id)));   // own non lié → montré via proxy
+  // CORRECTIF (réconciliation R1) : proxy = AFFICHÉ via jumeau/tolerant (pMatch||tMatch) ET own non lié — et NON
+  // « own non lié » seul, qui incluait les NONE (own∉lié ET jumeau∉lié = JAMAIS affichés → ~34k évaluations
+  // inutiles, cf. docs/T2_RECONCILIATION.md). Verdict-préservant : la garde `ok && t2Hidden` de classifyStockV4
+  // n'a jamais caché de NONE (ok=false), donc le set affiché est identique ; on supprime juste le travail inutile.
+  const proxies = products.filter(p =>
+    !p.own.some(id => linked.has(id)) && (p.primary.some(id => linked.has(id)) || p.tolerant.some(id => linked.has(id))));
   if (!proxies.length) return { hidden, failOpen: 0, failOpenIds, evaluated: 0, proxies: 0 };
   const allFailOpen = (): T2Result => { for (const p of proxies) failOpenIds.add(p.id); return { hidden, failOpen: proxies.length, failOpenIds, evaluated: 0, proxies: proxies.length }; };
 
