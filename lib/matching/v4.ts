@@ -20,17 +20,20 @@
 import rawIndex from './sku-legacy-index.json';
 import { normalizeRef } from './normalizeRef';
 import { fetchLinkedLegacyIds, getEngineIds, getTecdocVersion, type StockLike } from './engine';
+import { prisma } from '../prisma';
 
 interface RuntimeIndex {
   meta: { resolutionVersion: string; built: string; covered: number; noIdentityMechanical: number };
   chemicalCats: string[];
   skus: Record<string, number[]>;
   skusTolerant?: Record<string, number[]>;   // канал own_ref_tolerant (ОКРЕМИЙ, вимикається окремо)
+  skusOwn?: Record<string, number[]>;         // legacyId d'identité PROPRE (marque en TecDoc) — pour le gate OE
   noIdentity: Record<string, { cat: string; cause: string; shafer: boolean }>;
 }
 const IDX = rawIndex as RuntimeIndex;
 const CHEM = new Set(IDX.chemicalCats);
 const TOL = IDX.skusTolerant ?? {};
+const OWN = IDX.skusOwn ?? {};
 
 export const V4_RESOLUTION_VERSION = IDX.meta.resolutionVersion;
 export type V4Path = 'v4_pair' | 'v3_fallback' | 'excluded_chemistry';
@@ -50,6 +53,26 @@ export function productIdentity(p: StockLike): { primary: number[]; tolerant: nu
   return { primary: [...primary], tolerant: [...tolerant] };
 }
 
+/** legacyId d'identité PROPRE (marque du produit en TecDoc) — vide pour les pièces sans marque TecDoc
+ *  (Shafer/aftermarket). Utilisé par le gate OE pour distinguer « lié en direct » de « lié via jumeau ». */
+export function productOwnIdentity(p: StockLike): number[] {
+  const own = new Set<number>();
+  for (const k of [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean) as string[])
+    for (const id of OWN[k] ?? []) own.add(id);
+  return [...own];
+}
+
+/** legacyId JUMEAU (analogues cross-réf : MANN/Bosch/Knecht…) = identité primaire \ identité propre.
+ *  Vide si le SKU n'a que son propre article. Utilisé par le diagnostic parity (proofClass PROXY_JUMEAU). */
+export function productJumeauIdentity(p: StockLike): number[] {
+  const own = new Set(productOwnIdentity(p));
+  return productIdentity(p).primary.filter(id => !own.has(id));
+}
+
+/** Univers complet des candidats legacyId de l'index (skus ∪ tolerant) — pour le build channel-split diagnostic
+ *  (getLinkedByChannelForKType dans explain.ts). Même univers que le cache prod (ALL_CANDIDATES). */
+export function allV4Candidates(): number[] { return ALL_CANDIDATES; }
+
 /** Шлях V4 продукту ПЕРЕД будь-яким мережевим викликом (для розбиття + тегування). */
 export function v4PathOf(p: StockLike, slug: string): { path: V4Path; primary: number[]; tolerant: number[] } {
   if (isChemicalCategory(slug)) return { path: 'excluded_chemistry', primary: [], tolerant: [] };
@@ -62,29 +85,85 @@ export function v4PathOf(p: StockLike, slug: string): { path: V4Path; primary: n
 // Зв'язок legacyArticleId з kType є внутрішнім → накопичуємо за kType уже опитані ID (queried)
 // та зв'язану підмножину (linked). Інвалідація зміною версії (refresh TecDoc АБО перебудова
 // індексу). Персистенція в DB = питання деплою (Stage 3+), тут — пам'ять.
-interface KtEntry { version: string; queried: Set<number>; linked: Set<number> }
+// ── Cache du set lié V4 (mémoire + DB PERSISTANT) ───────────────────────────────────────────────
+// `full` = les legacyArticleId de NOTRE univers d'index liés au kType (P∪M). Construit UNE fois sur
+// l'univers COMPLET des candidats (donc candidat-INDÉPENDANT → stable) puis persisté en DB
+// (TecdocLinkedSetCache) → survit aux redémarrages / instances / auto-scaling DigitalOcean. C'est ce qui
+// tue le « cold 12-15 s » qui se répétait à chaque cycle de conteneur (avant : cache mémoire seul).
+// MÉCANISME INCHANGÉ (jointure-inverse) : le statut « lié » d'un candidat ne dépend pas des autres du
+// batch (perPage 1000 ≥ chunk 1000, aucune troncature) → `full ∩ candidats` == jointure-inverse(candidats)
+// à l'IDENTIQUE. 0 FP / 0 FN (≠ forward-full, écarté car FN massifs, cf. validation 2026-07-XX).
+interface KtEntry { version: string; full: Set<number> }
 const memLinked = new Map<number, KtEntry>();
+const inflight = new Map<number, Promise<Set<number>>>();
 async function v4Version(): Promise<string> { return `s4-${await getTecdocVersion()}-${V4_RESOLUTION_VERSION}`; }
 
+// Univers de candidats = TOUS les legacyId de l'index (skus + tolerant), figé au chargement du module.
+const ALL_CANDIDATES: number[] = (() => {
+  const s = new Set<number>();
+  for (const a of Object.values(IDX.skus)) for (const id of a) if (Number.isFinite(id)) s.add(id);
+  for (const a of Object.values(TOL))      for (const id of a) if (Number.isFinite(id)) s.add(id);
+  return [...s];
+})();
+const CAND_CHUNK = 1000, BUILD_POOL = 8;
+
+// Construit le set complet (jointure-inverse sur TOUT l'univers), chunké + pool borné (doux pour TecAlliance).
+async function buildFullLinked(kType: number, engineIds?: number[]): Promise<Set<number>> {
+  const eids = engineIds ?? await getEngineIds(kType);
+  const chunks: number[][] = [];
+  for (let i = 0; i < ALL_CANDIDATES.length; i += CAND_CHUNK) chunks.push(ALL_CANDIDATES.slice(i, i + CAND_CHUNK));
+  const full = new Set<number>();
+  for (let i = 0; i < chunks.length; i += BUILD_POOL) {
+    const res = await Promise.all(chunks.slice(i, i + BUILD_POOL).map(c => fetchLinkedLegacyIds(kType, c, { engineIds: eids }).catch(() => new Set<number>())));
+    for (const s of res) for (const id of s) full.add(id);
+  }
+  return full;
+}
+
+// mémoire → DB → build (avec coalescing inflight pour éviter N builds parallèles au pre-warm).
+async function getOrLoadFull(kType: number, engineIds?: number[]): Promise<Set<number>> {
+  const version = await v4Version();
+  const m = memLinked.get(kType);
+  if (m && m.version === version) return m.full;
+  const running = inflight.get(kType);
+  if (running) return running;
+  const cacheKey = `v4|${kType}|${version}`;
+  const task = (async () => {
+    try {
+      const row = await prisma.tecdocLinkedSetCache.findUnique({ where: { cacheKey } });
+      const arr = (row?.payload as unknown as { linked?: number[] } | null)?.linked;
+      if (Array.isArray(arr)) { const full = new Set(arr); memLinked.set(kType, { version, full }); return full; }
+    } catch { /* DB indisponible → build direct (dégrade en cache mémoire, comportement d'avant) */ }
+    const full = await buildFullLinked(kType, engineIds);
+    memLinked.set(kType, { version, full });
+    // persist non-bloquant (erreurs avalées → au pire on reste en cache mémoire)
+    prisma.tecdocLinkedSetCache.upsert({
+      where:  { cacheKey },
+      update: { payload: { linked: [...full] }, createdAt: new Date() },
+      create: { cacheKey, kType, nodeIds: 'v4', tecdocVersion: version, payload: { linked: [...full] } },
+    }).catch(() => {});
+    return full;
+  })();
+  inflight.set(kType, task);
+  try { return await task; } finally { inflight.delete(kType); }
+}
+
 /**
- * Set legacyArticleId (серед `candidates`), ЗВ'ЯЗАНИХ з авто (P∪M). Мемоїзовано за kType:
- * лише ніколи не опитані ID запускають комбінований виклик (chunk 1000, engine.fetchLinkedLegacyIds).
+ * Set legacyArticleId (parmi `candidates`) LIÉS au véhicule (P∪M). Lit le set complet persisté (0 appel
+ * TecDoc si en cache DB/mémoire) et renvoie l'intersection. Résultat IDENTIQUE à l'ancienne jointure-inverse.
  */
 export async function getLinkedLegacyIds(kType: number, candidates: number[], engineIds?: number[]): Promise<Set<number>> {
-  const version = await v4Version();
-  let e = memLinked.get(kType);
-  if (!e || e.version !== version) { e = { version, queried: new Set(), linked: new Set() }; memLinked.set(kType, e); }
-  const missing = [...new Set(candidates)].filter(id => Number.isFinite(id) && !e!.queried.has(id));
-  if (missing.length) {
-    const eids = engineIds ?? await getEngineIds(kType);
-    const linked = await fetchLinkedLegacyIds(kType, missing, { engineIds: eids });
-    for (const id of missing) e.queried.add(id);
-    for (const id of linked) e.linked.add(id);
-  }
-  // повертаємо лише перетин із запитаними кандидатами (релевантна зв'язана підмножина)
+  const full = await getOrLoadFull(kType, engineIds);
   const out = new Set<number>();
-  for (const id of new Set(candidates)) if (e.linked.has(id)) out.add(id);
+  for (const id of new Set(candidates)) if (Number.isFinite(id) && full.has(id)) out.add(id);
   return out;
 }
 
-export function clearV4Cache(): void { memLinked.clear(); }
+export function clearV4Cache(): void { memLinked.clear(); inflight.clear(); }
+
+/** DIAGNOSTIC (audit parity) : injecte un set lié complet DÉJÀ construit (ex. merge P∪M du build
+ *  channel-split de explain.ts) dans le cache mémoire, pour éviter un 2e build full-universe. Clé de version
+ *  identique au chemin prod. N'affecte PAS la prod (appelé uniquement par scripts/audit/*). */
+export async function primeV4LinkedCache(kType: number, full: Set<number>): Promise<void> {
+  memLinked.set(kType, { version: await v4Version(), full });
+}

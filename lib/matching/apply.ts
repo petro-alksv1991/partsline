@@ -6,46 +6,39 @@
  * classifyStockBinary — бінарне рішення (COMPATIBLE / приховано); роути фільтрують `compatible`.
  * Версіонований кеш вставляється на рівні getCachedLinkedSet.
  */
-import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, buildGenericFilter, type Decision, type BinaryDecision, type StockLike, type LinkedArticleSet, type GenericFilter } from './engine';
+import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, buildGenericFilter, type Decision, type BinaryDecision, type BinaryReason, type StockLike, type LinkedArticleSet, type GenericFilter } from './engine';
 import { getCachedLinkedSet } from './cache';
 import { kTypeAllowedConstructors, kTypeGroups } from './constructor-groups';
 import { slugForGenericIds, isEngineSpecific } from './generic-ids';
 import { recordGenericFallback } from './fallback-log';
-import { v4PathOf, getLinkedLegacyIds, type V4Path, type V4Channel } from './v4';
+import { v4PathOf, productOwnIdentity, getLinkedLegacyIds, type V4Path, type V4Channel } from './v4';
+import { isProxyJumeauOnly } from './explain';
+import { t2GateHidden, isT2Slug } from './t2-gate';
+import { getMatchingConfig } from './config';
 
-// Флаг толерантний: 'on' | 'true' | '1' (незалежно від регістру) = активний; решта = off.
-const FLAG_ON = new Set(['on', 'true', '1']);
-export const MATCHING_V2 = () => FLAG_ON.has(String(process.env.MATCHING_V2 ?? '').trim().toLowerCase());
-// MATCHING_ENGINE_STRICT : catégories moteur-spécifiques (filtre carburant/huile, injecteur) →
-// interdit le chemin OE_BRAND (OE partagé trompeur). Off par défaut = comportement inchangé.
-export const MATCHING_ENGINE_STRICT = () => FLAG_ON.has(String(process.env.MATCHING_ENGINE_STRICT ?? '').trim().toLowerCase());
-// MATCHING_OE_MULTI : OE_BRAND exige ≥2 OE partagés distincts (au lieu de ≥1) → retire les matchs
-// à 1 seul OE partagé (collision multi-fit, ex. STELLOX …SX). Off par défaut = comportement inchangé.
-export const MATCHING_OE_MULTI = () => FLAG_ON.has(String(process.env.MATCHING_OE_MULTI ?? '').trim().toLowerCase());
-// MATCHING_BRIDGE_SHAFER_ONLY : le pont Shafer ne s'applique qu'aux produits Shafer (absents de TecDoc).
-// Un non-Shafer, catalogué TecDoc, doit être LINKED — pas repêché par le pont. Off par défaut = inchangé.
-export const MATCHING_BRIDGE_SHAFER_ONLY = () => FLAG_ON.has(String(process.env.MATCHING_BRIDGE_SHAFER_ONLY ?? '').trim().toLowerCase());
-// MATCHING_V4 : рушій pair-based (ідентичність legacyArticleId, комбінований виклик). Off за замовч. = V3 без змін.
-// Шляхи тегуються (v4_pair / v3_fallback / excluded_chemistry). Див. lib/matching/v4.ts.
-export const MATCHING_V4 = () => FLAG_ON.has(String(process.env.MATCHING_V4 ?? '').trim().toLowerCase());
-// MATCHING_V4_NO_TOLERANT : вимикає канал own_ref_tolerant (ref-only ідентичність SKU без марки в TecDoc)
-// ЯКЩО він дає FP у QA. Off за замовч. = канал активний. Решта V4 (первинна ідентичність) без змін.
-export const MATCHING_V4_NO_TOLERANT = () => FLAG_ON.has(String(process.env.MATCHING_V4_NO_TOLERANT ?? '').trim().toLowerCase());
+// ── Config matching : SOURCE UNIQUE = lib/matching/config.ts (préréglage MATCHING_MODE + overrides debug). ──
+// Les accesseurs restent l'API (routes/engine) mais lisent la config MÉMOÏSÉE — plus AUCUNE lecture
+// process.env.MATCHING_* / BRAKE_VARIANT_FILTER ici (grep-prouvé, sprint E). Doctrine des flags : cf. config.ts.
+export const MATCHING_V2 = () => getMatchingConfig().v2;
+export const MATCHING_ENGINE_STRICT = () => getMatchingConfig().engineStrict;
+export const MATCHING_OE_MULTI = () => getMatchingConfig().oeMulti;
+export const MATCHING_BRIDGE_SHAFER_ONLY = () => getMatchingConfig().bridgeShaferOnly;
+export const MATCHING_V4 = () => getMatchingConfig().v4;
+export const MATCHING_V4_NO_TOLERANT = () => getMatchingConfig().v4NoTolerant;
+export const BRAKE_VARIANT_FILTER = () => getMatchingConfig().brakeVariantFilter;
+export const MATCHING_OE_GATE = () => getMatchingConfig().oeGate;                  // mort (repassé OFF le 21/07)
+export const MATCHING_OWN_LINK_STRICT = () => getMatchingConfig().ownLinkStrict;   // déprécié/mort (forcé off par config)
+export const MATCHING_STRICT_SCOPED = () => getMatchingConfig().strictScoped;
+export const MATCHING_T2_GATE = () => getMatchingConfig().t2Gate;
 
-// Лог один раз при старті — знімає будь-яку двозначність (прод і локально).
-let mv2Logged = false;
-function logMatchingV2Once(): void {
-  if (mv2Logged) return; mv2Logged = true;
-  // eslint-disable-next-line no-console
-  console.log(`MATCHING_V2: ${MATCHING_V2() ? 'ON' : 'OFF'} · ENGINE_STRICT: ${MATCHING_ENGINE_STRICT() ? 'ON' : 'OFF'} · OE_MULTI: ${MATCHING_OE_MULTI() ? 'ON' : 'OFF'} · BRIDGE_SHAFER_ONLY: ${MATCHING_BRIDGE_SHAFER_ONLY() ? 'ON' : 'OFF'} · V4: ${MATCHING_V4() ? 'ON' : 'OFF'}`);
-}
-logMatchingV2Once();
+// Boot : résout + logge la config effective UNE fois (config.ts logOnce ; secret JAMAIS loggé).
+getMatchingConfig();
 
 export interface Classified<T extends StockLike> { product: T; decision: Decision }
 
 // ── БІНАРНИЙ ПЕРЕМИКАЧ (продакшн) — єдина точка входу роутів ──────────────────
 export interface BinaryClassified<T extends StockLike> { product: T; decision: BinaryDecision }
-const REASON_RANK: Record<string, number> = { LINKED: 0, OE_BRAND: 1, IAM_XREF: 2 };
+const REASON_RANK: Record<string, number> = { LINKED: 0, OE_BRAND: 1, IAM_XREF: 2, strict_scoped_hidden: 8, t2_dimension_mismatch: 8 };
 /**
  * Бінарне гібридне рішення на продукт. `sensitiveOf(product)` → чутлива категорія (лише OE_BRAND) чи ні
  * (OE_BRAND ∪ IAM_XREF). Повертає ВІДСОРТОВАНО (LINKED, потім OE_BRAND, потім IAM_XREF). Роути фільтрують `compatible`.
@@ -101,27 +94,46 @@ export async function classifyStockV4<T extends StockLike>(
   kType: number, nodeIds: number[], stock: T[], slug: string,
   opts: { engineIds?: number[]; sensitiveOf: (p: T) => boolean; genericIdsOf?: (p: T) => number[] | null },
 ): Promise<V4Classified<T>[]> {
-  const pair: { p: T; primary: number[]; tolerant: number[] }[] = [];
+  const pair: { p: T; own: number[]; primary: number[]; tolerant: number[] }[] = [];
   const v3: T[] = [];
   const pathOf = new Map<T, V4Path>();
   for (const p of stock) {
     const r = v4PathOf(p, slug);
     pathOf.set(p, r.path);
-    if (r.path === 'v4_pair') pair.push({ p, primary: r.primary, tolerant: r.tolerant });
+    if (r.path === 'v4_pair') pair.push({ p, own: productOwnIdentity(p), primary: r.primary, tolerant: r.tolerant });
     else v3.push(p);
   }
 
   const out: V4Classified<T>[] = [];
   if (pair.length) {
     const noTol = MATCHING_V4_NO_TOLERANT();
+    const strict = MATCHING_OWN_LINK_STRICT();       // ⚠️ déprécié/mort (voir flag) — laissé pour le harnais
+    const scopedStrict = MATCHING_STRICT_SCOPED();
     const cand = pair.flatMap(x => noTol ? x.primary : [...x.primary, ...x.tolerant]);
     const linked = await getLinkedLegacyIds(kType, cand, opts.engineIds);
-    for (const { p, primary, tolerant } of pair) {
-      const pMatch = primary.some(id => linked.has(id));
-      const tMatch = !noTol && tolerant.some(id => linked.has(id));
-      const ok = pMatch || tMatch;
-      const channel: V4Channel = pMatch ? 'primary' : tMatch ? 'own_ref_tolerant' : null;
-      out.push({ product: p, decision: { compatible: ok, reason: ok ? 'LINKED' : null }, path: 'v4_pair', channel });
+    const isLinked = (id: number) => linked.has(id);
+    // Gate T2 (négatif-only, freinage) — pré-calcul de l'ensemble à cacher (mismatch dimensionnel dur sur proxy).
+    // OFF ou hors freinage → set vide → aucun effet (byte-identique). Fail-open à l'intérieur (voir t2-gate).
+    let t2Hidden = new Set<number>();
+    if (MATCHING_T2_GATE() && isT2Slug(slug)) {
+      const r = await t2GateHidden(pair.map(x => ({ id: x.p.id, sku: x.p.sku, code: x.p.code, title: x.p.title, own: x.own, primary: x.primary, tolerant: x.tolerant })), kType, nodeIds, opts.engineIds, linked).catch(() => null);
+      if (r) t2Hidden = r.hidden;
+    }
+    for (const { p, own, primary, tolerant } of pair) {
+      const pMatch = primary.some(isLinked);
+      const tMatch = !noTol && tolerant.some(isLinked);
+      // MATCHING_OWN_LINK_STRICT (off = inchangé) : en strict, le canal primaire ne compte QUE si un
+      // legacyId PROPRE est lié (own ∩ linked) → retire les matchs uniquement-jumeau. Tolerant CONSERVÉ.
+      const primaryOk = strict ? own.some(isLinked) : pMatch;
+      let ok = primaryOk || tMatch;
+      let reason: BinaryReason = ok ? 'LINKED' : null;
+      const channel: V4Channel = primaryOk ? 'primary' : tMatch ? 'own_ref_tolerant' : null;
+      // ── Précédence des gates (négatif-only) : T2 (dimension PROUVÉE) AVANT strict-scoped (heuristique). Puis
+      //   la couche override du route (denylist>allowlist>gates, INCHANGÉE) tranche en dernier. T2 donne la
+      //   raison dimensionnelle ; strict-scoped rattrape les fail-open own-présent. isProxyJumeauOnly partagé.
+      if (ok && t2Hidden.has(p.id)) { ok = false; reason = 't2_dimension_mismatch'; }
+      else if (ok && scopedStrict && own.length > 0 && isProxyJumeauOnly(own, primary, tolerant, isLinked)) { ok = false; reason = 'strict_scoped_hidden'; }
+      out.push({ product: p, decision: { compatible: ok, reason }, path: 'v4_pair', channel });
     }
   }
   if (v3.length) {

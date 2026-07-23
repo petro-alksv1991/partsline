@@ -17,6 +17,29 @@ Rien ici ne s'exécute automatiquement. Aucun Force Rebuild sans validation.
   dans `route.ts` : `const v4on = MATCHING_V4() && v4CategoriesAllow(sub||slug)`. **Sans ce gate, la bascule est
   tout-ou-rien.**
 
+## 0bis. Checklist PR — DÉPENDANCES RUNTIME (obligatoire avant tout commit/PR)
+
+Post-incident 2026-07-23 (cert supprimé du suivi → ENOENT → 500 site-wide, digest 1920719292). Certaines
+dépendances de prod ne vivent QUE dans une variable d'env DO (invisibles au repo). **Toute suppression / renommage
+de fichier doit être grepée contre les références de config runtime AVANT de committer :**
+
+```bash
+# 1) Lister les fichiers supprimés/renommés dans le diff
+git diff --cached --name-status | grep -E '^(D|R)'
+# 2) Pour CHAQUE fichier supprimé, grep son chemin dans les références runtime (repo + rappel : vérifier le DATABASE_URL DO !)
+grep -rn "<chemin-du-fichier>" --include='*.ts' --include='*.js' --include='*.json' --include='*.prisma' --include='*.env*' --include='*.yml' . | grep -v node_modules
+```
+
+Références runtime CONNUES à ne jamais casser :
+- **`prisma/ca-certificate.crt`** — référencé par le **`DATABASE_URL` prod DO** (`sslrootcert=./prisma/ca-certificate.crt`,
+  chemin relatif résolu au runtime par PrismaPg/pg). DOIT rester TRACKÉ + déployé. Cf. `docs/CONFIG_MIGRATION.md`.
+- `lib/matching/sku-legacy-index.json`, `lib/matching/shafer-cross.json`, `lib/matching/brand-taxonomy.json`,
+  `docs/cross-artifacts/brands_to_map.json` — index/données chargés au runtime par le matching.
+- Fixtures/snapshots référencés par les scripts pérennes (ex. `scripts/data/allstock.snapshot.tsv.gz`).
+
+⚠️ Le grep repo ne suffit PAS pour les refs en **env var** (DATABASE_URL, secrets DO) : vérifier explicitement
+qu'aucun fichier supprimé n'est cité dans la config DO (Settings → env). En cas de doute → NE PAS supprimer.
+
 ## 1. Pré-flight (jour J, avant activation)
 1. **`npm run v4:regression`** → **toutes assertions PASS** (sentinelles anti-pollution + FN cap + intégrité index).
    Si un seul FAIL → STOP.
@@ -314,3 +337,175 @@ des 37 (`docs/ALLOWLIST_COWORK_60_100_2026-07-16.csv`, note `equivalence-oe-cowo
 **Zone grise : 1081 → 901 couples** (180 résolus : 163 compatibles + 15 FP-sentinelle + 2 FP-dur). Fichier Andrij
 régénéré `docs/ANDRIJ_ZONE_GRISE_2026-07-16.xlsx` (901 couples restants : 49 FP-candidat + 115 indécidable + 737 non
 encore traité = fiches fitment à remplir).
+
+### ⚠ Périmètre des DEUX fichiers Andrij (à ne pas confondre) — 2026-07-16
+
+| Fichier | Couples | Périmètre | Usage |
+|---|--:|---|---|
+| `docs/ANDRIJ_ZONE_GRISE_2026-07-16.xlsx` | **901** | zone grise **COMPLÈTE** = **481 Shafer + 420 non-Shafer** | **suivi INTERNE** de tout le gris résiduel |
+| `docs/ANDRIJ_NON_SHAFER_2026-07-16.xlsx` | **433** | **non-Shafer UNIQUEMENT** (0 Shafer) = 420 non-Shafer + 13 ambigus | **fichier à ENVOYER à Andrij** |
+
+**Relation exacte** : `NON_SHAFER` **n'est PAS** un sous-ensemble de `ZONE_GRISE`. Ils partagent 420 couples non-Shafer ;
+`NON_SHAFER` garde **13 ambigus en plus** (INA/SKF sur-déclarés — allowlistés mais à confirmer) que `ZONE_GRISE` avait
+exclus comme « résolus compatibles ». `ZONE_GRISE` contient **en plus** les **481 couples Shafer**.
+
+**À ENVOYER À ANDRIJ MAINTENANT = `ANDRIJ_NON_SHAFER_2026-07-16.xlsx` (433).** Raison : **les Shafer sont dans le
+fichier de collecte séparé** géré par l'utilisateur (shafer.ua) → Andrij ne doit PAS recevoir de Shafer ici. Le
+`ZONE_GRISE` (901, avec Shafer) reste l'image interne complète, **pas pour Andrij tel quel**.
+
+### ⛔ DOCTRINE — leviers d'identité/référence inopérants sur le gris multi-plateforme — 2026-07-16
+
+Au même titre que **NO_DATA≠MATCH** et la **GARDE SENTINELLE** (invariants §6) :
+
+> **Les leviers d'identité/référence (`referenceTypeKey`, supersession `includeReplacedBy`/`includeReplaces`) sont
+> structurellement INOPÉRANTS sur le gris multi-plateforme — ils décrivent l'identité de la PIÈCE, jamais le fitment
+> pièce↔VÉHICULE. Seuls le LINKAGE TecDoc DIRECT et l'ORACLE humain (Andrij) tranchent ce résidu. Ne pas ré-évaluer
+> un nouveau levier TecDoc de cette famille sans un mécanisme d'usage réellement DIFFÉRENT (pas juste un nouveau
+> champ).**
+
+Preuves (POC READ-ONLY, 2026-07-16) : `referenceTypeKey` → **0 bascule** sur INA (meilleur candidat, couverture
+≥50 %), cf. `docs/POC_INA_REFERENCETYPEKEY_2026-07-16.md` ; supersession → **0 bascule** sur 305 paires non-Shafer
+(seules 6/117 réfs ont une chaîne, aucune linkée au kType gris), cf. `docs/POC_SUPERSESSION_NONSHAFER_2026-07-16.md`.
+Même raison de fond dans les deux cas : la supersession/interchangeabilité **préserve** l'ensemble d'applicabilité —
+elle ne crée pas de nouveau linkage véhicule. Cross-checks sentinelle **propres** (0 FP soutenu). La réduction du gris
+non-Shafer résiduel passe désormais par **Andrij**, pas par un champ TecDoc.
+
+### FOE441D·kt106266 — FN-cap calibré TP → FP confirmé Andrij — 2026-07-16
+
+**Motif** : verdict Andrij **direct** sur cette paire (« FOE це масляний фільтр, **Не підходить** ») — réponse
+répondant uniquement à cette question précise. **Ce n'est PAS une erreur de catégorisation** : FOE441D est en base
+`filtres-huiles` (categoryId 39), et **les 201 réfs FOE sont TOUTES filtres-huiles** (100 %, aucun outlier) — Andrij
+confirme « huile », notre classement est correct. C'est un **FP de fitment** sur kt106266.
+
+**Ampleur catégorisation** : **0 réf FOE mal classée** (vérifié en base). Rien à corriger côté catégorie.
+
+**Actions** (2026-07-16, GO utilisateur) :
+- Retiré des **FN-cap** dans `v4_fixtures_assert.py` / `v4_live_sonde.py` / `v4_qa_probe.py` (uniquement ce couple ;
+  FOE441DH et FOE441D sur d'autres véhicules **intacts**). CALIB `v4_triage.py` retirée (verdict oracle non dérivable
+  du triage, qui calcule TP car linkage génuine). Contrôle `v4_andrij_calibrated.py` « так » → « ні ».
+- Converti en **sentinelle NÉGATIVE** dans `v4_fixtures_assert.py` (« V4 le montre → neutralisé par denylist »).
+- Vérité terrain : `docs/DENYLIST_ANDRIJ_2026-07-16.csv` (note `triage-andrij-2026-07-16`, source ANDRIJ).
+- `npm run v4:regression` → **✅ PASS** (FOE441DH conservé présent, FOE441D neutralisé, couverture OK).
+- Dépendance implicite vérifiée : **aucune allowlist** ne force FOE441D·kt106266 visible ; **aucun override prod**
+  préexistant (dry-run : insert 1, 0 conflit). Il n'était visible que par **linkage V4 génuine**.
+- **Dry-run OK** (prod, insert 1 / 0 conflit / 0 ambigu).
+- **APPLIQUÉ EN PROD 2026-07-17** (GO utilisateur) : `v4_apply_denylist.ts docs/DENYLIST_ANDRIJ_2026-07-16.csv --apply`
+  → insert 1 override incompatible. **Sonde live post-apply : FOE441D·kt106266 ABSENT ✓** (filtres-huiles kt106266),
+  FOE441DH toujours présent ✓, effet chirurgical (kt101110/kt31536 inchangés). Prod overrides denylist 1201 → **1202**.
+
+### Collecte Shafer COMPLÈTE (positions 1-487) → applies — 2026-07-18
+
+**Source de vérité = `SHAFER_FITMENT_COLLECTE.numbers`** (7 colonnes, sans « Statut » ; l'ancien `.xlsx` 8-col était
+une export figée périmée → re-synchronisé depuis le `.numbers`). **Toujours lire le `.numbers`.** Résolution complète
+(`v4_shafer_resolve_{1_230,231_363,364_487}.py`, garde sentinelle) : **479 paires** → 103 COMPATIBLE + 71 FP +
+178 indécidable + 127 sentinelle.
+
+**Appliqué en prod (GO utilisateur, sonde OK)** : `DENYLIST_T2DUR_2026-07-18.csv` (**41 FP** : 40 « marque hors
+applications OE » MOYEN + 1 T2-dur FORT) + `ALLOWLIST_EQUIV_OE_2026-07-18.csv` (**10 COMPATIBLE** overlap-OE + sém.).
+Dry-run insert 51 / 0 conflit. **Sonde live : 6/6 FP ABSENTS ✓ · 8/10 compat PRÉSENTS** (2 compat = stock=0 → cachés
+par le filtre stock malgré l'allowlist, s'afficheront quand Andrij les stocke ; override bien posé). Overrides prod
+≈ 1622 → **1673** (denylist ≈ 1243 / allowlist ≈ 429).
+
+**Fichier Andrij DÉFINITIF** `docs/ANDRIJ_ZONE_GRISE_FINALE_2026-07-18.xlsx` = **557 paires** (356 non-Shafer +
+201 Shafer indécidables/non-enrichis). Collecte close (ce qui n'est pas rempli = introuvable Shafer) → ce reliquat
+est le **plancher définitif** du gris : ni TecDoc ni collecte ne le tranchent, seul l'oracle Andrij reste.
+
+### Q5 — inférence FORT par linkageCriteria du set lié (validé Patrik) → chemin Andrij-first — 2026-07-20
+
+**Origine.** Question de fond posée à Patrik (levier de précision n°5 sur le volet 2 · Cross-Reference Resolution) :
+le `linkageCriteria` **mandatory** du set DÉJÀ lié à un véhicule (ex. *Côté d'assemblage*) peut-il servir de preuve
+d'applicabilité pour une pièce **non liée en direct** ? **Réponse Patrik : OUI** — linkageCriteria mandatory du set lié
++ **même genericArticleId** + articleCriteria concordants = preuve d'applicabilité valide. (Q1 restait NON : generic+OE
+seuls ≠ fiable ; Q5 ajoute la **position mandatory** + set riche → verrou.)
+
+**POC `scripts/v4_poc_q5.py` (READ-ONLY).** Sur les paires grises des catégories position-discriminées (bras,
+roulement, direction), Q5 confirme COMPATIBLE SSI **(1)** overlap OE long (≥8 car.) **(2)** genericArticleId de la pièce
+∈ generics du set lié **riche (≥10 même-generic)** **(3)** *Côté d'assemblage* de la pièce == mandatory du set lié.
+Cross-check **sentinelle obligatoire** (FE33826D/FM921 + denylist + Andrij) : **0 slip**.
+
+**Calibration corrigée (bug majeur).** Premier run : `piece()` cherchait la réf en `searchType=0` exact SANS
+`dataSupplierIds` → renvoyait 3 marques (AUGER/FARCOM/FEBI), prenait `[0]`=AUGER (mauvaise marque, côté vide) →
+overlap=0 partout. **Fix** : `own_did(ref)` (provenance `own` du `sku_legacy_index`) → `dataSupplierIds=[did]` pour
+cibler NOTRE marque. Re-run : FEBI 107886/Kuga → COMPATIBLE_Q5 (overlap=4, AVG). La leçon = **toujours cibler le
+dataSupplier** sinon `[0]` = autre marque, données fausses.
+
+**Résultat POC.** 269 paires testées → **50 bascules INDÉCIDABLE→COMPATIBLE_Q5**, 0 slip sentinelle. Split par seuil
+d'overlap :
+- **36 FORT (overlap ≥2, 17 réfs)** → envoyées à Andrij pour validation. Fichier `docs/ANDRIJ_Q5_VALIDATION_2026-07-20.{xlsx,csv,md}`
+  (réf, marque, véhicule, kType, catégorie, colonne *так/ні*, note). Marques : Stellox, FEBI, Mertz, Delphi, Lemförder, Meyle.
+- **14 FAIBLE (overlap =1, 7 réfs)** → **REJETÉES du mécanisme Q5** : 1 seul OE partagé = risque de pattern
+  **multi-fit** (OE générique partagé par de nombreuses pièces). Conservées en INDÉCIDABLE standard, **non envoyées**.
+
+**Intégration `scripts/v4_shafer_resolve.py`.** Q5 ajouté comme **niveau de preuve FORT** (helpers `_q5_piece_position`,
+`_q5_vehicle_mandatory`, `q5_proof` portés du POC ; branche `(g)` dans `resolve_pair`). Un `TOUJOURS_INDÉCIDABLE`
+devient `CONFIRMÉ_COMPATIBLE` niveau **« FORT (Q5 — inférence critères TecAlliance, attend validation Andrij) »** SSI
+overlap ≥2 + generic riche + position mandatory concordante ET sem ≠ MISMATCH. **Jamais** en remplacement de la garde
+sentinelle (court-circuit en tête de `resolve_pair`, prioritaire). Doctrine inscrite en tête du module (au même titre
+que `NO_DATA≠MATCH`).
+
+> **DOCTRINE Q5** : inférence haute-confiance sanctionnée par TecAlliance (linkageCriteria mandatory du set lié + même
+> genericArticleId + overlap OE ≥2), **pas un linkage direct** — reste soumis à la garde sentinelle et à validation
+> Andrij avant le **premier apply**. Seuil overlap **≥2** (1-OE = multi-fit, rejeté).
+
+**Statut = ANDRIJ-FIRST, AUCUN apply prod.** Rien n'est appliqué tant qu'Andrij n'a pas rendu les verdicts sur les 17.
+Au retour : dry-run allowlist des **confirmées uniquement** (note `equivalence-criteria-q5-confirme-andrij`) + GO
+utilisateur explicite + sonde post-apply. Les « ні » → sentinelles négatives (Q5 ne les rejoue jamais).
+
+### FP « granularité freinage » — multi-variante disque (≠ bug matching) — 2026-07-20
+
+**Signal Andrij** : « FP presque sur chaque véhicule » en plaquettes (ex. Proace kt139230, Q8 kt132151, Evoque kt115150).
+Diagnostic READ-ONLY (jointure inverse V4 + critères TecDoc, 3 véhicules à vérité terrain) :
+
+- **Canal des FP = lien TecDoc DIRECT (P), pas le pont Shafer ni le moteur.** Mesure : sur l'Evoque, 7/8 plaquettes
+  affichées sont **liées P par TecDoc** (M=0 partout) ; sur le Q8 le « FP » P85154 est lié P (le correct 2230701 vient du pont).
+  Donc ce **ne sont pas des erreurs de notre matching** : c'est TecDoc qui lie **plusieurs variantes de freinage** au même kType.
+- **Cause = granularité du kType.** Un kType regroupe 2-3 Ø disque par essieu (options/finitions). Chaque lien porte le
+  critère `pour diamètre du disque de frein [mm]` (+ `Dimension de la jante`, `N° châssis VIN`), **que notre matching
+  n'applique pas** → on montre toutes les variantes. **86 %** des véhicules (12/14 échantillon) ont ≥2 Ø/essieu.
+- **Le VIN ne peut PAS trancher** : `getVehiclesByVIN` (lib/tecdoc.ts) renvoie seulement le kType (et 3-8 candidats),
+  **0 champ frein/disque/équipement**. → **aucun filtre automatique possible** ; le disque réel n'est nulle part.
+- **POC filtre `essieu + dimension`** (vérité terrain Andrij) : **6/7 FP retirés, 0 FN**, 1 résiduel (dims identiques,
+  disque différent → 7363.2 vs 7326.2 ; nécessite le critère Ø disque).
+
+**DOCTRINE (nouvelle famille de FP, à ne pas confondre) :**
+| Famille | Source | Fix |
+|---|---|---|
+| FP pont Shafer | notre niveau 2 (équivalence) | denylist / Q5 / gate |
+| **FP granularité freinage** | **TecDoc niveau 1 (P) + critères de lien non appliqués** | **filtre utilisateur (Ø disque/taille)** |
+| Trou catalogue | pas de donnée TecDoc | oracle Andrij |
+
+> **« show-all » = SANS FN.** La bonne pièce est toujours présente ; masquer en aveugle créerait des FN (pire). Le
+> remède n'est donc **pas** une denylist ni une correction moteur, mais un **filtre initié par l'utilisateur** (chips
+> « essieu + Ø disque / taille », auto-générés depuis les critères de lien). Cf. spec
+> `docs/SPEC_FILTRE_DISQUE_FREINAGE_2026-07-20.md`. Chantier **produit/UI** séparé, n'invalide ni Q5 ni V4 ni le pont.
+
+### PERF — cache persistant V4 (fin du cold 12-15 s à chaque restart) — 2026-07-20
+
+**Cause racine mesurée sur la vraie prod** (`partsline.net`, appels par kType) : **cold 12-15 s** (1er hit) vs
+**warm <1 s** (répétition). Tout l'écart = la jointure-inverse TecDoc (~128 appels × 0,44 s), mise en cache
+**MÉMOIRE seule** (`memLinked`, v4.ts) → vidée à chaque redémarrage / instance / auto-scaling DigitalOcean → Andrij
+retombe sans cesse sur les 12-15 s. Le cache V3 avait déjà une persistance DB ; le **moteur V4 actif ne l'avait pas**.
+
+**Fix (`425d7ab`, poussé, NON déployé)** : `getLinkedLegacyIds` construit l'ensemble lié UNE fois sur l'univers
+COMPLET des candidats (candidat-indépendant → stable) puis le **persiste dans `TecdocLinkedSetCache`** (clé
+`v4|kType|version`). Repeat (toute instance, après restart) = lecture DB → **<1 s**. Coalescing inflight, build
+chunké+pool 8, fail-open DB. **Matching INCHANGÉ** : `full ∩ candidats == reverse-join(candidats)` — validé **0 écart**
+(kt115150=234, kt55508=622). ⚠ **`forward-full` ÉCARTÉ** (validé : FN massifs 58-446 → aurait caché des compatibles ;
+ne jamais rejouer). ⚠ **À DÉPLOYER** (merge→main / redeploy DO) pour que la prod en bénéficie.
+
+### FP « largeur Shafer » (identité pure-cross sur-large) + gate géométrique — 2026-07-20
+
+**SB23746** (plaquette Shafer) s'affichait sur la Proace (kt139230) et **305 véhicules** : identité **100 % cross-réf**
+(53 jumeaux, 0 identité propre) ; **14 jumeaux errants** de géométrie ≠ 156×75 (ex. DELPHI LX0439 → 505 véhicules) le
+tirent sur des véhicules où il ne va pas. `fp_only` = 305 kTypes atteints SEULEMENT par errants (0 TP) ; 213 kTypes via
+jumeaux cohérents = TP gardés. **Stopgap denylist appliqué prod** (`8e703ff`, `DENYLIST_SB23746_GEOM_2026-07-20.csv`,
+305 kTypes, override 1672→1977, vérifié absent kt139230/1769/10691, **0 FN par construction**).
+
+**Gate géométrique (fix racine tenté, ÉCARTÉ mid-cycle)** : garder le cluster de dimension dominant/own par réf, retirer
+les outliers. Dry-run : 178 réfs / 550 jumeaux dimensionnés retirables (famille). **MAIS limite de fond** : les pires
+jumeaux errants (LX0439…) **n'ont AUCUNE dimension dans TecDoc** (même après enrichissement par réf, 6161/7688) → gate
+FN-safe ne peut pas les juger → ils échappent (SB23746 : seulement 53→51). **Conclusion** : le gate ne règle que les
+errants DIMENSIONNÉS, pas les no-dims (souvent les pires) → **fix partiel, pas déployé** (risque cœur matching + partiel).
+Doctrine : **no-dims errants = denylist** (mécanisme fiable) ; gate géométrique = option future à **replier dans le build
+mensuel** (`v4_build_index.py`, endroit sûr) avec validation 0-FN, PAS un patch d'index runtime. Outil local
+`scripts/v4_geometry_gate.py`.

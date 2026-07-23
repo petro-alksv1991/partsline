@@ -305,8 +305,92 @@ def _load_sentinels():
     return {norm(x) for x in frozen}
 SENTINELS = _load_sentinels()
 
+# ── Q5 — inférence FORT via linkageCriteria mandatory du set lié (validé TecAlliance, Patrik 2026-07-20) ──
+# DOCTRINE (au même titre que NO_DATA≠MATCH et la garde sentinelle) :
+#   Q5 = inférence HAUTE-CONFIANCE sanctionnée par TecAlliance : le linkageCriteria MANDATORY du set déjà lié
+#   (ex. « Côté d'assemblage » confirmé sur CE véhicule) + MÊME genericArticleId + overlap OE ≥2 confirme
+#   l'applicabilité d'une pièce NON liée en direct. Ce N'EST PAS un linkage direct → reste SOUMIS à la GARDE
+#   SENTINELLE (qui prime, court-circuit en tête de resolve_pair) ET à une VALIDATION ANDRIJ avant le PREMIER apply.
+#   Seuil overlap ≥2 (les cas 1-OE = pattern multi-fit, REJETÉS — cf. POC v4_poc_q5.py). Garde : critère mandatory
+#   uniquement + set lié RICHE (≥10 même-generic), jamais 1 article isolé. Le niveau porte « FORT (Q5 — attend Andrij) ».
+_bidx_cache = None
+def _own_did(ref):
+    global _bidx_cache
+    if _bidx_cache is None:
+        try: _bidx_cache = json.load(open("docs/cross-artifacts/sku_legacy_index.json"))
+        except Exception: _bidx_cache = {}
+    for p in _bidx_cache.get(ref, {}).get("provenance", []):
+        if p.get("src") == "own" and p.get("did"): return p["did"]
+    return None
+def _q5_norm_cote(v):
+    s = str(v or "").lower(); t = []
+    if "avant" in s or "front" in s: t.append("AV")
+    if "arrièr" in s or "arrier" in s or "rear" in s: t.append("AR")
+    if "gauche" in s or "left" in s: t.append("G")
+    if "droit" in s or "right" in s: t.append("D")
+    if "supér" in s or "upper" in s: t.append("SUP")
+    if "infér" in s or "lower" in s: t.append("INF")
+    return "".join(t) or None
+def _q5_piece_position(ref):
+    b = {"articleCountry": "fr", "provider": PROV, "lang": "fr", "perPage": 1, "page": 1,
+         "searchQuery": str(ref).replace(" ", ""), "searchType": 0, "searchMatchType": "exact", "includeArticleCriteria": True}
+    did = _own_did(ref)
+    if did: b["dataSupplierIds"] = [did]                 # cibler NOTRE marque (sinon [0] = autre marque)
+    try: a = (post({"getArticles": b}).get("articles") or [{}])[0]
+    except BudgetError: raise
+    except Exception: a = {}
+    pos = set()
+    for c in (a.get("articleCriteria") or []):
+        d = (c.get("criteriaDescription") or "").lower()
+        if "côté d'assemblage" in d or "cote d'assemblage" in d:
+            nc = _q5_norm_cote(c.get("formattedValue") or c.get("rawValue"))
+            if nc: pos.add(nc)
+    return pos
+# catégories position-discriminées → assemblyGroupNodeIds (cadre Q5 ; hors de ces catégories, pas de Côté d'assemblage)
+CATS_Q5 = {"bras-de-suspension-et-composants-associs": [100208],
+           "roulement-de-roue-et-moyeu-de-roue": [100578, 100579],
+           "composants-de-direction": [100199, 100012, 100594, 100591]}
+_q5vref = {}
+def _q5_vehicle_mandatory(kType, gids, node_ids=None):
+    key = (kType, tuple(sorted(gids)), tuple(node_ids or ()))
+    if key in _q5vref: return _q5vref[key]
+    per_gen = defaultdict(set); cnt = defaultdict(int); meta = ktype_meta(kType)
+    for tid, ty in [(kType, "P")] + [(e, "M") for e in meta["engines"]]:
+        for pg in (1, 2, 3, 4):                          # paginer (comme le POC) pour capter tout le set lié riche
+            body = {"articleCountry": "fr", "provider": PROV, "lang": "fr", "perPage": 100, "page": pg,
+                    "linkageTargetId": tid, "linkageTargetType": ty, "includeLinkages": True, "includeGenericArticles": True}
+            if node_ids: body["assemblyGroupNodeIds"] = node_ids   # borne au bon groupe (RICH atteignable)
+            try:
+                r = post({"getArticles": body})
+            except BudgetError: raise
+            except Exception: break
+            arts = r.get("articles") or []
+            for a in arts:
+                agids = {g.get("genericArticleId") for g in (a.get("genericArticles") or [])} & set(gids)
+                if not agids: continue
+                for g in agids: cnt[g] += 1
+                for lk in (a.get("linkages") or []):
+                    for c in (lk.get("linkageCriteria") or []):
+                        d = (c.get("criteriaDescription") or "").lower()
+                        if ("côté d'assemblage" in d or "cote d'assemblage" in d) and c.get("isMandatory"):
+                            nc = _q5_norm_cote(c.get("formattedValue") or c.get("rawValue"))
+                            if nc:
+                                for g in agids: per_gen[g].add(nc)
+            if len(arts) < 100: break
+    res = {"pos": per_gen, "n": cnt}; _q5vref[key] = res; return res
+def q5_proof(ref, kType, gids, long_overlap, node_ids=None):
+    """True + raison SSI overlap ≥2 + generic riche(≥10) lié + Côté d'assemblage mandatory du set lié == pièce."""
+    if len(long_overlap) < 2 or not gids: return False, ""     # SEUIL overlap ≥2 (rejette le multi-fit 1-OE)
+    ppos = _q5_piece_position(ref)
+    if not ppos: return False, ""
+    vr = _q5_vehicle_mandatory(kType, gids, node_ids)
+    for g in gids:
+        if vr["n"].get(g, 0) >= 10 and (ppos & vr["pos"].get(g, set())):   # generic riche + position mandatory match
+            return True, f"Q5(overlap≥2 + generic {g} riche + position {sorted(ppos & vr['pos'][g])})"
+    return False, ""
+
 # ── résolution d'une paire grise ──────────────────────────────────────────────────────────────
-def resolve_pair(ref, oes_constructeur, title, dims, kType, analogue_of=None):
+def resolve_pair(ref, oes_constructeur, title, dims, kType, analogue_of=None, categorie=None):
     """Verdict CONFIRMÉ_COMPATIBLE / CONFIRMÉ_FP / TOUJOURS_INDÉCIDABLE / EXCLU_SENTINELLE + niveau de preuve."""
     if norm(ref) in SENTINELS:                          # GARDE SENTINELLE — verdict humain prioritaire
         return {"ref": ref, "kType": kType, "kType_meta": "", "titre_fitment": title, "oe_constructeur": "",
@@ -355,6 +439,15 @@ def resolve_pair(ref, oes_constructeur, title, dims, kType, analogue_of=None):
         verdict = "TOUJOURS_INDÉCIDABLE"; level = "OE non résolus dans TecDoc"
     else:
         verdict = "TOUJOURS_INDÉCIDABLE"; level = "aucune preuve inverse/sémantique/dim décisive"
+    # (g) Q5 — rattrapage FORT d'un INDÉCIDABLE par inférence critères TecAlliance (voir DOCTRINE Q5 en tête).
+    #   Ne s'applique JAMAIS sur une sentinelle (court-circuit en tête) ni sur un conflit de marque (sem==MISMATCH).
+    #   Reste soumis à validation Andrij avant le premier apply → niveau porte explicitement « attend Andrij ».
+    if verdict == "TOUJOURS_INDÉCIDABLE" and sem != "MISMATCH":
+        q5ok, q5reason = q5_proof(ref, kType, gids, long_overlap, CATS_Q5.get(categorie))
+        if q5ok:
+            verdict = "CONFIRMÉ_COMPATIBLE"
+            level = f"FORT (Q5 — inférence critères TecAlliance, attend validation Andrij) · {q5reason}"
+            proof.append("Q5_CRITERIA")
     row = {"ref": ref, "kType": kType, "kType_meta": f"{meta.get('manu')} {meta.get('model')} · {meta.get('desc')} ({meta.get('from')}→{meta.get('to')})",
            "titre_fitment": title, "oe_constructeur": ";".join(sorted(oe_norm)),
            "oe_resolus": len(resolved_oe), "oe_non_resolus": len(unresolved_oe),
@@ -476,7 +569,7 @@ def run_xlsx(path, backlog="docs/ANDRIJ_COMPLET_2026-07-16.csv"):
     bl = list(csv.DictReader(open(backlog, encoding="utf-8")))
     pairs_by_ref = defaultdict(list)
     for r in bl:
-        pairs_by_ref[r["ref"]].append(int(r["ktype"]))
+        pairs_by_ref[r["ref"]].append((int(r["ktype"]), r.get("categorie")))
     sheet = read_xlsx(path)
     by_ref = {str(x["ref"]).strip(): x for x in sheet}
     results = []
@@ -490,9 +583,9 @@ def run_xlsx(path, backlog="docs/ANDRIJ_COMPLET_2026-07-16.csv"):
                 cand = by_ref.get(str(al).strip())
                 if cand and parse_oe_constructeur(cand["oe"]):
                     oe = parse_oe_constructeur(cand["oe"]); analogue_of = str(al).strip(); break
-        for kt in pairs_by_ref.get(ref, []):
+        for kt, cat in pairs_by_ref.get(ref, []):
             try:
-                results.append(resolve_pair(ref, oe, x["title"], x["dims"], kt, analogue_of))
+                results.append(resolve_pair(ref, oe, x["title"], x["dims"], kt, analogue_of, categorie=cat))
             except BudgetError as e:
                 print(f"⚠ ABORT : {e} (après {len(results)} paires)"); _flush_csv(outp, results); return
     _flush_csv(outp, results)

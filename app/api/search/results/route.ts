@@ -22,12 +22,16 @@ import {
   type VehicleDetails,
 } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import { MATCHING_V2, MATCHING_V4, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
+import { MATCHING_V2, MATCHING_V4, BRAKE_VARIANT_FILTER, MATCHING_OE_GATE, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
+import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-variant-facet';
+import { oeGateHidden, isOeGateSlug } from '@/lib/matching/oe-gate';
+import type { BrakeVariant } from '@/lib/matching/brake-variants';
 import { getEngineIds } from '@/lib/matching/engine';
 import { productIdentity, getLinkedLegacyIds } from '@/lib/matching/v4';
 import { resolveNodeIds } from '@/lib/category-match';
 import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
 import { genericIdsForSlug } from '@/lib/matching/generic-ids';
+import { Timing } from '@/lib/timing';
 
 export const runtime = 'nodejs';
 
@@ -93,12 +97,16 @@ export interface UnifiedSearchResponse {
   }>;
   stockResults: StockProduct[];
   visQuotaRemaining?: number;
+  // Facet freinage (flag BRAKE_VARIANT_FILTER) : slug → variantes (essieu+Ø disque/taille). Filtrage client via productIds.
+  brakeVariants?: Record<string, BrakeVariant[]>;
 }
 
 // ─── POST обробник ────────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
   const log = logger.child({ handler: 'POST /api/search/results' });
+  const T = new Timing();   // instrumentation perf (sprint P) — n'affecte jamais le corps de réponse
+  const _visStart = performance.now();
 
   let body: SearchRequest;
   try {
@@ -189,6 +197,7 @@ export async function POST(req: Request) {
     }
 
     log.info({ kTypeNumber, carName, mfrName, vehicleCount: allVehicles.length }, 'Vehicle resolved');
+    T.add('vis_resolve', performance.now() - _visStart);
   } catch (err) {
     if (err instanceof VISError) {
       const status = err.statusCode === 404 ? 404 : err.statusCode === 400 ? 400 : 502;
@@ -230,7 +239,7 @@ export async function POST(req: Request) {
   }).catch((): StockedRow[] => []);
 
   try {
-    const [articlesResult, facets, details] = await Promise.all([
+    const [articlesResult, facets, details] = await T.wrap('tecdoc_fetch', () => Promise.all([
       getArticlesByVehicle({
         kTypeNumber,
         assemblyGroupNodeIds: assemblyGroupNodeId,
@@ -240,7 +249,7 @@ export async function POST(req: Request) {
       }),
       getAssemblyGroupFacets(kTypeNumber, 'P', 'FR', 'fr').catch(() => []),
       getVehicleDetails(kTypeNumber),
-    ]);
+    ]));
 
     totalFromTecDoc = articlesResult.totalMatchingArticles;
     tecDocArticles  = articlesResult.articles;
@@ -319,13 +328,13 @@ export async function POST(req: Request) {
   let stockResults: StockProduct[] = [];
 
   // На цьому кроці Prisma вже виконалась паралельно з TecDoc
-  const [allStocked, ktypeOverrides] = await Promise.all([
+  const [allStocked, ktypeOverrides] = await T.wrap('db_stock_override', () => Promise.all([
     prismaPromise,
     prisma.productKtypeOverride.findMany({
       where:  { kTypeNumber },
       select: { productId: true, status: true },
     }),
-  ]);
+  ]));
   const ktypeOverrideMap = new Map(ktypeOverrides.map(o => [o.productId, o.status]));
   for (const ov of ktypeOverrides) {
     log.info({ productId: ov.productId, kTypeNumber, status: ov.status }, 'KTYPE_OVERRIDE applied');
@@ -390,15 +399,19 @@ export async function POST(req: Request) {
         const CHUNK = 1000, POOL = 8;
         const chunks: number[][] = [];
         for (let i = 0; i < uniq.length; i += CHUNK) chunks.push(uniq.slice(i, i + CHUNK));
-        for (let i = 0; i < chunks.length; i += POOL) {
-          await Promise.all(chunks.slice(i, i + POOL).map(c => getLinkedLegacyIds(kTypeNumber, c, engineIds).catch(() => {})));
-        }
+        await T.wrap('linked_set', async () => {
+          for (let i = 0; i < chunks.length; i += POOL) {
+            await Promise.all(chunks.slice(i, i + POOL).map(c => getLinkedLegacyIds(kTypeNumber, c, engineIds).catch(() => {})));
+          }
+        });
       }
       // Пре-прогрів дерева assembly-group (перший resolveNodeIds тягне getAssemblyGroupFacets, далі кеш)
       // → безпечно розпаралелити категорії нижче без гонки на кеш фасетів.
       await resolveNodeIds(kTypeNumber, bySlug.keys().next().value ?? '').catch(() => ({ nodeIds: [] as number[] }));
       // Категорії паралельно: після pre-warm кожна ітерація читає кеш (getLinkedLegacyIds + фасети) → CPU-bound.
-      const perCat = await Promise.all([...bySlug].map(async ([slug, group]) => {
+      const brakeOn = BRAKE_VARIANT_FILTER();
+      const oeGateOn = MATCHING_OE_GATE();
+      const perCat = await T.wrap('classify', () => Promise.all([...bySlug].map(async ([slug, group]) => {
         const { nodeIds } = await resolveNodeIds(kTypeNumber, slug).catch(() => ({ nodeIds: [] as number[] }));
         const shaped = group.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title }));
         const opts = { engineIds, sensitiveOf: () => isSensitiveSlug(slug), genericIdsOf: () => genericIdsForSlug(slug) };
@@ -406,24 +419,46 @@ export async function POST(req: Request) {
           ? await classifyStockV4(kTypeNumber, nodeIds, shaped, slug, opts)
           : await classifyStockBinary(kTypeNumber, nodeIds, shaped, opts);
         // Бінарно: показано = compatible. Override 'incompatible' ховає; 'compatible' примусово показує.
-        const out: StockProduct[] = [];
+        const compatEntries: Array<{ prod: typeof shaped[number]; forced: boolean }> = [];
         for (const r of results) {
           const ov = ktypeOverrideMap.get(r.product.id);
           if (ov !== 'incompatible' && (r.decision.compatible || ov === 'compatible')) {
-            out.push(toStockProduct(byId.get(r.product.id)!, false));
+            compatEntries.push({ prod: r.product, forced: ov === 'compatible' });
           }
         }
-        return out;
-      }));
-      const specificV2 = perCat.flat();
-      return NextResponse.json({
+        // Gate OE (flag off = inchangé) : cache la sur-largeur (montré via jumeau sans OE), sauf allowlist forcé.
+        let hidden = new Set<number>();
+        if (oeGateOn && isOeGateSlug(slug) && compatEntries.length) {
+          hidden = await oeGateHidden(compatEntries.map(e => e.prod), kTypeNumber, nodeIds, engineIds);
+        }
+        const out: StockProduct[] = [];
+        const compat: typeof shaped = [];
+        for (const e of compatEntries) {
+          if (hidden.has(e.prod.id) && !e.forced) continue;
+          out.push(toStockProduct(byId.get(e.prod.id)!, false));
+          compat.push(e.prod);
+        }
+        // Facet freinage (flag off = rien) : variantes par slug, filtrage côté client via productIds (0 re-fetch).
+        let variants: BrakeVariant[] | undefined;
+        if (brakeOn && isBrakeVariantSlug(slug) && compat.length) {
+          variants = (await brakeVariantFacet(compat, kTypeNumber, nodeIds, null, engineIds)).variants;
+        }
+        return { slug, out, variants };
+      })));
+      const specificV2 = perCat.flatMap(x => x.out);
+      const brakeVariantsBySlug: Record<string, BrakeVariant[]> = {};
+      for (const x of perCat) if (x.variants?.length) brakeVariantsBySlug[x.slug] = x.variants;
+      const bodyV2 = {
         ok: true, kTypeNumber, allVehicles,
         vehicle: { carName, mfrName, details: vehicleDetails },
         assemblyGroups, totalFromTecDoc,
         catalogResults: tecDocArticles.map(a => ({ dataSupplierId: a.dataSupplierId, articleNumber: a.articleNumber, mfrId: a.mfrId, mfrName: a.mfrName, genericArticleDescription: a.genericArticleDescription ?? '', genericArticleId: a.genericArticleId ?? 0, legacyArticleId: a.legacyArticleId || 0, imageUrl: a.imageUrl })),
         stockResults: [...universalV2, ...specificV2],
         visQuotaRemaining,
-      } as UnifiedSearchResponse, { status: 200, headers: { 'Cache-Control': 'no-store' } });
+        ...(Object.keys(brakeVariantsBySlug).length ? { brakeVariants: brakeVariantsBySlug } : {}),
+      } as UnifiedSearchResponse;
+      log.info({ timing: T.toObject(), stock: bodyV2.stockResults.length }, 'PERF search/results');
+      return NextResponse.json(bodyV2, { status: 200, headers: { 'Cache-Control': 'no-store', 'Server-Timing': T.header() } });
     }
 
     // Категорії без прив'язки до авто — завжди повний склад

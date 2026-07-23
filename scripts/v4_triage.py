@@ -219,7 +219,8 @@ def _cli():
     CALIB = [
         ("FE33826D", 31536, "filtres-carburant", "FP"),
         ("FM834", 31536, "filtres-carburant", "INDÉCIDABLE"),   # CRITIQUE : ne doit PAS être FP_PROUVÉ
-        ("FOE441D", 106266, "filtres-huiles", "TP"),
+        # ("FOE441D", 106266, "filtres-huiles", "TP") RETIRÉ 2026-07-16 : verdict Andrij « не підходить » = FP
+        # oracle (NON dérivable du triage, qui calcule TP car linkage génuine) → sorti de la calibration.
         ("101654", 31536, "filtres-carburant", "FP"),
         ("5700237ASX", 59067, "bras-de-suspension-et-composants-associs", "FP"),
     ]

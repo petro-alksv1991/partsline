@@ -2,8 +2,9 @@
 # -*- coding: utf-8 -*-
 """Асерти нерегресії fixtures (builder v3), читаються з shadow fixtures.
 СЕНТИНЕЛІ анти-забруднення: FE33826D & FM921 мусять лишатись ВІДСУТНІ (PERTE = v4 ховає) під full-primary
-= доказ, що анти-FP тримається без cap. FN cap: FOE441D/FOE441DH/SB23723 мусять бути ПРИСУТНІ (відновлені).
-Тріо Mégane (101654/FM834/FCS921) — на рівні роуту (overrides без змін)."""
+= доказ, що анти-FP тримається без cap. FN cap: FOE441DH/SB23723 мусять бути ПРИСУТНІ (відновлені).
+FOE441D·kt106266 — RETIRÉ des FN-cap 2026-07-16 (verdict Andrij « не підходить » → FP fitment), devenu sentinelle
+NÉGATIVE (neutralisé par denylist). Тріо Mégane (101654/FM834/FCS921) — на рівні роуту (overrides без змін)."""
 import json, sys
 from pathlib import Path
 
@@ -16,7 +17,8 @@ checks = [
     ("FE33826D", 117855, True, "СЕНТИНЕЛЬ анти-забруднення"),
     ("FM921", 31536, True, "СЕНТИНЕЛЬ анти-забруднення"),
     ("FM921", 117855, True, "СЕНТИНЕЛЬ анти-забруднення"),
-    ("FOE441D", 106266, False, "FN cap відновлений"),
+    # FOE441D·kt106266 RETIRÉ des FN-cap 2026-07-16 : verdict Andrij direct « не підходить » (масляний фільтр).
+    # Reclassé FP fitment (catégorie huile CORRECTE, inchangée) → devient sentinelle NÉGATIVE plus bas.
     ("FOE441DH", 106266, False, "FN cap відновлений"),
     # SB23723: виправлено 2026-07-15 — це pad Mégane (kt31536), а НЕ Transit (kt101110). Shadow підтверджує
     # V4-gain на kt31536 (v4_pair). Але продукт поза стоком live (quantityStock=0) → фантом (route.ts:126),
@@ -33,7 +35,8 @@ for sku, kt, want_absent, why in checks:
     print(f"  [{'OK ' if passed else 'FAIL'}] {sku} kt{kt} → {state} · attendu {'ABSENT' if want_absent else 'PRÉSENT'} ({why})")
 
 # ── SENTINELLES NÉGATIVES ANDRIJ (12 FP confirmés « не підходить » 2026-07-14) : ABSENTS de V4-shown ──
-# Ne touche PAS aux assertions FOE441D/FOE441DH/SB23723 ci-dessus (présents), gelées jusqu'à réponse Andrij 13-14.
+# FOE441DH/SB23723 restent des FN-cap PRÉSENTS (assertions ci-dessus). FOE441D·kt106266 a été reclassé FP le
+# 2026-07-16 (verdict Andrij direct) → il est désormais en sentinelle NÉGATIVE (bloc dédié plus bas), pas ici.
 import re
 _n = lambda s: re.sub(r"[^A-Z0-9]", "", str(s).upper())
 shown = {}
@@ -98,6 +101,23 @@ trafic = [("FE386", 33307, "filtres-carburant"), ("FM116", 19453, "filtres-carbu
           ("FE85DH", 19518, "filtres-carburant"), ("FC67", 32161, "filtres-carburant")]
 print("=== SENTINELLES NÉGATIVES TRAFIC HORS-PANEL (verrou 818 FP) ===")
 for sku, kt, slug in trafic:
+    sh = shown.get((kt, slug))
+    v4_shows = (sh is not None) and (_n(sku) in sh)
+    covered = (_n(sku), kt) in denypairs
+    passed = (not v4_shows) or covered
+    if not v4_shows:  state = "absent de V4 ✓"
+    elif covered:     state = "V4 le montre → neutralisé par denylist ✓"
+    else:             state = "MONTRÉ par V4 ET hors denylist ⚠"
+    ok = ok and passed
+    print(f"  [{'OK ' if passed else 'FAIL'}] {sku} kt{kt} [{slug[:22]}] → {state}")
+
+# ── SENTINELLE NÉGATIVE ANDRIJ 2026-07-16 : FOE441D·kt106266 (ex-FN-cap TP → FP fitment) ──
+# Verdict Andrij DIRECT « не підходить » sur CETTE paire (масляний фільтр). V4-engine la MONTRE (linkage
+# génuine, c'est pourquoi elle était FN-cap) → la denylist ANDRIJ 2026-07-16 la neutralise. La catégorie
+# reste filtres-huiles (correcte). Non-régression : un rebuild qui viderait la denylist FAIL.
+foe_fp = [("FOE441D", 106266, "filtres-huiles")]
+print("=== SENTINELLE NÉGATIVE ANDRIJ 2026-07-16 (FOE441D reclassé FP) ===")
+for sku, kt, slug in foe_fp:
     sh = shown.get((kt, slug))
     v4_shows = (sh is not None) and (_n(sku) in sh)
     covered = (_n(sku), kt) in denypairs
