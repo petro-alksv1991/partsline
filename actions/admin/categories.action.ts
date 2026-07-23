@@ -83,12 +83,13 @@ export async function createCategory(formData: FormData) {
 
   const name = String(formData.get('name')) || null;
   const slug = String(formData.get('slug') || slugify(name));
+  const description = String(formData.get('description') ?? '').trim() || null;
   const image = (formData.get('image') as string) || null;
   const parentIdRaw = formData.get('parentId') as string | null;
   const showOnHome = !!formData.get('showOnHome');
   const sort = Number(formData.get('sort') || 0);
 
-  log.info({ params: { name, slug, parentId: parentIdRaw, showOnHome, sort } }, 'Create category');
+  log.info({ params: { name, slug, description, parentId: parentIdRaw, showOnHome, sort } }, 'Create category');
 
   const validate = schema.safeParse({ name });
 
@@ -103,6 +104,7 @@ export async function createCategory(formData: FormData) {
       data: {
         name,
         slug,
+        description,
         image,
         showOnHome,
         sort,
@@ -130,13 +132,14 @@ export async function updateCategory(formData: FormData, image: string, id: numb
 
   const name = String(formData.get('name')) || null;
   const slug = String(formData.get('slug') || slugify(name));
+  const description = String(formData.get('description') ?? '').trim() || null;
   const imageField = formData.get('image');
   const parentIdRaw = formData.get('parentId') as string | null;
   const showOnHome = !!formData.get('showOnHome');
   const sort = Number(formData.get('sort') || 0);
 
   log.info(
-    { params: { id, name, slug, parentId: parentIdRaw, showOnHome, sort } },
+    { params: { id, name, slug, description, parentId: parentIdRaw, showOnHome, sort } },
     'Update category',
   );
 
@@ -168,6 +171,7 @@ export async function updateCategory(formData: FormData, image: string, id: numb
       data: {
         name,
         slug,
+        description,
         image: img,
         showOnHome,
         sort,

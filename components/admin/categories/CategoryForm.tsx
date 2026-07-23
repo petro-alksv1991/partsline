@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel, FieldError, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import { Status } from "@/utils/common/status-action.utils";
@@ -54,6 +55,7 @@ export function CategoryForm({
     defaultValues: {
       name: category?.name ?? "",
       slug: category?.slug ?? "",
+      description: category?.description ?? "",
       image: category?.image ?? "",
       showOnHome: category?.showOnHome ?? false,
       sort: category?.sort ?? 0,
@@ -68,6 +70,7 @@ export function CategoryForm({
     const formData = new FormData();
     formData.set("name", data.name);
     formData.set("slug", data.slug ?? "");
+    formData.set("description", data.description ?? "");
     formData.set("image", data.image ?? "");
     if (data.showOnHome) formData.set("showOnHome", "on");
     formData.set("sort", String(data.sort ?? 0));
@@ -105,6 +108,12 @@ export function CategoryForm({
             <FieldLabel>Назва *</FieldLabel>
             <Input {...register("name")} aria-invalid={!!errors.name} />
             <FieldError>{errors.name?.message}</FieldError>
+          </Field>
+
+          <Field data-invalid={errors.description ? true : undefined}>
+            <FieldLabel>Опис</FieldLabel>
+            <Textarea {...register("description")} rows={4} />
+            <FieldError>{errors.description?.message}</FieldError>
           </Field>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

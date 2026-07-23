@@ -7,18 +7,19 @@ datasource db {
 }
 
 model Category {
-  id         Int     @id @default(autoincrement())
-  name       String
-  slug       String     @unique
-  image      String?
-  showOnHome Boolean    @default(false)
-  sort       Int        @default(0)
-  parentId   Int?
-  parent     Category?  @relation("CategoryToChildren", fields: [parentId], references: [id])
-  children   Category[] @relation("CategoryToChildren")
-  products   Product[]
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id          Int     @id @default(autoincrement())
+  name        String
+  slug        String     @unique
+  image       String?
+  showOnHome  Boolean    @default(false)
+  sort        Int        @default(0)
+  parentId    Int?
+  parent      Category?  @relation("CategoryToChildren", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryToChildren")
+  products    Product[]
+  createdAt   DateTime @default(now())
+  description String?
+  updatedAt   DateTime @updatedAt
 }
 
 model Product {
