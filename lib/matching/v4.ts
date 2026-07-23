@@ -62,6 +62,17 @@ export function productOwnIdentity(p: StockLike): number[] {
   return [...own];
 }
 
+/** legacyId JUMEAU (analogues cross-réf : MANN/Bosch/Knecht…) = identité primaire \ identité propre.
+ *  Vide si le SKU n'a que son propre article. Utilisé par le diagnostic parity (proofClass PROXY_JUMEAU). */
+export function productJumeauIdentity(p: StockLike): number[] {
+  const own = new Set(productOwnIdentity(p));
+  return productIdentity(p).primary.filter(id => !own.has(id));
+}
+
+/** Univers complet des candidats legacyId de l'index (skus ∪ tolerant) — pour le build channel-split diagnostic
+ *  (getLinkedByChannelForKType dans explain.ts). Même univers que le cache prod (ALL_CANDIDATES). */
+export function allV4Candidates(): number[] { return ALL_CANDIDATES; }
+
 /** Шлях V4 продукту ПЕРЕД будь-яким мережевим викликом (для розбиття + тегування). */
 export function v4PathOf(p: StockLike, slug: string): { path: V4Path; primary: number[]; tolerant: number[] } {
   if (isChemicalCategory(slug)) return { path: 'excluded_chemistry', primary: [], tolerant: [] };
@@ -149,3 +160,10 @@ export async function getLinkedLegacyIds(kType: number, candidates: number[], en
 }
 
 export function clearV4Cache(): void { memLinked.clear(); inflight.clear(); }
+
+/** DIAGNOSTIC (audit parity) : injecte un set lié complet DÉJÀ construit (ex. merge P∪M du build
+ *  channel-split de explain.ts) dans le cache mémoire, pour éviter un 2e build full-universe. Clé de version
+ *  identique au chemin prod. N'affecte PAS la prod (appelé uniquement par scripts/audit/*). */
+export async function primeV4LinkedCache(kType: number, full: Set<number>): Promise<void> {
+  memLinked.set(kType, { version: await v4Version(), full });
+}

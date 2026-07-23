@@ -1,7 +1,7 @@
 /**
  * MATCHING_V2 — рушій рішення сумісності продукт↔авто (єдине джерело).
  * Споживається /api/search/results І /api/category/products (кінець дубльованої логіки).
- * Активний лише якщо process.env.MATCHING_V2 === 'on' (поступовий rollout); інакше старий флоу.
+ * Активний лише якщо la config MATCHING_V2 est on (getMatchingConfig, poступовий rollout); інакше старий флоу.
  *
  * Принцип: істина = множина артикулів,
  * РЕАЛЬНО зв'язаних з авто на сервері TecDoc (P ∪ двигуни 'M'), НЕ «спільна ≥1 OE».
@@ -13,6 +13,7 @@ import { normalizeRef } from './normalizeRef';
 import { getRefs } from '../oem-match';
 import { inCrossIndex, crossEquivalents, isShaferRef } from './shafer-cross';
 import { brandNameGroups } from './constructor-groups';
+import { getMatchingConfig } from './config';
 import type { BrakeCrit } from './brake-variants';
 
 // ─── Виділений транспорт TecDoc (ізольований від legacy для флага) ────────────
@@ -179,6 +180,46 @@ export async function fetchLinkedLegacyIds(kType: number, candidateIds: number[]
   return linked;
 }
 
+// ── DIAGNOSTIC (sprint parity) : même jointure-inverse que fetchLinkedLegacyIds, mais garde le CANAL séparé ──
+// P (véhicule) vs M (moteurs). READ-ONLY, JAMAIS sur le chemin prod (classifyStockV4 utilise la version
+// fusionnée getLinkedLegacyIds). Sert à distinguer OWN_LINK (own ∩ P) de PROXY_M_ONLY (own ∩ M sans P).
+// Merge(P,M) == fetchLinkedLegacyIds(mêmes candidats) (jointure-inverse candidat-indépendante, perPage≥chunk).
+export async function fetchLinkedLegacyIdsByChannel(kType: number, candidateIds: number[], opts: { engineIds?: number[]; post?: Poster } = {}): Promise<{ P: Set<number>; M: Set<number> }> {
+  const post = opts.post ?? defaultPost;
+  const { provider } = cfg();
+  const engineIds = opts.engineIds ?? await getEngineIds(kType, post);
+  const ids = [...new Set(candidateIds)].filter(n => Number.isFinite(n));
+  const P = new Set<number>(); const M = new Set<number>();
+  const targets: Array<[number, 'P' | 'M', Set<number>]> = [[kType, 'P', P], ...engineIds.map(e => [e, 'M', M] as [number, 'M', Set<number>])];
+  for (const [id, type, sink] of targets) {
+    for (let i = 0; i < ids.length; i += V4_CHUNK) {
+      const chunk = ids.slice(i, i + V4_CHUNK);
+      if (chunk.length > V4_CHUNK) throw new Error(`V4 legacyArticleIds chunk=${chunk.length} > ${V4_CHUNK} (piège ≥2000)`);
+      const j = await post({ getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 1000, page: 1, legacyArticleIds: chunk, linkageTargetId: id, linkageTargetType: type, includeGenericArticles: true } }).catch(() => null);
+      for (const a of (j?.articles ?? []) as RawArticle[]) for (const g of a.genericArticles ?? []) if (g.legacyArticleId != null) sink.add(g.legacyArticleId);
+    }
+  }
+  return { P, M };
+}
+
+// ── DIAGNOSTIC (sprint parity) : marque + n° article par legacyArticleId (enrichit les jumeaux dans l'endpoint
+//    explain). Batch ≤1000, caché en mémoire. READ-ONLY, hors chemin prod. ──
+const memArtMeta = new Map<number, { mfrName: string; articleNumber: string }>();
+export async function fetchArticleMetaByLegacyId(legacyArticleIds: number[], opts: { post?: Poster } = {}): Promise<Map<number, { mfrName: string; articleNumber: string }>> {
+  const post = opts.post ?? defaultPost; const { provider } = cfg();
+  const out = new Map<number, { mfrName: string; articleNumber: string }>();
+  const missing = [...new Set(legacyArticleIds)].filter(id => { const c = memArtMeta.get(id); if (c) { out.set(id, c); return false; } return Number.isFinite(id); });
+  for (let i = 0; i < missing.length; i += V4_CHUNK) {
+    const chunk = missing.slice(i, i + V4_CHUNK);
+    const j = await post({ getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 1000, page: 1, legacyArticleIds: chunk, includeGenericArticles: true } }).catch(() => null);
+    for (const a of (j?.articles ?? []) as RawArticle[]) {
+      const meta = { mfrName: a.mfrName ?? '', articleNumber: a.articleNumber ?? '' };
+      for (const g of a.genericArticles ?? []) { const lid = g.legacyArticleId; if (lid == null) continue; memArtMeta.set(lid, meta); out.set(lid, meta); }
+    }
+  }
+  return out;
+}
+
 // ── OE constructeur : ensemble OE du véhicule + OE d'articles (pour le gate MATCHING_OE_GATE) ─────────
 // Le signal le plus fiable de compatibilité = la pièce porte un OE constructeur du véhicule. Ces 2 fetchers
 // alimentent le gate (post-filtre). Cachés en mémoire. N'affectent RIEN tant que le flag est off.
@@ -290,6 +331,24 @@ export async function fetchBrakeCritMap(kType: number, nodeIds: number[], opts: 
   return map;
 }
 
+// ── T2 GATE : critères dimensionnels par legacyArticleId (transport pur, SANS DB). Sert à récupérer les dims
+// PROPRES d'un SKU (own legacyIds) pour les comparer aux variantes liées du véhicule. Le cache PERSISTANT
+// (ArticleCriteriaCache) est géré une couche au-dessus (lib/matching/t2-gate.ts), comme le cache V4 (v4.ts). ──
+export async function fetchArticleBrakeCritRaw(legacyIds: number[], opts: { post?: Poster } = {}): Promise<Map<number, BrakeCrit>> {
+  const post = opts.post ?? defaultPost; const { provider } = cfg();
+  const out = new Map<number, BrakeCrit>();
+  const ids = [...new Set(legacyIds)].filter(n => Number.isFinite(n));
+  for (let i = 0; i < ids.length; i += V4_CHUNK) {
+    const chunk = ids.slice(i, i + V4_CHUNK);
+    const j = await post({ getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 1000, page: 1, legacyArticleIds: chunk, includeGenericArticles: true, includeArticleCriteria: true, includeLinkages: true } }).catch(() => null);
+    for (const a of (j?.articles ?? []) as BrakeRawArticle[]) {
+      const crit = parseBrakeCrit(a);
+      for (const g of a.genericArticles ?? []) { const lid = g.legacyArticleId; if (lid != null) out.set(lid, crit); }
+    }
+  }
+  return out;
+}
+
 // ── Критерії гальмування з ВЛАСНОГО артикула за SKU — для bridge-продуктів БЕЗ legacyId-ідентичності ──
 // Продукт, показаний через міст OE (v3_fallback), не має legacyId в індексі → відсутній у fetchBrakeCritMap.
 // Тягнемо вісь+розмір з ЙОГО артикула через searchType=exact. ДЕЗАМБІГУАЦІЯ МАРКИ: беремо статтю, чия
@@ -364,9 +423,11 @@ export function compareDecisions(a: Decision, b: Decision): number {
 // COMPATIBLE якщо LINKED. Інакше: ЧУТЛИВА категорія → COMPATIBLE якщо OE_BRAND (OE виробника
 // групи kType), інакше приховано. Нечутлива категорія → COMPATIBLE якщо OE_BRAND ∪ IAM_XREF, інакше приховано.
 // Жодних рівнів «ймовірно/невизначено». reason = трасування для підтримки (ніколи не бейдж).
-export type BinaryReason = 'LINKED' | 'LINKED_BRIDGE' | 'OE_BRAND' | 'IAM_XREF' | null;
+// LINKED/… = raisons d'AFFICHAGE ; strict_scoped_hidden/t2_dimension_mismatch = raisons de MASQUAGE par gate
+// (compatible=false). Un seul champ : quand compatible, reason = pourquoi montré ; quand caché par gate, pourquoi caché.
+export type BinaryReason = 'LINKED' | 'LINKED_BRIDGE' | 'OE_BRAND' | 'IAM_XREF' | 'strict_scoped_hidden' | 't2_dimension_mismatch' | null;
 // MATCHING_V3 actif ? (pont de cross-référence Shafer inversé + gate). Éteint → comportement V2 inchangé.
-const V3_ON = () => process.env.MATCHING_V3 === 'on' || process.env.MATCHING_V3 === 'true' || process.env.MATCHING_V3 === '1';
+const V3_ON = () => getMatchingConfig().v3;   // sprint E : lecture via config unique (plus de process.env ici)
 export interface BinaryDecision { compatible: boolean; reason: BinaryReason }
 const isNumericShort = (n: string) => n.length <= 6 && /^[0-9]+$/.test(n);
 

@@ -1,6 +1,8 @@
 node_modules
 .next
 .env
+# Certificat CA DO (TLS vérifié pour lecture live des overrides — jamais commité, jamais dans le bundle)
+prisma/ca-certificate.crt
 .DS_Store
 .vscode
 dist
@@ -24,6 +26,10 @@ docs/.*.json
 !/scripts/v4_shadow.ts
 !/scripts/v4_fixtures_assert.py
 !/scripts/v4_regression.sh
+!/scripts/v4_parity_sentinels.ts
+!/scripts/v4_rebuild_index.sh
+!/scripts/v4_index_build_report.py
+!/scripts/data/
 !/scripts/v4_reliability_run.sh
 !/scripts/v4_reliability_report.py
 !/scripts/v4_reliability_compare.py
@@ -53,6 +59,12 @@ docs/.*.json
 !/scripts/v4_shafer_resolve.py
 /docs/*
 # ── Repo docs = STRICT minimum objectif : runbook + baselines CI + denylists (record + régression) + configs build ──
+!/docs/index_builds/
+!/docs/ROLLOUT_FINAL_LEVERS.md
+!/docs/T2_RECONCILIATION.md
+!/docs/T2_ANDRIJ_VALIDATION.csv
+!/docs/CONFIG_MIGRATION.md
+!/docs/PERF_BASELINE.md
 !/docs/V4_ROLLOUT_RUNBOOK.md
 # doctrine matching : leviers d'identité/référence évalués et écartés (POC-INA + supersession) — record pérenne
 !/docs/POC_INA_REFERENCETYPEKEY_2026-07-16.md

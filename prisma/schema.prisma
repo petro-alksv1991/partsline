@@ -452,6 +452,20 @@ model TecdocLinkedSetCache {
   @@index([createdAt])
 }
 
+// MATCHING_T2_GATE — cache PERSISTANT des critères dimensionnels par legacyArticleId (stables dans le temps →
+// invalidés uniquement au refresh TecDoc via tecdocVersion). Alimente le gate T2 (freinage) sans refetch.
+model ArticleCriteriaCache {
+  id               Int      @id @default(autoincrement())
+  cacheKey         String   @unique // `${legacyArticleId}|${tecdocVersion}`
+  legacyArticleId  Int
+  tecdocVersion    String
+  payload          Json     // BrakeCrit sérialisé { axle, disc, l, w, h, wva? }
+  createdAt        DateTime @default(now())
+
+  @@index([legacyArticleId])
+  @@index([createdAt])
+}
+
 // SENSIBLE_V2 (P2) — journal des fallback du filtre GENERIC_IDS : le filtre curé donne 0 article pour
 // (kType, catégorie) → on retombe sur le comportement OE_BRAND (jamais de masquage), MAIS c'est un signal
 // de couverture manquante (curation à compléter / nœud non résolu, ex. chaîne de distribution). ADDITIF.
