@@ -11,6 +11,7 @@ import { getCachedLinkedSet } from './cache';
 import { kTypeAllowedConstructors, kTypeGroups } from './constructor-groups';
 import { slugForGenericIds, isEngineSpecific } from './generic-ids';
 import { recordGenericFallback } from './fallback-log';
+import { recordGateHides } from './gate-log';
 import { v4PathOf, productOwnIdentity, getLinkedLegacyIds, type V4Path, type V4Channel } from './v4';
 import { isProxyJumeauOnly } from './explain';
 import { t2GateHidden, isT2Slug } from './t2-gate';
@@ -134,6 +135,12 @@ export async function classifyStockV4<T extends StockLike>(
       if (ok && t2Hidden.has(p.id)) { ok = false; reason = 't2_dimension_mismatch'; }
       else if (ok && scopedStrict && own.length > 0 && isProxyJumeauOnly(own, primary, tolerant, isLinked)) { ok = false; reason = 'strict_scoped_hidden'; }
       out.push({ product: p, decision: { compatible: ok, reason }, path: 'v4_pair', channel });
+    }
+    // Observabilité v4_1 : journalise les masquages PAR GATE (fire-and-forget, throttlé — gate-log.ts).
+    // Zéro effet sur le verdict ; en v4_0 (gates OFF) les deux listes sont vides → aucune écriture.
+    for (const gateReason of ['strict_scoped_hidden', 't2_dimension_mismatch'] as const) {
+      const skus = out.filter(r => r.decision.reason === gateReason).map(r => r.product.sku ?? r.product.code ?? String(r.product.id));
+      if (skus.length) void recordGateHides(kType, slug, gateReason, skus);
     }
   }
   if (v3.length) {

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "prisma migrate deploy && next start",
     "lint": "eslint .",
+    "test": "vitest run",
     "postinstall": "prisma generate",
     "seed": "tsx prisma/seeds/seed.ts",
     "v4:regression": "bash scripts/v4_regression.sh",
@@ -61,6 +62,7 @@
     "prettier": "3.8.3",
     "tailwindcss": "^4.3.0",
     "tsx": "^4.21.0",
-    "typescript": "^5.4.0"
+    "typescript": "^5.4.0",
+    "vitest": "^4.1.10"
   }
 }
