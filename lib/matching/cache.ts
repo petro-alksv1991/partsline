@@ -12,6 +12,7 @@
  */
 import { prisma } from '../prisma';
 import { fetchLinkedArticleSet, getEngineIds, getTecdocVersion, type LinkedArticleSet } from './engine';
+import { recordGateHides } from './gate-log';
 
 const TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const nodeKey = (kType: number, nodeIds: number[]) => `${kType}|${[...nodeIds].sort((a, b) => a - b).join(',')}`;
@@ -42,6 +43,16 @@ async function build(kType: number, nodeIds: number[], version: string, engineId
   return withSlot(async () => {
     const eids = engineIds ?? await getEngineIds(kType);
     const set = await fetchLinkedArticleSet(kType, nodeIds, { engineIds: eids });
+    // QUANTIFICATION FN-caps : le HARD_ARTICLE_CAP (5000) tronque silencieusement le set de vérité
+    // du chemin v3_fallback → tout SKU dont l'article tombe après la coupe = FN invisible. Jamais
+    // journalisé jusqu'ici. Log structuré (grep prod, pattern NODEID_FALLBACK) + journal DB durable
+    // (MatchingGateLog, reason='linked_set_truncated') → le dossier « FN dus aux plafonds Pegasus »
+    // se chiffre depuis la prod, sans campagne de mesure dédiée.
+    if (set.meta.truncatedHard) {
+      console.warn(`LINKED_SET_TRUNCATED kType=${kType} nodeIds=[${nodeIds.join(',')}] p=${set.meta.pArticles} m=${set.meta.mArticles} pages=${set.meta.pages} cap=5000`);
+      void recordGateHides(kType, nodeKey(kType, nodeIds).split('|')[1] ?? '', 'linked_set_truncated',
+        [`p=${set.meta.pArticles};m=${set.meta.mArticles};pages=${set.meta.pages}`]);
+    }
     const cacheKey = `${nodeKey(kType, nodeIds)}|${version}`;
     mem.set(nodeKey(kType, nodeIds), { set, version, at: Date.now() });
     // upsert DB (не блокує повернення; помилки поглинаються → лише пам'ять)

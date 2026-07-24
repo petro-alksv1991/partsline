@@ -482,3 +482,20 @@ model MatchingFallbackLog {
   @@index([hits])
 }
 
+// Journal des masquages par gate V4 (strict_scoped_hidden / t2_dimension_mismatch).
+// Observabilité v4_1 : repérer tôt une catégorie anormalement gatée (candidat FN → allowlist).
+// Écrit fire-and-forget par classifyStockV4 ; aucune décision ne dépend de cette table.
+model MatchingGateLog {
+  bucket     String   @id // `${kType}|${slug}|${reason}`
+  kType      Int
+  slug       String
+  reason     String // strict_scoped_hidden | t2_dimension_mismatch
+  hits       Int      @default(0)
+  sampleSkus String // échantillon des dernières refs cachées (CSV, ≤10)
+  updatedAt  DateTime @updatedAt
+
+  @@index([slug])
+  @@index([reason])
+  @@index([hits])
+}
+
