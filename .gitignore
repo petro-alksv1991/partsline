@@ -61,6 +61,8 @@ docs/.*.json
 !/scripts/v4_shafer_resolve.py
 # ── Ingestion fichier fournisseur Shafer (scaffold prêt-à-brancher, selftest en CI) — 2026-07-23 ──
 !/scripts/shafer_ingest.py
+# ── Mesure FN-caps Pegasus (HARD_ARTICLE_CAP) sur grille — read-only, quota-conscient — 2026-07-23 ──
+!/scripts/v4_measure_caps.ts
 /docs/*
 # ── Repo docs = STRICT minimum objectif : runbook + baselines CI + denylists (record + régression) + configs build ──
 !/docs/index_builds/

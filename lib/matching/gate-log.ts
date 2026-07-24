@@ -1,5 +1,7 @@
 /**
- * Journal des masquages par gate V4 (strict_scoped_hidden / t2_dimension_mismatch) — observabilité v4_1.
+ * Journal des événements matching — masquages par gate V4 (strict_scoped_hidden / t2_dimension_mismatch)
+ * et anomalies transport (linked_set_truncated : HARD_ARTICLE_CAP atteint → set de vérité v3_fallback
+ * tronqué = FN potentiels ; « slug » porte alors la clé nodeIds, « skus » les compteurs p/m/pages).
  * Même doctrine que fallback-log.ts : fire-and-forget, throttlé, tolérant aux erreurs DB (table absente /
  * migration non appliquée → silencieux). AUCUNE décision ne lit cette table ; c'est un signal de
  * surveillance : une catégorie au compteur anormal = candidat FN à instruire via explain → allowlist.
