@@ -7,7 +7,7 @@ datasource db {
 }
 
 model Category {
-  id          Int     @id @default(autoincrement())
+  id          Int        @id @default(autoincrement())
   name        String
   slug        String     @unique
   image       String?
@@ -17,31 +17,31 @@ model Category {
   parent      Category?  @relation("CategoryToChildren", fields: [parentId], references: [id])
   children    Category[] @relation("CategoryToChildren")
   products    Product[]
-  createdAt   DateTime @default(now())
+  createdAt   DateTime   @default(now())
   description String?
-  updatedAt   DateTime @updatedAt
+  updatedAt   DateTime   @updatedAt
 }
 
 model Product {
-  id              Int   @id @default(autoincrement())
-  sku             String?  @unique
-  slug            String   @unique
-  description     String?
-  currency        String   @default("EUR")
-  createdAt       DateTime @default(now())
-  isActive        Boolean  @default(true)
-  code            String?
-  crossCode       String?
-  price           Decimal  @db.Decimal(10, 2)
-  title           String
-  updatedAt       DateTime @updatedAt
-  longDescription String?
-  quantityStore   Int      @default(0)
-  quantityStock   Int      @default(0)
-  category         Category @relation(fields: [categoryId], references: [id])
+  id               Int                    @id @default(autoincrement())
+  sku              String?                @unique
+  slug             String                 @unique
+  description      String?
+  currency         String                 @default("EUR")
+  createdAt        DateTime               @default(now())
+  isActive         Boolean                @default(true)
+  code             String?
+  crossCode        String?
+  price            Decimal                @db.Decimal(10, 2)
+  title            String
+  updatedAt        DateTime               @updatedAt
+  longDescription  String?
+  quantityStore    Int                    @default(0)
+  quantityStock    Int                    @default(0)
+  category         Category               @relation(fields: [categoryId], references: [id])
   categoryId       Int
   images           ProductImage[]
-  orderItems       OrderItem[]          @relation("ProductToOrderItems")
+  orderItems       OrderItem[]            @relation("ProductToOrderItems")
   cartItems        CartItem[]
   invoiceItems     InvoiceItem[]
   repairOrderParts RepairOrderPart[]
@@ -51,20 +51,20 @@ model Product {
 }
 
 model ProductImage {
-  id        Int @id @default(autoincrement())
+  id        Int     @id @default(autoincrement())
   productId Int
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   url       String
-  position  Int    @default(0)
+  position  Int     @default(0)
 }
 
 model OrderItem {
-  id        Int     @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   qty       Int
   image     String?
-  price     Decimal @db.Decimal(10, 2)
+  price     Decimal  @db.Decimal(10, 2)
   title     String
-  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   orderId   Int
   productId Int?
   product   Product? @relation(name: "ProductToOrderItems", fields: [productId], references: [id])
@@ -90,7 +90,7 @@ model Order {
   user            User?         @relation(fields: [userId], references: [id])
   userId          String?
   items           OrderItem[]
-  deliveryPrice   Decimal       @db.Decimal(10, 2) @default(0)
+  deliveryPrice   Decimal       @default(0) @db.Decimal(10, 2)
   deliveryType    DeliveryType  @default(HOME)
 }
 
@@ -163,7 +163,7 @@ model CartItem {
   id        Int      @id @default(autoincrement())
   cartId    Int
   productId Int
-  product   Product @relation(fields: [productId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
   qty       Int      @default(1)
   price     Decimal? @db.Decimal(10, 2)
   addedAt   DateTime @default(now())
@@ -210,34 +210,37 @@ model Discount {
 }
 
 model Invoice {
-  id           Int           @id @default(autoincrement())
-  number       String        @unique
-  date         DateTime      @default(now())
-  supplier     String?
-  total        Decimal       @db.Decimal(10, 2) @default(0)
-  items        InvoiceItem[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id        Int           @id @default(autoincrement())
+  number    String        @unique
+  date      DateTime      @default(now())
+  supplier  String?
+  total     Decimal       @default(0) @db.Decimal(10, 2)
+  items     InvoiceItem[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
 }
 
 model InvoiceItem {
-  id          Int      @id @default(autoincrement())
-  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  invoiceId   Int
-  product     Product  @relation(fields: [productId], references: [id])
-  productId   Int
-  price       Decimal  @db.Decimal(10, 2)
-  qty         Int
+  id        Int     @id @default(autoincrement())
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoiceId Int
+  product   Product @relation(fields: [productId], references: [id])
+  productId Int
+  price     Decimal @db.Decimal(10, 2)
+  qty       Int
 }
 
 model Schedule {
-  id          Int      @id @default(autoincrement())
-  carNumber   String
-  name        String
-  phone       String
-  description String
-  startDate   DateTime
-  endDate     DateTime
+  id            Int          @id @default(autoincrement())
+  carNumber     String
+  name          String
+  phone         String
+  description   String
+  status        ScheduleStatus?
+  startDate     DateTime
+  endDate       DateTime
+  serviceTypeId Int?
+  serviceType   ServiceType? @relation(fields: [serviceTypeId], references: [id])
 }
 
 model RepairOrder {
@@ -254,14 +257,14 @@ model RepairOrder {
 }
 
 model RepairOrderPart {
-  id            Int          @id @default(autoincrement())
-  repairOrder   RepairOrder  @relation(fields: [repairOrderId], references: [id], onDelete: Cascade)
+  id            Int         @id @default(autoincrement())
+  repairOrder   RepairOrder @relation(fields: [repairOrderId], references: [id], onDelete: Cascade)
   repairOrderId Int
-  product       Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+  product       Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
   productId     Int?
   title         String
-  price         Decimal      @db.Decimal(10, 2)
-  qty           Int          @default(1)
+  price         Decimal     @db.Decimal(10, 2)
+  qty           Int         @default(1)
 
   @@index([repairOrderId])
   @@index([productId])
@@ -295,14 +298,14 @@ model ProductSaleItem {
 }
 
 model Dossier {
-  id           Int                 @id @default(autoincrement())
+  id           Int                  @id @default(autoincrement())
   carBrand     String?
   carNumber    String
   phone        String
   vin          String?
   maintenances DossierMaintenance[]
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
 
   @@index([carNumber])
 }
@@ -333,7 +336,6 @@ model DossierWork {
   @@index([dossierMaintenanceId])
 }
 
-
 enum KtypeOverrideStatus {
   compatible
   incompatible
@@ -343,6 +345,7 @@ enum PaymentMethod {
   COD
   CARD
 }
+
 enum PaymentStatus {
   PENDING
   REQUIRES_ACTION
@@ -367,6 +370,11 @@ enum OrderStatus {
 enum DeliveryType {
   PICKUP
   HOME
+}
+
+enum ScheduleStatus {
+  ACCEPTED
+  REJECTED
 }
 
 model VehicleLookupCache {
@@ -419,8 +427,8 @@ model ProductKtypeOverride {
 model ProductRiskFlag {
   id        Int      @id @default(autoincrement())
   productId Int      @unique
-  ratio     Float    // (#kTypes панелі з реальним linkage) / (#kTypes, де збіг лише через OE)
-  reason    String   // короткий опис патерну + кількість véhicules панелі
+  ratio     Float // (#kTypes панелі з реальним linkage) / (#kTypes, де збіг лише через OE)
+  reason    String // короткий опис патерну + кількість véhicules панелі
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -456,12 +464,12 @@ model TecdocLinkedSetCache {
 // MATCHING_T2_GATE — cache PERSISTANT des critères dimensionnels par legacyArticleId (stables dans le temps →
 // invalidés uniquement au refresh TecDoc via tecdocVersion). Alimente le gate T2 (freinage) sans refetch.
 model ArticleCriteriaCache {
-  id               Int      @id @default(autoincrement())
-  cacheKey         String   @unique // `${legacyArticleId}|${tecdocVersion}`
-  legacyArticleId  Int
-  tecdocVersion    String
-  payload          Json     // BrakeCrit sérialisé { axle, disc, l, w, h, wva? }
-  createdAt        DateTime @default(now())
+  id              Int      @id @default(autoincrement())
+  cacheKey        String   @unique // `${legacyArticleId}|${tecdocVersion}`
+  legacyArticleId Int
+  tecdocVersion   String
+  payload         Json // BrakeCrit sérialisé { axle, disc, l, w, h, wva? }
+  createdAt       DateTime @default(now())
 
   @@index([legacyArticleId])
   @@index([createdAt])
@@ -474,7 +482,7 @@ model MatchingFallbackLog {
   bucket     String   @id // `${kType}|${slug}`
   kType      Int
   slug       String
-  genericIds String       // GENERIC_IDS curés n'ayant matché aucun article du nœud
+  genericIds String // GENERIC_IDS curés n'ayant matché aucun article du nœud
   nodeIds    String
   hits       Int      @default(0)
   updatedAt  DateTime @updatedAt
@@ -500,3 +508,13 @@ model MatchingGateLog {
   @@index([hits])
 }
 
+model ServiceType {
+  id        Int                @id @default(autoincrement())
+  name      String
+  duration  Int               @default(0)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  schedules Schedule[]
+
+  @@index([name])
+}
