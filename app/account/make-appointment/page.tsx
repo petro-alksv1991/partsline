@@ -7,10 +7,8 @@ import { AppointmentStepper } from '@/components/account/make-appointment/appoin
 export default function MakeAppointmentPage() {
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
 
-
   const currentStep = useMemo(() => {
     if (!selectedServiceId) return 1;
-
   }, [selectedServiceId]);
 
   return (
@@ -32,7 +30,6 @@ export default function MakeAppointmentPage() {
       </div>
 
       <AppointmentStepper currentStep={currentStep} />
-
     </div>
   );
 }
