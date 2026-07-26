@@ -11,11 +11,12 @@ import {
   LogOut,
   ChevronRight,
   Car,
+  Calendar,
 } from "lucide-react";
-
 const navLinks = [
   { href: "/account/orders", label: "Commandes", icon: ShoppingBag },
   { href: "/account/garage", label: "Mon garage", icon: Car },
+  { href: "/account/make-appointment", label: "Prendre rendez-vous", icon: Calendar },
   { href: "/account/address", label: "Adresse", icon: MapPin },
   { href: "/account/vehicles", label: "Mes informations", icon: User },
   { href: "/account/password", label: "Mot de passe", icon: Lock },
