@@ -26,7 +26,7 @@ export async function getSchedules() {
   return await prisma.schedule.findMany();
 }
 
-export async function createSchedule(data: Omit<Schedule, "id">) {
+export async function createSchedule(data: Omit<Schedule, "id"| "serviceTypeId" | "status">) {
   const auth = await guardAdminMutation();
   if (isAdminUnauthorized(auth)) return auth;
 
@@ -61,7 +61,7 @@ export async function createSchedule(data: Omit<Schedule, "id">) {
   }
 }
 
-export async function updateSchedule(id: number, data: Omit<Schedule, "id">) {
+export async function updateSchedule(id: number, data: Omit<Schedule, "id"| "serviceTypeId" | "status">) {
   const auth = await guardAdminMutation();
   if (isAdminUnauthorized(auth)) return auth;
 

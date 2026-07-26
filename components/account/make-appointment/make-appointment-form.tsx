@@ -7,20 +7,25 @@ import { ServiceSelection } from '@/components/account/make-appointment/service-
 import { DateTimeSelection, isDateTimeStepComplete } from '@/components/account/make-appointment/date-time-selection';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import type { ServiceTypeItem } from '@/actions/appointment.action';
+import type { BookedScheduleItem, ServiceTypeItem } from '@/actions/appointment.action';
 
 type MakeAppointmentFormProps = {
   serviceTypes: ServiceTypeItem[];
+  bookedSchedules: BookedScheduleItem[];
 };
 
-export function MakeAppointmentForm({ serviceTypes }: MakeAppointmentFormProps) {
+export function MakeAppointmentForm({ serviceTypes, bookedSchedules }: MakeAppointmentFormProps) {
   const [step, setStep] = useState(1);
   const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
 
   const selectedService = serviceTypes.find((service) => service.id === selectedServiceId);
-  const canProceedFromStep2 = isDateTimeStepComplete(selectedDate, selectedTime);
+  const canProceedFromStep2 = isDateTimeStepComplete(
+    selectedDate,
+    selectedTime,
+    bookedSchedules,
+  );
 
   const handleDateChange = (date: Date) => {
     setSelectedDate(date);
@@ -53,6 +58,7 @@ export function MakeAppointmentForm({ serviceTypes }: MakeAppointmentFormProps) 
               <DateTimeSelection
                 selectedDate={selectedDate}
                 selectedTime={selectedTime}
+                bookedSchedules={bookedSchedules}
                 onDateChange={handleDateChange}
                 onTimeChange={setSelectedTime}
               />
