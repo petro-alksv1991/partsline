@@ -18,6 +18,8 @@ type CalendarProps = {
   onSelect?: (date: Date | undefined) => void
   defaultMonth?: Date
   className?: string
+  disabled?: (date: Date) => boolean
+  locale?: string
 }
 
 function Calendar({
@@ -26,18 +28,20 @@ function Calendar({
   onSelect,
   defaultMonth,
   className,
+  disabled,
+  locale = "uk",
 }: CalendarProps) {
   const [viewMonth, setViewMonth] = React.useState(() =>
-    moment(selected ?? defaultMonth ?? new Date())
+    moment(selected ?? defaultMonth ?? new Date()).locale(locale)
   )
 
   React.useEffect(() => {
     if (selected) {
-      setViewMonth(moment(selected))
+      setViewMonth(moment(selected).locale(locale))
     }
-  }, [selected])
+  }, [selected, locale])
 
-  const weekdays = moment.weekdaysMin(true)
+  const weekdays = moment().locale(locale).localeData().weekdaysMin()
   const monthStart = viewMonth.clone().startOf("month")
   const gridStart = monthStart.clone().startOf("week")
   const days = Array.from({ length: CALENDAR_DAYS }, (_, index) =>
@@ -46,7 +50,7 @@ function Calendar({
   const today = moment().startOf("day")
 
   function handleSelect(day: Moment) {
-    if (mode === "single") {
+    if (mode === "single" && !disabled?.(day.toDate())) {
       onSelect?.(day.toDate())
     }
   }
@@ -107,6 +111,7 @@ function Calendar({
                 !!selected && moment(selected).isSame(day, "day")
               const isToday = day.isSame(today, "day")
               const isOutside = !day.isSame(viewMonth, "month")
+              const isDisabled = disabled?.(day.toDate()) ?? false
 
               return (
                 <div
@@ -117,6 +122,7 @@ function Calendar({
                     type="button"
                     variant="ghost"
                     size="icon"
+                    disabled={isDisabled}
                     data-day={day.format("L")}
                     data-selected-single={isSelected}
                     onClick={() => handleSelect(day)}
@@ -124,10 +130,12 @@ function Calendar({
                       "relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 rounded-(--cell-radius) border-0 leading-none font-normal",
                       isToday &&
                         !isSelected &&
+                        !isDisabled &&
                         "bg-muted text-foreground",
                       isSelected &&
                         "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
-                      isOutside && "text-muted-foreground"
+                      isOutside && "text-muted-foreground",
+                      isDisabled && "cursor-not-allowed opacity-40"
                     )}
                   >
                     {day.date()}

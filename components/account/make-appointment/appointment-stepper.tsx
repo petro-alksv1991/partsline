@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils';
 const STEPS = [
   { number: 1, title: 'Service', subtitle: 'Choisissez le service' },
   { number: 2, title: 'Date & heure', subtitle: 'Sélectionnez un créneau' },
-  { number: 3, title: 'Confirmation', subtitle: 'Récapitulatif & validation' },
+  { number: 3, title: 'Informations', subtitle: 'Vos coordonnées' },
+  { number: 4, title: 'Confirmation', subtitle: 'Récapitulatif & validation' },
 ] as const;
 
 type AppointmentStepperProps = {

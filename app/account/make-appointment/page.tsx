@@ -1,15 +1,9 @@
-'use client';
-
-import { useMemo, useState } from 'react';
+import { getServiceTypes } from '@/actions/appointment.action';
 import Image from 'next/image';
-import { AppointmentStepper } from '@/components/account/make-appointment/appointment-stepper';
+import { MakeAppointmentForm } from '@/components/account/make-appointment/make-appointment-form';
 
-export default function MakeAppointmentPage() {
-  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
-
-  const currentStep = useMemo(() => {
-    if (!selectedServiceId) return 1;
-  }, [selectedServiceId]);
+export default async function MakeAppointmentPage() {
+  const serviceTypes = await getServiceTypes();
 
   return (
     <div className="flex flex-col gap-6">
@@ -28,8 +22,7 @@ export default function MakeAppointmentPage() {
           </p>
         </div>
       </div>
-
-      <AppointmentStepper currentStep={currentStep} />
+      <MakeAppointmentForm serviceTypes={serviceTypes} />
     </div>
   );
 }

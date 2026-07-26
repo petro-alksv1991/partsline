@@ -1,126 +1,66 @@
 'use client';
 
-import {
-  ChevronRight,
-  Cog,
-  Disc3,
-  Laptop,
-  MoreHorizontal,
-  MoveHorizontal,
-  Snowflake,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { ServiceTypeItem } from '@/actions/appointment.action';
 
-export type ServiceOption = {
-  id: string;
-  title: string;
-  description: string;
-  icon: LucideIcon;
-  fullWidth?: boolean;
-};
-
-export const SERVICE_OPTIONS: ServiceOption[] = [
-  {
-    id: 'general',
-    title: 'Entretien général',
-    description: 'Vidange, filtres, contrôles',
-    icon: Wrench,
-  },
-  {
-    id: 'mechanical',
-    title: 'Réparation mécanique',
-    description: 'Moteur, transmission, échappement',
-    icon: Cog,
-  },
-  {
-    id: 'brakes',
-    title: 'Système de freinage',
-    description: 'Plaquettes, disques, liquide de frein',
-    icon: Disc3,
-  },
-  {
-    id: 'ac',
-    title: 'Climatisation',
-    description: 'Recharge, réparation, entretien',
-    icon: Snowflake,
-  },
-  {
-    id: 'alignment',
-    title: 'Géométrie / Parallélisme',
-    description: 'Réglage des angles de roues',
-    icon: MoveHorizontal,
-  },
-  {
-    id: 'diagnostic',
-    title: 'Diagnostic électronique',
-    description: 'Lecture de défauts, diagnostics',
-    icon: Laptop,
-  },
-  {
-    id: 'other',
-    title: 'Autre service',
-    description: 'Vous ne trouvez pas votre service ?',
-    icon: MoreHorizontal,
-    fullWidth: true,
-  },
-];
+function isOtherService(name: string): boolean {
+  return /autre|other/.test(name.toLowerCase());
+}
 
 type ServiceSelectionProps = {
-  selectedServiceId: string | null;
-  onSelect: (serviceId: string) => void;
+  serviceTypes: ServiceTypeItem[];
+  selectedServiceId: number | null;
+  onSelect: (serviceId: number) => void;
 };
 
-export function ServiceSelection({ selectedServiceId, onSelect }: ServiceSelectionProps) {
+export function ServiceSelection({
+  serviceTypes,
+  selectedServiceId,
+  onSelect,
+}: ServiceSelectionProps) {
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
       <h3 className="mb-4 text-base font-bold text-gray-900 sm:text-lg">
         1. Choisissez le service
       </h3>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {SERVICE_OPTIONS.map((service) => {
-          const Icon = service.icon;
-          const isSelected = selectedServiceId === service.id;
+      {serviceTypes.length === 0 ? (
+        <p className="text-sm text-gray-500">Aucun service disponible pour le moment.</p>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {serviceTypes.map((service) => {
+            const isSelected = selectedServiceId === service.id;
+            const fullWidth = isOtherService(service.name);
 
-          return (
-            <button
-              key={service.id}
-              type="button"
-              onClick={() => onSelect(service.id)}
-              className={cn(
-                'flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors',
-                service.fullWidth && 'sm:col-span-2',
-                isSelected
-                  ? 'border-brand-red bg-red-50'
-                  : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50',
-              )}
-            >
-              <div
+            return (
+              <button
+                key={service.id}
+                type="button"
+                onClick={() => onSelect(service.id)}
                 className={cn(
-                  'flex size-10 shrink-0 items-center justify-center rounded-full',
-                  isSelected ? 'bg-brand-red/10 text-brand-red' : 'bg-gray-100 text-gray-600',
+                  'flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors',
+                  fullWidth && 'sm:col-span-2',
+                  isSelected
+                    ? 'border-brand-red bg-red-50'
+                    : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50',
                 )}
               >
-                <Icon className="size-5" />
-              </div>
+                <p className="min-w-0 flex-1 text-sm font-semibold text-gray-900">
+                  {service.name}
+                </p>
 
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-gray-900">{service.title}</p>
-                <p className="text-xs text-gray-500 sm:text-sm">{service.description}</p>
-              </div>
-
-              <ChevronRight
-                className={cn(
-                  'size-4 shrink-0',
-                  isSelected ? 'text-brand-red' : 'text-gray-400',
-                )}
-              />
-            </button>
-          );
-        })}
-      </div>
+                <ChevronRight
+                  className={cn(
+                    'size-4 shrink-0',
+                    isSelected ? 'text-brand-red' : 'text-gray-400',
+                  )}
+                />
+              </button>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
