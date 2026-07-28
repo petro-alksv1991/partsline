@@ -1,42 +1,148 @@
 'use client';
 
-import { useCallback, useState, useTransition } from 'react';
+import { useCallback, useEffect, useState, useTransition } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
+import moment from 'moment';
 import { AppointmentStepper } from '@/components/account/make-appointment/appointment-stepper';
 import { ServiceSelection } from '@/components/account/make-appointment/service-selection';
 import { DateTimeSelection, isDateTimeStepComplete } from '@/components/account/make-appointment/date-time-selection';
 import { CustomerInfoForm } from '@/components/account/make-appointment/customer-info-form';
+import { ConfirmationStep } from '@/components/account/make-appointment/confirmation-step';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { createAppointment } from '@/actions/appointment.action';
-import type { AppointmentUserInfo, BookedScheduleItem, ServiceTypeItem } from '@/actions/appointment.action';
+import {
+  createAppointment,
+  getAppointmentById,
+} from '@/actions/appointment.action';
+import type {
+  AppointmentUserInfo,
+  BookedScheduleItem,
+  PendingAppointmentItem,
+  ServiceTypeItem,
+} from '@/actions/appointment.action';
 import type { CustomerInfoFormValues } from '@/validators/appointment.schema';
 import { Status } from '@/utils/common/status-action.utils';
+
+const PENDING_APPOINTMENT_STORAGE_KEY = 'partsline-pending-appointment-id';
+const STATUS_POLL_INTERVAL_MS = 10_000;
 
 type MakeAppointmentFormProps = {
   serviceTypes: ServiceTypeItem[];
   bookedSchedules: BookedScheduleItem[];
   userInfo: AppointmentUserInfo;
+  initialPendingAppointment: PendingAppointmentItem | null;
 };
+
+function restoreFormFromAppointment(appointment: PendingAppointmentItem) {
+  const startDate = new Date(appointment.startDate);
+
+  return {
+    selectedServiceId: appointment.serviceTypeId,
+    selectedDate: startDate,
+    selectedTime: moment(startDate).format('HH:mm'),
+    customerInfo: {
+      appointmentName: appointment.name,
+      phone: appointment.phone,
+      carNumber: appointment.carNumber,
+    } satisfies CustomerInfoFormValues,
+    isCustomerInfoValid: true,
+  };
+}
 
 export function MakeAppointmentForm({
   serviceTypes,
   bookedSchedules,
   userInfo,
+  initialPendingAppointment,
 }: MakeAppointmentFormProps) {
-  const [step, setStep] = useState(1);
-  const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [selectedTime, setSelectedTime] = useState<string | null>(null);
-  const [customerInfo, setCustomerInfo] = useState<CustomerInfoFormValues>({
-    appointmentName: userInfo.name,
-    phone: userInfo.phone,
-    carNumber: '',
-  });
-  const [isCustomerInfoValid, setIsCustomerInfoValid] = useState(false);
+  const initialFormState = initialPendingAppointment
+    ? restoreFormFromAppointment(initialPendingAppointment)
+    : null;
+
+  const [step, setStep] = useState(initialPendingAppointment ? 4 : 1);
+  const [selectedServiceId, setSelectedServiceId] = useState<number | null>(
+    initialFormState?.selectedServiceId ?? null,
+  );
+  const [selectedDate, setSelectedDate] = useState<Date | null>(
+    initialFormState?.selectedDate ?? null,
+  );
+  const [selectedTime, setSelectedTime] = useState<string | null>(
+    initialFormState?.selectedTime ?? null,
+  );
+  const [customerInfo, setCustomerInfo] = useState<CustomerInfoFormValues>(
+    initialFormState?.customerInfo ?? {
+      appointmentName: userInfo.name,
+      phone: userInfo.phone,
+      carNumber: '',
+    },
+  );
+  const [isCustomerInfoValid, setIsCustomerInfoValid] = useState(
+    initialFormState?.isCustomerInfoValid ?? false,
+  );
+  const [pendingAppointment, setPendingAppointment] = useState<PendingAppointmentItem | null>(
+    initialPendingAppointment,
+  );
   const [isPending, startTransition] = useTransition();
+
+  const applyPendingAppointment = useCallback((appointment: PendingAppointmentItem) => {
+    const restored = restoreFormFromAppointment(appointment);
+    setPendingAppointment(appointment);
+    setSelectedServiceId(restored.selectedServiceId);
+    setSelectedDate(restored.selectedDate);
+    setSelectedTime(restored.selectedTime);
+    setCustomerInfo(restored.customerInfo);
+    setIsCustomerInfoValid(restored.isCustomerInfoValid);
+    setStep(4);
+    localStorage.setItem(PENDING_APPOINTMENT_STORAGE_KEY, String(appointment.id));
+  }, []);
+
+  useEffect(() => {
+    if (initialPendingAppointment) {
+      localStorage.setItem(
+        PENDING_APPOINTMENT_STORAGE_KEY,
+        String(initialPendingAppointment.id),
+      );
+      return;
+    }
+
+    const storedId = localStorage.getItem(PENDING_APPOINTMENT_STORAGE_KEY);
+    if (!storedId) {
+      return;
+    }
+
+    const scheduleId = Number(storedId);
+    if (Number.isNaN(scheduleId)) {
+      localStorage.removeItem(PENDING_APPOINTMENT_STORAGE_KEY);
+      return;
+    }
+
+    void getAppointmentById(scheduleId).then((appointment) => {
+      if (appointment) {
+        applyPendingAppointment(appointment);
+        return;
+      }
+
+      localStorage.removeItem(PENDING_APPOINTMENT_STORAGE_KEY);
+    });
+  }, [applyPendingAppointment, initialPendingAppointment]);
+
+  useEffect(() => {
+    if (step !== 4 || !pendingAppointment || pendingAppointment.status !== null) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      void getAppointmentById(pendingAppointment.id).then((appointment) => {
+        if (appointment?.status) {
+          setPendingAppointment(appointment);
+        }
+      });
+    }, STATUS_POLL_INTERVAL_MS);
+
+    return () => window.clearInterval(intervalId);
+  }, [pendingAppointment, step]);
 
   const selectedService = serviceTypes.find((service) => service.id === selectedServiceId);
   const serviceDuration = selectedService?.duration ? selectedService.duration * 60 : undefined;
@@ -46,6 +152,8 @@ export function MakeAppointmentForm({
     bookedSchedules,
     serviceDuration,
   );
+  const canFinish =
+    pendingAppointment?.status === 'ACCEPTED' || pendingAppointment?.status === 'REJECTED';
 
   const handleDateChange = (date: Date) => {
     setSelectedDate(date);
@@ -78,13 +186,49 @@ export function MakeAppointmentForm({
         ...customerInfo,
       });
 
-      if (result.status === Status.SUCCESS) {
-        setStep(4);
+      if (result.status === Status.SUCCESS && 'data' in result && result.data) {
+        const schedule = result.data as {
+          id: number;
+          status: PendingAppointmentItem['status'];
+          startDate: Date;
+          endDate: Date;
+          carNumber: string;
+          name: string;
+          phone: string;
+          serviceTypeId: number | null;
+        };
+
+        applyPendingAppointment({
+          id: schedule.id,
+          status: schedule.status,
+          startDate: schedule.startDate.toISOString(),
+          endDate: schedule.endDate.toISOString(),
+          carNumber: schedule.carNumber,
+          name: schedule.name,
+          phone: schedule.phone,
+          serviceTypeId: schedule.serviceTypeId,
+          serviceTypeName: selectedService?.name ?? null,
+        });
         return;
       }
 
       toast.error(result.message);
     });
+  };
+
+  const handleFinish = () => {
+    localStorage.removeItem(PENDING_APPOINTMENT_STORAGE_KEY);
+    setPendingAppointment(null);
+    setStep(1);
+    setSelectedServiceId(null);
+    setSelectedDate(null);
+    setSelectedTime(null);
+    setCustomerInfo({
+      appointmentName: userInfo.name,
+      phone: userInfo.phone,
+      carNumber: '',
+    });
+    setIsCustomerInfoValid(false);
   };
 
   return (
@@ -128,11 +272,8 @@ export function MakeAppointmentForm({
             />
           )}
 
-          {step === 4 && (
-            <section className="flex flex-1 flex-col rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-              <h3 className="mb-2 text-base font-bold text-gray-900 sm:text-lg">4. Confirmation</h3>
-              <p className="text-sm text-gray-600">Récapitulatif à venir.</p>
-            </section>
+          {step === 4 && pendingAppointment && (
+            <ConfirmationStep appointment={pendingAppointment} />
           )}
         </div>
 
@@ -141,6 +282,7 @@ export function MakeAppointmentForm({
             'mt-auto flex w-full shrink-0 gap-3',
             step === 1 && 'justify-end',
             (step === 2 || step === 3) && 'justify-between',
+            step === 4 && 'justify-end',
           )}
         >
           {step === 1 && (
@@ -208,14 +350,13 @@ export function MakeAppointmentForm({
             </>
           )}
 
-          {step === 4 && (
+          {step === 4 && canFinish && (
             <Button
               type="button"
-              variant="outline"
-              onClick={() => setStep(3)}
-              className="h-10 px-6"
+              onClick={handleFinish}
+              className="h-10 bg-brand-red px-6 text-white hover:bg-brand-red/90"
             >
-              Retour
+              Terminer
             </Button>
           )}
         </div>

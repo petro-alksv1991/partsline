@@ -6,6 +6,7 @@ import logger from '@/lib/logger';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
+import type { ScheduleStatus } from '@prisma/client';
 import { createAppointmentSchema, type CreateAppointmentInput } from '@/validators/appointment.schema';
 import { DEFAULT_EVENT_DURATION } from '@/validators/schedule.schema';
 import { HandleError } from '@/utils/common/handle-error.utils';
@@ -26,6 +27,70 @@ export type AppointmentUserInfo = {
   name: string;
   phone: string;
 };
+
+export type PendingAppointmentItem = {
+  id: number;
+  status: ScheduleStatus | null;
+  startDate: string;
+  endDate: string;
+  carNumber: string;
+  name: string;
+  phone: string;
+  serviceTypeId: number | null;
+  serviceTypeName: string | null;
+};
+
+function normalizePhone(phone: string): string {
+  return phone.replace(/\D/g, '');
+}
+
+function mapScheduleToPendingAppointment(schedule: {
+  id: number;
+  status: ScheduleStatus | null;
+  startDate: Date;
+  endDate: Date;
+  carNumber: string;
+  name: string;
+  phone: string;
+  serviceTypeId: number | null;
+  serviceType: { name: string } | null;
+}): PendingAppointmentItem {
+  return {
+    id: schedule.id,
+    status: schedule.status,
+    startDate: schedule.startDate.toISOString(),
+    endDate: schedule.endDate.toISOString(),
+    carNumber: schedule.carNumber,
+    name: schedule.name,
+    phone: schedule.phone,
+    serviceTypeId: schedule.serviceTypeId,
+    serviceTypeName: schedule.serviceType?.name ?? null,
+  };
+}
+
+async function getAuthenticatedUserPhone(): Promise<string | null> {
+  const session = await getServerSession(authOptions);
+  const userId = (session?.user as { id?: string })?.id;
+
+  if (!userId) {
+    return null;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { phone: true },
+  });
+
+  return user?.phone?.trim() ?? null;
+}
+
+function isScheduleOwnedByUser(schedulePhone: string, userPhone: string | null): boolean {
+  if (!userPhone) {
+    return false;
+  }
+
+  return normalizePhone(schedulePhone) === normalizePhone(userPhone);
+}
 
 export async function getServiceTypes(): Promise<ServiceTypeItem[]> {
   const log = logger.child({ action: 'getServiceTypes' });
@@ -60,6 +125,63 @@ export async function getBookedSchedules(): Promise<BookedScheduleItem[]> {
     start: schedule.startDate.toISOString(),
     end: schedule.endDate.toISOString(),
   }));
+}
+
+export async function getPendingAppointment(): Promise<PendingAppointmentItem | null> {
+  const log = logger.child({ action: 'getPendingAppointment' });
+  const userPhone = await getAuthenticatedUserPhone();
+
+  if (!userPhone) {
+    return null;
+  }
+
+  const normalizedUserPhone = normalizePhone(userPhone);
+
+  const schedules = await prisma.schedule.findMany({
+    where: {
+      status: null,
+      endDate: { gte: new Date() },
+    },
+    include: {
+      serviceType: { select: { name: true } },
+    },
+    orderBy: { startDate: 'desc' },
+  });
+
+  const schedule = schedules.find(
+    (item) => normalizePhone(item.phone) === normalizedUserPhone,
+  );
+
+  if (!schedule) {
+    log.info('No pending appointment found for user');
+    return null;
+  }
+
+  log.info({ scheduleId: schedule.id }, 'Pending appointment found for user');
+  return mapScheduleToPendingAppointment(schedule);
+}
+
+export async function getAppointmentById(id: number): Promise<PendingAppointmentItem | null> {
+  const log = logger.child({ action: 'getAppointmentById' });
+  const userPhone = await getAuthenticatedUserPhone();
+
+  if (!userPhone) {
+    return null;
+  }
+
+  const schedule = await prisma.schedule.findUnique({
+    where: { id },
+    include: {
+      serviceType: { select: { name: true } },
+    },
+  });
+
+  if (!schedule || !isScheduleOwnedByUser(schedule.phone, userPhone)) {
+    log.warn({ scheduleId: id }, 'Appointment not found or not owned by user');
+    return null;
+  }
+
+  return mapScheduleToPendingAppointment(schedule);
 }
 
 export async function getAppointmentUserInfo(): Promise<AppointmentUserInfo> {
