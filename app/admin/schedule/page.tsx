@@ -6,6 +6,8 @@ import { Calendar, momentLocalizer, Views, SlotInfo } from 'react-big-calendar'
 import moment from 'moment'
 import 'moment/locale/uk'
 import { useState, useCallback, useMemo, useEffect, useTransition } from 'react'
+
+moment.locale('uk')
 import { useModal } from '@/context/ModalContext'
 import { EventModal } from '@/components/schedule/EventModal'
 import { Button } from '@/components/ui/button'
@@ -22,8 +24,13 @@ import { Status } from '@/utils/common/status-action.utils'
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
 import { PlusIcon } from 'lucide-react'
 
-const today = new Date();
 const localizer = momentLocalizer(moment);
+
+function createDayTime(hours: number, minutes: number): Date {
+  const date = new Date()
+  date.setHours(hours, minutes, 0, 0)
+  return date
+}
 
 function buildScheduleDates(date: Date, time: string, durationMinutes: number) {
   const [hours, minutes] = time.split(':').map(Number)
@@ -69,13 +76,17 @@ export default function SchedulePage() {
   const { openModal } = useModal()
   const [isPending, startTransition] = useTransition()
   const [events, setEvents] = useState<CalendarEvent[]>([])
-  const [date, setDate] = useState(today)
+  const [date, setDate] = useState(() => new Date())
   const [view, setView] = useState(Views.WEEK)
+  const [mounted, setMounted] = useState(false)
 
-  useEffect(() => {
-    fetchEvents()
-  }, [])
-
+  const calendarBounds = useMemo(
+    () => ({
+      min: createDayTime(8, 0),
+      max: createDayTime(21, 0),
+    }),
+    [],
+  )
 
   const fetchEvents = useCallback(() => {
     startTransition(async () => {
@@ -98,6 +109,11 @@ export default function SchedulePage() {
       } catch (error) { }
     })
   }, [startTransition])
+
+  useEffect(() => {
+    setMounted(true)
+    fetchEvents()
+  }, [fetchEvents])
 
 
   const handleNavigate = useCallback((newDate: Date) => {
@@ -239,32 +255,39 @@ export default function SchedulePage() {
         </Button>
       </div>
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex-1 min-h-[600px]">
-        <Calendar
-          localizer={localizer}
-          events={events}
-          date={date}
-          onNavigate={handleNavigate}
-          view={view}
-          onView={handleViewChange}
-          views={[Views.MONTH, Views.WEEK, Views.DAY]}
-          selectable
-          onSelectEvent={handleSelectEvent}
-          onSelectSlot={handleSelectSlot}
-          eventPropGetter={(event) => ({
-            style: {
-              backgroundColor: event.color ?? '#3b82f6',
-              borderRadius: '6px',
-              color: '#fff',
-              fontSize: '12px',
-              padding: '2px 6px',
-            },
-          })}
-          messages={messages}
-          style={{ height: '100%', minHeight: 580 }}
-          popup
-          min={new Date().setHours(8, 0, 0, 0)}
-          max={new Date().setHours(21, 0, 0, 0)}
-        />
+        {mounted ? (
+          <Calendar
+            localizer={localizer}
+            events={events}
+            date={date}
+            onNavigate={handleNavigate}
+            view={view}
+            onView={handleViewChange}
+            views={[Views.MONTH, Views.WEEK, Views.DAY]}
+            selectable
+            onSelectEvent={handleSelectEvent}
+            onSelectSlot={handleSelectSlot}
+            eventPropGetter={(event) => ({
+              style: {
+                backgroundColor: event.color ?? '#3b82f6',
+                borderRadius: '6px',
+                color: '#fff',
+                fontSize: '12px',
+                padding: '2px 6px',
+              },
+            })}
+            messages={messages}
+            style={{ height: '100%', minHeight: 580 }}
+            popup
+            min={calendarBounds.min}
+            max={calendarBounds.max}
+          />
+        ) : (
+          <div
+            className="h-full min-h-[580px] animate-pulse rounded-lg bg-gray-100"
+            aria-hidden
+          />
+        )}
       </div>
     </div>
   )

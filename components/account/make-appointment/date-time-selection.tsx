@@ -8,7 +8,7 @@ import type { BookedScheduleItem } from '@/actions/appointment.action';
 
 moment.locale('fr');
 
-const SLOT_DURATION_MINUTES = 30;
+const DEFAULT_SLOT_DURATION_MINUTES = 30;
 
 const TIME_SLOTS = [
   '08:00',
@@ -58,10 +58,11 @@ function isTimeSlotBooked(
   date: Date,
   time: string,
   bookedSchedules: BookedScheduleItem[],
+  durationMinutes: number = DEFAULT_SLOT_DURATION_MINUTES,
 ): boolean {
   const [hours, minutes] = time.split(':').map(Number);
   const slotStart = moment(date).hour(hours).minute(minutes).second(0).millisecond(0);
-  const slotEnd = slotStart.clone().add(SLOT_DURATION_MINUTES, 'minutes');
+  const slotEnd = slotStart.clone().add(durationMinutes, 'minutes');
 
   return bookedSchedules.some(
     ({ start, end }) =>
@@ -72,21 +73,29 @@ function isTimeSlotBooked(
 function getAvailableTimeSlots(
   date: Date,
   bookedSchedules: BookedScheduleItem[],
+  durationMinutes: number = DEFAULT_SLOT_DURATION_MINUTES,
 ): TimeSlot[] {
-  return TIME_SLOTS.filter((time) => !isTimeSlotBooked(date, time, bookedSchedules));
+  return TIME_SLOTS.filter((time) => !isTimeSlotBooked(date, time, bookedSchedules, durationMinutes));
 }
 
-function isDateFullyBooked(date: Date, bookedSchedules: BookedScheduleItem[]): boolean {
-  return getAvailableTimeSlots(date, bookedSchedules).length === 0;
+function isDateFullyBooked(
+  date: Date,
+  bookedSchedules: BookedScheduleItem[],
+  durationMinutes: number = DEFAULT_SLOT_DURATION_MINUTES,
+): boolean {
+  return getAvailableTimeSlots(date, bookedSchedules, durationMinutes).length === 0;
 }
 
-function createIsDateDisabled(bookedSchedules: BookedScheduleItem[]) {
+function createIsDateDisabled(
+  bookedSchedules: BookedScheduleItem[],
+  durationMinutes: number = DEFAULT_SLOT_DURATION_MINUTES,
+) {
   return (date: Date): boolean => {
     if (isPastOrSunday(date)) {
       return true;
     }
 
-    return isDateFullyBooked(date, bookedSchedules);
+    return isDateFullyBooked(date, bookedSchedules, durationMinutes);
   };
 }
 
@@ -96,12 +105,13 @@ export function isDateTimeStepComplete(
   selectedDate: Date | null,
   selectedTime: string | null,
   bookedSchedules: BookedScheduleItem[] = [],
+  durationMinutes: number = DEFAULT_SLOT_DURATION_MINUTES,
 ): boolean {
   return (
     selectedDate !== null &&
     selectedTime !== null &&
     TIME_SLOTS.includes(selectedTime as TimeSlot) &&
-    !isTimeSlotBooked(selectedDate, selectedTime, bookedSchedules)
+    !isTimeSlotBooked(selectedDate, selectedTime, bookedSchedules, durationMinutes)
   );
 }
 
@@ -109,6 +119,7 @@ type DateTimeSelectionProps = {
   selectedDate: Date | null;
   selectedTime: string | null;
   bookedSchedules: BookedScheduleItem[];
+  serviceDuration?: number;
   onDateChange: (date: Date) => void;
   onTimeChange: (time: string) => void;
 };
@@ -117,10 +128,11 @@ export function DateTimeSelection({
   selectedDate,
   selectedTime,
   bookedSchedules,
+  serviceDuration = DEFAULT_SLOT_DURATION_MINUTES,
   onDateChange,
   onTimeChange,
 }: DateTimeSelectionProps) {
-  const isDateDisabled = createIsDateDisabled(bookedSchedules);
+  const isDateDisabled = createIsDateDisabled(bookedSchedules, serviceDuration);
   const formattedSelectedDate = selectedDate
     ? moment(selectedDate).format('dddd D MMMM YYYY')
     : 'Sélectionnez une date';
@@ -159,7 +171,7 @@ export function DateTimeSelection({
               const isSelected = selectedTime === time;
               const isBooked =
                 selectedDate !== null &&
-                isTimeSlotBooked(selectedDate, time, bookedSchedules);
+                isTimeSlotBooked(selectedDate, time, bookedSchedules, serviceDuration);
               const isDisabled = !selectedDate || isBooked;
 
               return (

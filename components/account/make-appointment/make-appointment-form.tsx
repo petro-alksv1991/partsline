@@ -1,15 +1,19 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useTransition } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { toast } from 'sonner';
 import { AppointmentStepper } from '@/components/account/make-appointment/appointment-stepper';
 import { ServiceSelection } from '@/components/account/make-appointment/service-selection';
 import { DateTimeSelection, isDateTimeStepComplete } from '@/components/account/make-appointment/date-time-selection';
 import { CustomerInfoForm } from '@/components/account/make-appointment/customer-info-form';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { createAppointment } from '@/actions/appointment.action';
 import type { AppointmentUserInfo, BookedScheduleItem, ServiceTypeItem } from '@/actions/appointment.action';
 import type { CustomerInfoFormValues } from '@/validators/appointment.schema';
+import { Status } from '@/utils/common/status-action.utils';
 
 type MakeAppointmentFormProps = {
   serviceTypes: ServiceTypeItem[];
@@ -32,12 +36,15 @@ export function MakeAppointmentForm({
     carNumber: '',
   });
   const [isCustomerInfoValid, setIsCustomerInfoValid] = useState(false);
+  const [isPending, startTransition] = useTransition();
 
   const selectedService = serviceTypes.find((service) => service.id === selectedServiceId);
+  const serviceDuration = selectedService?.duration ? selectedService.duration * 60 : undefined;
   const canProceedFromStep2 = isDateTimeStepComplete(
     selectedDate,
     selectedTime,
     bookedSchedules,
+    serviceDuration,
   );
 
   const handleDateChange = (date: Date) => {
@@ -52,6 +59,33 @@ export function MakeAppointmentForm({
     },
     [],
   );
+
+  const handleStep3Next = () => {
+    if (
+      selectedServiceId === null ||
+      selectedDate === null ||
+      selectedTime === null ||
+      !isCustomerInfoValid
+    ) {
+      return;
+    }
+
+    startTransition(async () => {
+      const result = await createAppointment({
+        serviceTypeId: selectedServiceId,
+        date: selectedDate.toISOString(),
+        time: selectedTime,
+        ...customerInfo,
+      });
+
+      if (result.status === Status.SUCCESS) {
+        setStep(4);
+        return;
+      }
+
+      toast.error(result.message);
+    });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -80,6 +114,7 @@ export function MakeAppointmentForm({
                 selectedDate={selectedDate}
                 selectedTime={selectedTime}
                 bookedSchedules={bookedSchedules}
+                serviceDuration={serviceDuration}
                 onDateChange={handleDateChange}
                 onTimeChange={setSelectedTime}
               />
@@ -154,12 +189,21 @@ export function MakeAppointmentForm({
               </Button>
               <Button
                 type="button"
-                disabled={!isCustomerInfoValid}
-                onClick={() => setStep(4)}
+                disabled={!isCustomerInfoValid || isPending}
+                onClick={handleStep3Next}
                 className="h-10 gap-2 bg-brand-red px-6 text-white hover:bg-brand-red/90 disabled:opacity-50"
               >
-                Suivant
-                <ChevronRight className="size-4" />
+                {isPending ? (
+                  <>
+                    <Spinner className="size-4" />
+                    Enregistrement...
+                  </>
+                ) : (
+                  <>
+                    Suivant
+                    <ChevronRight className="size-4" />
+                  </>
+                )}
               </Button>
             </>
           )}

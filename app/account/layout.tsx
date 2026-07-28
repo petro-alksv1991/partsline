@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
+import { Toaster } from "@/components/ui/sonner";
 import {
   ShoppingBag,
   MapPin,
@@ -32,6 +33,7 @@ export default function AccountLayout({
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <Toaster richColors position="top-right" closeButton />
       <div className="max-w-7xl mx-auto px-4 py-6 md:py-10">
         {/* Page heading */}
         <div className="flex flex-col md:flex-row gap-6 relative">
