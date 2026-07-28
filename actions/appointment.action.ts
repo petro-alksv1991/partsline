@@ -2,6 +2,9 @@
 
 import { prisma } from '@/lib/prisma';
 import logger from '@/lib/logger';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { redirect } from 'next/navigation';
 
 export type ServiceTypeItem = {
   id: number;
@@ -11,6 +14,11 @@ export type ServiceTypeItem = {
 export type BookedScheduleItem = {
   start: string;
   end: string;
+};
+
+export type AppointmentUserInfo = {
+  name: string;
+  phone: string;
 };
 
 export async function getServiceTypes(): Promise<ServiceTypeItem[]> {
@@ -45,4 +53,29 @@ export async function getBookedSchedules(): Promise<BookedScheduleItem[]> {
     start: schedule.startDate.toISOString(),
     end: schedule.endDate.toISOString(),
   }));
+}
+
+export async function getAppointmentUserInfo(): Promise<AppointmentUserInfo> {
+  const log = logger.child({ action: 'getAppointmentUserInfo' });
+  const session = await getServerSession(authOptions);
+
+  if (!(session?.user as { id?: string })?.id) {
+    redirect('/login?returnTo=/account/make-appointment');
+  }
+
+  const userId = session!.user!.id as string;
+  log.info({ userId }, 'Fetching appointment user info');
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      firstName: true,
+      phone: true,
+    },
+  });
+
+  return {
+    name: user?.firstName?.trim() ?? '',
+    phone: user?.phone?.trim() ?? '',
+  };
 }
