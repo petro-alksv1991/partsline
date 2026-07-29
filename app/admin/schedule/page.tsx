@@ -16,6 +16,7 @@ import {
   createSchedule,
   updateSchedule,
   deleteSchedule,
+  updateScheduleStatus,
 } from '@/actions/admin/schedule.action'
 import { type CalendarEvent, type EventFormData } from '@/types/schedule.type'
 import { DEFAULT_EVENT_DURATION } from '@/validators/schedule.schema'
@@ -24,7 +25,41 @@ import { Status } from '@/utils/common/status-action.utils'
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
 import { PlusIcon } from 'lucide-react'
 
-const localizer = momentLocalizer(moment);
+const SCHEDULE_POLL_INTERVAL_MS = 15_000
+
+function buildEventTitle(name: string, serviceTypeName: string | null) {
+  return serviceTypeName ? `${name} · ${serviceTypeName}` : name
+}
+
+function getEventColor(status: CalendarEvent['data']['status'], serviceTypeId: number | null) {
+  if (status === 'REJECTED') return '#9ca3af'
+  if (status === 'ACCEPTED') return '#22c55e'
+  if (serviceTypeId !== null) return '#f59e0b'
+  return '#3b82f6'
+}
+
+function mapScheduleToEvent(schedule: Awaited<ReturnType<typeof getSchedules>>[number]): CalendarEvent {
+  const color = getEventColor(schedule.status, schedule.serviceTypeId)
+
+  return {
+    id: schedule.id,
+    title: buildEventTitle(schedule.name, schedule.serviceTypeName),
+    start: new Date(schedule.startDate),
+    end: new Date(schedule.endDate),
+    color,
+    data: {
+      carNumber: schedule.carNumber,
+      name: schedule.name,
+      customer_phone: schedule.phone,
+      description: schedule.description,
+      status: schedule.status,
+      serviceTypeId: schedule.serviceTypeId,
+      serviceTypeName: schedule.serviceTypeName,
+    },
+  }
+}
+
+const localizer = momentLocalizer(moment)
 
 function createDayTime(hours: number, minutes: number): Date {
   const date = new Date()
@@ -92,27 +127,21 @@ export default function SchedulePage() {
     startTransition(async () => {
       try {
         const schedules = await getSchedules()
-        setEvents(
-          schedules.map((schedule) => ({
-            id: schedule.id,
-            title: schedule.name,
-            start: new Date(schedule.startDate),
-            end: new Date(schedule.endDate),
-            data: {
-              carNumber: schedule.carNumber,
-              name: schedule.name,
-              customer_phone: schedule.phone,
-              description: schedule.description,
-            },
-          }))
-        )
-      } catch (error) { }
+        setEvents(schedules.map(mapScheduleToEvent))
+      } catch (error) {
+        console.error('[schedule] Failed to fetch events:', error)
+      }
     })
   }, [startTransition])
 
   useEffect(() => {
     setMounted(true)
     fetchEvents()
+  }, [fetchEvents])
+
+  useEffect(() => {
+    const intervalId = window.setInterval(fetchEvents, SCHEDULE_POLL_INTERVAL_MS)
+    return () => window.clearInterval(intervalId)
   }, [fetchEvents])
 
 
@@ -181,6 +210,9 @@ export default function SchedulePage() {
 
   const handleSelectEvent = useCallback(
     (event: CalendarEvent) => {
+      const isPendingOnlineRequest =
+        event.data.status === null && event.data.serviceTypeId !== null
+
       openModal(
         <EventModal
           initialData={{
@@ -190,6 +222,8 @@ export default function SchedulePage() {
           }}
           durationMinutes={moment(event.end).diff(moment(event.start), 'minutes')}
           isEditing
+          serviceTypeName={event.data.serviceTypeName}
+          isPendingOnlineRequest={isPendingOnlineRequest}
           onSave={(data, durationMinutes) => {
             const { start, end } = buildScheduleDates(data.date, data.time, durationMinutes)
 
@@ -211,6 +245,32 @@ export default function SchedulePage() {
               fetchEvents()
             })
           }}
+          onAccept={() => {
+            startTransition(async () => {
+              const result = await updateScheduleStatus(event.id, 'ACCEPTED')
+              if (await handleAdminActionResult(result)) return
+
+              if (result.status === Status.ERROR) {
+                toast.error(result.message)
+                return
+              }
+              toast.success(result.message)
+              fetchEvents()
+            })
+          }}
+          onReject={() => {
+            startTransition(async () => {
+              const result = await updateScheduleStatus(event.id, 'REJECTED')
+              if (await handleAdminActionResult(result)) return
+
+              if (result.status === Status.ERROR) {
+                toast.error(result.message)
+                return
+              }
+              toast.success(result.message)
+              fetchEvents()
+            })
+          }}
           onDelete={() => {
             startTransition(async () => {
               const result = await deleteSchedule(event.id)
@@ -219,7 +279,9 @@ export default function SchedulePage() {
             })
           }}
         />,
-        { title: 'Редагування запису' }
+        {
+          title: isPendingOnlineRequest ? 'Запит на запис' : 'Редагування запису',
+        },
       )
     },
     [openModal, startTransition, fetchEvents]

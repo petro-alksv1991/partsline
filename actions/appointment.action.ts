@@ -112,8 +112,8 @@ export async function getBookedSchedules(): Promise<BookedScheduleItem[]> {
 
   const schedules = await prisma.schedule.findMany({
     where: {
+      status: 'ACCEPTED',
       endDate: { gte: new Date() },
-      OR: [{ status: null }, { status: { not: 'REJECTED' } }],
     },
     select: {
       startDate: true,
@@ -224,9 +224,9 @@ function buildScheduleDates(date: Date, time: string, durationMinutes: number) {
 async function isSlotBooked(startDate: Date, endDate: Date): Promise<boolean> {
   const conflict = await prisma.schedule.findFirst({
     where: {
+      status: 'ACCEPTED',
       startDate: { lt: endDate },
       endDate: { gt: startDate },
-      OR: [{ status: null }, { status: { not: 'REJECTED' } }],
     },
     select: { id: true },
   });

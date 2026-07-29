@@ -23,7 +23,11 @@ type EventModalProps = {
   initialData?: Partial<EventFormData>
   durationMinutes?: number
   isEditing?: boolean
+  serviceTypeName?: string | null
+  isPendingOnlineRequest?: boolean
   onSave: (data: EventFormData, durationMinutes: number) => void
+  onAccept?: () => void
+  onReject?: () => void
   onDelete?: () => void
 }
 
@@ -31,7 +35,11 @@ export function EventModal({
   initialData,
   durationMinutes = DEFAULT_EVENT_DURATION,
   isEditing = false,
+  serviceTypeName,
+  isPendingOnlineRequest = false,
   onSave,
+  onAccept,
+  onReject,
   onDelete,
 }: EventModalProps) {
   const { closeModal } = useModal()
@@ -64,8 +72,36 @@ export function EventModal({
     closeModal()
   }
 
+  function handleAccept() {
+    onAccept?.()
+    closeModal()
+  }
+
+  function handleReject() {
+    onReject?.()
+    closeModal()
+  }
+
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      {isPendingOnlineRequest && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <p className="font-medium">Новий онлайн-запис</p>
+          <p className="mt-1 text-amber-800">
+            Клієнт надіслав запит на запис
+            {serviceTypeName ? ` (${serviceTypeName})` : ''}. Підтвердіть або відхиліть його.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button type="button" onClick={handleAccept}>
+              Підтвердити
+            </Button>
+            <Button type="button" variant="outline" onClick={handleReject}>
+              Відхилити
+            </Button>
+          </div>
+        </div>
+      )}
+
       <FieldGroup>
         <Field data-invalid={!!errors.date || undefined}>
           <FieldLabel>Дата</FieldLabel>

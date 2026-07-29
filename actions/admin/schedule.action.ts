@@ -1,11 +1,24 @@
 "use server";
 import { prisma } from "@/lib/prisma";
-import { Schedule } from "@prisma/client";
+import { Schedule, ScheduleStatus } from "@prisma/client";
 import { StatusAction } from "@/utils/common/status-action.utils";
 import { z } from 'zod'
 import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
+
+export type ScheduleListItem = {
+  id: number;
+  carNumber: string;
+  name: string;
+  phone: string;
+  description: string;
+  status: ScheduleStatus | null;
+  startDate: Date;
+  endDate: Date;
+  serviceTypeId: number | null;
+  serviceTypeName: string | null;
+};
 
 const eventSchema = z.object({
   carNumber: z.string().min(1, 'Введіть номер машини'),
@@ -20,10 +33,53 @@ const eventSchema = z.object({
   description: z.string(),
 })
 
-export async function getSchedules() {
+export async function getSchedules(): Promise<ScheduleListItem[]> {
   const log = logger.child({ action: 'getSchedules' });
   log.info('Fetching all schedules');
-  return await prisma.schedule.findMany();
+
+  const schedules = await prisma.schedule.findMany({
+    include: {
+      serviceType: { select: { name: true } },
+    },
+    orderBy: { startDate: 'asc' },
+  });
+
+  return schedules.map((schedule) => ({
+    id: schedule.id,
+    carNumber: schedule.carNumber,
+    name: schedule.name,
+    phone: schedule.phone,
+    description: schedule.description,
+    status: schedule.status,
+    startDate: schedule.startDate,
+    endDate: schedule.endDate,
+    serviceTypeId: schedule.serviceTypeId,
+    serviceTypeName: schedule.serviceType?.name ?? null,
+  }));
+}
+
+export async function updateScheduleStatus(id: number, status: ScheduleStatus) {
+  const auth = await guardAdminMutation();
+  if (isAdminUnauthorized(auth)) return auth;
+
+  const log = logger.child({ action: 'updateScheduleStatus' });
+  log.info({ params: { scheduleId: id, status } }, 'Update schedule status');
+
+  try {
+    const schedule = await prisma.schedule.update({
+      where: { id },
+      data: { status },
+    });
+    log.info({ result: { scheduleId: schedule.id, status: schedule.status } }, 'Schedule status updated');
+    return StatusAction.success(
+      status === 'ACCEPTED' ? 'Запис підтверджено' : 'Запис відхилено',
+      schedule,
+    );
+  } catch (error) {
+    const message = HandleError.handlePrismaError(error).message;
+    log.error({ error: message, params: { scheduleId: id } }, 'Update schedule status failed');
+    return StatusAction.error(message);
+  }
 }
 
 export async function createSchedule(data: Omit<Schedule, "id"| "serviceTypeId" | "status">) {
