@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import Providers from "@/components/common/Providers";
 import Header from "@/components/common/header/Header";
+import ServiceAppointmentLink from "@/components/common/footer/ServiceAppointmentLink";
 import PrefillFromAccount from "@/components/account/PrefillFromAccount.client";
 import { prisma } from "@/lib/prisma";
 import { Geist } from "next/font/google";
@@ -113,6 +114,9 @@ export default async function RootLayout({
                 <div>
                   <h3 className="text-sm font-semibold mb-3 text-white">SERVICE CLIENTS</h3>
                   <ul className="space-y-2 text-sm">
+                    <li>
+                      <ServiceAppointmentLink className="text-white hover:text-blue-400" />
+                    </li>
                     <li>
                       <Link href="/livraison" className="text-white hover:text-blue-400">
                         Informations Livraison

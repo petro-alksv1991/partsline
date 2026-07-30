@@ -234,14 +234,8 @@ async function isSlotBooked(startDate: Date, endDate: Date): Promise<boolean> {
   return conflict !== null;
 }
 
-export async function createAppointment(input: CreateAppointmentInput) {
-  const log = logger.child({ action: 'createAppointment' });
-  const session = await getServerSession(authOptions);
-
-  if (!(session?.user as { id?: string })?.id) {
-    log.warn('Unauthorized appointment creation attempt');
-    return StatusAction.unauthorized();
-  }
+async function createScheduleFromInput(input: CreateAppointmentInput, action: string) {
+  const log = logger.child({ action });
 
   const parsed = createAppointmentSchema.safeParse(input);
 
@@ -289,11 +283,26 @@ export async function createAppointment(input: CreateAppointmentInput) {
       },
     });
 
-    log.info({ scheduleId: schedule.id, userId: session.user!.id }, 'Appointment created');
+    log.info({ scheduleId: schedule.id }, 'Appointment created');
     return StatusAction.success('Rendez-vous enregistré', schedule);
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message;
     log.error({ error: message }, 'Create appointment failed');
     return StatusAction.error(message);
   }
+}
+
+export async function createAppointment(input: CreateAppointmentInput) {
+  const session = await getServerSession(authOptions);
+
+  if (!(session?.user as { id?: string })?.id) {
+    logger.child({ action: 'createAppointment' }).warn('Unauthorized appointment creation attempt');
+    return StatusAction.unauthorized();
+  }
+
+  return createScheduleFromInput(input, 'createAppointment');
+}
+
+export async function createGuestAppointment(input: CreateAppointmentInput) {
+  return createScheduleFromInput(input, 'createGuestAppointment');
 }

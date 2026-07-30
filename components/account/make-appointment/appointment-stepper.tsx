@@ -2,28 +2,38 @@
 
 import { cn } from '@/lib/utils';
 
-const STEPS = [
+export const APPOINTMENT_STEPS = [
   { number: 1, title: 'Service', subtitle: 'Choisissez le service' },
   { number: 2, title: 'Date & heure', subtitle: 'Sélectionnez un créneau' },
   { number: 3, title: 'Informations', subtitle: 'Vos coordonnées' },
   { number: 4, title: 'Confirmation', subtitle: 'Récapitulatif & validation' },
 ] as const;
 
-type AppointmentStepperProps = {
-  currentStep: number;
+export type AppointmentStep = {
+  number: number;
+  title: string;
+  subtitle: string;
 };
 
-export function AppointmentStepper({ currentStep }: AppointmentStepperProps) {
-  const activeStep = STEPS.find((step) => step.number === currentStep) ?? STEPS[0];
+type AppointmentStepperProps = {
+  currentStep: number;
+  steps?: readonly AppointmentStep[];
+};
+
+export function AppointmentStepper({
+  currentStep,
+  steps = APPOINTMENT_STEPS,
+}: AppointmentStepperProps) {
+  const activeStep = steps.find((step) => step.number === currentStep) ?? steps[0];
 
   return (
     <div className="flex flex-col gap-2 sm:gap-0">
       <div className="overflow-x-auto pb-1">
         <div className="flex items-start justify-between sm:min-w-140">
-          {STEPS.map((step, index) => {
+          {steps.map((step, index) => {
             const isActive = step.number === currentStep;
             const isCompleted = step.number < currentStep;
-            const isLast = index === STEPS.length - 1;
+            const isLast = index === steps.length - 1;
 
             return (
               <div
@@ -70,7 +80,7 @@ export function AppointmentStepper({ currentStep }: AppointmentStepperProps) {
 
       <div className="flex flex-col gap-0.5 text-center sm:hidden">
         <span className="text-sm font-semibold text-brand-red">
-          Étape {currentStep} sur {STEPS.length} · {activeStep.title}
+          Étape {currentStep} sur {steps.length} · {activeStep.title}
         </span>
         <span className="text-xs text-gray-500">{activeStep.subtitle}</span>
       </div>
