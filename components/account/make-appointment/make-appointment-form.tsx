@@ -232,11 +232,11 @@ export function MakeAppointmentForm({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <AppointmentStepper currentStep={step} />
 
-      <div className="flex min-h-240 flex-col gap-4 lg:min-h-104">
-        <div className="flex flex-1 flex-col gap-4">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4">
           {step === 1 && (
             <ServiceSelection
               serviceTypes={serviceTypes}
@@ -248,7 +248,7 @@ export function MakeAppointmentForm({
           {step === 2 && (
             <>
               {selectedService && (
-                <p className="text-sm text-gray-600">
+                <p className="text-sm leading-snug text-gray-600">
                   Service sélectionné :{' '}
                   <span className="font-semibold text-gray-900">{selectedService.name}</span>
                 </p>
@@ -279,10 +279,10 @@ export function MakeAppointmentForm({
 
         <div
           className={cn(
-            'mt-auto flex w-full shrink-0 gap-3',
-            step === 1 && 'justify-end',
-            (step === 2 || step === 3) && 'justify-between',
-            step === 4 && 'justify-end',
+            'flex w-full shrink-0 gap-2 sm:gap-3',
+            step === 1 && 'flex-col sm:flex-row sm:justify-end',
+            (step === 2 || step === 3) && 'flex-col-reverse sm:flex-row sm:justify-between',
+            step === 4 && 'flex-col sm:flex-row sm:justify-end',
           )}
         >
           {step === 1 && (
@@ -290,7 +290,7 @@ export function MakeAppointmentForm({
               type="button"
               disabled={selectedServiceId === null}
               onClick={() => setStep(2)}
-              className="h-10 gap-2 bg-brand-red px-6 text-white hover:bg-brand-red/90 disabled:opacity-50"
+              className="h-11 w-full gap-2 bg-brand-red px-6 text-white hover:bg-brand-red/90 disabled:opacity-50 sm:h-10 sm:w-auto"
             >
               Suivant
               <ChevronRight className="size-4" />
@@ -303,7 +303,7 @@ export function MakeAppointmentForm({
                 type="button"
                 variant="outline"
                 onClick={() => setStep(1)}
-                className="h-10 px-6"
+                className="h-11 w-full px-6 sm:h-10 sm:w-auto"
               >
                 Retour
               </Button>
@@ -311,7 +311,7 @@ export function MakeAppointmentForm({
                 type="button"
                 disabled={!canProceedFromStep2}
                 onClick={() => setStep(3)}
-                className="h-10 gap-2 bg-brand-red px-6 text-white hover:bg-brand-red/90 disabled:opacity-50"
+                className="h-11 w-full gap-2 bg-brand-red px-6 text-white hover:bg-brand-red/90 disabled:opacity-50 sm:h-10 sm:w-auto"
               >
                 Suivant
                 <ChevronRight className="size-4" />
@@ -325,7 +325,7 @@ export function MakeAppointmentForm({
                 type="button"
                 variant="outline"
                 onClick={() => setStep(2)}
-                className="h-10 px-6"
+                className="h-11 w-full px-6 sm:h-10 sm:w-auto"
               >
                 Retour
               </Button>
@@ -333,7 +333,7 @@ export function MakeAppointmentForm({
                 type="button"
                 disabled={!isCustomerInfoValid || isPending}
                 onClick={handleStep3Next}
-                className="h-10 gap-2 bg-brand-red px-6 text-white hover:bg-brand-red/90 disabled:opacity-50"
+                className="h-11 w-full gap-2 bg-brand-red px-6 text-white hover:bg-brand-red/90 disabled:opacity-50 sm:h-10 sm:w-auto"
               >
                 {isPending ? (
                   <>
@@ -354,7 +354,7 @@ export function MakeAppointmentForm({
             <Button
               type="button"
               onClick={handleFinish}
-              className="h-10 bg-brand-red px-6 text-white hover:bg-brand-red/90"
+              className="h-11 w-full bg-brand-red px-6 text-white hover:bg-brand-red/90 sm:h-10 sm:w-auto"
             >
               Terminer
             </Button>

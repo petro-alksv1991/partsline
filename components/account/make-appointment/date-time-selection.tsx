@@ -136,15 +136,18 @@ export function DateTimeSelection({
   const formattedSelectedDate = selectedDate
     ? moment(selectedDate).format('dddd D MMMM YYYY')
     : 'Sélectionnez une date';
+  const formattedSelectedDateShort = selectedDate
+    ? moment(selectedDate).format('ddd D MMM YYYY')
+    : 'Sélectionnez une date';
 
   return (
-    <section className="flex flex-1 flex-col rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-6">
-      <h3 className="mb-4 text-base font-bold text-gray-900 sm:text-lg">
+    <section className="flex flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-6">
+      <h3 className="mb-3 text-base font-bold text-gray-900 sm:mb-4 sm:text-lg">
         2. Sélectionnez une date et une heure
       </h3>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div>
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+        <div className="mx-auto w-full max-w-xs sm:max-w-sm lg:mx-0 lg:max-w-none">
           <Calendar
             mode="single"
             locale="fr"
@@ -156,17 +159,19 @@ export function DateTimeSelection({
                 onDateChange(date);
               }
             }}
-            className="rounded-lg border border-gray-200 p-3"
+            className="w-full rounded-lg border border-gray-200 p-1 [--cell-size:--spacing(6)] sm:p-3 sm:[--cell-size:--spacing(7)]"
           />
         </div>
 
-        <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-2 text-sm font-semibold capitalize text-gray-900">
-            <CalendarIcon className="size-4 text-brand-red" />
-            {formattedSelectedDate}
+        <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
+          <div className="flex items-start gap-2 text-sm font-semibold capitalize text-gray-900">
+            <CalendarIcon className="mt-0.5 size-4 shrink-0 text-brand-red" />
+            <span className="min-w-0 leading-snug sm:hidden">{formattedSelectedDateShort}</span>
+            <span className="hidden min-w-0 leading-snug sm:inline">{formattedSelectedDate}</span>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="max-h-40 overflow-y-auto overscroll-contain pr-0.5 sm:max-h-none sm:overflow-visible">
+            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-3 sm:gap-2">
             {TIME_SLOTS.map((time) => {
               const isSelected = selectedTime === time;
               const isBooked =
@@ -181,7 +186,7 @@ export function DateTimeSelection({
                   disabled={isDisabled}
                   onClick={() => onTimeChange(time)}
                   className={cn(
-                    'rounded-lg border px-2 py-2.5 text-sm font-medium transition-colors',
+                    'rounded-lg border px-1 py-2 text-xs font-medium transition-colors sm:px-2 sm:py-2.5 sm:text-sm',
                     isSelected
                       ? 'border-brand-red bg-brand-red text-white'
                       : 'border-gray-200 bg-white text-gray-900 hover:border-gray-300 hover:bg-gray-50',
@@ -193,6 +198,7 @@ export function DateTimeSelection({
                 </button>
               );
             })}
+            </div>
           </div>
         </div>
       </div>
