@@ -14,50 +14,65 @@ type AppointmentStepperProps = {
 };
 
 export function AppointmentStepper({ currentStep }: AppointmentStepperProps) {
-  return (
-    <div className="overflow-x-auto pb-1">
-      <div className="flex min-w-[560px] items-start justify-between">
-        {STEPS.map((step, index) => {
-          const isActive = step.number === currentStep;
-          const isCompleted = step.number < currentStep;
+  const activeStep = STEPS.find((step) => step.number === currentStep) ?? STEPS[0];
 
-          return (
-            <div key={step.number} className="flex flex-1 items-start">
-              <div className="flex flex-col items-center gap-2">
-                <div
-                  className={cn(
-                    'flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors',
-                    isActive && 'bg-brand-red text-white',
-                    isCompleted && 'bg-brand-red text-white',
-                    !isActive && !isCompleted && 'bg-gray-100 text-gray-500',
-                  )}
-                >
-                  {step.number}
-                </div>
-                <div className="flex flex-col items-center gap-0.5 text-center">
-                  <span
+  return (
+    <div className="flex flex-col gap-2 sm:gap-0">
+      <div className="overflow-x-auto pb-1">
+        <div className="flex items-start justify-between sm:min-w-140">
+          {STEPS.map((step, index) => {
+            const isActive = step.number === currentStep;
+            const isCompleted = step.number < currentStep;
+            const isLast = index === STEPS.length - 1;
+
+            return (
+              <div
+                key={step.number}
+                className={cn('flex items-start', isLast ? 'flex-none sm:flex-1' : 'flex-1')}
+              >
+                <div className="flex flex-col items-center gap-2">
+                  <div
                     className={cn(
-                      'text-sm font-semibold',
-                      isActive || isCompleted ? 'text-brand-red' : 'text-gray-500',
+                      'flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors sm:size-9',
+                      isActive && 'bg-brand-red text-white',
+                      isCompleted && 'bg-brand-red text-white',
+                      !isActive && !isCompleted && 'bg-gray-100 text-gray-500',
                     )}
                   >
-                    {step.title}
-                  </span>
-                  <span className="hidden text-xs text-gray-500 sm:block">{step.subtitle}</span>
+                    {step.number}
+                  </div>
+                  <div className="hidden flex-col items-center gap-0.5 text-center sm:flex">
+                    <span
+                      className={cn(
+                        'text-sm font-semibold',
+                        isActive || isCompleted ? 'text-brand-red' : 'text-gray-500',
+                      )}
+                    >
+                      {step.title}
+                    </span>
+                    <span className="text-xs text-gray-500">{step.subtitle}</span>
+                  </div>
                 </div>
-              </div>
 
-              {index < STEPS.length - 1 && (
-                <div
-                  className={cn(
-                    'mx-2 mt-4 h-px flex-1',
-                    step.number < currentStep ? 'bg-brand-red' : 'bg-gray-200',
-                  )}
-                />
-              )}
-            </div>
-          );
-        })}
+                {!isLast && (
+                  <div
+                    className={cn(
+                      'mx-2 mt-4 h-px flex-1',
+                      step.number < currentStep ? 'bg-brand-red' : 'bg-gray-200',
+                    )}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-0.5 text-center sm:hidden">
+        <span className="text-sm font-semibold text-brand-red">
+          Étape {currentStep} sur {STEPS.length} · {activeStep.title}
+        </span>
+        <span className="text-xs text-gray-500">{activeStep.subtitle}</span>
       </div>
     </div>
   );
