@@ -27,7 +27,7 @@ import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-vari
 import { oeGateHidden, isOeGateSlug } from '@/lib/matching/oe-gate';
 import type { BrakeVariant } from '@/lib/matching/brake-variants';
 import { getEngineIds } from '@/lib/matching/engine';
-import { productIdentity, getLinkedLegacyIds } from '@/lib/matching/v4';
+import { productIdentity, getLinkedLegacyIds, v4PathOf } from '@/lib/matching/v4';
 import { resolveNodeIds } from '@/lib/category-match';
 import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
 import { genericIdsForSlug } from '@/lib/matching/generic-ids';
@@ -66,7 +66,9 @@ export interface StockProduct {
   imageUrl?: string;
   categoryId: number;
   compatibilityUncertain?: boolean; // score=0 : OEM збігся, але інша родина двигуна
-  compatibility?: { level: string; label: string | null; firm: boolean }; // MATCHING_V2 : niveau 3-tiers
+  // NB : `compatibility` (niveau 3-tiers) a été retiré — jamais peuplé par toStockProduct ni lu par le
+  // front depuis le passage au commutateur BINAIRE (compatible / caché). Les niveaux « probable /
+  // incertain » n'existent plus côté produit.
 }
 
 export interface UnifiedSearchResponse {
@@ -86,13 +88,10 @@ export interface UnifiedSearchResponse {
   }>;
   totalFromTecDoc: number;
   catalogResults: Array<{
-    dataSupplierId: number;
+    dataSupplierId: number;   // clé React côté front
     articleNumber: string;
-    mfrId: number;
     mfrName: string;
     genericArticleDescription: string;
-    genericArticleId: number;
-    legacyArticleId: number;
     imageUrl?: string;
   }>;
   stockResults: StockProduct[];
@@ -219,10 +218,16 @@ export async function POST(req: Request) {
   let vehicleDetails: VehicleDetails | null = null;
 
   // Prisma запускається паралельно з TecDoc — між ними немає залежності
+  // `crossCode` VOLONTAIREMENT ABSENT de ce SELECT — il pesait à lui seul ~14,4 Mo (≈53× le reste des
+  // colonnes réunies : 2882 car. de moyenne × ~5300 lignes) transférés + désérialisés à CHAQUE requête.
+  // Or 90,6% du stock passe par le canal v4_pair, dont la décision repose sur `legacyArticleId`
+  // (identité pair-based) et ne lit JAMAIS crossCode — cf. lib/matching/v4-coverage.ts qui appelle déjà
+  // v4PathOf avec `crossCode: null`. Seuls v3_fallback + chimie (~9,4%, ≈0,2 Mo) en ont besoin : ils sont
+  // chargés à la demande par `loadCrossCodes` une fois les chemins connus. Verdict INCHANGÉ par construction.
   type StockedRow = {
     id: number; sku: string | null; title: string; price: unknown; slug: string;
     quantityStore: number; quantityStock: number;
-    crossCode: string | null; code: string | null; categoryId: number;
+    code: string | null; categoryId: number;
     images: { url: string }[];
   };
   const prismaPromise = prisma.product.findMany({
@@ -233,10 +238,20 @@ export async function POST(req: Request) {
     select: {
       id: true, sku: true, title: true, price: true, slug: true,
       quantityStore: true, quantityStock: true,
-      crossCode: true, code: true, categoryId: true,
+      code: true, categoryId: true,
       images: { select: { url: true }, take: 1 },
     },
   }).catch((): StockedRow[] => []);
+
+  // Chargement ciblé de crossCode (uniquement les produits dont la DÉCISION en dépend).
+  // Erreur DB → map vide : on ne fait jamais échouer la recherche pour un champ d'appoint.
+  const loadCrossCodes = async (ids: number[]): Promise<Map<number, string | null>> => {
+    if (!ids.length) return new Map();
+    const rows = await prisma.product
+      .findMany({ where: { id: { in: ids } }, select: { id: true, crossCode: true } })
+      .catch((): { id: number; crossCode: string | null }[] => []);
+    return new Map(rows.map(r => [r.id, r.crossCode]));
+  };
 
   try {
     const [articlesResult, facets, details] = await T.wrap('tecdoc_fetch', () => Promise.all([
@@ -379,6 +394,22 @@ export async function POST(req: Request) {
       // engineIds раз на авто (classifyStockV4 інакше зробить refetch по кожній категорії).
       const engineIds = await getEngineIds(kTypeNumber).catch(() => [] as number[]);
       const v4on = MATCHING_V4();
+
+      // ── crossCode À LA DEMANDE (les chemins sont désormais connus : slug + identité pair-based) ──
+      // v4on : seuls v3_fallback + excluded_chemistry le consomment (decideBinary → getRefs). v4PathOf ne
+      // lit que sku/code/slug → l'appeler avec crossCode:null est exact. v4 OFF : classifyStockBinary
+      // traite TOUT le stock par OE → il faut crossCode partout (comportement d'avant, intact).
+      const needCrossIds: number[] = [];
+      for (const [slug, group] of bySlug) {
+        for (const p of group) {
+          if (!v4on || v4PathOf({ id: p.id, sku: p.sku, code: p.code, crossCode: null, title: p.title }, slug).path !== 'v4_pair') {
+            needCrossIds.push(p.id);
+          }
+        }
+      }
+      const crossById = await loadCrossCodes(needCrossIds);
+      const crossOf = (id: number): string | null => crossById.get(id) ?? null;
+      log.info({ stock: specific.length, crossCodeLoaded: needCrossIds.length }, 'crossCode lazy-load');
       // ── PRE-WARM продуктивності (обов'язково для сторінки-плаки, ~90 категорій) ──────────────
       // Один комбінований мережевий виклик getLinkedLegacyIds на ВЕСЬ véhicule (чанк 1000 всередині)
       // заповнює кеш memLinked за kType ПЕРЕД циклом → per-category classifyStockV4 читає з кешу,
@@ -388,7 +419,8 @@ export async function POST(req: Request) {
       if (v4on) {
         const candSet = new Set<number>();
         for (const p of specific) {
-          const { primary, tolerant } = productIdentity({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title });
+          // productIdentity ne lit que sku/code (index pair-based) → crossCode inutile ici.
+          const { primary, tolerant } = productIdentity({ id: p.id, sku: p.sku, code: p.code, crossCode: null, title: p.title });
           for (const id of primary) candSet.add(id);
           for (const id of tolerant) candSet.add(id);
         }
@@ -413,7 +445,7 @@ export async function POST(req: Request) {
       const oeGateOn = MATCHING_OE_GATE();
       const perCat = await T.wrap('classify', () => Promise.all([...bySlug].map(async ([slug, group]) => {
         const { nodeIds } = await resolveNodeIds(kTypeNumber, slug).catch(() => ({ nodeIds: [] as number[] }));
-        const shaped = group.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: p.crossCode, title: p.title }));
+        const shaped = group.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: crossOf(p.id), title: p.title }));
         const opts = { engineIds, sensitiveOf: () => isSensitiveSlug(slug), genericIdsOf: () => genericIdsForSlug(slug) };
         const results = v4on
           ? await classifyStockV4(kTypeNumber, nodeIds, shaped, slug, opts)
@@ -452,7 +484,10 @@ export async function POST(req: Request) {
         ok: true, kTypeNumber, allVehicles,
         vehicle: { carName, mfrName, details: vehicleDetails },
         assemblyGroups, totalFromTecDoc,
-        catalogResults: tecDocArticles.map(a => ({ dataSupplierId: a.dataSupplierId, articleNumber: a.articleNumber, mfrId: a.mfrId, mfrName: a.mfrName, genericArticleDescription: a.genericArticleDescription ?? '', genericArticleId: a.genericArticleId ?? 0, legacyArticleId: a.legacyArticleId || 0, imageUrl: a.imageUrl })),
+        // mfrId / genericArticleId / legacyArticleId retirés : aucun rendu ne les lit (CatalogArticleCard
+        // n'utilise que imageUrl, genericArticleDescription, mfrName, articleNumber ; dataSupplierId sert
+        // de clé React et RESTE). Identifiants internes TecDoc → inutiles au navigateur.
+        catalogResults: tecDocArticles.map(a => ({ dataSupplierId: a.dataSupplierId, articleNumber: a.articleNumber, mfrName: a.mfrName, genericArticleDescription: a.genericArticleDescription ?? '', imageUrl: a.imageUrl })),
         stockResults: [...universalV2, ...specificV2],
         visQuotaRemaining,
         ...(Object.keys(brakeVariantsBySlug).length ? { brakeVariants: brakeVariantsBySlug } : {}),
@@ -466,9 +501,15 @@ export async function POST(req: Request) {
       .filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
       .map(p => toStockProduct(p));
 
+    // Chemin LEGACY (MATCHING_V2 off) : le scoring OE lit crossCode sur TOUT le stock spécifique →
+    // chargement complet ici (pas de canal pair-based pour le restreindre). Mort en prod (les préréglages
+    // v4_0/v4_1 imposent v2=true) ; conservé à l'identique derrière le flag.
+    const legacySpecific = allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId));
+    const legacyCross = await loadCrossCodes(legacySpecific.map(p => p.id));
+    const legacySpecificWithCross = legacySpecific.map(p => ({ ...p, crossCode: legacyCross.get(p.id) ?? null }));
+
     const scoreSpecific = (set: Set<string>) =>
-      allStocked
-        .filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
+      legacySpecificWithCross
         .map(p => ({ p, score: matchAndScoreOemSet(p, set, enginePrefix) }))
         .filter(x => x.score >= 0); // -1 = немає збігу
 
@@ -590,13 +631,10 @@ export async function POST(req: Request) {
     assemblyGroups,
     totalFromTecDoc,
     catalogResults: tecDocArticles.map(a => ({
-      dataSupplierId:            a.dataSupplierId,
+      dataSupplierId:            a.dataSupplierId,   // clé React côté front
       articleNumber:             a.articleNumber,
-      mfrId:                     a.mfrId,
       mfrName:                   a.mfrName,
       genericArticleDescription: a.genericArticleDescription ?? '',
-      genericArticleId:          a.genericArticleId ?? 0,
-      legacyArticleId:           a.legacyArticleId || 0,
       imageUrl:                  a.imageUrl,
     })),
     stockResults,

@@ -9,6 +9,7 @@ import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLink
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
 import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
 import { MATCHING_V2, MATCHING_V4, BRAKE_VARIANT_FILTER, MATCHING_OE_GATE, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
+import { v4PathOf } from '@/lib/matching/v4';
 import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-variant-facet';
 import { oeGateHidden, isOeGateSlug } from '@/lib/matching/oe-gate';
 import type { BrakeVariant } from '@/lib/matching/brake-variants';
@@ -46,7 +47,9 @@ const PRODUCT_SELECT = {
   price:         true,
   quantityStore: true,
   quantityStock: true,
-  crossCode:     true,
+  // crossCode VOLONTAIREMENT ABSENT (cf. app/api/search/results/route.ts) : colonne la plus lourde du
+  // stock (~2882 car. de moyenne), inutile au canal v4_pair dont la décision repose sur legacyArticleId.
+  // Chargé à la demande ci-dessous pour les seuls produits dont le verdict en dépend.
   images: { select: { url: true }, take: 1, orderBy: { position: 'asc' as const } },
 } as const;
 
@@ -180,9 +183,23 @@ export async function GET(req: NextRequest) {
       // MATCHING_V4 (флаг): рушій pair-based (ідентичність legacyArticleId). Off → бінарний V3 без змін.
       // Обидва повертають {product, decision} → той самий override-фільтр нижче. V4 додає .path (трасування).
       const v4on = MATCHING_V4();
+      // crossCode À LA DEMANDE : seuls les produits hors canal v4_pair (v3_fallback / chimie) le
+      // consomment (decideBinary → getRefs). v4PathOf ne lit que sku/code/slug → l'appeler avec
+      // crossCode:null est exact (cf. tests/matching/crosscode-lazy.test.ts). v4 OFF → tout le monde
+      // passe par l'OE → chargement complet, comportement d'avant intact.
+      const needCross = v4on
+        ? allInCategory.filter(p => v4PathOf({ id: p.id, sku: p.sku, code: p.code, crossCode: null, title: p.title }, sub || slug).path !== 'v4_pair')
+        : allInCategory;
+      const crossRows = needCross.length
+        ? await prisma.product.findMany({ where: { id: { in: needCross.map(p => p.id) } }, select: { id: true, crossCode: true } }).catch(() => [])
+        : [];
+      const crossById = new Map(crossRows.map(r => [r.id, r.crossCode]));
+      // Spread : conserve TOUS les champs du DTO, n'ajoute que crossCode (null pour le canal v4_pair,
+      // qui ne le lit jamais → verdict identique par construction).
+      const withCross = allInCategory.map(p => ({ ...p, crossCode: crossById.get(p.id) ?? null }));
       const results = v4on
-        ? await classifyStockV4(ktype, usedNodeIds, allInCategory, sub || slug, { sensitiveOf: () => sensitive, genericIdsOf: () => genericIds })
-        : await classifyStockBinary(ktype, usedNodeIds, allInCategory, { sensitiveOf: () => sensitive, genericIdsOf: () => genericIds });
+        ? await classifyStockV4(ktype, usedNodeIds, withCross, sub || slug, { sensitiveOf: () => sensitive, genericIdsOf: () => genericIds })
+        : await classifyStockBinary(ktype, usedNodeIds, withCross, { sensitiveOf: () => sensitive, genericIdsOf: () => genericIds });
       // override 'incompatible' → прибрано; 'compatible' → примусово показано; інакше бінарне рішення.
       const visible = results.filter(r =>
         ovMap.get(r.product.id) !== 'incompatible' &&
@@ -222,6 +239,15 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    // ── Chemin LEGACY (MATCHING_V2 off) : le scoring OE lit crossCode sur TOUT le stock de la catégorie
+    // → chargement complet ici (pas de canal pair-based pour le restreindre). Mort en prod (les
+    // préréglages v4_0/v4_1 imposent v2=true) ; conservé à l'identique derrière le flag.
+    const legacyCrossRows = await prisma.product
+      .findMany({ where: { id: { in: allInCategory.map(p => p.id) } }, select: { id: true, crossCode: true } })
+      .catch((): { id: number; crossCode: string | null }[] => []);
+    const legacyCrossById = new Map(legacyCrossRows.map(r => [r.id, r.crossCode]));
+    const allWithCross = allInCategory.map(p => ({ ...p, crossCode: legacyCrossById.get(p.id) ?? null }));
+
     // ОСНОВНИЙ oemSet = відфільтрований blocklist під-компонентів (підшипники/сальники/клапани…)
     // → вбиває структурні FP у корені (NRF 320024 на Audi через підшипник ACAUTO).
     // Див. lib/oem-match.ts → buildOemSet.
@@ -243,7 +269,7 @@ export async function GET(req: NextRequest) {
 
     if (process.env.TECDOC_DIAG === '1') {
       // 'both' = колізія: той самий нормалізований рядок в обох set-ах (макс. ризик)
-      const diagMatchTrace = allInCategory
+      const diagMatchTrace = allWithCross
         .map(p => {
           const score = matchAndScoreOemSet(p, oemSet, enginePrefix);
           if (score < 0) return null; // pas de match — non pertinent pour le diagnostic
@@ -279,7 +305,7 @@ export async function GET(req: NextRequest) {
     }
 
     const scoreAll = (set: Set<string>) =>
-      allInCategory
+      allWithCross
         .map(p => ({ p, score: matchAndScoreOemSet(p, set, enginePrefix) }))
         .filter(x => x.score >= 0);
 
@@ -339,7 +365,7 @@ export async function GET(req: NextRequest) {
     // here=0 → справжній FP, лишається прибраним (NRF 320024 на Audi). Межі: лише прибрані (мало), кеш 24г.
     // → 0 хибних негативів (скан 34 kTypes × 91 категорія).
     const scoredIds = new Set(scored.map(x => x.p.id));
-    const removedByBlocklist = allInCategory.filter(p =>
+    const removedByBlocklist = allWithCross.filter(p =>
       !scoredIds.has(p.id) &&
       overrideMap.get(p.id) !== 'incompatible' &&
       matchAndScoreOemSet(p, oemSetFull, enginePrefix) >= 0,
