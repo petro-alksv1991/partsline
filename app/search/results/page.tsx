@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -164,13 +164,18 @@ export default function SearchResultsPage() {
   const [activeDbChildId,  setActiveDbChildId]  = useState<number | null>(null);
   const [expandedDbGroups, setExpandedDbGroups] = useState<Set<number>>(new Set());
 
-  // kType résolu après le premier appel — évite de re-appeler VIS à chaque changement de catégorie
-  const [resolvedKType, setResolvedKType] = useState<number | null>(null);
+  // kType résolu après le premier appel — évite de re-appeler VIS à chaque changement de catégorie.
+  // REF (et non state) VOLONTAIREMENT : aucun rendu n'en dépend, et en state il changeait l'identité de
+  // `doFetch` → l'effet d'init (qui a `doFetch` en dépendance) se relançait après CHAQUE première réponse
+  // = 2 exécutions backend complètes par recherche + clignotement (setLoading(true) du 2e passage).
+  // Remis à null à chaque nouvelle recherche (voir l'effet) pour ne jamais réutiliser le kType du véhicule précédent.
+  const resolvedKTypeRef = useRef<number | null>(null);
 
   // ── Fetch-хелпер ─────────────────────────────────────────────────────────
   const doFetch = useCallback(
     async (opts: { assemblyGroupNodeId?: number; page?: number } = {}) => {
       // Si kType déjà résolu (plate/vin), utilise ktype directement — 0 crédit VIS
+      const resolvedKType = resolvedKTypeRef.current;
       const fetchType = resolvedKType != null && (type === 'plate' || type === 'vin') ? 'ktype' : type;
       const fetchQ    = resolvedKType != null && (type === 'plate' || type === 'vin') ? String(resolvedKType) : q;
       const res = await fetch("/api/search/results", {
@@ -186,7 +191,7 @@ export default function SearchResultsPage() {
       });
       return res.json() as Promise<SearchResult | { ok: false; error: string }>;
     },
-    [type, q, resolvedKType],
+    [type, q],
   );
 
   // ── Початкове завантаження ────────────────────────────────────────────────
@@ -208,6 +213,7 @@ export default function SearchResultsPage() {
     setSelectedVariant(null);
     setLoading(true);
     setError(null);
+    resolvedKTypeRef.current = null;   // nouvelle recherche → ne jamais réutiliser le kType du véhicule précédent
 
     async function init() {
       // Швидкий шлях: home-inner.tsx зберігає повний SearchResult у sessionStorage перед redirect,
@@ -223,7 +229,7 @@ export default function SearchResultsPage() {
             setBaseStockResults(data.stockResults ?? []);
             setBaseBrakeVariants(data.brakeVariants ?? {});
             setCachedTotal(data.totalFromTecDoc);
-            setResolvedKType(data.kTypeNumber);
+            resolvedKTypeRef.current = data.kTypeNumber;
             setLoading(false);
             return;
           } catch {}
@@ -240,7 +246,7 @@ export default function SearchResultsPage() {
           setBaseStockResults(sr.stockResults ?? []);
           setBaseBrakeVariants(sr.brakeVariants ?? {});
           setCachedTotal(sr.totalFromTecDoc);
-          setResolvedKType(sr.kTypeNumber);
+          resolvedKTypeRef.current = sr.kTypeNumber;
         }
       } catch {
         setError("Erreur de connexion au serveur");

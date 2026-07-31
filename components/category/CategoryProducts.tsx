@@ -66,7 +66,7 @@ interface Props {
 const ORANGE = '#FF6B00';
 
 export default function CategoryProducts({ slug, sub, currentPage, subcategories }: Props) {
-  const { selectedVehicle } = useVehicle();
+  const { selectedVehicle, hydrated } = useVehicle();
   const [data, setData]         = useState<ApiResponse | null>(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
@@ -83,6 +83,10 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
 
   useEffect(() => {
     if (!sub) return; // вид індексу — не завантажувати продукти без підкатегорії
+    // Attendre la relecture de localStorage : sinon le 1er rendu partait SANS ktype (chemin non filtré,
+    // coûteux) et l'hydratation en déclenchait aussitôt un 2e AVEC ktype, le 1er étant jeté.
+    // 1 seul appel désormais, dans les deux cas (véhicule enregistré ou non).
+    if (!hydrated) return;
     let ignore = false; // garde anti-stale (le chip clické peut relancer avant la fin du précédent)
 
     // Скидання UI при зміні навігації (sub/page/авто). Це навмисний reset, не похідний стан:
@@ -108,7 +112,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
       .catch(() => { if (!ignore) setError("Erreur de connexion au serveur."); })
       .finally(() => { if (!ignore) setLoading(false); });
     return () => { ignore = true; };
-  }, [slug, sub, currentPage, selectedVehicle?.kTypeNumber, selectedVariant]);
+  }, [slug, sub, currentPage, selectedVehicle?.kTypeNumber, selectedVariant, hydrated]);
 
   function buildHref(page: number) {
     const sp = new URLSearchParams();
