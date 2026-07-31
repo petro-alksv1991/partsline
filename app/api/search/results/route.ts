@@ -66,7 +66,9 @@ export interface StockProduct {
   imageUrl?: string;
   categoryId: number;
   compatibilityUncertain?: boolean; // score=0 : OEM збігся, але інша родина двигуна
-  compatibility?: { level: string; label: string | null; firm: boolean }; // MATCHING_V2 : niveau 3-tiers
+  // NB : `compatibility` (niveau 3-tiers) a été retiré — jamais peuplé par toStockProduct ni lu par le
+  // front depuis le passage au commutateur BINAIRE (compatible / caché). Les niveaux « probable /
+  // incertain » n'existent plus côté produit.
 }
 
 export interface UnifiedSearchResponse {
@@ -86,13 +88,10 @@ export interface UnifiedSearchResponse {
   }>;
   totalFromTecDoc: number;
   catalogResults: Array<{
-    dataSupplierId: number;
+    dataSupplierId: number;   // clé React côté front
     articleNumber: string;
-    mfrId: number;
     mfrName: string;
     genericArticleDescription: string;
-    genericArticleId: number;
-    legacyArticleId: number;
     imageUrl?: string;
   }>;
   stockResults: StockProduct[];
@@ -485,7 +484,10 @@ export async function POST(req: Request) {
         ok: true, kTypeNumber, allVehicles,
         vehicle: { carName, mfrName, details: vehicleDetails },
         assemblyGroups, totalFromTecDoc,
-        catalogResults: tecDocArticles.map(a => ({ dataSupplierId: a.dataSupplierId, articleNumber: a.articleNumber, mfrId: a.mfrId, mfrName: a.mfrName, genericArticleDescription: a.genericArticleDescription ?? '', genericArticleId: a.genericArticleId ?? 0, legacyArticleId: a.legacyArticleId || 0, imageUrl: a.imageUrl })),
+        // mfrId / genericArticleId / legacyArticleId retirés : aucun rendu ne les lit (CatalogArticleCard
+        // n'utilise que imageUrl, genericArticleDescription, mfrName, articleNumber ; dataSupplierId sert
+        // de clé React et RESTE). Identifiants internes TecDoc → inutiles au navigateur.
+        catalogResults: tecDocArticles.map(a => ({ dataSupplierId: a.dataSupplierId, articleNumber: a.articleNumber, mfrName: a.mfrName, genericArticleDescription: a.genericArticleDescription ?? '', imageUrl: a.imageUrl })),
         stockResults: [...universalV2, ...specificV2],
         visQuotaRemaining,
         ...(Object.keys(brakeVariantsBySlug).length ? { brakeVariants: brakeVariantsBySlug } : {}),
@@ -629,13 +631,10 @@ export async function POST(req: Request) {
     assemblyGroups,
     totalFromTecDoc,
     catalogResults: tecDocArticles.map(a => ({
-      dataSupplierId:            a.dataSupplierId,
+      dataSupplierId:            a.dataSupplierId,   // clé React côté front
       articleNumber:             a.articleNumber,
-      mfrId:                     a.mfrId,
       mfrName:                   a.mfrName,
       genericArticleDescription: a.genericArticleDescription ?? '',
-      genericArticleId:          a.genericArticleId ?? 0,
-      legacyArticleId:           a.legacyArticleId || 0,
       imageUrl:                  a.imageUrl,
     })),
     stockResults,

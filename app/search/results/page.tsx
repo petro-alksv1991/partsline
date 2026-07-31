@@ -34,13 +34,10 @@ interface GroupedCategory {
 
 // Спрощена версія TecDocArticle для UI — без oemNumbers (вони вже використані для cross-match на сервері)
 interface CatalogArticle {
-  dataSupplierId: number;
+  dataSupplierId: number;   // sert de clé React (avec articleNumber)
   articleNumber: string;
-  mfrId: number;
   mfrName: string;
   genericArticleDescription: string;
-  genericArticleId: number;
-  legacyArticleId: number;
   imageUrl?: string;
 }
 
@@ -419,15 +416,21 @@ export default function SearchResultsPage() {
     return result.catalogResults.filter(a => a.mfrName === brandFilter);
   }, [result, brandFilter]);
 
-  /** Кількість товарів на складі за категорією БД (ключ — categoryId). */
+  /** Кількість товарів на складі за категорією БД (ключ — categoryId).
+   *  UNE seule passe sur le stock (histogramme par categoryId) au lieu d'un `.filter()` complet par
+   *  parent ET par enfant (~130 passes sur plusieurs centaines de produits). Résultat identique. */
   const dbStockCounts = useMemo(() => {
+    const byCat = new Map<number, number>();
+    for (const p of baseStockResults) byCat.set(p.categoryId, (byCat.get(p.categoryId) ?? 0) + 1);
     const counts: Record<number, number> = {};
     for (const parent of DB_PARENT_CATEGORIES) {
-      const allIds = [parent.id, ...parent.childIds];
-      counts[parent.id] = baseStockResults.filter(p => allIds.includes(p.categoryId)).length;
+      let total = byCat.get(parent.id) ?? 0;
       for (const childId of parent.childIds) {
-        counts[childId] = baseStockResults.filter(p => p.categoryId === childId).length;
+        const c = byCat.get(childId) ?? 0;
+        counts[childId] = c;
+        total += c;
       }
+      counts[parent.id] = total;
     }
     return counts;
   }, [baseStockResults]);
@@ -714,9 +717,12 @@ export default function SearchResultsPage() {
                 </div>
               )}
               {displayedStock.length > 0 ? (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {displayedStock.map(p => <StockProductCard key={p.id} product={p} />)}
-                </div>
+                // `key` = signature du filtrage courant : un changement de catégorie / variante / tri
+                // remonte le composant, ce qui remet le compteur d'affichage à zéro sans useEffect.
+                <StockGrid
+                  key={`${activeDbParentId}-${activeDbChildId}-${selectedVariant}-${sortOrder}`}
+                  products={displayedStock}
+                />
               ) : (
                 <div className="p-6 rounded-xl bg-gray-50 border text-gray-600">
                   {activeDbCategoryName
@@ -1053,6 +1059,13 @@ function CatalogSidebar({
 }) {
   const MAX_GROUPS = 10;
   const visible = showAll ? groupedCategories : groupedCategories.slice(0, MAX_GROUPS);
+  // Histogramme categoryId → nb de produits, calculé UNE fois. Avant : un `.filter()` complet du stock
+  // par sous-catégorie rendue, en pleine phase de rendu (O(catégories × stock) à chaque re-render).
+  const stockCountByCat = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const p of baseStockResults) m.set(p.categoryId, (m.get(p.categoryId) ?? 0) + 1);
+    return m;
+  }, [baseStockResults]);
 
   return (
     <div className="rounded-2xl border border-gray-200 overflow-hidden bg-white">
@@ -1091,14 +1104,14 @@ function CatalogSidebar({
               {/* Children */}
               {isExpanded && (
                 <div className="bg-gray-50">
-                  {group.children
+                  {/* copie avant tri : `.sort()` mute en place — trier `group.children` directement
+                      modifiait le tableau issu de l'état `cachedGroups` PENDANT le rendu. */}
+                  {[...group.children]
                     .sort((a, b) => b.count - a.count)
                     .map(child => {
                       const isActive    = activeTecDocNodeId === child.assemblyGroupNodeId;
                       const dbCatId     = TECDOC_TO_DB_CATEGORY[child.assemblyGroupName];
-                      const stockBadge  = dbCatId != null
-                        ? baseStockResults.filter(p => p.categoryId === dbCatId).length
-                        : 0;
+                      const stockBadge  = dbCatId != null ? (stockCountByCat.get(dbCatId) ?? 0) : 0;
 
                       return (
                         <div
@@ -1229,6 +1242,39 @@ function VehicleInfoBlock({
 }
 
 // ─── Stock Product Card ───────────────────────────────────────────────────────
+
+/**
+ * Grille « En stock » — rendu INCRÉMENTAL. L'onglet rendait d'un coup TOUS les produits compatibles
+ * (plus les catégories universelles, jamais filtrées par véhicule) : seul rendu non borné du parcours.
+ * On n'affiche que les `STOCK_PAGE` premiers, le reste à la demande.
+ * Le filtrage/tri reste appliqué à la liste COMPLÈTE (on ne coupe qu'à l'affichage) et le total annoncé
+ * reste le vrai total → aucun changement de comportement, juste moins de DOM au premier rendu.
+ */
+const STOCK_PAGE = 24;
+function StockGrid({ products }: { products: StockProduct[] }) {
+  const [visible, setVisible] = useState(STOCK_PAGE);
+  const shown = products.length <= visible ? products : products.slice(0, visible);
+  const remaining = products.length - shown.length;
+
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {shown.map(p => <StockProductCard key={p.id} product={p} />)}
+      </div>
+      {remaining > 0 && (
+        <div className="mt-6 flex flex-col items-center gap-2">
+          <button
+            onClick={() => setVisible(v => v + STOCK_PAGE)}
+            className="px-6 py-2.5 rounded-full border border-gray-300 text-sm font-medium text-gray-700 hover:border-gray-500 transition-colors"
+          >
+            Voir plus ({remaining})
+          </button>
+          <span className="text-xs text-gray-500">{shown.length} sur {products.length} pièces affichées</span>
+        </div>
+      )}
+    </>
+  );
+}
 
 function StockProductCard({ product }: { product: StockProduct }) {
   const total = product.quantityStore + product.quantityStock;
