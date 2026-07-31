@@ -79,14 +79,34 @@ type RawArticle = { articleNumber: string; mfrId?: number; mfrName?: string; oem
 // (getVersion, не застарілий getPegasusVersionInfo2) + без циклу імпортів. Ре-експорт для сумісності
 // (cache.ts імпортує getTecdocVersion саме звідси).
 export { getTecdocVersion } from './tecdoc-version';
+import { getTecdocVersion } from './tecdoc-version';   // usage interne (clé du cache engineIds)
 
 // Резолюція двигунів (engineIds) — type:'P' резолвить VP І LCV (доведено Transit 101110 + Mégane 117855).
+//
+// CACHE MÉMOIRE (kType → engineIds), clé de version TecDoc — même stratégie d'invalidation que tous les
+// autres caches du matching. Sans lui, CHAQUE recherche payait un getLinkageTargets (~200-400 ms), même
+// tout-en-cache par ailleurs : la liste des moteurs d'un kType ne bouge qu'au refresh des données TecDoc.
+// Deux garde-fous :
+//   • uniquement avec le transport PAR DÉFAUT — un `post` injecté (tests, scripts d'audit) n'est jamais
+//     servi depuis le cache et n'y écrit pas → isolation des mesures préservée ;
+//   • on ne mémorise PAS un résultat vide (échec réseau → [] ) pour ne pas figer une panne transitoire
+//     sur toute la vie du process.
+const memEngineIds = new Map<number, { v: string; ids: number[] }>();
 export async function getEngineIds(kType: number, post: Poster = defaultPost): Promise<number[]> {
+  const cacheable = post === defaultPost;
+  const version = cacheable ? await getTecdocVersion().catch(() => '') : '';
+  if (cacheable) {
+    const hit = memEngineIds.get(kType);
+    if (hit && hit.v === version) return hit.ids;
+  }
   const { provider } = cfg();
   const j = await post({ getLinkageTargets: { linkageTargetCountry: 'fr', lang: 'fr', provider, linkageTargetIds: { type: 'P', id: kType }, perPage: 5, page: 1 } }).catch(() => null);
   const engines = j?.linkageTargets?.[0]?.engines;
-  return Array.isArray(engines) ? engines.map((e: any) => e?.id).filter((x: any): x is number => typeof x === 'number') : [];
+  const ids = Array.isArray(engines) ? engines.map((e: any) => e?.id).filter((x: any): x is number => typeof x === 'number') : [];
+  if (cacheable && ids.length) memEngineIds.set(kType, { v: version, ids });
+  return ids;
 }
+export function clearEngineIdsCache(): void { memEngineIds.clear(); }
 
 // Отримує ВСІ артикули (linkageTargetId, type, nodeIds) з реальною пагінацією.
 async function fetchAllArticles(linkageTargetId: number, linkageTargetType: 'P' | 'M', nodeIds: number[], post: Poster): Promise<{ articles: RawArticle[]; pages: number; hardCapped: boolean }> {
