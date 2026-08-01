@@ -1,6 +1,5 @@
 'use server';
 
-import moment from 'moment';
 import { prisma } from '@/lib/prisma';
 import logger from '@/lib/logger';
 import { getServerSession } from 'next-auth';
@@ -209,18 +208,6 @@ export async function getAppointmentUserInfo(): Promise<AppointmentUserInfo> {
   };
 }
 
-function buildScheduleDates(date: Date, time: string, durationMinutes: number) {
-  const [hours, minutes] = time.split(':').map(Number);
-  const start = moment(date)
-    .hour(hours)
-    .minute(minutes)
-    .second(0)
-    .millisecond(0)
-    .toDate();
-  const end = moment(start).add(durationMinutes, 'minutes').toDate();
-  return { start, end };
-}
-
 async function isSlotBooked(startDate: Date, endDate: Date): Promise<boolean> {
   const conflict = await prisma.schedule.findFirst({
     where: {
@@ -245,7 +232,7 @@ async function createScheduleFromInput(input: CreateAppointmentInput, action: st
     return StatusAction.error(message);
   }
 
-  const { serviceTypeId, date, time, appointmentName, phone, carNumber } = parsed.data;
+  const { serviceTypeId, startDate: startDateInput, appointmentName, phone, carNumber } = parsed.data;
 
   const serviceType = await prisma.serviceType.findUnique({
     where: { id: serviceTypeId },
@@ -257,13 +244,9 @@ async function createScheduleFromInput(input: CreateAppointmentInput, action: st
     return StatusAction.error('Service introuvable');
   }
 
-  const selectedDate = new Date(date);
-  if (Number.isNaN(selectedDate.getTime())) {
-    return StatusAction.error('Date invalide');
-  }
-
+  const startDate = new Date(startDateInput);
   const durationMinutes = serviceType.duration > 0 ? serviceType.duration * 60 : DEFAULT_EVENT_DURATION;
-  const { start: startDate, end: endDate } = buildScheduleDates(selectedDate, time, durationMinutes);
+  const endDate = new Date(startDate.getTime() + durationMinutes * 60_000);
 
   if (await isSlotBooked(startDate, endDate)) {
     log.warn({ startDate, endDate }, 'Appointment slot already booked');

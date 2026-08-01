@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState, useTransition } from 'react';
+import { useCallback, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
@@ -12,6 +12,7 @@ import { ServiceSelection } from '@/components/account/make-appointment/service-
 import {
   DateTimeSelection,
   isDateTimeStepComplete,
+  toBookedSlots,
 } from '@/components/account/make-appointment/date-time-selection';
 import { CustomerInfoForm } from '@/components/account/make-appointment/customer-info-form';
 import { cn } from '@/lib/utils';
@@ -20,6 +21,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { createGuestAppointment } from '@/actions/appointment.action';
 import type { BookedScheduleItem, ServiceTypeItem } from '@/actions/appointment.action';
 import type { CustomerInfoFormValues } from '@/validators/appointment.schema';
+import { combineBusinessDateAndTime } from '@/utils/common/business-time.utils';
 import { Status } from '@/utils/common/status-action.utils';
 
 const GUEST_STEPS = APPOINTMENT_STEPS.slice(0, 3);
@@ -48,12 +50,13 @@ export function GuestAppointmentForm({
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isPending, startTransition] = useTransition();
 
+  const bookedSlots = useMemo(() => toBookedSlots(bookedSchedules), [bookedSchedules]);
   const selectedService = serviceTypes.find((service) => service.id === selectedServiceId);
   const serviceDuration = selectedService?.duration ? selectedService.duration * 60 : undefined;
   const canProceedFromStep2 = isDateTimeStepComplete(
     selectedDate,
     selectedTime,
-    bookedSchedules,
+    bookedSlots,
     serviceDuration,
   );
 
@@ -83,8 +86,7 @@ export function GuestAppointmentForm({
     startTransition(async () => {
       const result = await createGuestAppointment({
         serviceTypeId: selectedServiceId,
-        date: selectedDate.toISOString(),
-        time: selectedTime,
+        startDate: combineBusinessDateAndTime(selectedDate, selectedTime).toISOString(),
         ...customerInfo,
       });
 
@@ -167,7 +169,7 @@ export function GuestAppointmentForm({
               <DateTimeSelection
                 selectedDate={selectedDate}
                 selectedTime={selectedTime}
-                bookedSchedules={bookedSchedules}
+                bookedSlots={bookedSlots}
                 serviceDuration={serviceDuration}
                 onDateChange={handleDateChange}
                 onTimeChange={setSelectedTime}

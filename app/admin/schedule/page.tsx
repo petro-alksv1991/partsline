@@ -20,6 +20,13 @@ import {
 } from '@/actions/admin/schedule.action'
 import { type CalendarEvent, type EventFormData } from '@/types/schedule.type'
 import { DEFAULT_EVENT_DURATION } from '@/validators/schedule.schema'
+import {
+  addMinutes,
+  BUSINESS_TIME_ZONE,
+  businessNow,
+  combineBusinessDateAndTime,
+  toBusinessTime,
+} from '@/utils/common/business-time.utils'
 import { toast } from 'sonner'
 import { Status } from '@/utils/common/status-action.utils'
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
@@ -44,8 +51,8 @@ function mapScheduleToEvent(schedule: Awaited<ReturnType<typeof getSchedules>>[n
   return {
     id: schedule.id,
     title: buildEventTitle(schedule.name, schedule.serviceTypeName),
-    start: new Date(schedule.startDate),
-    end: new Date(schedule.endDate),
+    start: toBusinessTime(schedule.startDate),
+    end: toBusinessTime(schedule.endDate),
     color,
     data: {
       carNumber: schedule.carNumber,
@@ -67,24 +74,19 @@ function createDayTime(hours: number, minutes: number): Date {
   return date
 }
 
+/** Turns the wall clock picked in the calendar into the stored instants. */
 function buildScheduleDates(date: Date, time: string, durationMinutes: number) {
-  const [hours, minutes] = time.split(':').map(Number)
-  const start = moment(date)
-    .hour(hours)
-    .minute(minutes)
-    .second(0)
-    .millisecond(0)
-    .toDate()
-  const end = moment(start).add(durationMinutes, 'minutes').toDate()
+  const start = combineBusinessDateAndTime(date, time)
+  const end = addMinutes(start, durationMinutes)
   return { start, end }
 }
 
 function getDefaultTime() {
-  return moment().format('HH:mm')
+  return moment(businessNow()).format('HH:mm')
 }
 
 function resolveSlotDateTime(slot: SlotInfo, view: (typeof Views)[keyof typeof Views]) {
-  const now = moment()
+  const now = moment(businessNow())
   let mStart = moment(slot.start)
   let mEnd = moment(slot.end)
 
@@ -111,7 +113,7 @@ export default function SchedulePage() {
   const { openModal } = useModal()
   const [isPending, startTransition] = useTransition()
   const [events, setEvents] = useState<CalendarEvent[]>([])
-  const [date, setDate] = useState(() => new Date())
+  const [date, setDate] = useState(() => businessNow())
   const [view, setView] = useState(Views.WEEK)
   const [mounted, setMounted] = useState(false)
 
@@ -310,7 +312,10 @@ export default function SchedulePage() {
   return (
     <div className="flex flex-col gap-4 h-full">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-gray-900">Графік</h1>
+        <div className="flex flex-col">
+          <h1 className="text-xl font-semibold text-gray-900">Графік</h1>
+          <p className="text-sm text-gray-500">Час у таймзоні {BUSINESS_TIME_ZONE}</p>
+        </div>
         <Button onClick={handleAddEvent} disabled={isPending}>
           <PlusIcon data-icon="inline-start" />
           Додати запис

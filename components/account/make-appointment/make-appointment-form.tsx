@@ -1,12 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import moment from 'moment';
 import { AppointmentStepper } from '@/components/account/make-appointment/appointment-stepper';
 import { ServiceSelection } from '@/components/account/make-appointment/service-selection';
-import { DateTimeSelection, isDateTimeStepComplete } from '@/components/account/make-appointment/date-time-selection';
+import {
+  DateTimeSelection,
+  isDateTimeStepComplete,
+  toBookedSlots,
+} from '@/components/account/make-appointment/date-time-selection';
 import { CustomerInfoForm } from '@/components/account/make-appointment/customer-info-form';
 import { ConfirmationStep } from '@/components/account/make-appointment/confirmation-step';
 import { cn } from '@/lib/utils';
@@ -23,6 +27,7 @@ import type {
   ServiceTypeItem,
 } from '@/actions/appointment.action';
 import type { CustomerInfoFormValues } from '@/validators/appointment.schema';
+import { combineBusinessDateAndTime, toBusinessTime } from '@/utils/common/business-time.utils';
 import { Status } from '@/utils/common/status-action.utils';
 
 const PENDING_APPOINTMENT_STORAGE_KEY = 'partsline-pending-appointment-id';
@@ -36,7 +41,7 @@ type MakeAppointmentFormProps = {
 };
 
 function restoreFormFromAppointment(appointment: PendingAppointmentItem) {
-  const startDate = new Date(appointment.startDate);
+  const startDate = toBusinessTime(appointment.startDate);
 
   return {
     selectedServiceId: appointment.serviceTypeId,
@@ -144,12 +149,13 @@ export function MakeAppointmentForm({
     return () => window.clearInterval(intervalId);
   }, [pendingAppointment, step]);
 
+  const bookedSlots = useMemo(() => toBookedSlots(bookedSchedules), [bookedSchedules]);
   const selectedService = serviceTypes.find((service) => service.id === selectedServiceId);
   const serviceDuration = selectedService?.duration ? selectedService.duration * 60 : undefined;
   const canProceedFromStep2 = isDateTimeStepComplete(
     selectedDate,
     selectedTime,
-    bookedSchedules,
+    bookedSlots,
     serviceDuration,
   );
   const canFinish =
@@ -181,8 +187,7 @@ export function MakeAppointmentForm({
     startTransition(async () => {
       const result = await createAppointment({
         serviceTypeId: selectedServiceId,
-        date: selectedDate.toISOString(),
-        time: selectedTime,
+        startDate: combineBusinessDateAndTime(selectedDate, selectedTime).toISOString(),
         ...customerInfo,
       });
 
@@ -257,7 +262,7 @@ export function MakeAppointmentForm({
               <DateTimeSelection
                 selectedDate={selectedDate}
                 selectedTime={selectedTime}
-                bookedSchedules={bookedSchedules}
+                bookedSlots={bookedSlots}
                 serviceDuration={serviceDuration}
                 onDateChange={handleDateChange}
                 onTimeChange={setSelectedTime}

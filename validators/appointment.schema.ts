@@ -13,8 +13,7 @@ export type CustomerInfoFormValues = z.infer<typeof customerInfoSchema>;
 
 export const createAppointmentSchema = customerInfoSchema.extend({
   serviceTypeId: z.number().int().positive(),
-  date: z.string().min(1, 'La date est requise'),
-  time: z.string().regex(/^\d{2}:\d{2}$/, 'Heure invalide'),
+  startDate: z.iso.datetime('Date invalide'),
 });
 
 export type CreateAppointmentInput = z.infer<typeof createAppointmentSchema>;

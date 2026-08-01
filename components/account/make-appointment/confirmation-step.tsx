@@ -4,6 +4,7 @@ import moment from 'moment';
 import { CheckCircle2, Clock, XCircle } from 'lucide-react';
 import type { PendingAppointmentItem } from '@/actions/appointment.action';
 import { cn } from '@/lib/utils';
+import { toBusinessTime } from '@/utils/common/business-time.utils';
 
 type ConfirmationStepProps = {
   appointment: PendingAppointmentItem;
@@ -40,7 +41,7 @@ export function ConfirmationStep({ appointment }: ConfirmationStepProps) {
   const statusKey = appointment.status ?? 'pending';
   const config = STATUS_CONFIG[statusKey];
   const Icon = config.icon;
-  const startDate = moment(appointment.startDate);
+  const startDate = moment(toBusinessTime(appointment.startDate));
 
   return (
     <section className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:gap-4 sm:p-6">
