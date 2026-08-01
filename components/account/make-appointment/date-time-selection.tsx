@@ -9,7 +9,7 @@ import type { BookedScheduleItem } from '@/actions/appointment.action';
 
 moment.locale('fr');
 
-const DEFAULT_SLOT_DURATION_MINUTES = 30;
+const SLOT_DURATION_MINUTES = 30;
 
 const TIME_SLOTS = [
   '08:00',
@@ -68,47 +68,33 @@ function isPastOrSunday(date: Date): boolean {
   return day.isBefore(today, 'day') || day.day() === 0;
 }
 
-function isTimeSlotBooked(
-  date: Date,
-  time: string,
-  bookedSlots: BookedSlot[],
-  durationMinutes: number = DEFAULT_SLOT_DURATION_MINUTES,
-): boolean {
+/** Seul le créneau réellement occupé est bloqué : un service plus long qui
+ * déborderait sur un rendez-vous suivant est refusé côté serveur. */
+function isTimeSlotBooked(date: Date, time: string, bookedSlots: BookedSlot[]): boolean {
   const [hours, minutes] = time.split(':').map(Number);
   const slotStart = moment(date).hour(hours).minute(minutes).second(0).millisecond(0);
-  const slotEnd = slotStart.clone().add(durationMinutes, 'minutes');
+  const slotEnd = slotStart.clone().add(SLOT_DURATION_MINUTES, 'minutes');
 
   return bookedSlots.some(
     ({ start, end }) => slotStart.isBefore(end) && slotEnd.isAfter(start),
   );
 }
 
-function getAvailableTimeSlots(
-  date: Date,
-  bookedSlots: BookedSlot[],
-  durationMinutes: number = DEFAULT_SLOT_DURATION_MINUTES,
-): TimeSlot[] {
-  return TIME_SLOTS.filter((time) => !isTimeSlotBooked(date, time, bookedSlots, durationMinutes));
+function getAvailableTimeSlots(date: Date, bookedSlots: BookedSlot[]): TimeSlot[] {
+  return TIME_SLOTS.filter((time) => !isTimeSlotBooked(date, time, bookedSlots));
 }
 
-function isDateFullyBooked(
-  date: Date,
-  bookedSlots: BookedSlot[],
-  durationMinutes: number = DEFAULT_SLOT_DURATION_MINUTES,
-): boolean {
-  return getAvailableTimeSlots(date, bookedSlots, durationMinutes).length === 0;
+function isDateFullyBooked(date: Date, bookedSlots: BookedSlot[]): boolean {
+  return getAvailableTimeSlots(date, bookedSlots).length === 0;
 }
 
-function createIsDateDisabled(
-  bookedSlots: BookedSlot[],
-  durationMinutes: number = DEFAULT_SLOT_DURATION_MINUTES,
-) {
+function createIsDateDisabled(bookedSlots: BookedSlot[]) {
   return (date: Date): boolean => {
     if (isPastOrSunday(date)) {
       return true;
     }
 
-    return isDateFullyBooked(date, bookedSlots, durationMinutes);
+    return isDateFullyBooked(date, bookedSlots);
   };
 }
 
@@ -118,13 +104,12 @@ export function isDateTimeStepComplete(
   selectedDate: Date | null,
   selectedTime: string | null,
   bookedSlots: BookedSlot[] = [],
-  durationMinutes: number = DEFAULT_SLOT_DURATION_MINUTES,
 ): boolean {
   return (
     selectedDate !== null &&
     selectedTime !== null &&
     TIME_SLOTS.includes(selectedTime as TimeSlot) &&
-    !isTimeSlotBooked(selectedDate, selectedTime, bookedSlots, durationMinutes)
+    !isTimeSlotBooked(selectedDate, selectedTime, bookedSlots)
   );
 }
 
@@ -132,7 +117,6 @@ type DateTimeSelectionProps = {
   selectedDate: Date | null;
   selectedTime: string | null;
   bookedSlots: BookedSlot[];
-  serviceDuration?: number;
   onDateChange: (date: Date) => void;
   onTimeChange: (time: string) => void;
 };
@@ -141,11 +125,10 @@ export function DateTimeSelection({
   selectedDate,
   selectedTime,
   bookedSlots,
-  serviceDuration = DEFAULT_SLOT_DURATION_MINUTES,
   onDateChange,
   onTimeChange,
 }: DateTimeSelectionProps) {
-  const isDateDisabled = createIsDateDisabled(bookedSlots, serviceDuration);
+  const isDateDisabled = createIsDateDisabled(bookedSlots);
   const formattedSelectedDate = selectedDate
     ? moment(selectedDate).format('dddd D MMMM YYYY')
     : 'Sélectionnez une date';
@@ -188,8 +171,7 @@ export function DateTimeSelection({
             {TIME_SLOTS.map((time) => {
               const isSelected = selectedTime === time;
               const isBooked =
-                selectedDate !== null &&
-                isTimeSlotBooked(selectedDate, time, bookedSlots, serviceDuration);
+                selectedDate !== null && isTimeSlotBooked(selectedDate, time, bookedSlots);
               const isDisabled = !selectedDate || isBooked;
 
               return (

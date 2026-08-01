@@ -52,13 +52,7 @@ export function GuestAppointmentForm({
 
   const bookedSlots = useMemo(() => toBookedSlots(bookedSchedules), [bookedSchedules]);
   const selectedService = serviceTypes.find((service) => service.id === selectedServiceId);
-  const serviceDuration = selectedService?.duration ? selectedService.duration * 60 : undefined;
-  const canProceedFromStep2 = isDateTimeStepComplete(
-    selectedDate,
-    selectedTime,
-    bookedSlots,
-    serviceDuration,
-  );
+  const canProceedFromStep2 = isDateTimeStepComplete(selectedDate, selectedTime, bookedSlots);
 
   const handleDateChange = (date: Date) => {
     setSelectedDate(date);
@@ -170,7 +164,6 @@ export function GuestAppointmentForm({
                 selectedDate={selectedDate}
                 selectedTime={selectedTime}
                 bookedSlots={bookedSlots}
-                serviceDuration={serviceDuration}
                 onDateChange={handleDateChange}
                 onTimeChange={setSelectedTime}
               />

@@ -39,6 +39,11 @@ export type PendingAppointmentItem = {
   serviceTypeName: string | null;
 };
 
+/** Confirmés (ACCEPTED) et en attente / créés par l'admin (null) occupent le créneau. */
+const BLOCKING_SCHEDULE_STATUS = {
+  OR: [{ status: 'ACCEPTED' as const }, { status: null }],
+};
+
 function normalizePhone(phone: string): string {
   return phone.replace(/\D/g, '');
 }
@@ -111,7 +116,7 @@ export async function getBookedSchedules(): Promise<BookedScheduleItem[]> {
 
   const schedules = await prisma.schedule.findMany({
     where: {
-      status: 'ACCEPTED',
+      ...BLOCKING_SCHEDULE_STATUS,
       endDate: { gte: new Date() },
     },
     select: {
@@ -211,7 +216,7 @@ export async function getAppointmentUserInfo(): Promise<AppointmentUserInfo> {
 async function isSlotBooked(startDate: Date, endDate: Date): Promise<boolean> {
   const conflict = await prisma.schedule.findFirst({
     where: {
-      status: 'ACCEPTED',
+      ...BLOCKING_SCHEDULE_STATUS,
       startDate: { lt: endDate },
       endDate: { gt: startDate },
     },
