@@ -20,6 +20,7 @@ docs/.*.json
 # Règle : scripts/ et docs/ ignorés PAR DÉFAUT. Le tooling V4 PÉRENNE (pipeline de build + suite de
 # non-régression + doctrine + runbook) est ré-inclus explicitement ci-dessous. Cf. scripts/README.md.
 /scripts/*
+!/scripts/fix_schedule_timezone.ts
 !/scripts/README.md
 !/scripts/v4_build_index.py
 !/scripts/shafer_cross_pipeline.py
