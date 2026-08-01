@@ -1,52 +1,54 @@
-'use client'
+'use client';
 
-import 'react-big-calendar/lib/css/react-big-calendar.css'
-import './calendar.css'
-import { Calendar, momentLocalizer, Views, SlotInfo } from 'react-big-calendar'
-import moment from 'moment'
-import 'moment/locale/uk'
-import { useState, useCallback, useMemo, useEffect, useTransition } from 'react'
+import 'react-big-calendar/lib/css/react-big-calendar.css';
+import './calendar.css';
+import { Calendar, momentLocalizer, Views, SlotInfo } from 'react-big-calendar';
+import moment from 'moment';
+import 'moment/locale/uk';
+import { useState, useCallback, useMemo, useEffect, useTransition } from 'react';
 
-moment.locale('uk')
-import { useModal } from '@/context/ModalContext'
-import { EventModal } from '@/components/schedule/EventModal'
-import { Button } from '@/components/ui/button'
+moment.locale('uk');
+import { useModal } from '@/context/ModalContext';
+import { EventModal } from '@/components/schedule/EventModal';
+import { Button } from '@/components/ui/button';
 import {
   getSchedules,
   createSchedule,
   updateSchedule,
   deleteSchedule,
   updateScheduleStatus,
-} from '@/actions/admin/schedule.action'
-import { type CalendarEvent, type EventFormData } from '@/types/schedule.type'
-import { DEFAULT_EVENT_DURATION } from '@/validators/schedule.schema'
+} from '@/actions/admin/schedule.action';
+import { type CalendarEvent, type EventFormData } from '@/types/schedule.type';
+import { DEFAULT_EVENT_DURATION } from '@/validators/schedule.schema';
 import {
   addMinutes,
   BUSINESS_TIME_ZONE,
   businessNow,
   combineBusinessDateAndTime,
   toBusinessTime,
-} from '@/utils/common/business-time.utils'
-import { toast } from 'sonner'
-import { Status } from '@/utils/common/status-action.utils'
-import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
-import { PlusIcon } from 'lucide-react'
+} from '@/utils/common/business-time.utils';
+import { toast } from 'sonner';
+import { Status } from '@/utils/common/status-action.utils';
+import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
+import { PlusIcon } from 'lucide-react';
 
-const SCHEDULE_POLL_INTERVAL_MS = 15_000
+const SCHEDULE_POLL_INTERVAL_MS = 15_000;
 
 function buildEventTitle(name: string, serviceTypeName: string | null) {
-  return serviceTypeName ? `${name} · ${serviceTypeName}` : name
+  return serviceTypeName ? `${name} · ${serviceTypeName}` : name;
 }
 
 function getEventColor(status: CalendarEvent['data']['status'], serviceTypeId: number | null) {
-  if (status === 'REJECTED') return '#9ca3af'
-  if (status === 'ACCEPTED') return '#22c55e'
-  if (serviceTypeId !== null) return '#f59e0b'
-  return '#3b82f6'
+  if (status === 'REJECTED') return '#9ca3af';
+  if (status === 'ACCEPTED') return '#22c55e';
+  if (serviceTypeId !== null) return '#f59e0b';
+  return '#3b82f6';
 }
 
-function mapScheduleToEvent(schedule: Awaited<ReturnType<typeof getSchedules>>[number]): CalendarEvent {
-  const color = getEventColor(schedule.status, schedule.serviceTypeId)
+function mapScheduleToEvent(
+  schedule: Awaited<ReturnType<typeof getSchedules>>[number],
+): CalendarEvent {
+  const color = getEventColor(schedule.status, schedule.serviceTypeId);
 
   return {
     id: schedule.id,
@@ -63,42 +65,42 @@ function mapScheduleToEvent(schedule: Awaited<ReturnType<typeof getSchedules>>[n
       serviceTypeId: schedule.serviceTypeId,
       serviceTypeName: schedule.serviceTypeName,
     },
-  }
+  };
 }
 
-const localizer = momentLocalizer(moment)
+const localizer = momentLocalizer(moment);
 
 function createDayTime(hours: number, minutes: number): Date {
-  const date = new Date()
-  date.setHours(hours, minutes, 0, 0)
-  return date
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+  return date;
 }
 
 /** Turns the wall clock picked in the calendar into the stored instants. */
 function buildScheduleDates(date: Date, time: string, durationMinutes: number) {
-  const start = combineBusinessDateAndTime(date, time)
-  const end = addMinutes(start, durationMinutes)
-  return { start, end }
+  const start = combineBusinessDateAndTime(date, time);
+  const end = addMinutes(start, durationMinutes);
+  return { start, end };
 }
 
 function getDefaultTime() {
-  return moment(businessNow()).format('HH:mm')
+  return moment(businessNow()).format('HH:mm');
 }
 
 function resolveSlotDateTime(slot: SlotInfo, view: (typeof Views)[keyof typeof Views]) {
-  const now = moment(businessNow())
-  let mStart = moment(slot.start)
-  let mEnd = moment(slot.end)
+  const now = moment(businessNow());
+  let mStart = moment(slot.start);
+  let mEnd = moment(slot.end);
 
   if (view === Views.MONTH) {
-    const diffDays = mEnd.diff(mStart, 'days')
+    const diffDays = mEnd.diff(mStart, 'days');
     if (diffDays <= 1) {
-      mStart = mStart.hour(now.hour()).minute(now.minute()).second(0)
-      mEnd = mStart.clone().add(DEFAULT_EVENT_DURATION, 'minutes')
+      mStart = mStart.hour(now.hour()).minute(now.minute()).second(0);
+      mEnd = mStart.clone().add(DEFAULT_EVENT_DURATION, 'minutes');
     }
   }
 
-  const duration = Math.max(DEFAULT_EVENT_DURATION, mEnd.diff(mStart, 'minutes'))
+  const duration = Math.max(DEFAULT_EVENT_DURATION, mEnd.diff(mStart, 'minutes'));
 
   return {
     date: mStart.toDate(),
@@ -106,16 +108,16 @@ function resolveSlotDateTime(slot: SlotInfo, view: (typeof Views)[keyof typeof V
     duration,
     start: mStart.toDate(),
     end: mEnd.toDate(),
-  }
+  };
 }
 
 export default function SchedulePage() {
-  const { openModal } = useModal()
-  const [isPending, startTransition] = useTransition()
-  const [events, setEvents] = useState<CalendarEvent[]>([])
-  const [date, setDate] = useState(() => businessNow())
-  const [view, setView] = useState(Views.WEEK)
-  const [mounted, setMounted] = useState(false)
+  const { openModal } = useModal();
+  const [isPending, startTransition] = useTransition();
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [date, setDate] = useState(() => businessNow());
+  const [view, setView] = useState(Views.WEEK);
+  const [mounted, setMounted] = useState(false);
 
   const calendarBounds = useMemo(
     () => ({
@@ -123,44 +125,40 @@ export default function SchedulePage() {
       max: createDayTime(21, 0),
     }),
     [],
-  )
+  );
 
   const fetchEvents = useCallback(() => {
     startTransition(async () => {
       try {
-        const schedules = await getSchedules()
-        setEvents(schedules.map(mapScheduleToEvent))
+        const schedules = await getSchedules();
+        setEvents(schedules.map(mapScheduleToEvent));
       } catch (error) {
-        console.error('[schedule] Failed to fetch events:', error)
+        console.error('[schedule] Failed to fetch events:', error);
       }
-    })
-  }, [startTransition])
+    });
+  }, [startTransition]);
 
   useEffect(() => {
-    setMounted(true)
-    fetchEvents()
-  }, [fetchEvents])
+    setMounted(true);
+    fetchEvents();
+  }, [fetchEvents]);
 
   useEffect(() => {
-    const intervalId = window.setInterval(fetchEvents, SCHEDULE_POLL_INTERVAL_MS)
-    return () => window.clearInterval(intervalId)
-  }, [fetchEvents])
-
+    const intervalId = window.setInterval(fetchEvents, SCHEDULE_POLL_INTERVAL_MS);
+    return () => window.clearInterval(intervalId);
+  }, [fetchEvents]);
 
   const handleNavigate = useCallback((newDate: Date) => {
-    setDate(newDate)
-  }, [])
+    setDate(newDate);
+  }, []);
 
-  const handleViewChange = useCallback(
-    (newView) => {
-      setView(newView)
-    },
-    []
-  )
+  const handleViewChange = useCallback((newView) => {
+    setView(newView);
+  }, []);
 
   const handleCreateEvent = useCallback(
     (data: EventFormData, durationMinutes: number) => {
-      const { start, end } = buildScheduleDates(data.date, data.time, durationMinutes)
+      const { start, end } = buildScheduleDates(data.date, data.time, durationMinutes);
 
       startTransition(async () => {
         const result = await createSchedule({
@@ -170,19 +168,19 @@ export default function SchedulePage() {
           description: data.description,
           startDate: start,
           endDate: end,
-        })
+        });
 
-        if (await handleAdminActionResult(result)) return
+        if (await handleAdminActionResult(result)) return;
 
         if (result.status === Status.ERROR) {
-          toast.error(result.message)
-          return
+          toast.error(result.message);
+          return;
         }
-        fetchEvents()
-      })
+        fetchEvents();
+      });
     },
-    [startTransition, fetchEvents]
-  )
+    [startTransition, fetchEvents],
+  );
 
   const openCreateModal = useCallback(
     (initialData: Partial<EventFormData>, durationMinutes = DEFAULT_EVENT_DURATION) => {
@@ -192,28 +190,28 @@ export default function SchedulePage() {
           durationMinutes={durationMinutes}
           onSave={handleCreateEvent}
         />,
-        { title: 'Створити запис' }
-      )
+        { title: 'Створити запис' },
+      );
     },
-    [openModal, handleCreateEvent]
-  )
+    [openModal, handleCreateEvent],
+  );
 
   const handleSelectSlot = useCallback(
     (slot: SlotInfo) => {
-      const { date: slotDate, time: slotTime, duration } = resolveSlotDateTime(slot, view)
-      openCreateModal({ date: slotDate, time: slotTime }, duration)
+      const { date: slotDate, time: slotTime, duration } = resolveSlotDateTime(slot, view);
+      openCreateModal({ date: slotDate, time: slotTime }, duration);
     },
-    [openCreateModal, view]
-  )
+    [openCreateModal, view],
+  );
 
   const handleAddEvent = useCallback(() => {
-    openCreateModal({ date, time: getDefaultTime() })
-  }, [openCreateModal, date])
+    openCreateModal({ date, time: getDefaultTime() });
+  }, [openCreateModal, date]);
 
   const handleSelectEvent = useCallback(
     (event: CalendarEvent) => {
       const isPendingOnlineRequest =
-        event.data.status === null && event.data.serviceTypeId !== null
+        event.data.status === null && event.data.serviceTypeId !== null;
 
       openModal(
         <EventModal
@@ -227,7 +225,7 @@ export default function SchedulePage() {
           serviceTypeName={event.data.serviceTypeName}
           isPendingOnlineRequest={isPendingOnlineRequest}
           onSave={(data, durationMinutes) => {
-            const { start, end } = buildScheduleDates(data.date, data.time, durationMinutes)
+            const { start, end } = buildScheduleDates(data.date, data.time, durationMinutes);
 
             startTransition(async () => {
               const result = await updateSchedule(event.id, {
@@ -237,57 +235,57 @@ export default function SchedulePage() {
                 description: data.description,
                 startDate: start,
                 endDate: end,
-              })
-              if (await handleAdminActionResult(result)) return
+              });
+              if (await handleAdminActionResult(result)) return;
 
               if (result.status === Status.ERROR) {
-                toast.error(result.message)
-                return
+                toast.error(result.message);
+                return;
               }
-              fetchEvents()
-            })
+              fetchEvents();
+            });
           }}
           onAccept={() => {
             startTransition(async () => {
-              const result = await updateScheduleStatus(event.id, 'ACCEPTED')
-              if (await handleAdminActionResult(result)) return
+              const result = await updateScheduleStatus(event.id, 'ACCEPTED');
+              if (await handleAdminActionResult(result)) return;
 
               if (result.status === Status.ERROR) {
-                toast.error(result.message)
-                return
+                toast.error(result.message);
+                return;
               }
-              toast.success(result.message)
-              fetchEvents()
-            })
+              toast.success(result.message);
+              fetchEvents();
+            });
           }}
           onReject={() => {
             startTransition(async () => {
-              const result = await updateScheduleStatus(event.id, 'REJECTED')
-              if (await handleAdminActionResult(result)) return
+              const result = await updateScheduleStatus(event.id, 'REJECTED');
+              if (await handleAdminActionResult(result)) return;
 
               if (result.status === Status.ERROR) {
-                toast.error(result.message)
-                return
+                toast.error(result.message);
+                return;
               }
-              toast.success(result.message)
-              fetchEvents()
-            })
+              toast.success(result.message);
+              fetchEvents();
+            });
           }}
           onDelete={() => {
             startTransition(async () => {
-              const result = await deleteSchedule(event.id)
-              if (await handleAdminActionResult(result)) return
-              fetchEvents()
-            })
+              const result = await deleteSchedule(event.id);
+              if (await handleAdminActionResult(result)) return;
+              fetchEvents();
+            });
           }}
         />,
         {
           title: isPendingOnlineRequest ? 'Запит на запис' : 'Редагування запису',
         },
-      )
+      );
     },
-    [openModal, startTransition, fetchEvents]
-  )
+    [openModal, startTransition, fetchEvents],
+  );
 
   const { messages } = useMemo(
     () => ({
@@ -307,8 +305,8 @@ export default function SchedulePage() {
         showMore: (total: number) => `+${total} ще`,
       },
     }),
-    []
-  )
+    [],
+  );
   return (
     <div className="flex flex-col gap-4 h-full">
       <div className="flex items-center justify-between">
@@ -350,12 +348,9 @@ export default function SchedulePage() {
             max={calendarBounds.max}
           />
         ) : (
-          <div
-            className="h-full min-h-[580px] animate-pulse rounded-lg bg-gray-100"
-            aria-hidden
-          />
+          <div className="h-full min-h-[580px] animate-pulse rounded-lg bg-gray-100" aria-hidden />
         )}
       </div>
     </div>
-  )
+  );
 }
