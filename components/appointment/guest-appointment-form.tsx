@@ -18,7 +18,7 @@ import { CustomerInfoForm } from '@/components/account/make-appointment/customer
 import { cn } from '@/lib/utils';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { createGuestAppointment } from '@/actions/appointment.action';
+import { createGuestAppointment, getBookedSchedules } from '@/actions/appointment.action';
 import type { BookedScheduleItem, ServiceTypeItem } from '@/actions/appointment.action';
 import type { CustomerInfoFormValues } from '@/validators/appointment.schema';
 import { combineBusinessDateAndTime } from '@/utils/common/business-time.utils';
@@ -39,7 +39,7 @@ type GuestAppointmentFormProps = {
 
 export function GuestAppointmentForm({
   serviceTypes,
-  bookedSchedules,
+  bookedSchedules: initialBookedSchedules,
 }: GuestAppointmentFormProps) {
   const [step, setStep] = useState(1);
   const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
@@ -48,6 +48,8 @@ export function GuestAppointmentForm({
   const [customerInfo, setCustomerInfo] = useState<CustomerInfoFormValues>(EMPTY_CUSTOMER_INFO);
   const [isCustomerInfoValid, setIsCustomerInfoValid] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [bookedSchedules, setBookedSchedules] =
+    useState<BookedScheduleItem[]>(initialBookedSchedules);
   const [isPending, startTransition] = useTransition();
 
   const bookedSlots = useMemo(() => toBookedSlots(bookedSchedules), [bookedSchedules]);
@@ -94,6 +96,7 @@ export function GuestAppointmentForm({
   };
 
   const handleReset = () => {
+    void getBookedSchedules().then(setBookedSchedules);
     setIsSubmitted(false);
     setStep(1);
     setSelectedServiceId(null);

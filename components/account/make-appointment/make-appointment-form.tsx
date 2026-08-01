@@ -19,6 +19,7 @@ import { Spinner } from '@/components/ui/spinner';
 import {
   createAppointment,
   getAppointmentById,
+  getBookedSchedules,
 } from '@/actions/appointment.action';
 import type {
   AppointmentUserInfo,
@@ -58,7 +59,7 @@ function restoreFormFromAppointment(appointment: PendingAppointmentItem) {
 
 export function MakeAppointmentForm({
   serviceTypes,
-  bookedSchedules,
+  bookedSchedules: initialBookedSchedules,
   userInfo,
   initialPendingAppointment,
 }: MakeAppointmentFormProps) {
@@ -89,6 +90,8 @@ export function MakeAppointmentForm({
   const [pendingAppointment, setPendingAppointment] = useState<PendingAppointmentItem | null>(
     initialPendingAppointment,
   );
+  const [bookedSchedules, setBookedSchedules] =
+    useState<BookedScheduleItem[]>(initialBookedSchedules);
   const [isPending, startTransition] = useTransition();
 
   const applyPendingAppointment = useCallback((appointment: PendingAppointmentItem) => {
@@ -217,6 +220,7 @@ export function MakeAppointmentForm({
 
   const handleFinish = () => {
     localStorage.removeItem(PENDING_APPOINTMENT_STORAGE_KEY);
+    void getBookedSchedules().then(setBookedSchedules);
     setPendingAppointment(null);
     setStep(1);
     setSelectedServiceId(null);
