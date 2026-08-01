@@ -88,8 +88,7 @@ export function EventModal({
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <p className="font-medium">Новий онлайн-запис</p>
           <p className="mt-1 text-amber-800">
-            Клієнт надіслав запит на запис
-            {serviceTypeName ? ` (${serviceTypeName})` : ''}. Підтвердіть або відхиліть його.
+            Клієнт надіслав запит на запис. Підтвердіть або відхиліть його.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button type="button" onClick={handleAccept}>
@@ -135,6 +134,19 @@ export function EventModal({
           />
           <FieldError>{errors.time?.message}</FieldError>
         </Field>
+
+        {serviceTypeName && (
+          <Field>
+            <FieldLabel htmlFor="serviceType">Тип послуги</FieldLabel>
+            <Input
+              id="serviceType"
+              value={serviceTypeName}
+              readOnly
+              tabIndex={-1}
+              className="bg-muted cursor-default"
+            />
+          </Field>
+        )}
 
         <Field>
           <FieldLabel htmlFor="carNumber">Номер машини<span className="text-destructive">*</span></FieldLabel>
