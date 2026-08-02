@@ -63,6 +63,8 @@ docs/.*.json
 !/scripts/shafer_ingest.py
 # ── Mesure FN-caps Pegasus (HARD_ARTICLE_CAP) sur grille — read-only, quota-conscient — 2026-07-23 ──
 !/scripts/v4_measure_caps.ts
+# ── Shadow gate dimensionnel local (cotes issues de Product.description) — read-only — 2026-08-02 ──
+!/scripts/v4_shadow_dims.ts
 /docs/*
 # ── Repo docs = STRICT minimum objectif : runbook + baselines CI + denylists (record + régression) + configs build ──
 !/docs/index_builds/

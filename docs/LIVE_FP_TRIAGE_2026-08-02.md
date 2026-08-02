@@ -87,7 +87,56 @@ aujourd'hui en fail-open — et discriminerait les membres d'un groupe d'identit
 c'est précisément la dimension qui les sépare. C'est le seul levier qui attaque la classe §1 sans
 dépendre du fichier Shafer.
 
-## 5. Suite proposée (aucune action prise ici)
+## 5. PROTOTYPE + MESURE SHADOW (fait le 2026-08-02)
+
+`lib/matching/dimension-extract.ts` extrait les cotes du champ `description` (formats Shafer
+« Longueur (A) - 305 » et TecDoc « Longueur [mm] 352 »), en excluant les cotes d'EMBALLAGE en cm qui
+polluent les fiches TecDoc — les confondre avec la pièce produirait des masquages faux. 15 tests sur
+des descriptions réelles.
+
+### Simulation sur les relevés du 2026-08-02 (49 affichages, 8 listings)
+
+Ancres = pièces dont TecDoc atteste le montage (identité propre liée) ; candidats = proxies Shafer.
+
+| | |
+|---|--:|
+| Affichages relevés | 49 |
+| Candidats évalués | 21 |
+| Fail-open (ancrage insuffisant) | 4 |
+| **Masqués (mismatch dimensionnel dur)** | **8** |
+
+Masqués : `SX1845NB`, `SX1845M`, `SX1845MNB` (305×146×87 contre un consensus à 352×265×58),
+`SB24008` (98,7×49 AR), `SB29200` (169,3×74), `SB24007` (165×61,7), `FM4901D` (H118 contre H100),
+`FOE379D` (Ø64/H125 isolé entre deux familles). Conservés : `SX1845` (la bonne variante, 352×265×58),
+`SX2046/NB`, `FM912/914/723D`, `FOE2609`, `FOE153D3`, `FOE339/2D(H)`, `FOE388D`, `SB29192`, `SB29129`.
+
+**Le gate sépare donc les membres d'un groupe d'identité effondré** : `SX1845` est conservé, ses trois
+jumeaux dimensionnellement incompatibles sont masqués — exactement ce qu'aucun autre signal ne sait faire.
+
+### Garde anti-FN découverte PAR la simulation
+
+Première passe : les 4 filtres d'habitacle Shafer du W212 étaient masqués. Or l'unique ancre y est
+FEBI 29871 (H85), la référence qu'Ivan avait lui-même signalée comme aberrante — une ancre isolée et
+douteuse condamnait tout le listing, soit **4 faux négatifs créés par le gate**. D'où la règle
+`MIN_ANCHORS = 2` : sans au moins deux pièces attestées, la catégorie reste en fail-open. Après
+correction, ces 4 produits sont conservés et les 8 masquages restants sont tous adossés à ≥2 ancres
+concordantes.
+
+### À valider avant tout apply
+
+`SB24007` (165×61,7 AV) est masqué sur la hauteur (61,7 contre 67,1 attesté, soit 5,4 mm) : au-delà de
+la tolérance mais dans un ordre de grandeur où une variante génuine reste possible. `FM4901D` s'appuie
+sur des ancres carburant hétérogènes (Ø86,5/H123,8 · Ø87/H100 · Ø92/H125). Ces deux cas doivent passer
+par Andrij avant tout masquage réel.
+
+### Mesure grandeur nature
+
+`scripts/v4_shadow_dims.ts` (READ-ONLY, aucune écriture) :
+- `--coverage-only` : taux de cotes exploitables par catégorie, **sans aucun appel TecDoc** (zéro quota).
+  C'est le plafond de ce que le gate peut juger — à lancer en premier.
+- `--top 50` ou `--ktypes …` : mesure complète (masquages par catégorie + échantillon à valider).
+
+## 6. Suite proposée (aucune action prise ici)
 
 1. Confirmer §2 par explain sur les 5 réfs à `own = 1` (distinguer désaccord TecDoc / relevé pré-flip).
 2. Prototyper l'extracteur de dimensions depuis `description` → mesurer en shadow le nombre de
