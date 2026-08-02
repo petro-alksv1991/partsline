@@ -76,6 +76,7 @@ docs/.*.json
 !/docs/V4_ROLLOUT_RUNBOOK.md
 !/docs/SHAFER_INGEST_PIPELINE.md
 !/docs/LIVE_FP_TRIAGE_2026-08-02.md
+!/docs/SHADOW_DIMS_TOP50.md
 # doctrine matching : leviers d'identité/référence évalués et écartés (POC-INA + supersession) — record pérenne
 !/docs/POC_INA_REFERENCETYPEKEY_2026-07-16.md
 !/docs/POC_SUPERSESSION_NONSHAFER_2026-07-16.md

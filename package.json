@@ -11,6 +11,8 @@
     "postinstall": "prisma generate",
     "seed": "tsx prisma/seeds/seed.ts",
     "v4:regression": "bash scripts/v4_regression.sh",
+    "shadow:dims:coverage": "tsx scripts/v4_shadow_dims.ts --coverage-only",
+    "shadow:dims": "tsx scripts/v4_shadow_dims.ts --top 50 --out docs/SHADOW_DIMS_TOP50.md",
     "v4:rebuild-index": "bash scripts/v4_rebuild_index.sh"
   },
   "dependencies": {
