@@ -130,9 +130,10 @@ export default async function CategoryPage(
           sub={selectedSub}
           currentPage={currentPage}
           subcategories={cat.children.filter(isVisible).map(c => ({
-            slug:  c.slug,
-            name:  c.name,
-            image: (c as Record<string, unknown>).image as string | null ?? null,
+            slug:        c.slug,
+            name:        c.name,
+            description: c.description,
+            image:       c.image ?? null,
           }))}
         />
       </div>

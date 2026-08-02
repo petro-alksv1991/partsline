@@ -52,9 +52,10 @@ interface ApiResponse {
 }
 
 interface Subcategory {
-  slug:   string;
-  name:   string;
-  image?: string | null;
+  slug:        string;
+  name:        string;
+  description?: string | null;
+  image?:      string | null;
 }
 
 interface Props {
@@ -133,6 +134,8 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
     return pages;
   }
 
+  const activeSub = subcategories?.find(s => s.slug === sub);
+
   if (!sub) {
     return (
       <div className="md:col-span-9">
@@ -160,9 +163,16 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                       />
                     )}
                   </div>
-                  <span className="min-w-0 flex-1 text-base font-semibold text-gray-900">
-                    {child.name}
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold text-gray-900">
+                      {child.name}
+                    </span>
+                    {child.description && (
+                      <span className="mt-0.5 block text-sm text-gray-600 line-clamp-2">
+                        {child.description}
+                      </span>
+                    )}
+                  </div>
                   <ChevronRight className="h-5 w-5 shrink-0 text-gray-300" />
                 </Link>
               ))}
@@ -187,9 +197,16 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                       />
                     )}
                   </div>
-                  <span className="min-w-0 flex-1 text-sm font-semibold text-gray-900 group-hover:text-orange-600 transition-colors">
-                    {child.name}
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-gray-900 group-hover:text-orange-600 transition-colors">
+                      {child.name}
+                    </span>
+                    {child.description && (
+                      <span className="mt-1 block text-xs text-gray-600 line-clamp-2">
+                        {child.description}
+                      </span>
+                    )}
+                  </div>
                 </Link>
               ))}
             </div>
@@ -229,9 +246,16 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
       </div>
 
       {sub && (
-        <h2 className="text-xl font-semibold mb-4">
-          {subcategories?.find(s => s.slug === sub)?.name ?? sub}
-        </h2>
+        <>
+          <h2 className="text-xl font-semibold mb-4">
+            {activeSub?.name ?? sub}
+          </h2>
+          {activeSub?.description && (
+            <p className="-mt-3 mb-4 text-sm text-gray-600">
+              {activeSub.description}
+            </p>
+          )}
+        </>
       )}
 
       {loading && (
