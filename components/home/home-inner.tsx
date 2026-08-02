@@ -125,6 +125,12 @@ export function HomeInner({ cats, contact }: Props) {
                   </h3>
                 </Link>
 
+                {cat.description && (
+                  <p className="md:hidden mt-2 text-sm text-gray-600 leading-relaxed">
+                    {cat.description}
+                  </p>
+                )}
+
                 <div className="hidden md:block">
                   <div className="mb-3 relative h-40 rounded-lg bg-gray-100 overflow-hidden">
                     {cat.image ? (
