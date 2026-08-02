@@ -2,7 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronRight, Package } from "lucide-react";
+import { Package } from "lucide-react";
 import { BRANDS } from "@/components/common/Brands";
 import { VehicleSearchWidget } from "@/components/search/VehicleSearchForms";
 import { BannerCarousel } from "@/components/home/banner-carousel";
@@ -91,42 +91,28 @@ export function HomeInner({ cats, contact }: Props) {
           Pièces détachées automobile par famille de produit
         </p>
 
-        <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid gap-4 md:gap-6 md:grid-cols-2 lg:grid-cols-4">
           {cats.map((cat, index) => {
             const subListId = `home-sub-${cat.slug}`;
 
             return (
               <article
                 key={cat.slug}
-                className="rounded-2xl border bg-white p-4 shadow-sm md:shadow-none"
+                className="rounded-2xl bg-white p-4 shadow-md md:border md:shadow-none"
               >
-                <div className="md:hidden flex items-stretch gap-4">
-                  <div className="flex min-w-0 flex-1 flex-col justify-center py-1">
-                    <h3 className="text-base font-bold uppercase leading-snug text-gray-900 break-words">
-                      {cat.title}
-                    </h3>
-                    {cat.description ? (
-                      <p className="mt-2 text-sm leading-relaxed text-gray-600 break-words whitespace-pre-wrap">
-                        {cat.description}
-                      </p>
-                    ) : null}
-                    <Link
-                      href={`/category/${cat.slug}`}
-                      className="mt-4 inline-flex w-fit items-center gap-1 rounded-md bg-orange-600 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-white transition-colors hover:bg-orange-700"
-                    >
-                      Voir
-                      <ChevronRight size={14} aria-hidden />
-                    </Link>
-                  </div>
-                  <div className="relative w-[58%] shrink-0 min-h-52 self-stretch">
+                <Link
+                  href={`/category/${cat.slug}`}
+                  className="md:hidden flex items-center gap-4"
+                >
+                  <div className="relative h-24 w-[42%] shrink-0">
                     {cat.image ? (
                       <Image
                         src={cat.image}
                         alt={cat.title}
                         fill
                         priority={index === 0}
-                        sizes="58vw"
-                        style={{ objectFit: "contain", objectPosition: "center right" }}
+                        sizes="42vw"
+                        style={{ objectFit: "contain", objectPosition: "center left" }}
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center text-orange-600">
@@ -134,7 +120,10 @@ export function HomeInner({ cats, contact }: Props) {
                       </div>
                     )}
                   </div>
-                </div>
+                  <h3 className="min-w-0 flex-1 text-right text-base font-bold leading-snug text-gray-900">
+                    {cat.title}
+                  </h3>
+                </Link>
 
                 <div className="hidden md:block">
                   <div className="mb-3 relative h-40 rounded-lg bg-gray-100 overflow-hidden">

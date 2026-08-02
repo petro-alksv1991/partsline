@@ -7,6 +7,7 @@ import { useVehicle } from '@/context/VehicleContext';
 import { VehicleSearchWidget } from '@/components/search/VehicleSearchForms';
 import AddToCartWithQty from '@/components/cart/AddToCartWithQty';
 import InStock from '@/components/category/InStock';
+import { ChevronRight } from 'lucide-react';
 import {
   Pagination,
   PaginationContent,
@@ -139,24 +140,60 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
           <VehicleSearchWidget />
         </div>
         {subcategories && subcategories.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {subcategories.map(child => (
-              <Link
-                key={child.slug}
-                href={`/category/${slug}?sub=${child.slug}`}
-                className="group border rounded-2xl p-4 hover:border-orange-500 transition-colors"
-              >
-                {child.image && (
-                  <div className="relative h-28 mb-3 rounded-lg overflow-hidden bg-gray-100">
-                    <Image src={child.image} alt={child.name} fill style={{ objectFit: 'contain' }} sizes="(min-width: 1024px) 33vw, 50vw" />
+          <>
+            {/* Mobile: list with thumbnail, name, chevron — uniform row size */}
+            <div className="md:hidden divide-y border-y border-gray-200">
+              {subcategories.map(child => (
+                <Link
+                  key={child.slug}
+                  href={`/category/${slug}?sub=${child.slug}`}
+                  className="flex min-h-20 items-center gap-4 py-4 active:bg-gray-50"
+                >
+                  <div className="relative h-16 w-16 shrink-0 overflow-hidden bg-gray-100">
+                    {child.image && (
+                      <Image
+                        src={child.image}
+                        alt={child.name}
+                        fill
+                        sizes="64px"
+                        className="object-contain"
+                      />
+                    )}
                   </div>
-                )}
-                <span className="text-sm font-semibold text-gray-900 group-hover:text-orange-600 transition-colors">
-                  {child.name}
-                </span>
-              </Link>
-            ))}
-          </div>
+                  <span className="min-w-0 flex-1 text-base font-semibold text-gray-900">
+                    {child.name}
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-gray-300" />
+                </Link>
+              ))}
+            </div>
+
+            {/* Desktop: image left, name right — uniform card size */}
+            <div className="hidden md:grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {subcategories.map(child => (
+                <Link
+                  key={child.slug}
+                  href={`/category/${slug}?sub=${child.slug}`}
+                  className="group flex min-h-20 items-center gap-3 border rounded-2xl p-3 hover:border-orange-500 transition-colors"
+                >
+                  <div className="relative h-14 w-14 shrink-0 rounded-lg overflow-hidden bg-gray-100">
+                    {child.image && (
+                      <Image
+                        src={child.image}
+                        alt={child.name}
+                        fill
+                        className="object-contain"
+                        sizes="56px"
+                      />
+                    )}
+                  </div>
+                  <span className="min-w-0 flex-1 text-sm font-semibold text-gray-900 group-hover:text-orange-600 transition-colors">
+                    {child.name}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </>
         ) : (
           <p className="text-gray-500 text-sm">Sélectionnez une sous-catégorie dans le menu.</p>
         )}
