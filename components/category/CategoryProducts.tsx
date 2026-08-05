@@ -152,7 +152,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                   href={`/category/${slug}?sub=${child.slug}`}
                   className="flex min-h-20 items-center gap-4 py-4 active:bg-gray-50"
                 >
-                  <div className="relative h-16 w-16 shrink-0 overflow-hidden bg-gray-100">
+                  <div className={`relative h-16 w-16 shrink-0 overflow-hidden ${child.image ? "bg-white" : "bg-gray-100"}`}>
                     {child.image && (
                       <Image
                         src={child.image}
@@ -178,35 +178,29 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
               ))}
             </div>
 
-            {/* Desktop: image left, name right — uniform card size */}
-            <div className="hidden md:grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {subcategories.map(child => (
+            {/* Desktop: same card layout as home — image on top, title below */}
+            <div className="hidden md:grid gap-4 md:gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {subcategories.map((child, index) => (
                 <Link
                   key={child.slug}
                   href={`/category/${slug}?sub=${child.slug}`}
-                  className="group flex min-h-20 items-center gap-3 border rounded-2xl p-3 hover:border-orange-500 transition-colors"
+                  className="group rounded-2xl border bg-white p-4 transition-colors hover:border-orange-500"
                 >
-                  <div className="relative h-14 w-14 shrink-0 rounded-lg overflow-hidden bg-gray-100">
+                  <div className={`mb-3 relative h-40 rounded-lg overflow-hidden ${child.image ? "bg-white" : "bg-gray-100"}`}>
                     {child.image && (
                       <Image
                         src={child.image}
                         alt={child.name}
                         fill
-                        className="object-contain"
-                        sizes="56px"
+                        priority={index === 0}
+                        sizes="(min-width: 1024px) 25vw, 50vw"
+                        style={{ objectFit: "fill" }}
                       />
                     )}
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-gray-900 group-hover:text-orange-600 transition-colors">
-                      {child.name}
-                    </span>
-                    {child.description && (
-                      <span className="mt-1 block text-xs text-gray-600 line-clamp-2">
-                        {child.description}
-                      </span>
-                    )}
-                  </div>
+                  <h3 className="text-orange-600 font-semibold uppercase text-sm group-hover:underline">
+                    {child.name}
+                  </h3>
                 </Link>
               ))}
             </div>
