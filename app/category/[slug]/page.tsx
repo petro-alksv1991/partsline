@@ -69,12 +69,8 @@ export default async function CategoryPage(
     orderBy: [{ sort: "asc" }, { name: "asc" }],
   });
 
-  // T3: приховуємо порожні листові категорії (0 товарів і без дітей) з навігації.
-  // Оборотно: лічильник рахується при кожному запиті — щойно з'явиться товар,
-  // count > 0 і категорія автоматично повертається в навігацію.
-  const isVisible = (c: { _count: { products: number; children: number } }) =>
-    c._count.products > 0 || c._count.children > 0;
-  const visibleRoots = roots.map(r => ({ ...r, children: r.children.filter(isVisible) }));
+  
+  const visibleRoots = roots;
 
   // Поточна root-категорія
   const cat = await prisma.category.findUnique({
@@ -129,7 +125,7 @@ export default async function CategoryPage(
           slug={selectedCat}
           sub={selectedSub}
           currentPage={currentPage}
-          subcategories={cat.children.filter(isVisible).map(c => ({
+          subcategories={cat.children.map(c => ({
             slug:        c.slug,
             name:        c.name,
             description: c.description,
