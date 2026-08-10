@@ -21,3 +21,9 @@ Partsline інтернет магазин з продажу запчастин �
 - zod
 - pino
 - resend
+- shadcn
+- react-hook-form
+
+### UI
+Для побудови ui використовуй shadcn бібліотеку.
+Для роботи з формами використовуй react-hook-form.
