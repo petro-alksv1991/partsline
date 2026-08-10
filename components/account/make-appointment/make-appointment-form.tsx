@@ -62,6 +62,7 @@ function restoreFormFromAppointment(appointment: PendingAppointmentItem) {
       appointmentName: appointment.name,
       phone: appointment.phone,
       carNumber: appointment.carNumber,
+      description: appointment.description,
     } satisfies CustomerInfoFormValues,
     isCustomerInfoValid: true,
   };
@@ -93,6 +94,7 @@ export function MakeAppointmentForm({
       appointmentName: userInfo.name,
       phone: userInfo.phone,
       carNumber: '',
+      description: '',
     },
   );
   const [isCustomerInfoValid, setIsCustomerInfoValid] = useState(
@@ -254,6 +256,7 @@ export function MakeAppointmentForm({
           carNumber: schedule.carNumber,
           name: schedule.name,
           phone: schedule.phone,
+          description: customerInfo.description,
           serviceTypeId: schedule.serviceTypeId,
           serviceTypeName: selectedService?.name ?? null,
         });
@@ -277,6 +280,7 @@ export function MakeAppointmentForm({
       appointmentName: userInfo.name,
       phone: userInfo.phone,
       carNumber: '',
+      description: '',
     });
     setIsCustomerInfoValid(false);
   };

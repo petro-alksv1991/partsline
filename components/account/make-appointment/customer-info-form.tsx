@@ -4,9 +4,11 @@ import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { PhoneInput } from '@/components/ui/phone-input';
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Field, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { customerInfoSchema, type CustomerInfoFormValues } from '@/validators/appointment.schema';
+import { cn } from '@/lib/utils';
 
 type CustomerInfoFormProps = {
   defaultValues: CustomerInfoFormValues;
@@ -34,21 +36,27 @@ export function CustomerInfoForm({ defaultValues, onChange }: CustomerInfoFormPr
   return (
     <section className="flex flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-6">
       <h3 className="mb-1 text-base font-bold text-gray-900 sm:text-lg">3. Vos informations</h3>
-      <p className="mb-3 text-sm text-gray-600 sm:mb-4">Vérifiez vos coordonnées avant de continuer.</p>
+      <p className="mb-3 text-sm text-gray-600 sm:mb-4">
+        Vérifiez vos coordonnées avant de continuer.
+      </p>
 
       <form autoComplete="off" noValidate onSubmit={(event) => event.preventDefault()}>
         <FieldGroup>
           <Field data-invalid={!!errors.appointmentName || undefined}>
-            <FieldLabel htmlFor="appointmentName">
-              Titulaire <span className="text-destructive">*</span>
-            </FieldLabel>
+            <FieldTitle>
+              Nom <span className="text-destructive">*</span>
+            </FieldTitle>
             <Input
               id="appointmentName"
               aria-invalid={!!errors.appointmentName || undefined}
               autoComplete="off"
               {...form.register('appointmentName')}
             />
-            <FieldError errors={errors.appointmentName ? [{ message: errors.appointmentName.message }] : undefined} />
+            <FieldError
+              errors={
+                errors.appointmentName ? [{ message: errors.appointmentName.message }] : undefined
+              }
+            />
           </Field>
 
           <Field data-invalid={!!errors.phone || undefined}>
@@ -85,6 +93,22 @@ export function CustomerInfoForm({ defaultValues, onChange }: CustomerInfoFormPr
             />
             <FieldError
               errors={errors.carNumber ? [{ message: errors.carNumber.message }] : undefined}
+            />
+          </Field>
+
+          <Field data-invalid={!!errors.description || undefined}>
+            <FieldLabel htmlFor="appointment_description">
+              Précisez ce qu&apos;il faut faire
+            </FieldLabel>
+            <Textarea
+              id="appointment_description"
+              rows={3}
+              aria-invalid={!!errors.description || undefined}
+              {...form.register('description')}
+              autoComplete="off"
+            />
+            <FieldError
+              errors={errors.description ? [{ message: errors.description.message }] : undefined}
             />
           </Field>
         </FieldGroup>

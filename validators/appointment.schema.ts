@@ -7,6 +7,7 @@ export const customerInfoSchema = z.object({
     .min(1, 'Le numéro de contact est requis')
     .regex(/^\+33[0-9]{9}$/, 'Format invalide (ex: +33xxxxxxxxx)'),
   carNumber: z.string().min(1, "Le numéro d'immatriculation est requis"),
+  description: z.string(),
 });
 
 export type CustomerInfoFormValues = z.infer<typeof customerInfoSchema>;

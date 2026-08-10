@@ -35,6 +35,7 @@ export type PendingAppointmentItem = {
   carNumber: string;
   name: string;
   phone: string;
+  description: string;
   serviceTypeId: number | null;
   serviceTypeName: string | null;
 };
@@ -56,6 +57,7 @@ function mapScheduleToPendingAppointment(schedule: {
   carNumber: string;
   name: string;
   phone: string;
+  description: string;
   serviceTypeId: number | null;
   serviceType: { name: string } | null;
 }): PendingAppointmentItem {
@@ -67,6 +69,7 @@ function mapScheduleToPendingAppointment(schedule: {
     carNumber: schedule.carNumber,
     name: schedule.name,
     phone: schedule.phone,
+    description: schedule.description,
     serviceTypeId: schedule.serviceTypeId,
     serviceTypeName: schedule.serviceType?.name ?? null,
   };
@@ -265,7 +268,14 @@ async function createScheduleFromInput(input: CreateAppointmentInput, action: st
     return StatusAction.error(message);
   }
 
-  const { serviceTypeId, startDate: startDateInput, appointmentName, phone, carNumber } = parsed.data;
+  const {
+    serviceTypeId,
+    startDate: startDateInput,
+    appointmentName,
+    phone,
+    carNumber,
+    description,
+  } = parsed.data;
 
   const serviceType = await prisma.serviceType.findUnique({
     where: { id: serviceTypeId },
@@ -292,7 +302,7 @@ async function createScheduleFromInput(input: CreateAppointmentInput, action: st
         carNumber,
         name: appointmentName,
         phone,
-        description: '',
+        description: description.trim(),
         startDate,
         endDate,
         serviceTypeId: serviceType.id,

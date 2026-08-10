@@ -30,6 +30,7 @@ const EMPTY_CUSTOMER_INFO: CustomerInfoFormValues = {
   appointmentName: '',
   phone: '',
   carNumber: '',
+  description: '',
 };
 
 type GuestAppointmentFormProps = {
