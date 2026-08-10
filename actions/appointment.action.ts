@@ -196,6 +196,16 @@ export async function getUpcomingAppointments(): Promise<PendingAppointmentItem[
   return appointments;
 }
 
+/** Historique complet des rendez-vous de l'utilisateur (passés et à venir). */
+export async function getAppointmentHistory(): Promise<PendingAppointmentItem[]> {
+  const log = logger.child({ action: 'getAppointmentHistory' });
+
+  const appointments = await findSchedulesForUser({}, { startDate: 'desc' });
+
+  log.info({ count: appointments.length }, 'Appointment history fetched for user');
+  return appointments;
+}
+
 export async function getAppointmentById(id: number): Promise<PendingAppointmentItem | null> {
   const log = logger.child({ action: 'getAppointmentById' });
   const userPhone = await getAuthenticatedUserPhone();
