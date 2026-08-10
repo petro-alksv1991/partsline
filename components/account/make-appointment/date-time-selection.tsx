@@ -12,8 +12,6 @@ moment.locale('fr');
 const SLOT_DURATION_MINUTES = 30;
 
 const TIME_SLOTS = [
-  '08:00',
-  '08:30',
   '09:00',
   '09:30',
   '10:00',
@@ -31,12 +29,6 @@ const TIME_SLOTS = [
   '16:00',
   '16:30',
   '17:00',
-  '17:30',
-  '18:00',
-  '18:30',
-  '19:00',
-  '19:30',
-  '20:00',
 ] as const;
 
 /** Booked range expressed as business-timezone wall clock. */
@@ -75,9 +67,7 @@ function isTimeSlotBooked(date: Date, time: string, bookedSlots: BookedSlot[]): 
   const slotStart = moment(date).hour(hours).minute(minutes).second(0).millisecond(0);
   const slotEnd = slotStart.clone().add(SLOT_DURATION_MINUTES, 'minutes');
 
-  return bookedSlots.some(
-    ({ start, end }) => slotStart.isBefore(end) && slotEnd.isAfter(start),
-  );
+  return bookedSlots.some(({ start, end }) => slotStart.isBefore(end) && slotEnd.isAfter(start));
 }
 
 function getAvailableTimeSlots(date: Date, bookedSlots: BookedSlot[]): TimeSlot[] {
@@ -168,31 +158,31 @@ export function DateTimeSelection({
 
           <div className="max-h-40 overflow-y-auto overscroll-contain pr-0.5 sm:max-h-none sm:overflow-visible">
             <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-3 sm:gap-2">
-            {TIME_SLOTS.map((time) => {
-              const isSelected = selectedTime === time;
-              const isBooked =
-                selectedDate !== null && isTimeSlotBooked(selectedDate, time, bookedSlots);
-              const isDisabled = !selectedDate || isBooked;
+              {TIME_SLOTS.map((time) => {
+                const isSelected = selectedTime === time;
+                const isBooked =
+                  selectedDate !== null && isTimeSlotBooked(selectedDate, time, bookedSlots);
+                const isDisabled = !selectedDate || isBooked;
 
-              return (
-                <button
-                  key={time}
-                  type="button"
-                  disabled={isDisabled}
-                  onClick={() => onTimeChange(time)}
-                  className={cn(
-                    'rounded-lg border px-1 py-2 text-xs font-medium transition-colors sm:px-2 sm:py-2.5 sm:text-sm',
-                    isSelected
-                      ? 'border-brand-red bg-brand-red text-white'
-                      : 'border-gray-200 bg-white text-gray-900 hover:border-gray-300 hover:bg-gray-50',
-                    isDisabled && 'cursor-not-allowed opacity-50',
-                    isBooked && !isSelected && 'line-through',
-                  )}
-                >
-                  {time}
-                </button>
-              );
-            })}
+                return (
+                  <button
+                    key={time}
+                    type="button"
+                    disabled={isDisabled}
+                    onClick={() => onTimeChange(time)}
+                    className={cn(
+                      'rounded-lg border px-1 py-2 text-xs font-medium transition-colors sm:px-2 sm:py-2.5 sm:text-sm',
+                      isSelected
+                        ? 'border-brand-red bg-brand-red text-white'
+                        : 'border-gray-200 bg-white text-gray-900 hover:border-gray-300 hover:bg-gray-50',
+                      isDisabled && 'cursor-not-allowed opacity-50',
+                      isBooked && !isSelected && 'line-through',
+                    )}
+                  >
+                    {time}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

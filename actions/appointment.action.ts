@@ -5,7 +5,7 @@ import logger from '@/lib/logger';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import type { ScheduleStatus } from '@prisma/client';
+import type { Prisma, ScheduleStatus } from '@prisma/client';
 import { createAppointmentSchema, type CreateAppointmentInput } from '@/validators/appointment.schema';
 import { DEFAULT_EVENT_DURATION } from '@/validators/schedule.schema';
 import { HandleError } from '@/utils/common/handle-error.utils';
@@ -131,38 +131,66 @@ export async function getBookedSchedules(): Promise<BookedScheduleItem[]> {
   }));
 }
 
-export async function getPendingAppointment(): Promise<PendingAppointmentItem | null> {
-  const log = logger.child({ action: 'getPendingAppointment' });
+/** Le téléphone n'est pas normalisé en base, la correspondance se fait donc en mémoire. */
+async function findSchedulesForUser(
+  where: Prisma.ScheduleWhereInput,
+  orderBy: Prisma.ScheduleOrderByWithRelationInput,
+): Promise<PendingAppointmentItem[]> {
   const userPhone = await getAuthenticatedUserPhone();
 
   if (!userPhone) {
-    return null;
+    return [];
   }
 
   const normalizedUserPhone = normalizePhone(userPhone);
 
   const schedules = await prisma.schedule.findMany({
-    where: {
-      status: null,
-      endDate: { gte: new Date() },
-    },
+    where,
     include: {
       serviceType: { select: { name: true } },
     },
-    orderBy: { startDate: 'desc' },
+    orderBy,
   });
 
-  const schedule = schedules.find(
-    (item) => normalizePhone(item.phone) === normalizedUserPhone,
+  return schedules
+    .filter((item) => normalizePhone(item.phone) === normalizedUserPhone)
+    .map(mapScheduleToPendingAppointment);
+}
+
+export async function getPendingAppointment(): Promise<PendingAppointmentItem | null> {
+  const log = logger.child({ action: 'getPendingAppointment' });
+
+  const [appointment] = await findSchedulesForUser(
+    {
+      status: null,
+      endDate: { gte: new Date() },
+    },
+    { startDate: 'desc' },
   );
 
-  if (!schedule) {
+  if (!appointment) {
     log.info('No pending appointment found for user');
     return null;
   }
 
-  log.info({ scheduleId: schedule.id }, 'Pending appointment found for user');
-  return mapScheduleToPendingAppointment(schedule);
+  log.info({ scheduleId: appointment.id }, 'Pending appointment found for user');
+  return appointment;
+}
+
+/** Tous les rendez-vous non encore passés (en attente ou confirmés) de l'utilisateur. */
+export async function getUpcomingAppointments(): Promise<PendingAppointmentItem[]> {
+  const log = logger.child({ action: 'getUpcomingAppointments' });
+
+  const appointments = await findSchedulesForUser(
+    {
+      ...BLOCKING_SCHEDULE_STATUS,
+      endDate: { gte: new Date() },
+    },
+    { startDate: 'asc' },
+  );
+
+  log.info({ count: appointments.length }, 'Upcoming appointments fetched for user');
+  return appointments;
 }
 
 export async function getAppointmentById(id: number): Promise<PendingAppointmentItem | null> {

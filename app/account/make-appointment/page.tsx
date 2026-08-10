@@ -3,6 +3,7 @@ import {
   getBookedSchedules,
   getPendingAppointment,
   getServiceTypes,
+  getUpcomingAppointments,
 } from '@/actions/appointment.action';
 import Image from 'next/image';
 import { MakeAppointmentForm } from '@/components/account/make-appointment/make-appointment-form';
@@ -10,12 +11,14 @@ import { MakeAppointmentForm } from '@/components/account/make-appointment/make-
 export const dynamic = 'force-dynamic';
 
 export default async function MakeAppointmentPage() {
-  const [serviceTypes, bookedSchedules, userInfo, pendingAppointment] = await Promise.all([
-    getServiceTypes(),
-    getBookedSchedules(),
-    getAppointmentUserInfo(),
-    getPendingAppointment(),
-  ]);
+  const [serviceTypes, bookedSchedules, userInfo, pendingAppointment, upcomingAppointments] =
+    await Promise.all([
+      getServiceTypes(),
+      getBookedSchedules(),
+      getAppointmentUserInfo(),
+      getPendingAppointment(),
+      getUpcomingAppointments(),
+    ]);
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
@@ -39,6 +42,7 @@ export default async function MakeAppointmentPage() {
         bookedSchedules={bookedSchedules}
         userInfo={userInfo}
         initialPendingAppointment={pendingAppointment}
+        initialUpcomingAppointments={upcomingAppointments}
       />
     </div>
   );

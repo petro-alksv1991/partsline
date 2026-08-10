@@ -13,6 +13,7 @@ import {
 } from '@/components/account/make-appointment/date-time-selection';
 import { CustomerInfoForm } from '@/components/account/make-appointment/customer-info-form';
 import { ConfirmationStep } from '@/components/account/make-appointment/confirmation-step';
+import { UpcomingAppointmentsNotice } from '@/components/account/make-appointment/upcoming-appointments-notice';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -20,6 +21,7 @@ import {
   createAppointment,
   getAppointmentById,
   getBookedSchedules,
+  getUpcomingAppointments,
 } from '@/actions/appointment.action';
 import type {
   AppointmentUserInfo,
@@ -39,7 +41,15 @@ type MakeAppointmentFormProps = {
   bookedSchedules: BookedScheduleItem[];
   userInfo: AppointmentUserInfo;
   initialPendingAppointment: PendingAppointmentItem | null;
+  initialUpcomingAppointments: PendingAppointmentItem[];
 };
+
+function sortByStartDate(appointments: PendingAppointmentItem[]): PendingAppointmentItem[] {
+  return [...appointments].sort(
+    (first, second) =>
+      new Date(first.startDate).getTime() - new Date(second.startDate).getTime(),
+  );
+}
 
 function restoreFormFromAppointment(appointment: PendingAppointmentItem) {
   const startDate = toBusinessTime(appointment.startDate);
@@ -62,6 +72,7 @@ export function MakeAppointmentForm({
   bookedSchedules: initialBookedSchedules,
   userInfo,
   initialPendingAppointment,
+  initialUpcomingAppointments,
 }: MakeAppointmentFormProps) {
   const initialFormState = initialPendingAppointment
     ? restoreFormFromAppointment(initialPendingAppointment)
@@ -89,6 +100,9 @@ export function MakeAppointmentForm({
   );
   const [pendingAppointment, setPendingAppointment] = useState<PendingAppointmentItem | null>(
     initialPendingAppointment,
+  );
+  const [upcomingAppointments, setUpcomingAppointments] = useState<PendingAppointmentItem[]>(
+    initialUpcomingAppointments,
   );
   const [bookedSchedules, setBookedSchedules] =
     useState<BookedScheduleItem[]>(initialBookedSchedules);
@@ -152,7 +166,39 @@ export function MakeAppointmentForm({
     return () => window.clearInterval(intervalId);
   }, [pendingAppointment, step]);
 
+  useEffect(() => {
+    if (!pendingAppointment) {
+      return;
+    }
+
+    if (pendingAppointment.status === 'ACCEPTED') {
+      setUpcomingAppointments((current) =>
+        sortByStartDate([
+          ...current.filter((appointment) => appointment.id !== pendingAppointment.id),
+          pendingAppointment,
+        ]),
+      );
+      return;
+    }
+
+    if (pendingAppointment.status === 'REJECTED') {
+      setUpcomingAppointments((current) =>
+        current.filter((appointment) => appointment.id !== pendingAppointment.id),
+      );
+    }
+  }, [pendingAppointment]);
+
   const bookedSlots = useMemo(() => toBookedSlots(bookedSchedules), [bookedSchedules]);
+  /** Le rendez-vous affiché dans le récapitulatif de l'étape 4 n'est pas répété dans la liste. */
+  const visibleUpcomingAppointments = useMemo(
+    () =>
+      step === 4 && pendingAppointment
+        ? upcomingAppointments.filter(
+            (appointment) => appointment.id !== pendingAppointment.id,
+          )
+        : upcomingAppointments,
+    [pendingAppointment, step, upcomingAppointments],
+  );
   const selectedService = serviceTypes.find((service) => service.id === selectedServiceId);
   const canProceedFromStep2 = isDateTimeStepComplete(selectedDate, selectedTime, bookedSlots);
   const canFinish =
@@ -221,6 +267,7 @@ export function MakeAppointmentForm({
   const handleFinish = () => {
     localStorage.removeItem(PENDING_APPOINTMENT_STORAGE_KEY);
     void getBookedSchedules().then(setBookedSchedules);
+    void getUpcomingAppointments().then(setUpcomingAppointments);
     setPendingAppointment(null);
     setStep(1);
     setSelectedServiceId(null);
@@ -236,6 +283,8 @@ export function MakeAppointmentForm({
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
+      <UpcomingAppointmentsNotice appointments={visibleUpcomingAppointments} />
+
       <AppointmentStepper currentStep={step} />
 
       <div className="flex flex-col gap-4">
