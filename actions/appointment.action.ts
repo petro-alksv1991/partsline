@@ -196,11 +196,15 @@ export async function getUpcomingAppointments(): Promise<PendingAppointmentItem[
   return appointments;
 }
 
-/** Historique complet des rendez-vous de l'utilisateur (passés et à venir). */
+/** Historique des rendez-vous créés par l'utilisateur (exclut ceux créés par l'admin). */
 export async function getAppointmentHistory(): Promise<PendingAppointmentItem[]> {
   const log = logger.child({ action: 'getAppointmentHistory' });
 
-  const appointments = await findSchedulesForUser({}, { startDate: 'desc' });
+  // Les créneaux admin n'ont pas de serviceTypeId ; seuls les RDV pris via le site en ont un.
+  const appointments = await findSchedulesForUser(
+    { serviceTypeId: { not: null } },
+    { startDate: 'desc' },
+  );
 
   log.info({ count: appointments.length }, 'Appointment history fetched for user');
   return appointments;

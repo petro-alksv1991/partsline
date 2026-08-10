@@ -110,21 +110,14 @@ export function AppointmentHistory({ appointments }: AppointmentHistoryProps) {
                   </div>
 
                   <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p
-                        className={cn(
-                          'text-sm font-semibold capitalize',
-                          isUpcoming ? 'text-sky-950' : 'text-gray-900',
-                        )}
-                      >
-                        {startDate.format('dddd D MMMM YYYY')}
-                      </p>
-                      {isUpcoming && (
-                        <span className="inline-flex items-center rounded-full border border-sky-300 bg-sky-100 px-2 py-0.5 text-[11px] font-medium text-sky-800">
-                          À venir
-                        </span>
+                    <p
+                      className={cn(
+                        'text-sm font-semibold capitalize',
+                        isUpcoming ? 'text-sky-950' : 'text-gray-900',
                       )}
-                    </div>
+                    >
+                      {startDate.format('dddd D MMMM YYYY')}
+                    </p>
 
                     <p
                       className={cn(
