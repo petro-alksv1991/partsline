@@ -165,22 +165,54 @@ export async function fetchLinkedArticleSet(kType: number, nodeIds: number[], op
 // (P ∪ двигуни M). Повертається set зв'язаних legacyArticleId → викликач перевіряє перетин по SKU.
 // БЕЗ nodeIds (legacyArticleId уже точно окреслюють артикули — жодної резолюції дерева).
 export const V4_CHUNK = 1000; // ДОВЕДЕНА межа (scripts/v4_probe.py): ≥2000 = ТИХИЙ збій (0 результатів, без помилки).
-export async function fetchLinkedLegacyIds(kType: number, candidateIds: number[], opts: { engineIds?: number[]; post?: Poster } = {}): Promise<Set<number>> {
+
+/**
+ * Échec DÉFINITIF d'une partie de la jointure-inverse (après réessais). Porte le set PARTIEL déjà
+ * obtenu : l'appelant peut servir la requête en cours, mais ne doit JAMAIS le mettre en cache —
+ * un set incomplet persisté = pièces silencieusement absentes pendant toute la durée du cache.
+ */
+export class TecdocPartialError extends Error {
+  constructor(public readonly failed: number, public readonly total: number, public readonly partial: Set<number>) {
+    super(`jointure-inverse incomplète : ${failed}/${total} appels en échec après réessais`);
+    this.name = 'TecdocPartialError';
+  }
+}
+
+// Réessais sur échec transitoire (429 / 5xx / timeout). Sans cela, un simple hoquet réseau se traduisait
+// par un chunk vide silencieux — indiscernable d'« aucun article lié ».
+const RETRY_ATTEMPTS = 3;
+async function postRetry(post: Poster, body: Record<string, unknown>): Promise<unknown | null> {
+  for (let attempt = 1; attempt <= RETRY_ATTEMPTS; attempt++) {
+    try { return await post(body); }
+    catch {
+      if (attempt === RETRY_ATTEMPTS) return null;
+      await new Promise(r => setTimeout(r, 250 * attempt * attempt));   // 250 ms puis 1 s
+    }
+  }
+  return null;
+}
+export async function fetchLinkedLegacyIds(kType: number, candidateIds: number[], opts: { engineIds?: number[]; post?: Poster; strict?: boolean } = {}): Promise<Set<number>> {
   const post = opts.post ?? defaultPost;
   const { provider } = cfg();
   const engineIds = opts.engineIds ?? await getEngineIds(kType, post);
   const ids = [...new Set(candidateIds)].filter(n => Number.isFinite(n));
   const linked = new Set<number>();
   const targets: Array<[number, 'P' | 'M']> = [[kType, 'P'], ...engineIds.map(e => [e, 'M'] as [number, 'M'])];
+  let failed = 0, total = 0;
   for (const [id, type] of targets) {
     for (let i = 0; i < ids.length; i += V4_CHUNK) {
       const chunk = ids.slice(i, i + V4_CHUNK);
       // ЗАПОБІЖНИК (за конструкцією недосяжний): НІКОЛИ не слати >1000 (пастка тихого збою ≥2000).
       if (chunk.length > V4_CHUNK) throw new Error(`V4 legacyArticleIds chunk=${chunk.length} > ${V4_CHUNK} (piège ≥2000)`);
-      const j = await post({ getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 1000, page: 1, legacyArticleIds: chunk, linkageTargetId: id, linkageTargetType: type, includeGenericArticles: true } }).catch(() => null);
-      for (const a of (j?.articles ?? []) as RawArticle[]) for (const g of a.genericArticles ?? []) if (g.legacyArticleId != null) linked.add(g.legacyArticleId);
+      total++;
+      const j = await postRetry(post, { getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 1000, page: 1, legacyArticleIds: chunk, linkageTargetId: id, linkageTargetType: type, includeGenericArticles: true } }) as { articles?: RawArticle[] } | null;
+      if (j === null) { failed++; continue; }              // échec définitif : compté, jamais confondu avec « 0 lié »
+      for (const a of j.articles ?? []) for (const g of a.genericArticles ?? []) if (g.legacyArticleId != null) linked.add(g.legacyArticleId);
     }
   }
+  // `strict` (build du set complet) : un échec doit REMONTER, sinon un set tronqué serait mis en cache
+  // et masquerait des pièces pendant toute la durée de vie du cache. Sans `strict`, comportement d'avant.
+  if (failed && opts.strict) throw new TecdocPartialError(failed, total, linked);
   return linked;
 }
 
