@@ -106,6 +106,8 @@ export async function createSchedule(data: Omit<Schedule, "id"| "serviceTypeId" 
         description: data.description,
         startDate: data.startDate,
         endDate: data.endDate,
+        // Booked by the staff itself, so it needs no confirmation step.
+        status: 'ACCEPTED',
       },
     });
     log.info({ result: { scheduleId: schedule.id } }, 'Schedule created');

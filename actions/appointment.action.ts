@@ -160,12 +160,18 @@ async function findSchedulesForUser(
     .map(mapScheduleToPendingAppointment);
 }
 
+/**
+ * Seules les demandes prises en ligne (donc avec un service) attendent une
+ * décision de l'équipe. Les créneaux saisis par l'admin n'ont pas de service et
+ * ne doivent jamais bloquer le client sur l'étape 4.
+ */
 export async function getPendingAppointment(): Promise<PendingAppointmentItem | null> {
   const log = logger.child({ action: 'getPendingAppointment' });
 
   const [appointment] = await findSchedulesForUser(
     {
       status: null,
+      serviceTypeId: { not: null },
       endDate: { gte: new Date() },
     },
     { startDate: 'desc' },
@@ -196,15 +202,11 @@ export async function getUpcomingAppointments(): Promise<PendingAppointmentItem[
   return appointments;
 }
 
-/** Historique des rendez-vous créés par l'utilisateur (exclut ceux créés par l'admin). */
+/** Historique complet : RDV pris en ligne et créneaux ajoutés par le garage. */
 export async function getAppointmentHistory(): Promise<PendingAppointmentItem[]> {
   const log = logger.child({ action: 'getAppointmentHistory' });
 
-  // Les créneaux admin n'ont pas de serviceTypeId ; seuls les RDV pris via le site en ont un.
-  const appointments = await findSchedulesForUser(
-    { serviceTypeId: { not: null } },
-    { startDate: 'desc' },
-  );
+  const appointments = await findSchedulesForUser({}, { startDate: 'desc' });
 
   log.info({ count: appointments.length }, 'Appointment history fetched for user');
   return appointments;

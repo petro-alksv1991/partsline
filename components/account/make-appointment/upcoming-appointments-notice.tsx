@@ -5,6 +5,10 @@ import { CalendarCheck, Clock } from 'lucide-react';
 import type { PendingAppointmentItem } from '@/actions/appointment.action';
 import { cn } from '@/lib/utils';
 import { toBusinessTime } from '@/utils/common/business-time.utils';
+import {
+  isConfirmedAppointment,
+  isStaffCreatedAppointment,
+} from '@/utils/common/appointment-status.utils';
 
 moment.locale('fr');
 
@@ -26,8 +30,13 @@ export function UpcomingAppointmentsNotice({ appointments }: UpcomingAppointment
       <ul className="flex flex-col gap-2">
         {appointments.map((appointment) => {
           const startDate = moment(toBusinessTime(appointment.startDate));
-          const isConfirmed = appointment.status === 'ACCEPTED';
+          const isConfirmed = isConfirmedAppointment(appointment);
           const Icon = isConfirmed ? CalendarCheck : Clock;
+          const label = isStaffCreatedAppointment(appointment)
+            ? 'Programmé par le garage'
+            : isConfirmed
+              ? 'Confirmé'
+              : 'En attente de confirmation';
 
           return (
             <li
@@ -56,7 +65,7 @@ export function UpcomingAppointmentsNotice({ appointments }: UpcomingAppointment
                   {appointment.serviceTypeName
                     ? `${appointment.serviceTypeName} — `
                     : ''}
-                  {isConfirmed ? 'Confirmé' : 'En attente de confirmation'}
+                  {label}
                 </p>
               </div>
             </li>

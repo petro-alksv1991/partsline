@@ -28,6 +28,11 @@ import {
   toBusinessTime,
 } from '@/utils/common/business-time.utils';
 import { toast } from 'sonner';
+import {
+  isAwaitingConfirmation,
+  isStaffCreatedAppointment,
+  type AppointmentDecisionFields,
+} from '@/utils/common/appointment-status.utils';
 import { Status } from '@/utils/common/status-action.utils';
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { PlusIcon } from 'lucide-react';
@@ -38,17 +43,17 @@ function buildEventTitle(name: string, serviceTypeName: string | null) {
   return serviceTypeName ? `${name} · ${serviceTypeName}` : name;
 }
 
-function getEventColor(status: CalendarEvent['data']['status'], serviceTypeId: number | null) {
-  if (status === 'REJECTED') return '#9ca3af';
-  if (status === 'ACCEPTED') return '#22c55e';
-  if (serviceTypeId !== null) return '#f59e0b';
-  return '#3b82f6';
+function getEventColor(schedule: AppointmentDecisionFields) {
+  if (schedule.status === 'REJECTED') return '#9ca3af';
+  if (isStaffCreatedAppointment(schedule)) return '#3b82f6';
+  if (schedule.status === 'ACCEPTED') return '#22c55e';
+  return '#f59e0b';
 }
 
 function mapScheduleToEvent(
   schedule: Awaited<ReturnType<typeof getSchedules>>[number],
 ): CalendarEvent {
-  const color = getEventColor(schedule.status, schedule.serviceTypeId);
+  const color = getEventColor(schedule);
 
   return {
     id: schedule.id,
@@ -210,8 +215,7 @@ export default function SchedulePage() {
 
   const handleSelectEvent = useCallback(
     (event: CalendarEvent) => {
-      const isPendingOnlineRequest =
-        event.data.status === null && event.data.serviceTypeId !== null;
+      const isPendingOnlineRequest = isAwaitingConfirmation(event.data);
 
       openModal(
         <EventModal

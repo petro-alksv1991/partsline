@@ -13,6 +13,10 @@ import {
 import type { PendingAppointmentItem } from '@/actions/appointment.action';
 import { cn } from '@/lib/utils';
 import { toBusinessTime } from '@/utils/common/business-time.utils';
+import {
+  isConfirmedAppointment,
+  isStaffCreatedAppointment,
+} from '@/utils/common/appointment-status.utils';
 import { buttonVariants } from '@/components/ui/button';
 
 moment.locale('fr');
@@ -21,16 +25,16 @@ type AppointmentHistoryProps = {
   appointments: PendingAppointmentItem[];
 };
 
-function getStatusMeta(status: PendingAppointmentItem['status']) {
-  if (status === 'ACCEPTED') {
+function getStatusMeta(appointment: PendingAppointmentItem) {
+  if (isConfirmedAppointment(appointment)) {
     return {
-      label: 'Confirmé',
+      label: isStaffCreatedAppointment(appointment) ? 'Programmé par le garage' : 'Confirmé',
       Icon: CalendarCheck,
       className: 'bg-green-100 text-green-800 border-green-200',
     };
   }
 
-  if (status === 'REJECTED') {
+  if (appointment.status === 'REJECTED') {
     return {
       label: 'Refusé',
       Icon: CalendarX2,
@@ -80,7 +84,7 @@ export function AppointmentHistory({ appointments }: AppointmentHistoryProps) {
           const startDate = moment(toBusinessTime(appointment.startDate));
           const endDate = moment(toBusinessTime(appointment.endDate));
           const isUpcoming = new Date(appointment.endDate).getTime() >= now;
-          const status = getStatusMeta(appointment.status);
+          const status = getStatusMeta(appointment);
           const StatusIcon = status.Icon;
 
           return (
