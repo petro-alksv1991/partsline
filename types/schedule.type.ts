@@ -1,4 +1,4 @@
-import type { ScheduleStatus } from '@prisma/client';
+import type { ScheduleSource, ScheduleStatus } from '@prisma/client';
 
 export type EventFormData = {
     date: Date;
@@ -14,6 +14,7 @@ export type CalendarEventData = Pick<
     'name' | 'carNumber' | 'customer_phone' | 'description'
 > & {
   status: ScheduleStatus | null;
+  source: ScheduleSource;
   serviceTypeId: number | null;
   serviceTypeName: string | null;
 }

@@ -1,6 +1,6 @@
 "use server";
 import { prisma } from "@/lib/prisma";
-import { Schedule, ScheduleStatus } from "@prisma/client";
+import { Schedule, ScheduleSource, ScheduleStatus } from "@prisma/client";
 import { StatusAction } from "@/utils/common/status-action.utils";
 import { z } from 'zod'
 import { HandleError } from "@/utils/common/handle-error.utils";
@@ -16,6 +16,7 @@ export type ScheduleListItem = {
   status: ScheduleStatus | null;
   startDate: Date;
   endDate: Date;
+  source: ScheduleSource;
   serviceTypeId: number | null;
   serviceTypeName: string | null;
 };
@@ -53,6 +54,7 @@ export async function getSchedules(): Promise<ScheduleListItem[]> {
     status: schedule.status,
     startDate: schedule.startDate,
     endDate: schedule.endDate,
+    source: schedule.source,
     serviceTypeId: schedule.serviceTypeId,
     serviceTypeName: schedule.serviceType?.name ?? null,
   }));
@@ -82,7 +84,7 @@ export async function updateScheduleStatus(id: number, status: ScheduleStatus) {
   }
 }
 
-export async function createSchedule(data: Omit<Schedule, "id"| "serviceTypeId" | "status">) {
+export async function createSchedule(data: Omit<Schedule, "id"| "serviceTypeId" | "status" | "source">) {
   const auth = await guardAdminMutation();
   if (isAdminUnauthorized(auth)) return auth;
 
@@ -106,6 +108,7 @@ export async function createSchedule(data: Omit<Schedule, "id"| "serviceTypeId" 
         description: data.description,
         startDate: data.startDate,
         endDate: data.endDate,
+        source: 'ADMIN',
         // Booked by the staff itself, so it needs no confirmation step.
         status: 'ACCEPTED',
       },
@@ -119,7 +122,7 @@ export async function createSchedule(data: Omit<Schedule, "id"| "serviceTypeId" 
   }
 }
 
-export async function updateSchedule(id: number, data: Omit<Schedule, "id"| "serviceTypeId" | "status">) {
+export async function updateSchedule(id: number, data: Omit<Schedule, "id"| "serviceTypeId" | "status" | "source">) {
   const auth = await guardAdminMutation();
   if (isAdminUnauthorized(auth)) return auth;
 

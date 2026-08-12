@@ -240,6 +240,7 @@ export function MakeAppointmentForm({
         const schedule = result.data as {
           id: number;
           status: PendingAppointmentItem['status'];
+          source: PendingAppointmentItem['source'];
           startDate: Date;
           endDate: Date;
           carNumber: string;
@@ -251,6 +252,7 @@ export function MakeAppointmentForm({
         applyPendingAppointment({
           id: schedule.id,
           status: schedule.status,
+          source: schedule.source,
           startDate: schedule.startDate.toISOString(),
           endDate: schedule.endDate.toISOString(),
           carNumber: schedule.carNumber,

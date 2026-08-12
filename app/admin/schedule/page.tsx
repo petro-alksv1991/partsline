@@ -67,6 +67,7 @@ function mapScheduleToEvent(
       customer_phone: schedule.phone,
       description: schedule.description,
       status: schedule.status,
+      source: schedule.source,
       serviceTypeId: schedule.serviceTypeId,
       serviceTypeName: schedule.serviceTypeName,
     },

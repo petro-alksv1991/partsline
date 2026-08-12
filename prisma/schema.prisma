@@ -231,7 +231,7 @@ model InvoiceItem {
 }
 
 model Schedule {
-  id            Int          @id @default(autoincrement())
+  id            Int             @id @default(autoincrement())
   carNumber     String
   name          String
   phone         String
@@ -239,8 +239,11 @@ model Schedule {
   status        ScheduleStatus?
   startDate     DateTime
   endDate       DateTime
+  source        ScheduleSource  @default(ADMIN)
   serviceTypeId Int?
-  serviceType   ServiceType? @relation(fields: [serviceTypeId], references: [id])
+  serviceType   ServiceType?    @relation(fields: [serviceTypeId], references: [id])
+
+  @@index([source])
 }
 
 model RepairOrder {
@@ -377,6 +380,13 @@ enum ScheduleStatus {
   REJECTED
 }
 
+// Хто створив запис: ADMIN — доданий персоналом у календарі адмінки (не потребує
+// підтвердження), CLIENT — заявка з онлайн-форми (чекає рішення персоналу).
+enum ScheduleSource {
+  ADMIN
+  CLIENT
+}
+
 model VehicleLookupCache {
   id          Int      @id @default(autoincrement())
   plate       String   @unique
@@ -509,11 +519,11 @@ model MatchingGateLog {
 }
 
 model ServiceType {
-  id        Int                @id @default(autoincrement())
+  id        Int        @id @default(autoincrement())
   name      String
-  duration  Int               @default(0)
-  createdAt DateTime           @default(now())
-  updatedAt DateTime           @updatedAt
+  duration  Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
   schedules Schedule[]
 
   @@index([name])

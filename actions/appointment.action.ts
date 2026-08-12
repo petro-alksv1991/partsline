@@ -5,7 +5,7 @@ import logger from '@/lib/logger';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import type { Prisma, ScheduleStatus } from '@prisma/client';
+import type { Prisma, ScheduleSource, ScheduleStatus } from '@prisma/client';
 import { createAppointmentSchema, type CreateAppointmentInput } from '@/validators/appointment.schema';
 import { DEFAULT_EVENT_DURATION } from '@/validators/schedule.schema';
 import { HandleError } from '@/utils/common/handle-error.utils';
@@ -30,6 +30,7 @@ export type AppointmentUserInfo = {
 export type PendingAppointmentItem = {
   id: number;
   status: ScheduleStatus | null;
+  source: ScheduleSource;
   startDate: string;
   endDate: string;
   carNumber: string;
@@ -52,6 +53,7 @@ function normalizePhone(phone: string): string {
 function mapScheduleToPendingAppointment(schedule: {
   id: number;
   status: ScheduleStatus | null;
+  source: ScheduleSource;
   startDate: Date;
   endDate: Date;
   carNumber: string;
@@ -64,6 +66,7 @@ function mapScheduleToPendingAppointment(schedule: {
   return {
     id: schedule.id,
     status: schedule.status,
+    source: schedule.source,
     startDate: schedule.startDate.toISOString(),
     endDate: schedule.endDate.toISOString(),
     carNumber: schedule.carNumber,
@@ -161,9 +164,9 @@ async function findSchedulesForUser(
 }
 
 /**
- * Seules les demandes prises en ligne (donc avec un service) attendent une
- * décision de l'équipe. Les créneaux saisis par l'admin n'ont pas de service et
- * ne doivent jamais bloquer le client sur l'étape 4.
+ * Seules les demandes prises en ligne (`source === 'CLIENT'`) attendent une
+ * décision de l'équipe. Les créneaux saisis par l'admin sont fermes et ne
+ * doivent jamais bloquer le client sur l'étape 4.
  */
 export async function getPendingAppointment(): Promise<PendingAppointmentItem | null> {
   const log = logger.child({ action: 'getPendingAppointment' });
@@ -171,7 +174,7 @@ export async function getPendingAppointment(): Promise<PendingAppointmentItem | 
   const [appointment] = await findSchedulesForUser(
     {
       status: null,
-      serviceTypeId: { not: null },
+      source: 'CLIENT',
       endDate: { gte: new Date() },
     },
     { startDate: 'desc' },
@@ -321,6 +324,7 @@ async function createScheduleFromInput(input: CreateAppointmentInput, action: st
         description: description.trim(),
         startDate,
         endDate,
+        source: 'CLIENT',
         serviceTypeId: serviceType.id,
       },
     });
