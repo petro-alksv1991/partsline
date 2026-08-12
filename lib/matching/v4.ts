@@ -19,7 +19,7 @@
  */
 import rawIndex from './sku-legacy-index.json';
 import { normalizeRef } from './normalizeRef';
-import { fetchLinkedLegacyIds, getEngineIds, getTecdocVersion, type StockLike } from './engine';
+import { fetchLinkedLegacyIds, getEngineIds, getTecdocVersion, TecdocPartialError, type StockLike } from './engine';
 import { prisma } from '../prisma';
 
 interface RuntimeIndex {
@@ -108,16 +108,23 @@ const ALL_CANDIDATES: number[] = (() => {
 const CAND_CHUNK = 1000, BUILD_POOL = 8;
 
 // Construit le set complet (jointure-inverse sur TOUT l'univers), chunké + pool borné (doux pour TecAlliance).
-async function buildFullLinked(kType: number, engineIds?: number[]): Promise<Set<number>> {
+// `complete=false` dès qu'un chunk a définitivement échoué (après réessais) → l'appelant sert la requête
+// avec le partiel mais NE MET RIEN EN CACHE : un set tronqué persisté ferait disparaître des pièces
+// pendant toute la durée de vie du cache, sans aucune trace.
+async function buildFullLinked(kType: number, engineIds?: number[]): Promise<{ full: Set<number>; complete: boolean }> {
   const eids = engineIds ?? await getEngineIds(kType);
   const chunks: number[][] = [];
   for (let i = 0; i < ALL_CANDIDATES.length; i += CAND_CHUNK) chunks.push(ALL_CANDIDATES.slice(i, i + CAND_CHUNK));
   const full = new Set<number>();
+  let complete = true;
   for (let i = 0; i < chunks.length; i += BUILD_POOL) {
-    const res = await Promise.all(chunks.slice(i, i + BUILD_POOL).map(c => fetchLinkedLegacyIds(kType, c, { engineIds: eids }).catch(() => new Set<number>())));
-    for (const s of res) for (const id of s) full.add(id);
+    const res = await Promise.all(chunks.slice(i, i + BUILD_POOL).map(c =>
+      fetchLinkedLegacyIds(kType, c, { engineIds: eids, strict: true })
+        .then(s => ({ s, ok: true }))
+        .catch((e: unknown) => ({ s: e instanceof TecdocPartialError ? e.partial : new Set<number>(), ok: false }))));
+    for (const r of res) { if (!r.ok) complete = false; for (const id of r.s) full.add(id); }
   }
-  return full;
+  return { full, complete };
 }
 
 // mémoire → DB → build (avec coalescing inflight pour éviter N builds parallèles au pre-warm).
@@ -134,7 +141,15 @@ async function getOrLoadFull(kType: number, engineIds?: number[]): Promise<Set<n
       const arr = (row?.payload as unknown as { linked?: number[] } | null)?.linked;
       if (Array.isArray(arr)) { const full = new Set(arr); memLinked.set(kType, { version, full }); return full; }
     } catch { /* DB indisponible → build direct (dégrade en cache mémoire, comportement d'avant) */ }
-    const full = await buildFullLinked(kType, engineIds);
+    const { full, complete } = await buildFullLinked(kType, engineIds);
+    if (!complete) {
+      // Set INCOMPLET : on sert la requête en cours (mieux qu'une erreur), mais on ne mémorise RIEN —
+      // ni en mémoire, ni en base. La requête suivante retentera. Sans ce garde-fou, un simple hoquet
+      // TecAlliance gelait des faux négatifs invisibles pour ce véhicule jusqu'à expiration du cache.
+      // eslint-disable-next-line no-console
+      console.warn(`LINKED_SET_INCOMPLETE kType=${kType} liés=${full.size} — non mis en cache, nouvelle tentative au prochain appel`);
+      return full;
+    }
     memLinked.set(kType, { version, full });
     // persist non-bloquant (erreurs avalées → au pire on reste en cache mémoire)
     prisma.tecdocLinkedSetCache.upsert({
