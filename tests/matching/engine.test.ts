@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import {
-  decideProduct, decideBinary, compareDecisions, buildGenericFilter, brandTokens,
-  TIER_RANK, type LinkedArticleSet, type StockLike,
+  decideBinary, buildGenericFilter, brandTokens,
+  type LinkedArticleSet, type StockLike,
 } from '../../lib/matching/engine';
 import { __setMatchingConfigForTest, __resetMatchingConfig } from '../../lib/matching/config';
 import { inCrossIndex, isShaferRef, crossEquivalents, crossIndexSize } from '../../lib/matching/shafer-cross';
@@ -26,53 +26,6 @@ function mkSet(over: Partial<LinkedArticleSet> = {}): LinkedArticleSet {
 }
 const prod = (p: Partial<StockLike>): StockLike => ({ id: 1, sku: null, code: null, crossCode: null, title: '', ...p });
 const baseCtx = () => ({ allowedConstructors: new Set<number>(), sensitive: false });
-
-// ── decideProduct (4 niveaux, legacy) ───────────────────────────────────────────
-describe('decideProduct — hiérarchie LINKED > OE_MULTI > OE_SINGLE > NO_MATCH', () => {
-  it('Tier 1 LINKED : n° d\'article propre dans le set, ferme, brandConsistent', () => {
-    const set = mkSet({ artNoIndex: new Map([['ABC123', new Set(['FEBI BILSTEIN'])]]) });
-    const d = decideProduct(prod({ sku: 'ABC 123', title: 'FEBI Filtre à huile' }), set);
-    expect(d.tier).toBe('LINKED');
-    expect(d.firm).toBe(true);
-    expect(d.visible).toBe(true);
-    expect(d.matchedArtNo).toBe('ABC123');
-    expect(d.brandConsistent).toBe(true);
-  });
-
-  it('Tier 2 OE_MULTI : ≥2 OE partagées via crossCode, jamais ferme', () => {
-    const set = mkSet({ oeIndex: new Map([['OE1AAAA', 1], ['OE2BBBB', 3]]) });
-    const d = decideProduct(prod({ crossCode: 'OE1AAAA,OE2BBBB,OTHER' }), set);
-    expect(d.tier).toBe('OE_MULTI');
-    expect(d.firm).toBe(false);
-    expect(d.sharedTotal).toBe(2);
-  });
-
-  it('Tier 3 OE_SINGLE : exactement 1 OE partagée', () => {
-    const set = mkSet({ oeIndex: new Map([['OE1AAAA', 1]]) });
-    expect(decideProduct(prod({ crossCode: 'OE1AAAA' }), set).tier).toBe('OE_SINGLE');
-  });
-
-  it('Tier 4 NO_MATCH : invisible', () => {
-    const d = decideProduct(prod({ sku: 'X1', crossCode: 'Y2' }), mkSet());
-    expect(d.tier).toBe('NO_MATCH');
-    expect(d.visible).toBe(false);
-    expect(d.label).toBeNull();
-  });
-
-  it('le propre n° du produit dans crossCode ne compte PAS comme OE (auto-exclusion)', () => {
-    const set = mkSet({ oeIndex: new Map([['SKU111', 1]]) });
-    // crossCode répète le sku → exclu de la liste d'OE → NO_MATCH (et non OE_SINGLE)
-    expect(decideProduct(prod({ sku: 'SKU111', crossCode: 'SKU111' }), set).tier).toBe('NO_MATCH');
-  });
-
-  it('compareDecisions ordonne par tier puis sharedTotal desc', () => {
-    const set2 = mkSet({ oeIndex: new Map([['OE1AAAA', 1], ['OE2BBBB', 1], ['OE3CCCC', 1]]) });
-    const multi3 = decideProduct(prod({ crossCode: 'OE1AAAA,OE2BBBB,OE3CCCC' }), set2);
-    const multi2 = decideProduct(prod({ crossCode: 'OE1AAAA,OE2BBBB' }), set2);
-    expect(compareDecisions(multi3, multi2)).toBeLessThan(0);
-    expect(TIER_RANK.LINKED).toBeLessThan(TIER_RANK.OE_MULTI);
-  });
-});
 
 // ── brandTokens ─────────────────────────────────────────────────────────────────
 describe('brandTokens', () => {

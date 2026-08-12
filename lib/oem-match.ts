@@ -120,33 +120,8 @@ export function buildOemSet(
   return set;
 }
 
-/**
- * Оцінює відповідність OEM-номерів TecDoc артикула коду двигуна.
- *  2 → OEM підтверджує двигун (містить enginePrefix)
- *  1 → нейтральний (без специфічного коду двигуна)
- *  0 → OEM вказує на несумісну родину двигуна
- */
-export function scoreArticleOemMatch(
-  article: { oemNumbers: { articleNumber: string }[] },
-  enginePrefix: string,
-): number {
-  const prefix            = enginePrefix.toUpperCase();
-  const incompatibleCodes = Object.keys(ENGINE_FAMILIES).filter(k => k !== prefix);
-
-  let hasConfirmed    = false;
-  let hasIncompatible = false;
-
-  for (const oem of article.oemNumbers) {
-    const n    = normalize(oem.articleNumber);
-    const code = extractEngineCode(n);
-    if (code === prefix)                            hasConfirmed    = true;
-    if (incompatibleCodes.some(c => code === c))   hasIncompatible = true;
-  }
-
-  if (hasConfirmed)    return 2;
-  if (hasIncompatible) return 0;
-  return 1;
-}
+// scoreArticleOemMatch RETIRÉ le 2026-08-02 : zéro appelant (le scoring moteur passe par
+// matchAndScoreOemSet, seul utilisé par le chemin legacy MATCHING_V2=off).
 
 /**
  * Повертає числову оцінку збігу OEM для сортування результатів.

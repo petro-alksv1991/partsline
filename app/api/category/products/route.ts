@@ -7,9 +7,10 @@ import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { getArticlesByVehicle, getVehicleDetails, searchArticlesByOem, inferLinkageTargetType, countArticleVehicleLinkage, DEFAULT_TECDOC_PARAMS } from '@/lib/tecdoc';
 import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType, UNIVERSAL_CATEGORIES } from '@/lib/category-match';
+import { resolveNodeIds, resolveNodeIdsDynamic, cacheSegmentNodeIds, sharePartType } from '@/lib/category-match';
 import { MATCHING_V2, MATCHING_V4, BRAKE_VARIANT_FILTER, MATCHING_OE_GATE, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
 import { v4PathOf } from '@/lib/matching/v4';
+import { isUniversalCategory } from '@/lib/matching/universal';
 import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-variant-facet';
 import { oeGateHidden, isOeGateSlug } from '@/lib/matching/oe-gate';
 import type { BrakeVariant } from '@/lib/matching/brake-variants';
@@ -33,7 +34,7 @@ function brandStatusRank(title: string): number {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// UNIVERSAL_CATEGORIES централізовано в lib/category-match.ts (консумативи поза OEM-фільтром).
+// Universalité centralisée dans lib/matching/universal.ts (consommables hors filtre OEM).
 // 'climatisation' виключено: компресор/конденсор/вентилятор специфічні для авто.
 
 // Поля продукту, потрібні для DTO — уникаємо SELECT *
@@ -71,8 +72,11 @@ export async function GET(req: NextRequest) {
   // (0 €/без складу), вимкнені до появи реальної ціни та складу.
   const activeCategoryWhere = { AND: [categoryWhere, { isActive: true }] };
 
-  const isUniversal =
-    UNIVERSAL_CATEGORIES.includes(slug) || (sub ? UNIVERSAL_CATEGORIES.includes(sub) : false);
+  // SOURCE UNIQUE (lib/matching/universal.ts) : union slug ∪ id ∪ catégories chimiques. Avant, cette
+  // route ne connaissait que 7 slugs, alors que la page plaque utilisait 19 ids — d'où des verdicts
+  // divergents entre les deux pages. Les 11 catégories chimiques y entrent aussi : juger un lave-glace
+  // ou un liquide de frein par correspondance OE n'a aucun sens physique et donnait un résultat arbitraire.
+  const isUniversal = isUniversalCategory(slug) || (sub ? isUniversalCategory(sub) : false);
 
   // ── Шлях з OEM-фільтром (ktype + не-universal) ──────────────────────────
   if (ktype && !isUniversal) {

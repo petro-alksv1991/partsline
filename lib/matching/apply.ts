@@ -6,7 +6,7 @@
  * classifyStockBinary — бінарне рішення (COMPATIBLE / приховано); роути фільтрують `compatible`.
  * Версіонований кеш вставляється на рівні getCachedLinkedSet.
  */
-import { fetchLinkedArticleSet, decideProduct, decideBinary, compareDecisions, buildGenericFilter, type Decision, type BinaryDecision, type BinaryReason, type StockLike, type LinkedArticleSet, type GenericFilter } from './engine';
+import { decideBinary, buildGenericFilter, type BinaryDecision, type BinaryReason, type StockLike, type GenericFilter } from './engine';
 import { getCachedLinkedSet } from './cache';
 import { kTypeAllowedConstructors, kTypeGroups } from './constructor-groups';
 import { slugForGenericIds, isEngineSpecific } from './generic-ids';
@@ -34,8 +34,6 @@ export const MATCHING_T2_GATE = () => getMatchingConfig().t2Gate;
 
 // Boot : résout + logge la config effective UNE fois (config.ts logOnce ; secret JAMAIS loggé).
 getMatchingConfig();
-
-export interface Classified<T extends StockLike> { product: T; decision: Decision }
 
 // ── БІНАРНИЙ ПЕРЕМИКАЧ (продакшн) — єдина точка входу роутів ──────────────────
 export interface BinaryClassified<T extends StockLike> { product: T; decision: BinaryDecision }
@@ -150,22 +148,5 @@ export async function classifyStockV4<T extends StockLike>(
   return out.sort((a, b) => (Number(b.decision.compatible) - Number(a.decision.compatible)) || (REASON_RANK[a.decision.reason ?? 'IAM_XREF'] - REASON_RANK[b.decision.reason ?? 'IAM_XREF']));
 }
 
-/** Отримує зв'язаний set (через версіонований кеш) і вирішує кожен продукт. Відсортовано. (застаріле 3-рівневе) */
-export async function classifyStock<T extends StockLike>(
-  kType: number,
-  nodeIds: number[],
-  stock: T[],
-  opts: { engineIds?: number[] } = {},
-): Promise<{ set: LinkedArticleSet; results: Classified<T>[] }> {
-  const set = await getCachedLinkedSet(kType, nodeIds, opts.engineIds);
-  const results = stock
-    .map(product => ({ product, decision: decideProduct(product, set) }))
-    .sort((a, b) => compareDecisions(a.decision, b.decision));
-  return { set, results };
-}
-
-/** Варіант без кешу (тести / скрипти аудиту). */
-export async function classifyStockNoCache<T extends StockLike>(kType: number, nodeIds: number[], stock: T[], engineIds?: number[]): Promise<Classified<T>[]> {
-  const set = await fetchLinkedArticleSet(kType, nodeIds, { engineIds });
-  return stock.map(product => ({ product, decision: decideProduct(product, set) })).sort((a, b) => compareDecisions(a.decision, b.decision));
-}
+// classifyStock / classifyStockNoCache (4-niveaux) RETIRÉS le 2026-08-02 : zéro appelant.
+// Le seul chemin de classification est classifyStockV4 (→ classifyStockBinary pour le canal v3).

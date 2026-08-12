@@ -7,7 +7,7 @@
  * РЕАЛЬНО зв'язаних з авто на сервері TecDoc (P ∪ двигуни 'M'), НЕ «спільна ≥1 OE».
  *
  * Крок 1: fetchLinkedArticleSet — set істини (реальна пагінація, P ∪ M).
- * Крок 2: рішення — бінарне (decideBinary) або застаріле 4-рівневе (decideProduct).
+ * Крок 2: рішення — бінарне (decideBinary), unique chemin depuis le retrait du système 4-niveaux.
  */
 import { normalizeRef } from './normalizeRef';
 import { getRefs } from '../oem-match';
@@ -49,25 +49,9 @@ export interface LinkedArticleSet {
   oeToGenerics: Map<string, Set<number>>;     // oeNorm → genericArticleId артикулів-носіїв (SENSIBLE_V2, фільтр OE_SET)
   meta: { kType: number; nodeIds: number[]; engineIds: number[]; pArticles: number; mArticles: number; mExtra: number; pages: number; truncatedHard: boolean };
 }
-export type Tier = 'LINKED' | 'OE_MULTI' | 'OE_SINGLE' | 'NO_MATCH';
-// Семантика UI (застаріла 3-рівнева, до бінарного перемикача): 3 видимі рівні + приховано.
-// ЛИШЕ LINKED «продається як певний». OE-рівні евристичні (linkage сервера = істина).
-export const TIER_LABEL: Record<Tier, string | null> = {
-  LINKED:    'Compatible',
-  OE_MULTI:  'Compatibilité probable — à vérifier',
-  OE_SINGLE: 'Compatibilité incertaine',
-  NO_MATCH:  null,
-};
-export interface Decision {
-  tier: Tier;
-  label: string | null;         // підпис UI (null = приховано)
-  visible: boolean;             // false лише для NO_MATCH
-  firm: boolean;                // true лише LINKED (єдиний «певний» рівень)
-  sharedTotal: number;          // к-сть OE продукту ∈ oeIndex → РАНЖУВАННЯ в межах рівня (не gate)
-  matchedArtNo?: string;
-  matchedOEs: string[];
-  brandConsistent?: boolean;    // чи містить mfrName set-у марку з назви?
-}
+// Le système 4-niveaux (Tier / TIER_LABEL / Decision) a été RETIRÉ le 2026-08-02 : mort depuis le
+// passage au commutateur BINAIRE (compatible / caché). Les libellés « probable » / « incertain »
+// n'existent plus côté produit. Voir decideBinary ci-dessous, seul chemin de décision.
 export interface StockLike { id: number; sku: string | null; code: string | null; crossCode: string | null; title: string }
 
 const PER_PAGE = 1000;          // перевірене макс. значення; далі пагінуємо
@@ -400,44 +384,6 @@ export function brandTokens(title: string): string[] {
   return (title.toUpperCase().match(/[A-ZÀ-Ü&]{3,}/g) ?? []).filter(w => !STOP_BRAND.has(w));
 }
 const STOP_BRAND = new Set(['JEU', 'KIT', 'FILTRE', 'DISQUE', 'PLAQUETTE', 'PLAQUETTES', 'FREIN', 'COURROIE', 'COMPRESSEUR', 'AIR', 'HUILE', 'CARBURANT', 'HABITACLE', 'CLIMATISATION', 'POUR', 'AVEC', 'DES', 'DE', 'LA', 'LE', 'ROUE', 'AVANT', 'ARRIERE', 'GAUCHE', 'DROITE']);
-
-/**
- * Застаріле 4-рівневе рішення. Перший виконаний критерій перемагає.
- *  Tier 1 LINKED    : власний № артикула (sku|code) ∈ зв'язаний set (P∪M) → певна сумісність.
- *  Tier 2 OE_MULTI  : ≥2 різні OE продукту (crossCode) ∈ oeIndex → сумісний.
- *  Tier 3 OE_SINGLE : рівно 1 спільна OE → невизначено (бейдж «перевірити»).
- *  Tier 4 NO_MATCH  : приховано.
- */
-export function decideProduct(p: StockLike, set: LinkedArticleSet): Decision {
-  const artNos = [normalizeRef(p.sku), normalizeRef(p.code)].filter(Boolean);
-  // Власні OE = лише crossCode (getRefs зрізає префікс марки; виключаємо sku/code).
-  const selfArt = new Set(artNos);
-  const oes = [...new Set(getRefs({ sku: null, code: null, crossCode: p.crossCode }).map(normalizeRef).filter(n => n && !selfArt.has(n)))];
-
-  // Tier 1 — LINKED (власний № артикула ∈ зв'язаний set P∪M) → ЄДИНА певна сумісність.
-  const hitArt = artNos.find(a => set.artNoIndex.has(a));
-  if (hitArt) {
-    const mfrs = set.artNoIndex.get(hitArt)!;
-    const bt = brandTokens(p.title);
-    const brandConsistent = bt.length === 0 ? undefined : bt.some(b => [...mfrs].some(m => m.includes(b) || b.includes(m)));
-    return { tier: 'LINKED', label: TIER_LABEL.LINKED, visible: true, firm: true, sharedTotal: 0, matchedArtNo: hitArt, matchedOEs: [], brandConsistent };
-  }
-  // Tier 2/3 — спільні OE (евристика, ніколи «певна»). sharedTotal = сигнал ранжування.
-  const sharedOE = oes.filter(o => set.oeIndex.has(o));
-  if (sharedOE.length >= 2) return { tier: 'OE_MULTI', label: TIER_LABEL.OE_MULTI, visible: true, firm: false, sharedTotal: sharedOE.length, matchedOEs: sharedOE };
-  if (sharedOE.length === 1) return { tier: 'OE_SINGLE', label: TIER_LABEL.OE_SINGLE, visible: true, firm: false, sharedTotal: 1, matchedOEs: sharedOE };
-  return { tier: 'NO_MATCH', label: TIER_LABEL.NO_MATCH, visible: false, firm: false, sharedTotal: 0, matchedOEs: [] };
-}
-
-/**
- * Сортування списку: спершу LINKED, потім OE_MULTI за sharedTotal desc,
- * потім OE_SINGLE. Ранг рівня — порядок ВІДОБРАЖЕННЯ, ніколи фільтр присутності.
- * CDS/PDS (статус постачальника) — tie-breaker УСЕРЕДИНІ рівня, застосовується роутом.
- */
-export const TIER_RANK: Record<Tier, number> = { LINKED: 0, OE_MULTI: 1, OE_SINGLE: 2, NO_MATCH: 3 };
-export function compareDecisions(a: Decision, b: Decision): number {
-  return TIER_RANK[a.tier] - TIER_RANK[b.tier] || b.sharedTotal - a.sharedTotal;
-}
 
 // ── БІНАРНИЙ ПЕРЕМИКАЧ (гібридний) — замінює 4 рівні у продакшні (аудит BINARY_REPORT) ─────
 // COMPATIBLE якщо LINKED. Інакше: ЧУТЛИВА категорія → COMPATIBLE якщо OE_BRAND (OE виробника

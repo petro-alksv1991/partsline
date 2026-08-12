@@ -15,6 +15,12 @@ export interface BrakeCrit {
   l:    number | null; // longueur [mm] (filtres : dim discriminante ; freins : null)
   w:    number | null; // largeur [mm]
   h:    number | null; // hauteur [mm]
+  // ── Cotes CYLINDRIQUES (filtres à huile / carburant) — ajoutées le 2026-08-02 ──────────────────
+  // Absentes des critères TecDoc (qui ne décrivent que l/w/h et le Ø disque) : elles ne sont peuplées
+  // que par l'extraction locale (lib/matching/dimension-extract). Optionnelles ⇒ tout critère existant
+  // reste inchangé (undefined = comme avant), donc aucun regroupement de freinage n'est modifié.
+  od?:  number | null; // diamètre extérieur [mm]
+  id?:  number | null; // diamètre intérieur [mm]
 }
 
 export interface BrakeVariant {
@@ -36,11 +42,17 @@ const r1 = (n: number): number => Math.round(n * 10) / 10;
 
 /** True si le produit n'a aucun critère exploitable → ne doit JAMAIS être masqué par le filtre. */
 export const isUncategorized = (c?: BrakeCrit): boolean =>
-  !c || (c.axle == null && c.l == null && c.w == null && c.h == null && c.disc == null);
+  !c || (c.axle == null && c.l == null && c.w == null && c.h == null && c.disc == null
+         && c.od == null && c.id == null);
 
 const sizeStr = (l: number | null, w: number | null, h: number | null): string | null => {
   const parts = [l, w, h].filter((x): x is number => x != null).map(r1);
   return parts.length ? parts.join('×') : null;
+};
+/** Étiquette d'une variante CYLINDRIQUE (filtre huile/carburant) : « Ø64×115 » / « Ø64/ø31×115 ». */
+const cylStr = (od: number, id: number | null, h: number | null): string => {
+  const head = id != null ? `Ø${r1(od)}/ø${r1(id)}` : `Ø${r1(od)}`;
+  return h != null ? `${head}×${r1(h)}` : head;
 };
 function labelOf(axle: Axle, disc: number | null, size: string | null): string {
   const ax = axle ? AX_LABEL[axle] : null;
@@ -50,9 +62,10 @@ function labelOf(axle: Axle, disc: number | null, size: string | null): string {
   return `${head || 'Variante '}non catégorisé`;
 }
 
-interface Cluster { l: number | null; w: number | null; h: number | null; discs: Set<number>; ids: number[] }
-// dimension exploitable pour le clustering : ≥2 des (l,w,h) présentes (une seule dim ne discrimine pas).
-const dimN = (c: BrakeCrit): number => [c.l, c.w, c.h].filter(x => x != null).length;
+interface Cluster { l: number | null; w: number | null; h: number | null; od: number | null; id: number | null; discs: Set<number>; ids: number[] }
+// dimension exploitable pour le clustering : ≥2 cotes présentes (une seule ne discrimine pas).
+// Panneau/plaquette → (l,w,h) ; cylindrique (filtre huile/carburant) → (od,id,h).
+const dimN = (c: BrakeCrit): number => [c.l, c.w, c.h, c.od, c.id].filter(x => x != null).length;
 
 /**
  * Groupe les produits affichés en variantes par DIMENSION (freins : par essieu ; filtres : essieu null).
@@ -76,20 +89,26 @@ export function computeBrakeVariants(
   const close = (a: number | null, b: number | null): boolean => a == null || b == null || Math.abs(a - b) <= T;
   const out: BrakeVariant[] = [];
   for (const [axKey, list] of byAxle) {
-    list.sort((a, b) => (a.c.l ?? 0) - (b.c.l ?? 0) || (a.c.w ?? 0) - (b.c.w ?? 0) || (a.c.h ?? 0) - (b.c.h ?? 0));
+    list.sort((a, b) => (a.c.l ?? 0) - (b.c.l ?? 0) || (a.c.w ?? 0) - (b.c.w ?? 0) || (a.c.h ?? 0) - (b.c.h ?? 0)
+      || (a.c.od ?? 0) - (b.c.od ?? 0) || (a.c.id ?? 0) - (b.c.id ?? 0));
     const clusters: Cluster[] = [];
     for (const { id, c } of list) {
-      const near = clusters.find(cl => close(cl.l, c.l) && close(cl.w, c.w) && close(cl.h, c.h));
-      const cl = near ?? (() => { const n: Cluster = { l: c.l, w: c.w, h: c.h, discs: new Set<number>(), ids: [] }; clusters.push(n); return n; })();
+      const near = clusters.find(cl => close(cl.l, c.l) && close(cl.w, c.w) && close(cl.h, c.h)
+        && close(cl.od, c.od ?? null) && close(cl.id, c.id ?? null));
+      const cl = near ?? (() => {
+        const n: Cluster = { l: c.l, w: c.w, h: c.h, od: c.od ?? null, id: c.id ?? null, discs: new Set<number>(), ids: [] };
+        clusters.push(n); return n;
+      })();
       if (c.disc != null) cl.discs.add(c.disc);
       cl.ids.push(id);
     }
     const axle: Axle = axKey === '?' ? null : (axKey as Axle);
     for (const cl of clusters) {
       const disc = cl.discs.size === 1 ? [...cl.discs][0] : null;
-      const size = sizeStr(cl.l, cl.w, cl.h);
+      // Cylindrique : l'étiquette parle en Ø×hauteur (« Ø64×115 mm »), plus lisible qu'un triplet vide.
+      const size = cl.od != null ? cylStr(cl.od, cl.id, cl.h) : sizeStr(cl.l, cl.w, cl.h);
       const b = (x: number | null) => x == null ? 'n' : Math.round(x);
-      const key  = `${axKey}|s${b(cl.l)}_${b(cl.w)}_${b(cl.h)}`; // ancre du cluster = clé stable
+      const key  = `${axKey}|s${b(cl.l)}_${b(cl.w)}_${b(cl.h)}_${b(cl.od)}_${b(cl.id)}`; // ancre = clé stable
       out.push({ key, axle, disc, size, label: labelOf(axle, disc, size), productIds: cl.ids });
     }
   }
