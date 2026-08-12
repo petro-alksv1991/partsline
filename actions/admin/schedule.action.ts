@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
+import { joinServiceTypeNames } from "@/utils/common/service-type.utils";
 
 export type ScheduleListItem = {
   id: number;
@@ -17,8 +18,9 @@ export type ScheduleListItem = {
   startDate: Date;
   endDate: Date;
   source: ScheduleSource;
-  serviceTypeId: number | null;
+  serviceTypeIds: number[];
   serviceTypeName: string | null;
+  serviceTypeNames: string[];
 };
 
 const eventSchema = z.object({
@@ -40,7 +42,10 @@ export async function getSchedules(): Promise<ScheduleListItem[]> {
 
   const schedules = await prisma.schedule.findMany({
     include: {
-      serviceType: { select: { name: true } },
+      serviceTypes: {
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      },
     },
     orderBy: { startDate: 'asc' },
   });
@@ -55,8 +60,9 @@ export async function getSchedules(): Promise<ScheduleListItem[]> {
     startDate: schedule.startDate,
     endDate: schedule.endDate,
     source: schedule.source,
-    serviceTypeId: schedule.serviceTypeId,
-    serviceTypeName: schedule.serviceType?.name ?? null,
+    serviceTypeIds: schedule.serviceTypes.map((item) => item.id),
+    serviceTypeName: joinServiceTypeNames(schedule.serviceTypes),
+    serviceTypeNames: schedule.serviceTypes.map((item) => item.name),
   }));
 }
 
@@ -84,7 +90,7 @@ export async function updateScheduleStatus(id: number, status: ScheduleStatus) {
   }
 }
 
-export async function createSchedule(data: Omit<Schedule, "id"| "serviceTypeId" | "status" | "source">) {
+export async function createSchedule(data: Omit<Schedule, "id" | "status" | "source">) {
   const auth = await guardAdminMutation();
   if (isAdminUnauthorized(auth)) return auth;
 
@@ -122,7 +128,7 @@ export async function createSchedule(data: Omit<Schedule, "id"| "serviceTypeId" 
   }
 }
 
-export async function updateSchedule(id: number, data: Omit<Schedule, "id"| "serviceTypeId" | "status" | "source">) {
+export async function updateSchedule(id: number, data: Omit<Schedule, "id" | "status" | "source">) {
   const auth = await guardAdminMutation();
   if (isAdminUnauthorized(auth)) return auth;
 

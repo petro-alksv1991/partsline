@@ -15,8 +15,9 @@ export type CalendarEventData = Pick<
 > & {
   status: ScheduleStatus | null;
   source: ScheduleSource;
-  serviceTypeId: number | null;
+  serviceTypeIds: number[];
   serviceTypeName: string | null;
+  serviceTypeNames: string[];
 }
 
 export type CalendarEvent = {

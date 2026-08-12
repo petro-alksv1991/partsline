@@ -68,8 +68,9 @@ function mapScheduleToEvent(
       description: schedule.description,
       status: schedule.status,
       source: schedule.source,
-      serviceTypeId: schedule.serviceTypeId,
+      serviceTypeIds: schedule.serviceTypeIds,
       serviceTypeName: schedule.serviceTypeName,
+      serviceTypeNames: schedule.serviceTypeNames,
     },
   };
 }
@@ -227,7 +228,7 @@ export default function SchedulePage() {
           }}
           durationMinutes={moment(event.end).diff(moment(event.start), 'minutes')}
           isEditing
-          serviceTypeName={event.data.serviceTypeName}
+          serviceTypeNames={event.data.serviceTypeNames}
           isPendingOnlineRequest={isPendingOnlineRequest}
           onSave={(data, durationMinutes) => {
             const { start, end } = buildScheduleDates(data.date, data.time, durationMinutes);

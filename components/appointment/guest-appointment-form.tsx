@@ -23,6 +23,7 @@ import type { BookedScheduleItem, ServiceTypeItem } from '@/actions/appointment.
 import type { CustomerInfoFormValues } from '@/validators/appointment.schema';
 import { combineBusinessDateAndTime } from '@/utils/common/business-time.utils';
 import { Status } from '@/utils/common/status-action.utils';
+import { joinServiceTypeNames } from '@/utils/common/service-type.utils';
 
 const GUEST_STEPS = APPOINTMENT_STEPS.slice(0, 3);
 
@@ -43,7 +44,7 @@ export function GuestAppointmentForm({
   bookedSchedules: initialBookedSchedules,
 }: GuestAppointmentFormProps) {
   const [step, setStep] = useState(1);
-  const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>([]);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [customerInfo, setCustomerInfo] = useState<CustomerInfoFormValues>(EMPTY_CUSTOMER_INFO);
@@ -54,7 +55,10 @@ export function GuestAppointmentForm({
   const [isPending, startTransition] = useTransition();
 
   const bookedSlots = useMemo(() => toBookedSlots(bookedSchedules), [bookedSchedules]);
-  const selectedService = serviceTypes.find((service) => service.id === selectedServiceId);
+  const selectedServices = serviceTypes.filter((service) =>
+    selectedServiceIds.includes(service.id),
+  );
+  const selectedServiceNames = joinServiceTypeNames(selectedServices);
   const canProceedFromStep2 = isDateTimeStepComplete(selectedDate, selectedTime, bookedSlots);
 
   const handleDateChange = (date: Date) => {
@@ -72,7 +76,7 @@ export function GuestAppointmentForm({
 
   const handleSubmit = () => {
     if (
-      selectedServiceId === null ||
+      selectedServiceIds.length === 0 ||
       selectedDate === null ||
       selectedTime === null ||
       !isCustomerInfoValid
@@ -82,7 +86,7 @@ export function GuestAppointmentForm({
 
     startTransition(async () => {
       const result = await createGuestAppointment({
-        serviceTypeId: selectedServiceId,
+        serviceTypeIds: selectedServiceIds,
         startDate: combineBusinessDateAndTime(selectedDate, selectedTime).toISOString(),
         ...customerInfo,
       });
@@ -100,7 +104,7 @@ export function GuestAppointmentForm({
     void getBookedSchedules().then(setBookedSchedules);
     setIsSubmitted(false);
     setStep(1);
-    setSelectedServiceId(null);
+    setSelectedServiceIds([]);
     setSelectedDate(null);
     setSelectedTime(null);
     setCustomerInfo(EMPTY_CUSTOMER_INFO);
@@ -150,17 +154,17 @@ export function GuestAppointmentForm({
           {step === 1 && (
             <ServiceSelection
               serviceTypes={serviceTypes}
-              selectedServiceId={selectedServiceId}
-              onSelect={setSelectedServiceId}
+              selectedServiceIds={selectedServiceIds}
+              onChange={setSelectedServiceIds}
             />
           )}
 
           {step === 2 && (
             <>
-              {selectedService && (
+              {selectedServiceNames && (
                 <p className="text-sm leading-snug text-gray-600">
-                  Service sélectionné :{' '}
-                  <span className="font-semibold text-gray-900">{selectedService.name}</span>
+                  {selectedServices.length > 1 ? 'Services sélectionnés' : 'Service sélectionné'} :{' '}
+                  <span className="font-semibold text-gray-900">{selectedServiceNames}</span>
                 </p>
               )}
 
@@ -189,7 +193,7 @@ export function GuestAppointmentForm({
           {step === 1 && (
             <Button
               type="button"
-              disabled={selectedServiceId === null}
+              disabled={selectedServiceIds.length === 0}
               onClick={() => setStep(2)}
               className="h-11 w-full gap-2 bg-brand-red px-6 text-white hover:bg-brand-red/90 disabled:opacity-50 sm:h-10 sm:w-auto"
             >

@@ -23,7 +23,7 @@ type EventModalProps = {
   initialData?: Partial<EventFormData>
   durationMinutes?: number
   isEditing?: boolean
-  serviceTypeName?: string | null
+  serviceTypeNames?: string[]
   isPendingOnlineRequest?: boolean
   onSave: (data: EventFormData, durationMinutes: number) => void
   onAccept?: () => void
@@ -35,7 +35,7 @@ export function EventModal({
   initialData,
   durationMinutes = DEFAULT_EVENT_DURATION,
   isEditing = false,
-  serviceTypeName,
+  serviceTypeNames = [],
   isPendingOnlineRequest = false,
   onSave,
   onAccept,
@@ -135,16 +135,19 @@ export function EventModal({
           <FieldError>{errors.time?.message}</FieldError>
         </Field>
 
-        {serviceTypeName && (
+        {serviceTypeNames.length > 0 && (
           <Field>
-            <FieldLabel htmlFor="serviceType">Тип послуги</FieldLabel>
-            <Input
-              id="serviceType"
-              value={serviceTypeName}
-              readOnly
-              tabIndex={-1}
-              className="bg-muted cursor-default"
-            />
+            <FieldLabel>Послуги</FieldLabel>
+            <ul className="flex flex-col gap-1.5">
+              {serviceTypeNames.map((name) => (
+                <li
+                  key={name}
+                  className="rounded-md border bg-muted px-3 py-2 text-sm"
+                >
+                  {name}
+                </li>
+              ))}
+            </ul>
           </Field>
         )}
 

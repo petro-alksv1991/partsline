@@ -65,7 +65,9 @@ export function ConfirmationStep({ appointment }: ConfirmationStepProps) {
         <dl className="grid gap-2.5 text-sm">
           {appointment.serviceTypeName && (
             <div className="flex flex-col gap-0.5 sm:flex-row sm:justify-between sm:gap-4">
-              <dt className="shrink-0 text-gray-600">Service</dt>
+              <dt className="shrink-0 text-gray-600">
+                {appointment.serviceTypeIds.length > 1 ? 'Services' : 'Service'}
+              </dt>
               <dd className="font-medium break-words text-gray-900 sm:text-right">
                 {appointment.serviceTypeName}
               </dd>

@@ -10,6 +10,7 @@ import { createAppointmentSchema, type CreateAppointmentInput } from '@/validato
 import { DEFAULT_EVENT_DURATION } from '@/validators/schedule.schema';
 import { HandleError } from '@/utils/common/handle-error.utils';
 import { StatusAction } from '@/utils/common/status-action.utils';
+import { joinServiceTypeNames } from '@/utils/common/service-type.utils';
 
 export type ServiceTypeItem = {
   id: number;
@@ -37,7 +38,7 @@ export type PendingAppointmentItem = {
   name: string;
   phone: string;
   description: string;
-  serviceTypeId: number | null;
+  serviceTypeIds: number[];
   serviceTypeName: string | null;
 };
 
@@ -50,6 +51,12 @@ function normalizePhone(phone: string): string {
   return phone.replace(/\D/g, '');
 }
 
+const SERVICE_TYPE_SELECT = {
+  id: true,
+  name: true,
+  duration: true,
+} as const;
+
 function mapScheduleToPendingAppointment(schedule: {
   id: number;
   status: ScheduleStatus | null;
@@ -60,8 +67,7 @@ function mapScheduleToPendingAppointment(schedule: {
   name: string;
   phone: string;
   description: string;
-  serviceTypeId: number | null;
-  serviceType: { name: string } | null;
+  serviceTypes: { id: number; name: string }[];
 }): PendingAppointmentItem {
   return {
     id: schedule.id,
@@ -73,8 +79,8 @@ function mapScheduleToPendingAppointment(schedule: {
     name: schedule.name,
     phone: schedule.phone,
     description: schedule.description,
-    serviceTypeId: schedule.serviceTypeId,
-    serviceTypeName: schedule.serviceType?.name ?? null,
+    serviceTypeIds: schedule.serviceTypes.map((item) => item.id),
+    serviceTypeName: joinServiceTypeNames(schedule.serviceTypes),
   };
 }
 
@@ -153,7 +159,10 @@ async function findSchedulesForUser(
   const schedules = await prisma.schedule.findMany({
     where,
     include: {
-      serviceType: { select: { name: true } },
+      serviceTypes: {
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      },
     },
     orderBy,
   });
@@ -226,7 +235,10 @@ export async function getAppointmentById(id: number): Promise<PendingAppointment
   const schedule = await prisma.schedule.findUnique({
     where: { id },
     include: {
-      serviceType: { select: { name: true } },
+      serviceTypes: {
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      },
     },
   });
 
@@ -288,7 +300,7 @@ async function createScheduleFromInput(input: CreateAppointmentInput, action: st
   }
 
   const {
-    serviceTypeId,
+    serviceTypeIds,
     startDate: startDateInput,
     appointmentName,
     phone,
@@ -296,18 +308,20 @@ async function createScheduleFromInput(input: CreateAppointmentInput, action: st
     description,
   } = parsed.data;
 
-  const serviceType = await prisma.serviceType.findUnique({
-    where: { id: serviceTypeId },
-    select: { id: true, name: true, duration: true },
+  const uniqueServiceTypeIds = [...new Set(serviceTypeIds)];
+  const serviceTypes = await prisma.serviceType.findMany({
+    where: { id: { in: uniqueServiceTypeIds } },
+    select: SERVICE_TYPE_SELECT,
   });
 
-  if (!serviceType) {
-    log.error({ serviceTypeId }, 'Service type not found');
+  if (serviceTypes.length !== uniqueServiceTypeIds.length) {
+    log.error({ serviceTypeIds: uniqueServiceTypeIds }, 'Service type not found');
     return StatusAction.error('Service introuvable');
   }
 
   const startDate = new Date(startDateInput);
-  const durationMinutes = serviceType.duration > 0 ? serviceType.duration * 60 : DEFAULT_EVENT_DURATION;
+  const durationHours = serviceTypes.reduce((sum, item) => sum + item.duration, 0);
+  const durationMinutes = durationHours > 0 ? durationHours * 60 : DEFAULT_EVENT_DURATION;
   const endDate = new Date(startDate.getTime() + durationMinutes * 60_000);
 
   if (await isSlotBooked(startDate, endDate)) {
@@ -325,7 +339,15 @@ async function createScheduleFromInput(input: CreateAppointmentInput, action: st
         startDate,
         endDate,
         source: 'CLIENT',
-        serviceTypeId: serviceType.id,
+        serviceTypes: {
+          connect: serviceTypes.map((item) => ({ id: item.id })),
+        },
+      },
+      include: {
+        serviceTypes: {
+          select: { id: true, name: true },
+          orderBy: { name: 'asc' },
+        },
       },
     });
 

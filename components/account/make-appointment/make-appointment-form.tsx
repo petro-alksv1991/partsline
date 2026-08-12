@@ -32,6 +32,7 @@ import type {
 import type { CustomerInfoFormValues } from '@/validators/appointment.schema';
 import { combineBusinessDateAndTime, toBusinessTime } from '@/utils/common/business-time.utils';
 import { Status } from '@/utils/common/status-action.utils';
+import { joinServiceTypeNames } from '@/utils/common/service-type.utils';
 
 const PENDING_APPOINTMENT_STORAGE_KEY = 'partsline-pending-appointment-id';
 const STATUS_POLL_INTERVAL_MS = 10_000;
@@ -55,7 +56,7 @@ function restoreFormFromAppointment(appointment: PendingAppointmentItem) {
   const startDate = toBusinessTime(appointment.startDate);
 
   return {
-    selectedServiceId: appointment.serviceTypeId,
+    selectedServiceIds: appointment.serviceTypeIds,
     selectedDate: startDate,
     selectedTime: moment(startDate).format('HH:mm'),
     customerInfo: {
@@ -80,8 +81,8 @@ export function MakeAppointmentForm({
     : null;
 
   const [step, setStep] = useState(initialPendingAppointment ? 4 : 1);
-  const [selectedServiceId, setSelectedServiceId] = useState<number | null>(
-    initialFormState?.selectedServiceId ?? null,
+  const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>(
+    initialFormState?.selectedServiceIds ?? [],
   );
   const [selectedDate, setSelectedDate] = useState<Date | null>(
     initialFormState?.selectedDate ?? null,
@@ -113,7 +114,7 @@ export function MakeAppointmentForm({
   const applyPendingAppointment = useCallback((appointment: PendingAppointmentItem) => {
     const restored = restoreFormFromAppointment(appointment);
     setPendingAppointment(appointment);
-    setSelectedServiceId(restored.selectedServiceId);
+    setSelectedServiceIds(restored.selectedServiceIds);
     setSelectedDate(restored.selectedDate);
     setSelectedTime(restored.selectedTime);
     setCustomerInfo(restored.customerInfo);
@@ -201,7 +202,10 @@ export function MakeAppointmentForm({
         : upcomingAppointments,
     [pendingAppointment, step, upcomingAppointments],
   );
-  const selectedService = serviceTypes.find((service) => service.id === selectedServiceId);
+  const selectedServices = serviceTypes.filter((service) =>
+    selectedServiceIds.includes(service.id),
+  );
+  const selectedServiceNames = joinServiceTypeNames(selectedServices);
   const canProceedFromStep2 = isDateTimeStepComplete(selectedDate, selectedTime, bookedSlots);
   const canFinish =
     pendingAppointment?.status === 'ACCEPTED' || pendingAppointment?.status === 'REJECTED';
@@ -221,7 +225,7 @@ export function MakeAppointmentForm({
 
   const handleStep3Next = () => {
     if (
-      selectedServiceId === null ||
+      selectedServiceIds.length === 0 ||
       selectedDate === null ||
       selectedTime === null ||
       !isCustomerInfoValid
@@ -231,7 +235,7 @@ export function MakeAppointmentForm({
 
     startTransition(async () => {
       const result = await createAppointment({
-        serviceTypeId: selectedServiceId,
+        serviceTypeIds: selectedServiceIds,
         startDate: combineBusinessDateAndTime(selectedDate, selectedTime).toISOString(),
         ...customerInfo,
       });
@@ -246,7 +250,7 @@ export function MakeAppointmentForm({
           carNumber: string;
           name: string;
           phone: string;
-          serviceTypeId: number | null;
+          serviceTypes?: { id: number; name: string }[];
         };
 
         applyPendingAppointment({
@@ -259,8 +263,9 @@ export function MakeAppointmentForm({
           name: schedule.name,
           phone: schedule.phone,
           description: customerInfo.description,
-          serviceTypeId: schedule.serviceTypeId,
-          serviceTypeName: selectedService?.name ?? null,
+          serviceTypeIds: schedule.serviceTypes?.map((item) => item.id) ?? selectedServiceIds,
+          serviceTypeName:
+            joinServiceTypeNames(schedule.serviceTypes ?? []) ?? selectedServiceNames,
         });
         return;
       }
@@ -275,7 +280,7 @@ export function MakeAppointmentForm({
     void getUpcomingAppointments().then(setUpcomingAppointments);
     setPendingAppointment(null);
     setStep(1);
-    setSelectedServiceId(null);
+    setSelectedServiceIds([]);
     setSelectedDate(null);
     setSelectedTime(null);
     setCustomerInfo({
@@ -298,17 +303,17 @@ export function MakeAppointmentForm({
           {step === 1 && (
             <ServiceSelection
               serviceTypes={serviceTypes}
-              selectedServiceId={selectedServiceId}
-              onSelect={setSelectedServiceId}
+              selectedServiceIds={selectedServiceIds}
+              onChange={setSelectedServiceIds}
             />
           )}
 
           {step === 2 && (
             <>
-              {selectedService && (
+              {selectedServiceNames && (
                 <p className="text-sm leading-snug text-gray-600">
-                  Service sélectionné :{' '}
-                  <span className="font-semibold text-gray-900">{selectedService.name}</span>
+                  {selectedServices.length > 1 ? 'Services sélectionnés' : 'Service sélectionné'} :{' '}
+                  <span className="font-semibold text-gray-900">{selectedServiceNames}</span>
                 </p>
               )}
 
@@ -345,7 +350,7 @@ export function MakeAppointmentForm({
           {step === 1 && (
             <Button
               type="button"
-              disabled={selectedServiceId === null}
+              disabled={selectedServiceIds.length === 0}
               onClick={() => setStep(2)}
               className="h-11 w-full gap-2 bg-brand-red px-6 text-white hover:bg-brand-red/90 disabled:opacity-50 sm:h-10 sm:w-auto"
             >

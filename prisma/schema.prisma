@@ -231,17 +231,16 @@ model InvoiceItem {
 }
 
 model Schedule {
-  id            Int             @id @default(autoincrement())
-  carNumber     String
-  name          String
-  phone         String
-  description   String
-  status        ScheduleStatus?
-  startDate     DateTime
-  endDate       DateTime
-  source        ScheduleSource  @default(ADMIN)
-  serviceTypeId Int?
-  serviceType   ServiceType?    @relation(fields: [serviceTypeId], references: [id])
+  id           Int             @id @default(autoincrement())
+  carNumber    String
+  name         String
+  phone        String
+  description  String
+  status       ScheduleStatus?
+  startDate    DateTime
+  endDate      DateTime
+  source       ScheduleSource  @default(ADMIN)
+  serviceTypes ServiceType[]
 
   @@index([source])
 }
