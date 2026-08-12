@@ -28,6 +28,7 @@ import { oeGateHidden, isOeGateSlug } from '@/lib/matching/oe-gate';
 import type { BrakeVariant } from '@/lib/matching/brake-variants';
 import { getEngineIds } from '@/lib/matching/engine';
 import { productIdentity, getLinkedLegacyIds, v4PathOf } from '@/lib/matching/v4';
+import { isUniversalCategory, auditUniversalMismatch } from '@/lib/matching/universal';
 import { resolveNodeIds } from '@/lib/category-match';
 import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
 import { genericIdsForSlug } from '@/lib/matching/generic-ids';
@@ -35,15 +36,9 @@ import { Timing } from '@/lib/timing';
 
 export const runtime = 'nodejs';
 
-// Категорії універсальних товарів — не фільтруються по авто
-const UNIVERSAL_CATEGORY_IDS = new Set([
-  40,  // Lubrifiants
-  41, 42, 43, 44, 45, 46, 47, 127, 128, 129,  // Lubrifiants children
-  98,  // Essuie-glaces
-  99, 100, 101,  // Essuie-glaces children
-  104, // Carrosserie (nettoyants/absorbants)
-  105, 106, 107, // Carrosserie children
-]);
+// Catégories universelles : SOURCE UNIQUE = lib/matching/universal.ts (union slug ∪ id ∪ chimie).
+// La liste d'ids qui vivait ici divergeait de celle de /api/category/products (slugs) → un même produit
+// pouvait être universel sur une page et filtré-véhicule sur l'autre. Cf. l'en-tête de universal.ts.
 
 // ─── Типи ────────────────────────────────────────────────────────────────────
 
@@ -380,12 +375,25 @@ export async function POST(req: Request) {
     // групі один slug → sensitiveOf / genericIdsOf / nodeId когерентні (як /api/category/products).
     // Док: docs/V4_MIGRATION_SEARCH_RESULTS_SHADOW_2026-07-16.md.
     if (MATCHING_V2()) {
-      const universalV2 = allStocked.filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId)).map(p => toStockProduct(p));
-      const specific = allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId));
-      const byId = new Map(specific.map(p => [p.id, p]));
-      // Слуг за категорією + групування стоку ПО slug.
+      // Les slugs sont résolus AVANT le partitionnement : « universel » se décide désormais sur
+      // l'union slug ∪ id ∪ chimie (source unique), et non plus sur la seule liste d'ids locale.
       const cats = await prisma.category.findMany({ select: { id: true, slug: true } });
       const slugByCatId = new Map(cats.map(c => [c.id, c.slug]));
+      const slugOf = (p: StockedRow): string => slugByCatId.get(p.categoryId) ?? '';
+
+      const universalV2 = allStocked.filter(p => isUniversalCategory(slugOf(p), p.categoryId)).map(p => toStockProduct(p));
+      const specific = allStocked.filter(p => !isUniversalCategory(slugOf(p), p.categoryId));
+      const byId = new Map(specific.map(p => [p.id, p]));
+
+      // Observabilité : désaccords slug ↔ id, pour réconcilier les listes sur des données réelles.
+      // L'union tranche déjà (aucun produit masqué) ; ce log sert seulement au nettoyage futur.
+      const mismatches = new Map<string, string>();
+      for (const p of allStocked) {
+        const m = auditUniversalMismatch(slugOf(p), p.categoryId);
+        if (m) mismatches.set(`${slugOf(p)}|${p.categoryId}`, m);
+      }
+      if (mismatches.size) log.info({ mismatches: [...mismatches].slice(0, 30), total: mismatches.size }, 'UNIVERSAL_MISMATCH slug↔id');
+
       const bySlug = new Map<string, typeof specific>();
       for (const p of specific) {
         const slug = slugByCatId.get(p.categoryId) ?? '';
@@ -409,6 +417,15 @@ export async function POST(req: Request) {
       }
       const crossById = await loadCrossCodes(needCrossIds);
       const crossOf = (id: number): string | null => crossById.get(id) ?? null;
+
+      // Descriptions À LA DEMANDE, uniquement pour les catégories à chips : elles alimentent la 3e source
+      // de cotes du facet (nos propres fiches — seule source pour les pièces Shafer, absentes de TecDoc).
+      // Ciblé de la même façon que crossCode, pour ne pas réintroduire un transfert massif.
+      const chipIds = [...bySlug].filter(([slug]) => isBrakeVariantSlug(slug)).flatMap(([, g]) => g.map(p => p.id));
+      const descById = chipIds.length
+        ? new Map((await prisma.product.findMany({ where: { id: { in: chipIds } }, select: { id: true, description: true } })
+            .catch((): { id: number; description: string | null }[] => [])).map(r => [r.id, r.description]))
+        : new Map<number, string | null>();
       log.info({ stock: specific.length, crossCodeLoaded: needCrossIds.length }, 'crossCode lazy-load');
       // ── PRE-WARM продуктивності (обов'язково для сторінки-плаки, ~90 категорій) ──────────────
       // Один комбінований мережевий виклик getLinkedLegacyIds на ВЕСЬ véhicule (чанк 1000 всередині)
@@ -473,7 +490,8 @@ export async function POST(req: Request) {
         // Facet freinage (flag off = rien) : variantes par slug, filtrage côté client via productIds (0 re-fetch).
         let variants: BrakeVariant[] | undefined;
         if (brakeOn && isBrakeVariantSlug(slug) && compat.length) {
-          variants = (await brakeVariantFacet(compat, kTypeNumber, nodeIds, null, engineIds)).variants;
+          const withDesc = compat.map(p => ({ ...p, description: descById.get(p.id) ?? null }));
+          variants = (await brakeVariantFacet(withDesc, kTypeNumber, nodeIds, null, engineIds)).variants;
         }
         return { slug, out, variants };
       })));
@@ -496,15 +514,16 @@ export async function POST(req: Request) {
       return NextResponse.json(bodyV2, { status: 200, headers: { 'Cache-Control': 'no-store', 'Server-Timing': T.header() } });
     }
 
-    // Категорії без прив'язки до авто — завжди повний склад
+    // Катего́рії без прив'язки до авто — завжди повний склад.
+    // Chemin legacy : les slugs ne sont pas résolus ici → décision sur l'id seul (comportement d'avant).
     const universalStock = allStocked
-      .filter(p => UNIVERSAL_CATEGORY_IDS.has(p.categoryId))
+      .filter(p => isUniversalCategory(null, p.categoryId))
       .map(p => toStockProduct(p));
 
     // Chemin LEGACY (MATCHING_V2 off) : le scoring OE lit crossCode sur TOUT le stock spécifique →
     // chargement complet ici (pas de canal pair-based pour le restreindre). Mort en prod (les préréglages
     // v4_0/v4_1 imposent v2=true) ; conservé à l'identique derrière le flag.
-    const legacySpecific = allStocked.filter(p => !UNIVERSAL_CATEGORY_IDS.has(p.categoryId));
+    const legacySpecific = allStocked.filter(p => !isUniversalCategory(null, p.categoryId));
     const legacyCross = await loadCrossCodes(legacySpecific.map(p => p.id));
     const legacySpecificWithCross = legacySpecific.map(p => ({ ...p, crossCode: legacyCross.get(p.id) ?? null }));
 

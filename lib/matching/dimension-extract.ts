@@ -128,13 +128,13 @@ export function extractDimsFromText(text: string | null | undefined): LocalDims 
 }
 
 /**
- * Projection vers `BrakeCrit` — le type consommé par le gate T2 (`couldMatch`) et les chips de variante.
- * Les cotes cylindriques (od/id) n'y ont pas d'équivalent : on ne les projette PAS (comparer un diamètre
- * à une largeur produirait des faux masquages). Elles restent exploitables via `LocalDims` pour les
- * catégories rondes (filtres carburant/huile), où la comparaison se fait champ à champ.
+ * Projection vers `BrakeCrit` — le type consommé par les chips de variante (`computeBrakeVariants`).
+ * Les cotes cylindriques sont portées par les champs DÉDIÉS `od`/`id` (jamais repliées sur l/w :
+ * comparer un diamètre à une largeur produirait des regroupements absurdes). `disc` reste null :
+ * le Ø de disque de frein est un critère de LIEN TecDoc, absent de nos descriptions.
  */
 export function toBrakeCrit(d: LocalDims): BrakeCrit {
-  return { axle: d.axle, disc: null, l: d.l, w: d.w, h: d.h };
+  return { axle: d.axle, disc: null, l: d.l, w: d.w, h: d.h, od: d.od, id: d.id };
 }
 
 /** Exploitable pour une décision : ≥2 cotes concordables (une seule ne discrimine pas). */

@@ -21,16 +21,11 @@ import { getTecdocVersion } from './matching/tecdoc-version';
 //   nettoyant-plastique → 700031 «Colle plastique», 704488/704494 «Nettoyant caoutchouc», 706294 «Nettoyant de surface»
 // Жоден SKU цих категорій не резолвиться в TecDoc (searchType=0=0 або колізія, прив'язана до авто)
 // → доказ універсальності на рівні ТИПУ пієси через дерево, згідно з рішенням аудиту.
-export const UNIVERSAL_CATEGORIES = [
-  'lubrifiants',
-  'nettoyant-et-absorbant',
-  'pneus-jantes-et-accessoires',
-  // ── додано в фінальному аудиті 2026-06-30 (доказ type='U' вище) ──
-  'lubrifiants-moteurs',
-  'nettoyant-frein',
-  'adblue',
-  'nettoyant-plastique',
-];
+// DÉPLACÉ (2026-08-02) → lib/matching/universal.ts, SOURCE UNIQUE. Cette liste vivait ici en parallèle
+// d'une liste d'ids dans /api/search/results et des `chemicalCats` de l'index V4 : trois définitions
+// concurrentes de « universel », d'où des verdicts divergents entre la page plaque et la page catégorie.
+// Ré-export conservé pour les consommateurs existants ; ne PAS redéfinir de liste ici.
+export { UNIVERSAL_SLUGS as UNIVERSAL_CATEGORIES } from './matching/universal';
 
 // Нормалізує рядок у масив слів для нечіткого порівняння:
 // знімає акценти, lowercase, залишає слова > 1 символу, обрізає "s" (французькі множини).
