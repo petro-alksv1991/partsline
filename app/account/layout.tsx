@@ -24,14 +24,23 @@ import {
   CalendarClock,
 } from "lucide-react";
 
-const navLinks = [
+type NavLink = {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+};
+
+const navLinks: NavLink[] = [
   { href: "/account/orders", label: "Commandes", icon: ShoppingBag },
   { href: "/account/garage", label: "Mon garage", icon: Car },
+];
+
+const appointmentLinks: NavLink[] = [
   { href: "/account/make-appointment", label: "Prendre rendez-vous", icon: Calendar },
   { href: "/account/appointments", label: "Mes rendez-vous", icon: CalendarClock },
 ];
 
-const profileLinks = [
+const profileLinks: NavLink[] = [
   { href: "/account/vehicles", label: "Mes informations", icon: User },
   { href: "/account/address", label: "Adresse", icon: MapPin },
   { href: "/account/password", label: "Mot de passe", icon: Lock },
@@ -95,6 +104,56 @@ function MobileTab({
   );
 }
 
+function SidebarNavGroup({
+  label,
+  icon: Icon,
+  links,
+  open,
+  onOpenChange,
+  pathname,
+}: {
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  links: NavLink[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  pathname: string;
+}) {
+  const active = links.some(({ href }) => pathname === href);
+
+  return (
+    <Collapsible open={open} onOpenChange={onOpenChange}>
+      <CollapsibleTrigger
+        className={cn(
+          "w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors border-l-4",
+          active
+            ? "border-brand-red bg-red-50 text-brand-red font-medium"
+            : "border-transparent text-gray-900 hover:bg-gray-50"
+        )}
+      >
+        <Icon
+          className={cn(
+            "size-4 shrink-0",
+            active ? "text-brand-red" : "text-gray-900"
+          )}
+        />
+        <span className="flex-1 text-left">{label}</span>
+        <ChevronDown className="size-4 shrink-0 transition-transform in-data-panel-open:rotate-180" />
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        {links.map((item) => (
+          <NavItem
+            key={item.href}
+            {...item}
+            nested
+            active={pathname === item.href}
+          />
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
 function NavItem({
   href,
   label,
@@ -138,19 +197,36 @@ export default function AccountLayout({
 }) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const [profileOpen, setProfileOpen] = useState(false);
+  const [mobileGroup, setMobileGroup] = useState<"appointments" | "profile" | null>(
+    null
+  );
+  const appointmentActive = appointmentLinks.some(({ href }) => pathname === href);
   const profileActive = profileLinks.some(({ href }) => pathname === href);
+  const [appointmentGroupOpen, setAppointmentGroupOpen] = useState(appointmentActive);
   const [profileGroupOpen, setProfileGroupOpen] = useState(profileActive);
 
   useEffect(() => {
-    setProfileOpen(false);
+    setMobileGroup(null);
   }, [pathname]);
+
+  useEffect(() => {
+    if (appointmentActive) {
+      setAppointmentGroupOpen(true);
+    }
+  }, [appointmentActive]);
 
   useEffect(() => {
     if (profileActive) {
       setProfileGroupOpen(true);
     }
   }, [profileActive]);
+
+  const mobileGroupLinks =
+    mobileGroup === "appointments"
+      ? appointmentLinks
+      : mobileGroup === "profile"
+        ? profileLinks
+        : null;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -182,35 +258,22 @@ export default function AccountLayout({
                   />
                 ))}
 
-                <Collapsible open={profileGroupOpen} onOpenChange={setProfileGroupOpen}>
-                  <CollapsibleTrigger
-                    className={cn(
-                      "w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors border-l-4",
-                      profileActive
-                        ? "border-brand-red bg-red-50 text-brand-red font-medium"
-                        : "border-transparent text-gray-900 hover:bg-gray-50"
-                    )}
-                  >
-                    <User
-                      className={cn(
-                        "size-4 shrink-0",
-                        profileActive ? "text-brand-red" : "text-gray-900"
-                      )}
-                    />
-                    <span className="flex-1 text-left">Profil</span>
-                    <ChevronDown className="size-4 shrink-0 transition-transform in-data-panel-open:rotate-180" />
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    {profileLinks.map((item) => (
-                      <NavItem
-                        key={item.href}
-                        {...item}
-                        nested
-                        active={pathname === item.href}
-                      />
-                    ))}
-                  </CollapsibleContent>
-                </Collapsible>
+                <SidebarNavGroup
+                  label="Rendez-vous"
+                  icon={Calendar}
+                  links={appointmentLinks}
+                  open={appointmentGroupOpen}
+                  onOpenChange={setAppointmentGroupOpen}
+                  pathname={pathname}
+                />
+                <SidebarNavGroup
+                  label="Profil"
+                  icon={User}
+                  links={profileLinks}
+                  open={profileGroupOpen}
+                  onOpenChange={setProfileGroupOpen}
+                  pathname={pathname}
+                />
               </nav>
 
               <div className="border-t border-gray-200" />
@@ -231,7 +294,7 @@ export default function AccountLayout({
           <main
             className={cn(
               "flex-1 min-w-0 pb-20 md:pb-0",
-              profileOpen && "pb-36"
+              mobileGroup && "pb-36"
             )}
           >
             {children}
@@ -240,9 +303,9 @@ export default function AccountLayout({
       </div>
 
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 shadow-[0_-2px_12px_rgba(0,0,0,0.07)]">
-        {profileOpen && (
+        {mobileGroupLinks && (
           <div className="flex items-stretch h-16 border-b border-gray-200">
-            {profileLinks.map((item) => (
+            {mobileGroupLinks.map((item) => (
               <MobileTab
                 key={item.href}
                 href={item.href}
@@ -265,10 +328,22 @@ export default function AccountLayout({
             />
           ))}
           <MobileTab
+            label="Rendez-vous"
+            icon={Calendar}
+            active={appointmentActive || mobileGroup === "appointments"}
+            onClick={() =>
+              setMobileGroup((group) =>
+                group === "appointments" ? null : "appointments"
+              )
+            }
+          />
+          <MobileTab
             label="Profil"
             icon={User}
-            active={profileActive || profileOpen}
-            onClick={() => setProfileOpen((open) => !open)}
+            active={profileActive || mobileGroup === "profile"}
+            onClick={() =>
+              setMobileGroup((group) => (group === "profile" ? null : "profile"))
+            }
           />
           <button
             type="button"
