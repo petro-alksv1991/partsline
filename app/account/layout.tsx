@@ -31,9 +31,14 @@ type NavLink = {
 };
 
 const navLinks: NavLink[] = [
-  { href: "/account/orders", label: "Commandes", icon: ShoppingBag },
   { href: "/account/garage", label: "Mon garage", icon: Car },
 ];
+
+const ordersLink: NavLink = {
+  href: "/account/orders",
+  label: "Commandes",
+  icon: ShoppingBag,
+};
 
 const appointmentLinks: NavLink[] = [
   { href: "/account/make-appointment", label: "Prendre rendez-vous", icon: Calendar },
@@ -266,6 +271,10 @@ export default function AccountLayout({
                   onOpenChange={setAppointmentGroupOpen}
                   pathname={pathname}
                 />
+                <NavItem
+                  {...ordersLink}
+                  active={pathname === ordersLink.href}
+                />
                 <SidebarNavGroup
                   label="Profil"
                   icon={User}
@@ -336,6 +345,12 @@ export default function AccountLayout({
                 group === "appointments" ? null : "appointments"
               )
             }
+          />
+          <MobileTab
+            href={ordersLink.href}
+            label={ordersLink.label}
+            icon={ordersLink.icon}
+            active={pathname === ordersLink.href}
           />
           <MobileTab
             label="Profil"
