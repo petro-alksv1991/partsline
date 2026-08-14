@@ -538,6 +538,8 @@ model Car {
   @@index([brand, model, engineCode])
 }
 
+// Одне авто може мати кілька записів одного типу рідини — виробник указує різні
+// варіанти (напр. різний об'єм оливи чи набір в'язкостей залежно від ринку/року).
 model FluidSpec {
   id        Int       @id @default(autoincrement())
   car       Car       @relation(fields: [carId], references: [id], onDelete: Cascade)
@@ -545,7 +547,6 @@ model FluidSpec {
   fluidType FluidType
   specs     Json
 
-  @@unique([carId, fluidType])
   @@index([carId])
   @@index([fluidType])
 }
