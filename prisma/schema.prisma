@@ -527,3 +527,29 @@ model ServiceType {
 
   @@index([name])
 }
+
+model Car {
+  id         Int         @id @default(autoincrement())
+  brand      String
+  model      String
+  engineCode String?
+  fluidSpecs FluidSpec[]
+
+  @@index([brand, model, engineCode])
+}
+
+model FluidSpec {
+  id        Int       @id @default(autoincrement())
+  car       Car       @relation(fields: [carId], references: [id], onDelete: Cascade)
+  carId     Int
+  fluidType FluidType
+  specs     Json
+
+  @@unique([carId, fluidType])
+  @@index([carId])
+  @@index([fluidType])
+}
+
+enum FluidType {
+  OIL
+}
