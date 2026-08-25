@@ -533,7 +533,8 @@ model Car {
   brand      String
   model      String
   engineCode String?
-  year       String?
+  yearFrom   String?
+  yearTo     String?
   // Покоління / кузов, напр. "E90", "Mk7", "W204"
   generation String?
   // Зшите model + generation, напр. "3 Series 316i E46"; без generation — лише model
@@ -544,7 +545,8 @@ model Car {
   @@index([brand])
   @@index([model])
   @@index([engineCode])
-  @@index([year])
+  @@index([yearFrom])
+  @@index([yearTo])
   @@index([generation])
   @@index([modelGeneration])
 }

@@ -22,15 +22,16 @@ export async function getCarsByVehicle(params: GetCarsByVehicleInput) {
     return StatusAction.error(error);
   }
 
-  const { brand, modelGeneration, year, engineCode } = validate.data;
-  log.info({ params: { brand, modelGeneration, year, engineCode } }, 'Fetch cars');
+  const { brand, modelGeneration, yearFrom, yearTo, engineCode } = validate.data;
+  log.info({ params: { brand, modelGeneration, yearFrom, yearTo, engineCode } }, 'Fetch cars');
 
   try {
     const cars = await prisma.car.findMany({
       where: {
         brand: { equals: brand, mode: 'insensitive' },
         //modelGeneration: { equals: modelGeneration, mode: 'insensitive' },
-        year: { equals: year, mode: 'insensitive' },
+        yearFrom: { equals: yearFrom, mode: 'insensitive' },
+        yearTo: { equals: yearTo, mode: 'insensitive' },
         //engineCode: { equals: engineCode, mode: 'insensitive' },
       },
       include: { fluidSpecs: true },
@@ -41,7 +42,7 @@ export async function getCarsByVehicle(params: GetCarsByVehicleInput) {
     return StatusAction.success('Авто знайдено', cars);
   } catch (error) {
     const { message } = HandleError.handlePrismaError(error);
-    log.error({ error, params: { brand, modelGeneration, year, engineCode } }, message);
+    log.error({ error, params: { brand, modelGeneration, yearFrom, yearTo, engineCode } }, message);
     return StatusAction.error(message);
   }
 }
