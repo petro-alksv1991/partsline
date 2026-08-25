@@ -533,9 +533,13 @@ model Car {
   brand      String
   model      String
   engineCode String?
+  year       String?
+  // Покоління / кузов, напр. "E90", "Mk7", "W204"
+  generation String?
+
   fluidSpecs FluidSpec[]
 
-  @@index([brand, model, engineCode])
+  @@index([brand, model, engineCode, year, generation])
 }
 
 // Одне авто може мати кілька записів одного типу рідини — виробник указує різні
@@ -545,10 +549,15 @@ model FluidSpec {
   car       Car       @relation(fields: [carId], references: [id], onDelete: Cascade)
   carId     Int
   fluidType FluidType
-  specs     Json
+  volumeFrom  String?
+  volumeTo    String?
+  viscosities String[]  @default([])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@index([carId])
   @@index([fluidType])
+  @@index([viscosities], type: Gin)
 }
 
 enum FluidType {
