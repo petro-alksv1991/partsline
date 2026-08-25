@@ -10,6 +10,7 @@
     "test": "vitest run",
     "postinstall": "prisma generate",
     "seed": "tsx prisma/seeds/seed.ts",
+    "import:cars": "tsx scripts/import-cars-fluid-specs.ts",
     "v4:regression": "bash scripts/v4_regression.sh",
     "shadow:dims:coverage": "tsx scripts/v4_shadow_dims.ts --coverage-only",
     "shadow:dims": "tsx scripts/v4_shadow_dims.ts --top 50 --out docs/SHADOW_DIMS_TOP50.md",

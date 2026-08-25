@@ -536,10 +536,17 @@ model Car {
   year       String?
   // Покоління / кузов, напр. "E90", "Mk7", "W204"
   generation String?
+  // Зшите model + generation, напр. "3 Series 316i E46"; без generation — лише model
+  modelGeneration String?
 
   fluidSpecs FluidSpec[]
 
-  @@index([brand, model, engineCode, year, generation])
+  @@index([brand])
+  @@index([model])
+  @@index([engineCode])
+  @@index([year])
+  @@index([generation])
+  @@index([modelGeneration])
 }
 
 // Одне авто може мати кілька записів одного типу рідини — виробник указує різні
