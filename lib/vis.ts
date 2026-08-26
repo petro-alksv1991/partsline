@@ -42,10 +42,10 @@ export class VISError extends Error {
 
 function getConfig(): { baseUrl: string; apiKey: string } {
   const baseUrl = process.env.VIS_BASE_URL;
-  const apiKey  = process.env.TECDOC_API_KEY;
+  const apiKey = process.env.TECDOC_API_KEY;
 
   if (!baseUrl) throw new VISError('Відсутня змінна середовища: VIS_BASE_URL');
-  if (!apiKey)  throw new VISError('Відсутня змінна середовища: TECDOC_API_KEY');
+  if (!apiKey) throw new VISError('Відсутня змінна середовища: TECDOC_API_KEY');
 
   return { baseUrl: baseUrl.replace(/\/$/, ''), apiKey };
 }
@@ -65,12 +65,12 @@ function getConfig(): { baseUrl: string; apiKey: string } {
 // }
 
 interface VISRawVehicleInformation {
-  ktype?:        number;
-  make?:         string;
-  model?:        string;
+  ktype?: number;
+  make?: string;
+  model?: string;
   firstCountry?: string;
-  vin?:          string;
-  vrm?:          string;
+  vin?: string;
+  vrm?: string;
   [key: string]: unknown;
 }
 
@@ -80,33 +80,64 @@ interface VISRawVehicleEntry {
 }
 
 interface VISRawResponse {
-  vehicles?:       VISRawVehicleEntry[];
-  status?:         number;
+  vehicles?: VISRawVehicleEntry[];
+  status?: number;
   lastClickCount?: number;
 }
 
 // ─── Mock-дані ────────────────────────────────────────────────────────────────
 
 const MOCK_DATA: Record<string, VISVehicle> = {
-  'AA229TQ': { kTypeNumber: 23486,  carName: 'RENAULT TWINGO II',  mfrName: 'RENAULT',       firstCountry: 'FR' },
-  'DR860EY': { kTypeNumber: 108006, carName: 'MERCEDES-BENZ C S205', mfrName: 'MERCEDES-BENZ', firstCountry: 'FR' },
-  'DB925NC': { kTypeNumber: 32161,  carName: 'MERCEDES-BENZ E W212', mfrName: 'MERCEDES-BENZ', firstCountry: 'FR' },
-  'EP700EH': {
-    kTypeNumber:  100829,
-    carName:      'MERCEDES-BENZ V-Klasse (W447) V 220 CDI/d',
-    mfrName:      'MERCEDES-BENZ',
+  AA229TQ: {
+    kTypeNumber: 23486,
+    carName: 'RENAULT TWINGO II',
+    mfrName: 'RENAULT',
     firstCountry: 'FR',
-    vin:          'WDF4478131337473',
-    vrm:          'EP700EH',
+  },
+  DR860EY: {
+    kTypeNumber: 108006,
+    carName: 'MERCEDES-BENZ C S205',
+    mfrName: 'MERCEDES-BENZ',
+    firstCountry: 'FR',
+  },
+  DB925NC: {
+    kTypeNumber: 32161,
+    carName: 'MERCEDES-BENZ E W212',
+    mfrName: 'MERCEDES-BENZ',
+    firstCountry: 'FR',
+  },
+  EP700EH: {
+    kTypeNumber: 100829,
+    carName: 'MERCEDES-BENZ V-Klasse (W447) V 220 CDI/d',
+    mfrName: 'MERCEDES-BENZ',
+    firstCountry: 'FR',
+    vin: 'WDF4478131337473',
+    vrm: 'EP700EH',
+  },
+  CJ983GM: {
+    kTypeNumber: 25508,
+    carName: 'AUDI A4 B8 Avant (8K5)',
+    mfrName: 'AUDI',
+    vin: 'WAUZZZ8K09A026593',
+    vrm: 'CJ983GM',
+    firstCountry: 'FR',
+  },
+  CS376LJ: {
+    kTypeNumber: 25482,
+    carName: 'BMW 3 Touring (E91)',
+    mfrName: 'BMW',
+    vrm: 'CS376LJ',
+    vin: 'WBAUX31080A214111',
+    firstCountry: 'FR',
   },
 };
 
 // Mercedes C S205 обраний як DEFAULT_MOCK — повертає повні OEM-номери з TecDoc,
 // що робить його найкращим варіантом для наскрізного тестування зіставлення зі складом
 const DEFAULT_MOCK: VISVehicle = {
-  kTypeNumber:  108006,
-  carName:      'MERCEDES-BENZ C S205',
-  mfrName:      'MERCEDES-BENZ',
+  kTypeNumber: 108006,
+  carName: 'MERCEDES-BENZ C S205',
+  mfrName: 'MERCEDES-BENZ',
   firstCountry: 'FR',
 };
 
@@ -114,7 +145,10 @@ const DEFAULT_MOCK: VISVehicle = {
 
 // Витягнутий патерн: resolvePlate і resolveVin мають ідентичний fetch → перевірка статусу
 // → парсинг JSON → map/filter. Різниця тільки в URL.
-async function visGet(url: string, apiKey: string): Promise<{ vehicles: VISVehicle[]; lastClickCount?: number }> {
+async function visGet(
+  url: string,
+  apiKey: string,
+): Promise<{ vehicles: VISVehicle[]; lastClickCount?: number }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8_000);
 
@@ -125,11 +159,12 @@ async function visGet(url: string, apiKey: string): Promise<{ vehicles: VISVehic
       signal: controller.signal,
       headers: {
         'X-Api-Key': apiKey,
-        'Accept':    'application/json',
+        Accept: 'application/json',
       },
     });
   } catch (networkErr) {
     if (networkErr instanceof Error && networkErr.name === 'AbortError') {
+      
       throw new VISError('VIS API timeout (8s)', 504);
     }
     throw new VISError(
@@ -147,32 +182,34 @@ async function visGet(url: string, apiKey: string): Promise<{ vehicles: VISVehic
     );
   }
 
-  const raw            = (await response.json()) as VISRawResponse;
+  const raw = (await response.json()) as VISRawResponse;
   const lastClickCount = raw.lastClickCount;
   if (lastClickCount !== undefined) {
     log.info({ lastClickCount }, 'VIS quota remaining');
     // Персистимо останній відомий залишок (неблокуюче, не сповільнює відповідь) —
     // для GET /api/vis-quota. Оновлюється лише при реальному виклику VIS, не з кешу.
-    prisma.visQuotaSnapshot.upsert({
-      where:  { id: 1 },
-      update: { remaining: lastClickCount },
-      create: { id: 1, remaining: lastClickCount },
-    }).catch(err => log.error({ err }, 'VIS quota snapshot write failed'));
+    prisma.visQuotaSnapshot
+      .upsert({
+        where: { id: 1 },
+        update: { remaining: lastClickCount },
+        create: { id: 1, remaining: lastClickCount },
+      })
+      .catch((err) => log.error({ err }, 'VIS quota snapshot write failed'));
   }
   const entries = raw?.vehicles ?? [];
 
   const result: VISVehicle[] = [];
   for (const entry of entries) {
-    const info  = entry.vehicleInformation;
+    const info = entry.vehicleInformation;
     const ktype = info?.ktype ?? 0;
     if (ktype === 0) continue;
     const vehicle: VISVehicle = {
-      kTypeNumber:  ktype,
-      carName:      [info?.make, info?.model].filter(Boolean).join(' '),
-      mfrName:      info?.make ?? '',
+      kTypeNumber: ktype,
+      carName: [info?.make, info?.model].filter(Boolean).join(' '),
+      mfrName: info?.make ?? '',
       firstCountry: info?.firstCountry,
-      vin:          info?.vin,
-      vrm:          info?.vrm,
+      vin: info?.vin,
+      vrm: info?.vrm,
     };
     result.push(vehicle);
   }
@@ -190,7 +227,7 @@ async function visGet(url: string, apiKey: string): Promise<{ vehicles: VISVehic
  */
 export async function resolvePlateWithMeta(
   plate: string,
-  lang  = 'fr',
+  lang = 'fr',
 ): Promise<{ vehicles: VISVehicle[]; visQuotaRemaining?: number }> {
   // Нормалізація: видалити розділювачі, привести до верхнього регістру — VIS очікує чистий рядок
   const normalisedPlate = plate.replace(/[\s\-_.]/g, '').toUpperCase();
@@ -220,10 +257,7 @@ export async function resolvePlateWithMeta(
  * Розшифровує номерний знак у список ідентифікаторів TecDoc.
  * Делегує до resolvePlateWithMeta — зовнішній тип не змінюється.
  */
-export async function resolvePlate(
-  plate: string,
-  lang  = 'fr',
-): Promise<VISVehicle[]> {
+export async function resolvePlate(plate: string, lang = 'fr'): Promise<VISVehicle[]> {
   const { vehicles } = await resolvePlateWithMeta(plate, lang);
   return vehicles;
 }
@@ -237,17 +271,14 @@ export async function resolvePlate(
  * Ті самі заголовки та форма відповіді, що й у resolvePlate.
  */
 export async function resolveVin(
-  vin:   string,
+  vin: string,
   _lang = 'fr', // зарезервовано для симетрії з resolvePlate; resolveVin делегує в TecDoc без lang
 ): Promise<VISVehicle[]> {
   const normalised = vin.replace(/\s/g, '').toUpperCase();
 
   // ISO 3779 — символи I, O, Q виключені зі стандарту VIN
   if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(normalised)) {
-    throw new VISError(
-      'VIN invalide — 17 caractères alphanumériques requis (I, O, Q exclus)',
-      400,
-    );
+    throw new VISError('VIN invalide — 17 caractères alphanumériques requis (I, O, Q exclus)', 400);
   }
 
   // VIS_MOCK тут не застосовується — resolveVin використовує TecDoc, а не VIS
@@ -258,5 +289,5 @@ export async function resolveVin(
   }
 
   // TecDoc не повертає VIN у відповіді — вставляємо його з вхідного параметра
-  return vehicles.map(v => ({ ...v, vin: normalised }));
+  return vehicles.map((v) => ({ ...v, vin: normalised }));
 }

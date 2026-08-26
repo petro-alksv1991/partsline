@@ -12,37 +12,34 @@ import {
 
 export type CarWithFluidSpecs = Car & { fluidSpecs: FluidSpec[] };
 
-export async function getCarsByVehicle(params: GetCarsByVehicleInput) {
+export async function getCarsByVehicle(params: GetCarsByVehicleInput): Promise<CarWithFluidSpecs | null> {
   const log = logger.child({ action: 'getCarsByVehicle' });
   const validate = getCarsByVehicleSchema.safeParse(params);
 
   if (!validate.success) {
     const error = validate.error.issues[0]?.message ?? 'Невалідні дані';
     log.error({ error, params }, 'Validation failed');
-    return StatusAction.error(error);
+    return null
   }
 
-  const { brand, modelGeneration, yearFrom, yearTo, engineCode } = validate.data;
-  log.info({ params: { brand, modelGeneration, yearFrom, yearTo, engineCode } }, 'Fetch cars');
+  const { brand, yearFrom, engineCode } = validate.data;
+  log.info({ params: { brand, yearFrom, engineCode } }, 'Fetch cars');
 
   try {
-    const cars = await prisma.car.findMany({
+    const cars = await prisma.car.findFirst({
       where: {
         brand: { equals: brand, mode: 'insensitive' },
-        //modelGeneration: { equals: modelGeneration, mode: 'insensitive' },
         yearFrom: { equals: yearFrom, mode: 'insensitive' },
-        yearTo: { equals: yearTo, mode: 'insensitive' },
-        //engineCode: { equals: engineCode, mode: 'insensitive' },
+        engineCode: { equals: engineCode, mode: 'insensitive' },
       },
       include: { fluidSpecs: true },
-      orderBy: { id: 'asc' },
     });
 
-    log.info({ result: { count: cars.length } }, 'Cars fetched');
-    return StatusAction.success('Авто знайдено', cars);
+    log.info({ result: cars?.id }, 'Cars fetched');
+    return cars;
   } catch (error) {
     const { message } = HandleError.handlePrismaError(error);
-    log.error({ error, params: { brand, modelGeneration, yearFrom, yearTo, engineCode } }, message);
-    return StatusAction.error(message);
+    log.error({ error, params: { brand, yearFrom, engineCode } }, message);
+    return null;
   }
 }

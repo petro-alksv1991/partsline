@@ -535,9 +535,7 @@ model Car {
   engineCode String?
   yearFrom   String?
   yearTo     String?
-  // Покоління / кузов, напр. "E90", "Mk7", "W204"
   generation String?
-  // Зшите model + generation, напр. "3 Series 316i E46"; без generation — лише model
   modelGeneration String?
 
   fluidSpecs FluidSpec[]
