@@ -79,20 +79,15 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   const [desktopBrandsOpen, setDesktopBrandsOpen] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState<string | null>(null); // filtre variante freinage (serveur)
 
-  // Reset du filtre variante à chaque changement de sous-catégorie / véhicule (effet séparé → pas de boucle
-  // avec le fetch qui, lui, DÉPEND de selectedVariant).
   useEffect(() => { setSelectedVariant(null); }, [sub, selectedVehicle?.kTypeNumber]);
 
   useEffect(() => {
-    if (!sub) return; // вид індексу — не завантажувати продукти без підкатегорії
-    // Attendre la relecture de localStorage : sinon le 1er rendu partait SANS ktype (chemin non filtré,
-    // coûteux) et l'hydratation en déclenchait aussitôt un 2e AVEC ktype, le 1er étant jeté.
-    // 1 seul appel désormais, dans les deux cas (véhicule enregistré ou non).
+    if (!sub) return;
+    
     if (!hydrated) return;
-    let ignore = false; // garde anti-stale (le chip clické peut relancer avant la fin du précédent)
+    let ignore = false;
 
-    // Скидання UI при зміні навігації (sub/page/авто). Це навмисний reset, не похідний стан:
-    // залежності ефекту не містять цих state → каскадний ререндер без ризику циклу.
+
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSortOrder('none');
     setBrandFilters([]);
@@ -404,8 +399,15 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
               {sortedProducts.map((p, index) => (
                 <article
                   key={p.id}
-                  className="rounded-2xl border p-3 md:p-4"
+                  className="relative rounded-2xl border p-3 md:p-4"
                 >
+                  {/* Mobile: whole card opens the product; cart stays above the overlay */}
+                  <Link
+                    href={`/product/${p.slug}`}
+                    className="absolute inset-0 z-10 rounded-2xl md:hidden"
+                    aria-hidden="true"
+                    tabIndex={-1}
+                  />
                   <div className="flex gap-3 md:grid md:grid-cols-[160px_1fr_220px] md:gap-4">
                     <div className="relative shrink-0 h-28 w-28 overflow-hidden rounded bg-gray-100 md:aspect-square md:h-auto md:w-full">
                       <Link href={`/product/${p.slug}`} className="block h-full w-full">
@@ -475,7 +477,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                           )}
                         </div>
 
-                        <div className="mt-2 flex items-start md:mt-3 md:justify-end md:pr-12">
+                        <div className="relative z-20 mt-2 flex items-start md:mt-3 md:justify-end md:pr-12">
                           <AddToCartWithQty
                             hideQtyOnMobile
                             product={{

@@ -175,17 +175,7 @@ export default async function ProductPage(
           <div className="mt-1 text-sm text-gray-600">
             Hors frais de livraison
           </div>
-          <div className="mt-6">
-            <h2 className="text-lg font-semibold">Description</h2>
-            <div className="mt-2 text-sm">
-              {product.description ? (
-                <p className="whitespace-pre-wrap">{product.description}</p>
-              ) : (
-                <span className="text-gray-500">Description indisponible.</span>
-              )}
-            </div>
-          </div>
-          <div className="mt-8 max-w-sm space-y-3">
+          <div className="mt-6 max-w-sm space-y-3">
             {/* Кількість з кнопками ± */}
             <AddToCartWithQty
               label="Quantité"
@@ -202,6 +192,17 @@ export default async function ProductPage(
               }}
             />
           </div>
+          <div className="mt-8">
+            <h2 className="text-lg font-semibold">Description</h2>
+            <div className="mt-2 text-sm">
+              {product.description ? (
+                <p className="whitespace-pre-wrap">{product.description}</p>
+              ) : (
+                <span className="text-gray-500">Description indisponible.</span>
+              )}
+            </div>
+          </div>
+      
         </div>
       </div>
       <ProductTabs
