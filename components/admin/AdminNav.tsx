@@ -1,6 +1,6 @@
-"use client"
+'use client';
 
-import Link from "next/link"
+import Link from 'next/link';
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -8,37 +8,38 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
   NavigationMenuTrigger,
-} from "@/components/ui/navigation-menu"
-import AdminLogoutButton from "@/components/admin/AdminLogoutButton"
+} from '@/components/ui/navigation-menu';
+import AdminLogoutButton from '@/components/admin/AdminLogoutButton';
 
 const navItems = [
-  { href: "/admin/users", label: "Користувачі" },
-  { href: "/admin/feedback", label: "Зворотній зв'язок" },
-]
+  { href: '/admin/users', label: 'Користувачі' },
+  { href: '/admin/feedback', label: "Зворотній зв'язок" },
+];
 
 const settingsItems = [
-  { href: "/admin/profile", label: "Профіль" },
-  { href: "/admin/contacts", label: "Контакти" },
-  { href: "/admin/discount", label: "Знижка" },
-]
+  { href: '/admin/profile', label: 'Профіль' },
+  { href: '/admin/contacts', label: 'Контакти' },
+  { href: '/admin/discount', label: 'Знижка' },
+  { href: '/admin/oil', label: 'Кількість оливи' },
+];
 
 const catalogItems = [
-  { href: "/admin/categories", label: "Категорії" },
-  { href: "/admin/products", label: "Товари" },
-  { href: "/admin/invoice", label: "Прихід" },
-]
+  { href: '/admin/categories', label: 'Категорії' },
+  { href: '/admin/products', label: 'Товари' },
+  { href: '/admin/invoice', label: 'Прихід' },
+];
 
 const clientItems = [
-  { href: "/admin/schedule", label: "Графік" },
-  { href: "/admin/service-type", label: "Типи послуг" },
-  { href: "/admin/repair-order", label: "Кошторис" },
-  { href: "/admin/completed-works", label: "Виконані роботи" },
-  { href: "/admin/maintenance", label: "TO" },
-]
+  { href: '/admin/schedule', label: 'Графік' },
+  { href: '/admin/service-type', label: 'Типи послуг' },
+  { href: '/admin/repair-order', label: 'Кошторис' },
+  { href: '/admin/completed-works', label: 'Виконані роботи' },
+  { href: '/admin/maintenance', label: 'TO' },
+];
 
 type AdminNavProps = {
-  hasPendingOrders?: boolean
-}
+  hasPendingOrders?: boolean;
+};
 
 export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
   return (
@@ -46,7 +47,10 @@ export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
       <NavigationMenu>
         <NavigationMenuList className="gap-4">
           <NavigationMenuItem>
-            <NavigationMenuLink render={<Link href="/admin/sales" />}>
+            <NavigationMenuLink
+              className="rounded-md border px-3 py-1.5"
+              render={<Link href="/admin/sales" />}
+            >
               Продаж
             </NavigationMenuLink>
           </NavigationMenuItem>
@@ -127,5 +131,5 @@ export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
 
       <AdminLogoutButton />
     </div>
-  )
+  );
 }

@@ -1,3 +1,5 @@
+'use client';
+
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search } from 'lucide-react';
@@ -26,7 +28,7 @@ export default function PageLayout({
   showCreateButton = true,
   buttonText = 'Створити',
 }: Props) {
-  const [inputValue, setInputValue] = useState(searchValue);
+  const [inputValue, setInputValue] = useState(searchValue ?? '');
 
   const handleSearchChange = (value: string) => {
     setInputValue(value);
@@ -34,7 +36,7 @@ export default function PageLayout({
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSearch(inputValue);
+    onSearch?.(inputValue);
   };
   return (
     <div className="space-y-4">
