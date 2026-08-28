@@ -12,11 +12,10 @@ export async function GET(req: NextRequest) {
   }
   try {
     const details = await getVehicleDetails(ktype);
-    const engineCode = details?.engineCode?.replace(/\s+/g, '') || '';
     const carsFluidSpecs = await getCarsByVehicle({
       brand: details.mfrName,
       yearFrom: `${moment(details.constructionIntervalFrom).format('YYYY')}`,
-      engineCode: engineCode,
+      engineCode: details?.engineCode,
     });
     return NextResponse.json({
       ok: true,

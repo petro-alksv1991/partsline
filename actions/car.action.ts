@@ -25,12 +25,16 @@ export async function getCarsByVehicle(params: GetCarsByVehicleInput): Promise<C
   const { brand, yearFrom, engineCode } = validate.data;
   log.info({ params: { brand, yearFrom, engineCode } }, 'Fetch cars');
 
+  const codeEngineWithoutSpaces = engineCode?.replace(/\s+/g, '') || '';
   try {
     const cars = await prisma.car.findFirst({
       where: {
         brand: { equals: brand, mode: 'insensitive' },
         yearFrom: { equals: yearFrom, mode: 'insensitive' },
-        engineCode: { equals: engineCode, mode: 'insensitive' },
+        OR: [
+          { engineCode: { equals: engineCode, mode: 'insensitive' } },
+          { engineCode: { equals: codeEngineWithoutSpaces, mode: 'insensitive' } },
+        ],
       },
       include: { fluidSpecs: true },
     });
