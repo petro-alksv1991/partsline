@@ -51,7 +51,7 @@ export function PlateSearch({ onFound }: { onFound: (v: SelectedVehicle) => void
 
   return (
     <div>
-      <form className="flex gap-3" onSubmit={onSubmit}>
+      <form className="flex gap-3 flex-col md:flex-row" onSubmit={onSubmit}>
         <input
           name="plate"
           className="border rounded-xl px-3 py-2 flex-1"
@@ -256,7 +256,7 @@ export function VinSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }
   }
 
   return (
-    <div className="w-full md:max-w-xl">
+    <div className="w-full">
       <form className="flex gap-3 flex-col md:flex-row" onSubmit={onSubmit}>
         <div className="flex-1">
           <input
