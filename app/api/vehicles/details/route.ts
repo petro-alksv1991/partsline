@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
     const details = await getVehicleDetails(ktype);
     const carsFluidSpecs = await getCarsByVehicle({
       brand: details.mfrName,
+      model: details.vehicleModelSeriesName,
       yearFrom: `${moment(details.constructionIntervalFrom).format('YYYY')}`,
       engineCode: details?.engineCode,
     });
