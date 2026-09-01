@@ -70,17 +70,17 @@ function CopyBadge({
 
   return (
     <span
-      className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium"
+      className="inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium"
       style={{ borderColor: ORANGE, backgroundColor: '#FFF4EB', color: ORANGE }}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-      <span className="text-[10px] font-semibold uppercase tracking-wider opacity-80">{label}</span>
-      <span className="font-semibold text-gray-900">{value}</span>
+      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider opacity-80">{label}</span>
+      <span className="min-w-0 truncate font-semibold text-gray-900">{value}</span>
       <button
         type="button"
         onClick={copy}
         title="Copier"
-        className="ml-0.5 transition-opacity hover:opacity-70"
+        className="ml-0.5 shrink-0 transition-opacity hover:opacity-70"
         style={{ color: ORANGE }}
       >
         {copied ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : <Copy className="h-3.5 w-3.5" strokeWidth={2} />}
@@ -120,13 +120,13 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
   const [details, setDetails] = useState<VehicleDetails | null>(null);
   const [fluids, setFluids] = useState<FluidSpec[] | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     if (!selectedVehicle) return;
     setDetails(null);
     setFluids(null);
-    setExpanded(true);
+    setExpanded(false);
     setLoadingDetails(true);
     fetch(`/api/vehicles/details?ktype=${selectedVehicle.kTypeNumber}`)
       .then((r) => r.json())
@@ -158,13 +158,13 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
 
   const inner = (
     <div className="space-y-4 px-5 py-5">
-      {/* Header: logo | title + badges | change */}
+      {/* Header: logo | title | change */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 flex-1 items-start gap-4">
-          <BrandLogo mfrName={brand} />
+        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+          <div className="flex min-w-0 items-start gap-4">
+            <BrandLogo mfrName={brand} />
 
-          <div className="min-w-0 flex-1 space-y-2.5">
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <h2 className="text-xl font-bold leading-tight text-gray-900 sm:text-2xl">
                   {model}
@@ -179,15 +179,24 @@ export default function VehicleInfoCard({ naked = false }: VehicleInfoCardProps)
               {motorisation && (
                 <p className="mt-0.5 text-sm text-gray-600 sm:text-base">{motorisation}</p>
               )}
-            </div>
 
-            {(plate || vin) && (
-              <div className="flex flex-wrap gap-2">
-                {plate && <CopyBadge label="Plaque" value={plate} icon={CarFront} />}
-                {vin && <CopyBadge label="VIN" value={vin} icon={Barcode} />}
-              </div>
-            )}
+              {/* Desktop: badges under title, next to logo */}
+              {(plate || vin) && (
+                <div className="mt-2.5 hidden flex-wrap gap-2 sm:flex">
+                  {plate && <CopyBadge label="Plaque" value={plate} icon={CarFront} />}
+                  {vin && <CopyBadge label="VIN" value={vin} icon={Barcode} />}
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* Mobile: badges flush to left edge */}
+          {(plate || vin) && (
+            <div className="flex min-w-0 flex-col gap-2 sm:hidden">
+              {plate && <CopyBadge label="Plaque" value={plate} icon={CarFront} />}
+              {vin && <CopyBadge label="VIN" value={vin} icon={Barcode} />}
+            </div>
+          )}
         </div>
 
         <button
