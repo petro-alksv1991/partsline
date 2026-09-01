@@ -68,7 +68,7 @@ export default function ServiceTypeForm({ serviceType }: ServiceTypeFormProps) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
-      <div className="rounded-lg border bg-white p-6">
+      <div className="rounded-lg border bg-white p-4 sm:p-6">
         <FieldGroup>
           <Field data-invalid={!!errors.name}>
             <FieldLabel htmlFor="name">

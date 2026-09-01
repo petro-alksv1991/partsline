@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import { toast } from 'sonner';
+import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions';
 import {
   DataTable,
   type DataTableColumn,
@@ -97,22 +97,13 @@ export default function OilPage() {
       header: '',
       headerClassName: 'w-48',
       cell: (item) => (
-        <div className="flex items-center justify-end gap-2">
-          <Link
-            href={`/admin/oil/${item.id}`}
-            className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
-          >
-            Редагувати
-          </Link>
-          <button
-            type="button"
+        <RowActions>
+          <EditAction href={`/admin/oil/${item.id}`} />
+          <DeleteAction
             onClick={() => handleDelete(item.id)}
             disabled={deletingId === item.id}
-            className="rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
-          >
-            Видалити
-          </button>
-        </div>
+          />
+        </RowActions>
       ),
     },
   ];

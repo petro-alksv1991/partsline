@@ -1,3 +1,5 @@
+import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions';
+
 export type LineItem = {
   productId: number;
   title: string;
@@ -18,8 +20,8 @@ export default function InvoiceLineItems({ items, onEdit, onRemove }: Props) {
     <>
       {items.length > 0 && (
         <div className="rounded-md border bg-white overflow-hidden">
-          <div className="max-h-[400px] overflow-y-auto">
-          <table className="w-full text-sm">
+          <div className="max-h-[400px] overflow-auto">
+          <table className="w-full min-w-[560px] text-sm">
             <thead className="bg-gray-50 sticky top-0 z-10">
               <tr>
                 <th className="px-3 py-2 text-left font-medium text-gray-600">Товар</th>
@@ -29,7 +31,7 @@ export default function InvoiceLineItems({ items, onEdit, onRemove }: Props) {
                 <th className="w-28 px-3 py-2 text-right font-medium text-gray-600">
                   Надійшло
                 </th>
-                <th className="w-16 px-3 py-2"></th>
+                <th className="w-44 px-3 py-2"></th>
               </tr>
             </thead>
             <tbody>
@@ -54,25 +56,11 @@ export default function InvoiceLineItems({ items, onEdit, onRemove }: Props) {
                   <td className="px-3 py-2 text-right font-medium text-gray-800">
                     {it.qty}
                   </td>
-                  <td className="px-3 py-2 text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onEdit(idx)}
-                        className="text-gray-400 hover:text-blue-500"
-                        aria-label="Редагувати"
-                      >
-                        ✎
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onRemove(idx)}
-                        className="text-gray-400 hover:text-red-500"
-                        aria-label="Видалити"
-                      >
-                        ✕
-                      </button>
-                    </div>
+                  <td className="px-3 py-2">
+                    <RowActions>
+                      <EditAction onClick={() => onEdit(idx)} />
+                      <DeleteAction onClick={() => onRemove(idx)} />
+                    </RowActions>
                   </td>
                 </tr>
               ))}

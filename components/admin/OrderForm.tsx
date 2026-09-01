@@ -75,7 +75,7 @@ export default function OrderForm({ order, handleAction }) {
   }
 
   return (
-    <div className="grid gap-1 grid-cols-2 order-container">
+    <div className="grid gap-3 grid-cols-1 lg:grid-cols-2 order-container">
       <div className="rounded-md border bg-white p-2">
         {message && (
           <Message message={message?.message} severity={message?.status} />
@@ -238,7 +238,7 @@ export default function OrderForm({ order, handleAction }) {
           ))}
         </div>
         <div className=" flex justify-end px-4 py-3">
-          <div className="space-y-1 w-[10rem]">
+          <div className="w-full max-w-[10rem] space-y-1">
             <div className="flex justify-between text-sm gap-4">
               <span>Сума:</span>
               <span>{fmtMoney(order.totalNet)}</span>

@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
+import { Menu } from 'lucide-react';
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -9,6 +11,14 @@ import {
   NavigationMenuList,
   NavigationMenuTrigger,
 } from '@/components/ui/navigation-menu';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import { Button } from '@/components/ui/button';
 import AdminLogoutButton from '@/components/admin/AdminLogoutButton';
 
 const navItems = [
@@ -42,94 +52,188 @@ type AdminNavProps = {
 };
 
 export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const closeMobile = () => setMobileOpen(false);
+
+  const mobileGroups = [
+    { title: 'Клієнти', items: clientItems },
+    { title: 'Каталог', items: catalogItems },
+    { title: 'Налаштування', items: settingsItems },
+  ];
+
   return (
-    <div className="flex items-center gap-2">
-      <NavigationMenu>
-        <NavigationMenuList className="gap-4">
-          <NavigationMenuItem>
-            <NavigationMenuLink
-              className="rounded-md border px-3 py-1.5"
-              render={<Link href="/admin/sales" />}
+    <>
+      <div className="hidden items-center gap-2 lg:flex">
+        <NavigationMenu>
+          <NavigationMenuList className="gap-4">
+            <NavigationMenuItem>
+              <NavigationMenuLink
+                className="rounded-md border px-3 py-1.5"
+                render={<Link href="/admin/sales" />}
+              >
+                Продаж
+              </NavigationMenuLink>
+            </NavigationMenuItem>
+            <NavigationMenuItem>
+              <NavigationMenuTrigger className="rounded-md border px-3 py-1.5">
+                Клієнти
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <ul className="flex w-36 flex-col">
+                  {clientItems.map((item, index) => (
+                    <li key={item.href + index.toString()}>
+                      <NavigationMenuLink render={<Link href={item.href} />} closeOnClick>
+                        {item.label}
+                      </NavigationMenuLink>
+                    </li>
+                  ))}
+                </ul>
+              </NavigationMenuContent>
+            </NavigationMenuItem>
+            <NavigationMenuItem>
+              <NavigationMenuTrigger className="rounded-md border px-3 py-1.5">
+                Каталог
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <ul className="flex w-36 flex-col">
+                  {catalogItems.map((item) => (
+                    <li key={item.href}>
+                      <NavigationMenuLink render={<Link href={item.href} />} closeOnClick>
+                        {item.label}
+                      </NavigationMenuLink>
+                    </li>
+                  ))}
+                </ul>
+              </NavigationMenuContent>
+            </NavigationMenuItem>
+            <NavigationMenuItem>
+              <NavigationMenuLink
+                render={<Link href="/admin/orders" />}
+                className="relative rounded-md border px-3 py-1.5 hover:bg-muted"
+              >
+                Замовлення
+                {hasPendingOrders && (
+                  <span
+                    className="absolute top-0.5 right-0.5 size-2 rounded-full bg-green-500"
+                    aria-hidden="true"
+                  />
+                )}
+              </NavigationMenuLink>
+            </NavigationMenuItem>
+            {navItems.map((item) => (
+              <NavigationMenuItem key={item.href}>
+                <NavigationMenuLink
+                  render={<Link href={item.href} />}
+                  className="rounded-md border px-3 py-1.5 hover:bg-muted"
+                >
+                  {item.label}
+                </NavigationMenuLink>
+              </NavigationMenuItem>
+            ))}
+            <NavigationMenuItem>
+              <NavigationMenuTrigger className="rounded-md border px-3 py-1.5">
+                Налаштування
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <ul className="flex w-36 flex-col">
+                  {settingsItems.map((item) => (
+                    <li key={item.href}>
+                      <NavigationMenuLink render={<Link href={item.href} />} closeOnClick>
+                        {item.label}
+                      </NavigationMenuLink>
+                    </li>
+                  ))}
+                </ul>
+              </NavigationMenuContent>
+            </NavigationMenuItem>
+          </NavigationMenuList>
+        </NavigationMenu>
+
+        <AdminLogoutButton />
+      </div>
+
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetTrigger
+          render={
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Меню"
+              className="relative lg:hidden"
+            />
+          }
+        >
+          <Menu />
+          {hasPendingOrders && (
+            <span
+              className="absolute top-0.5 right-0.5 size-2 rounded-full bg-green-500"
+              aria-hidden="true"
+            />
+          )}
+        </SheetTrigger>
+        <SheetContent side="right">
+          <SheetHeader>
+            <SheetTitle>Меню</SheetTitle>
+          </SheetHeader>
+
+          <nav className="flex flex-col gap-4">
+            <Link
+              href="/admin/sales"
+              onClick={closeMobile}
+              className="rounded-md border px-3 py-2 hover:bg-muted"
             >
               Продаж
-            </NavigationMenuLink>
-          </NavigationMenuItem>
-          <NavigationMenuItem>
-            <NavigationMenuTrigger className="rounded-md border px-3 py-1.5">
-              Клієнти
-            </NavigationMenuTrigger>
-            <NavigationMenuContent>
-              <ul className="flex w-36 flex-col">
-                {clientItems.map((item, index) => (
-                  <li key={item.href + index.toString()}>
-                    <NavigationMenuLink render={<Link href={item.href} />} closeOnClick>
-                      {item.label}
-                    </NavigationMenuLink>
-                  </li>
-                ))}
-              </ul>
-            </NavigationMenuContent>
-          </NavigationMenuItem>
-          <NavigationMenuItem>
-            <NavigationMenuTrigger className="rounded-md border px-3 py-1.5">
-              Каталог
-            </NavigationMenuTrigger>
-            <NavigationMenuContent>
-              <ul className="flex w-36 flex-col">
-                {catalogItems.map((item) => (
-                  <li key={item.href}>
-                    <NavigationMenuLink render={<Link href={item.href} />} closeOnClick>
-                      {item.label}
-                    </NavigationMenuLink>
-                  </li>
-                ))}
-              </ul>
-            </NavigationMenuContent>
-          </NavigationMenuItem>
-          <NavigationMenuItem>
-            <NavigationMenuLink
-              render={<Link href="/admin/orders" />}
-              className="relative rounded-md border px-3 py-1.5 hover:bg-muted"
+            </Link>
+            <Link
+              href="/admin/orders"
+              onClick={closeMobile}
+              className="relative rounded-md border px-3 py-2 hover:bg-muted"
             >
               Замовлення
               {hasPendingOrders && (
                 <span
-                  className="absolute top-0.5 right-0.5 size-2 rounded-full bg-green-500"
+                  className="absolute top-1 right-1 size-2 rounded-full bg-green-500"
                   aria-hidden="true"
                 />
               )}
-            </NavigationMenuLink>
-          </NavigationMenuItem>
-          {navItems.map((item) => (
-            <NavigationMenuItem key={item.href}>
-              <NavigationMenuLink
-                render={<Link href={item.href} />}
-                className="rounded-md border px-3 py-1.5 hover:bg-muted"
+            </Link>
+
+            {navItems.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={closeMobile}
+                className="rounded-md border px-3 py-2 hover:bg-muted"
               >
                 {item.label}
-              </NavigationMenuLink>
-            </NavigationMenuItem>
-          ))}
-          <NavigationMenuItem>
-            <NavigationMenuTrigger className="rounded-md border px-3 py-1.5">
-              Налаштування
-            </NavigationMenuTrigger>
-            <NavigationMenuContent>
-              <ul className="flex w-36 flex-col">
-                {settingsItems.map((item) => (
-                  <li key={item.href}>
-                    <NavigationMenuLink render={<Link href={item.href} />} closeOnClick>
-                      {item.label}
-                    </NavigationMenuLink>
-                  </li>
-                ))}
-              </ul>
-            </NavigationMenuContent>
-          </NavigationMenuItem>
-        </NavigationMenuList>
-      </NavigationMenu>
+              </Link>
+            ))}
 
-      <AdminLogoutButton />
-    </div>
+            {mobileGroups.map((group) => (
+              <div key={group.title} className="flex flex-col gap-1">
+                <span className="px-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  {group.title}
+                </span>
+                {group.items.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={closeMobile}
+                    className="rounded-md px-3 py-2 hover:bg-muted"
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </nav>
+
+          <div className="mt-auto border-t pt-4">
+            <AdminLogoutButton />
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

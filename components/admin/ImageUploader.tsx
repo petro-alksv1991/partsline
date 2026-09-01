@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import type React from 'react';
+import { DeleteAction } from '@/components/admin/RowActions';
 
 type Props = {
   label?: string;
@@ -68,14 +69,9 @@ export default function ImageUploader({ label = 'Зображення', value, o
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={value} alt="preview" className="h-20 w-20 rounded object-cover border" />
-          <button
-            type="button"
-            className="rounded border px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
-            onClick={handleRemove}
-            disabled={deleting}
-          >
+          <DeleteAction onClick={handleRemove} disabled={deleting}>
             {deleting ? 'Видалення…' : 'Видалити'}
-          </button>
+          </DeleteAction>
         </div>
       ) : (
         <input

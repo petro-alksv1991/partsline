@@ -36,11 +36,11 @@ export default async function OrderEditPage(
 
   return (
     <div className="space-y-5 overflow-auto">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">Переглянути замовоення</h1>
         <Link
           href="/admin/orders"
-          className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
+          className="rounded-md border px-3 py-1.5 text-center whitespace-nowrap hover:bg-gray-50"
         >
           ← До списку замовлень
         </Link>

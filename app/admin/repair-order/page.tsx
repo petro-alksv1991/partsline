@@ -11,8 +11,8 @@ import {
 import { getRepairOrders, deleteRepairOrder } from '../../../actions/admin/repair-order.actions';
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { OrdersData } from '@/types/repair-order.type';
-import Link from 'next/link';
 import PageLayout from '@/components/common/layout/PageLayout';
+import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions';
 
 export default function RepairOrderPage() {
   const router = useRouter();
@@ -65,21 +65,10 @@ export default function RepairOrderPage() {
       header: '',
       headerClassName: 'w-32',
       cell: (o) => (
-        <div className="flex items-center gap-2 justify-end">
-          <Link
-            href={`/admin/repair-order/${o.id}`}
-            className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
-          >
-            Редагувати
-          </Link>
-          <button
-            onClick={() => handleDelete(o.id)}
-            disabled={deletingId === o.id}
-            className="rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
-          >
-            Видалити
-          </button>
-        </div>
+        <RowActions>
+          <EditAction href={`/admin/repair-order/${o.id}`} />
+          <DeleteAction onClick={() => handleDelete(o.id)} disabled={deletingId === o.id} />
+        </RowActions>
       ),
     },
   ];

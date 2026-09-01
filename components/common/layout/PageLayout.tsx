@@ -40,34 +40,35 @@ export default function PageLayout({
   };
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">{title}</h1>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           {showSearch && (
-            <>
-              <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
-                <Input
-                  placeholder={searchPlaceholder}
-                  value={inputValue}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  className="h-9 w-72 truncate rounded-lg border bg-white border-gray-300 px-3 text-sm placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap"
-                />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  size="icon"
-                  aria-label="Шукати"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full  border border-gray-300 hover:bg-blue-50"
-                >
-                  <Search className="h-4 w-4" />
-                </Button>
-              </form>
-            </>
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex w-full items-center gap-2 sm:w-auto"
+            >
+              <Input
+                placeholder={searchPlaceholder}
+                value={inputValue}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                className="h-9 w-full min-w-0 truncate rounded-lg border bg-white border-gray-300 px-3 text-sm placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap sm:w-72"
+              />
+              <Button
+                type="submit"
+                variant="outline"
+                size="icon"
+                aria-label="Шукати"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full  border border-gray-300 hover:bg-blue-50"
+              >
+                <Search className="h-4 w-4" />
+              </Button>
+            </form>
           )}
           {showCreateButton && (
             <Button
               variant="outline"
-              className="rounded-md border px-3 py-1.5  hover:bg-gray-50"
+              className="h-9 w-full rounded-md border px-3 py-1.5 whitespace-nowrap hover:bg-gray-50 sm:w-auto"
               onClick={() => {
                 if (onCreate) {
                   onCreate();

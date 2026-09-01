@@ -26,11 +26,11 @@ export default async function NewCategoryPage() {
 
   return (
     <div className="space-y-5 mx-auto max-w-2xl">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">Нова категорія</h1>
         <Link
           href="/admin/categories"
-          className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
+          className="rounded-md border px-3 py-1.5 text-center whitespace-nowrap hover:bg-gray-50"
         >
           ← До списку категорій
         </Link>

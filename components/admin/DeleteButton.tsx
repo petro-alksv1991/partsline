@@ -1,9 +1,11 @@
 'use client';
 
+import { useState } from 'react';
 import { Status } from '@/utils/common/status-action.utils';
 import { runAdminAction } from '@/utils/admin/admin-action.client';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { DeleteAction } from '@/components/admin/RowActions';
 
 interface Props {
   onDelete: () => Promise<unknown>;
@@ -11,9 +13,12 @@ interface Props {
 
 export default function DeleteButton({ onDelete }: Props) {
   const router = useRouter();
+  const [pending, setPending] = useState(false);
 
   const onClick = async () => {
+    setPending(true);
     const result: any = await runAdminAction(() => onDelete());
+    setPending(false);
 
     if (!result) return;
 
@@ -25,9 +30,5 @@ export default function DeleteButton({ onDelete }: Props) {
     router.refresh();
   };
 
-  return (
-    <div className="text-blue-600 hover:underline cursor-pointer" onClick={onClick}>
-      Видалити
-    </div>
-  );
+  return <DeleteAction onClick={onClick} disabled={pending} />;
 }

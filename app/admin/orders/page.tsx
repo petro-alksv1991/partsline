@@ -8,8 +8,8 @@ import {
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import { DateTimeUtils } from "@/utils/common/date-time.utils";
 import { OrderStatus, Order } from "@prisma/client";
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { EditAction, RowActions } from "@/components/admin/RowActions";
 import { PAGE_SIZE } from "@/utils/app-constants";
 applyGoogleTranslateFix();
 
@@ -69,13 +69,13 @@ export default function OrdersPage() {
         <h1 className="text-xl font-semibold">Замовлення</h1>
       </div>
 
-      <div className="rounded-md border bg-white relative">
+      <div className="relative overflow-x-auto rounded-md border bg-white">
         {loading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-white/70">
             <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
           </div>
         )}
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[900px] text-sm">
           <thead className="bg-gray-50">
             <tr>
               <th className="px-3 py-2 text-left">ID</th>
@@ -115,12 +115,9 @@ export default function OrdersPage() {
                   </span>
                 </td>
                 <td className="px-3 py-2 text-right">
-                  <Link
-                    href={`/admin/orders/${order.id}`}
-                    className="text-blue-600 hover:underline"
-                  >
-                    Редагувати
-                  </Link>
+                  <RowActions>
+                    <EditAction href={`/admin/orders/${order.id}`} />
+                  </RowActions>
                 </td>
               </tr>
             ))}
@@ -137,11 +134,11 @@ export default function OrdersPage() {
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm text-gray-600">
+        <div className="flex flex-col gap-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
           <span>
             Показано {from}–{to} з {total} замовлень
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
             {page > 1 ? (
               <button
                 onClick={() => goTo(page - 1)}

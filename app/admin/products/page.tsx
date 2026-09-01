@@ -5,6 +5,7 @@ import { removeProduct } from '@/actions/admin/product.action';
 import { buildProductSearchWhere } from '@/lib/product-search';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import DeleteButton from '@/components/admin/DeleteButton';
+import { EditAction, RowActions } from '@/components/admin/RowActions';
 
 export default async function ProductsPage(props: {
   searchParams?: Promise<{ q?: string; page?: string }>;
@@ -39,22 +40,26 @@ export default async function ProductsPage(props: {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">Товари</h1>
-        <div className="flex items-center gap-3">
-          <form method="GET" action="/admin/products" className="flex items-center gap-2">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <form
+            method="GET"
+            action="/admin/products"
+            className="flex w-full items-center gap-2 sm:w-auto"
+          >
             <input
               type="text"
               name="q"
               defaultValue={qTrim}
               placeholder="Назва, код, крос-код…"
-              className="h-9 w-64 rounded-lg border border-gray-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30"
+              className="h-9 w-full min-w-0 rounded-lg border border-gray-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 sm:w-64"
             />
             <button
               type="submit"
               aria-label="Шукати"
               title="Шукати"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 hover:bg-blue-50"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-300 hover:bg-blue-50"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -73,15 +78,15 @@ export default async function ProductsPage(props: {
           </form>
           <Link
             href="/admin/products/new"
-            className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
+            className="shrink-0 rounded-md border px-3 py-1.5 text-center whitespace-nowrap hover:bg-gray-50"
           >
             Додати товар
           </Link>
         </div>
       </div>
 
-      <div className="rounded-md border bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto rounded-md border bg-white">
+        <table className="w-full min-w-[900px] text-sm">
           <thead className="bg-gray-50">
             <tr>
               <th className="px-3 py-2"></th>
@@ -97,14 +102,16 @@ export default async function ProductsPage(props: {
           <tbody>
             {products.map((p) => (
               <tr key={p.id} className="border-t">
-                <td className="px-3 py-2 flex justify-center">
-                  {p.images.length ? (
-                    <img src={p.images[0]?.url} alt={p.title} className=" h-8 object-cover" />
-                  ) : (
-                    <div className="h-8 flex items-center justify-center text-gray-400">
-                      нема фото
-                    </div>
-                  )}
+                <td className="px-3 py-2">
+                  <div className="flex justify-center">
+                    {p.images.length ? (
+                      <img src={p.images[0]?.url} alt={p.title} className="h-8 object-cover" />
+                    ) : (
+                      <div className="flex h-8 items-center justify-center text-xs text-gray-400">
+                        нема фото
+                      </div>
+                    )}
+                  </div>
                 </td>
                 <td className="px-3 py-2">{p.title}</td>
                 <td className="px-3 py-2 text-center">{p.code ?? '—'}</td>
@@ -115,15 +122,10 @@ export default async function ProductsPage(props: {
 
                 <td className="px-3 py-2">{p.category?.name ?? '—'}</td>
                 <td className="px-3 py-2 text-right">
-                  <div className="flex gap-8 justify-end">
-                    <Link
-                      href={`/admin/products/${p.id}`}
-                      className="text-blue-600 hover:underline"
-                    >
-                      Редагувати
-                    </Link>
+                  <RowActions>
+                    <EditAction href={`/admin/products/${p.id}`} />
                     <DeleteButton onDelete={removeProduct.bind(null, p.id)} />
-                  </div>
+                  </RowActions>
                 </td>
               </tr>
             ))}
@@ -139,12 +141,12 @@ export default async function ProductsPage(props: {
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm text-gray-600">
+        <div className="flex flex-col gap-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
           <span>
             Показано {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} з {total}{' '}
             товарів
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
             {page > 1 ? (
               <Link
                 href={pageHref(page - 1)}

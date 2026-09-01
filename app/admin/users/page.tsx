@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { User, Role } from "@prisma/client";
 import DeleteButton from "@/components/admin/DeleteButton";
+import { EditAction, RowActions } from "@/components/admin/RowActions";
 import { removeUser } from "./actions";
 
 const userRole = {
@@ -15,20 +16,20 @@ export default async function UsersPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">Користувачі</h1>
         <div className="flex items-center gap-3">
           <Link
             href="/admin/users/new"
-            className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
+            className="rounded-md border px-3 py-1.5 text-center whitespace-nowrap hover:bg-gray-50"
           >
             Додати користувача
           </Link>
         </div>
       </div>
 
-      <div className="rounded-md border bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto rounded-md border bg-white">
+        <table className="w-full min-w-[760px] text-sm">
           <thead className="bg-gray-50">
             <tr>
               <th className="px-3 py-2 text-left">Id</th>
@@ -51,15 +52,10 @@ export default async function UsersPage() {
                   <td className="px-3 py-2">{user.email}</td>
                   <td className="px-3 py-2">{userRole[user.role]}</td>
                   <td className="px-3 py-2 text-right">
-                    <div className="flex gap-8 justify-end">
-                      <Link
-                        href={`/admin/users/${user.id}`}
-                        className="text-blue-600 hover:underline"
-                      >
-                        Редагувати
-                      </Link>
+                    <RowActions>
+                      <EditAction href={`/admin/users/${user.id}`} />
                       <DeleteButton onDelete={removeUser.bind(null, user.id)} />
-                    </div>
+                    </RowActions>
                   </td>
                 </tr>
               ))}

@@ -26,6 +26,11 @@ import {
   CollapsibleContent,
 } from "@/components/ui/collapsible"
 import { Button } from "@/components/ui/button"
+import {
+  DeleteAction,
+  EditAction,
+  RowActions,
+} from "@/components/admin/RowActions"
 import { cn } from "@/lib/utils"
 import { DateTimeUtils } from "@/utils/common/date-time.utils"
 import type { DataTablePagination } from "@/components/common/DataTable"
@@ -201,14 +206,8 @@ export function MaintenanceDossiersTable({
                     <TableCell>{dossier.phone}</TableCell>
                     <TableCell>{dossier.vin ?? "—"}</TableCell>
                     <TableCell>
-                      <div
-                        className="flex flex-nowrap items-center justify-end gap-2"
-                        onClick={stopRowClick}
-                      >
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
+                      <RowActions onClick={stopRowClick}>
+                        <EditAction
                           onClick={() =>
                             router.push(
                               `/admin/maintenance/${dossier.id}/maintenance-work`,
@@ -216,25 +215,13 @@ export function MaintenanceDossiersTable({
                           }
                         >
                           Додати ТО
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onEdit(dossier)}
-                        >
-                          Редагувати
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          disabled={deletingId === dossier.id}
+                        </EditAction>
+                        <EditAction onClick={() => onEdit(dossier)} />
+                        <DeleteAction
                           onClick={() => onDelete(dossier.id)}
-                        >
-                          Видалити
-                        </Button>
-                      </div>
+                          disabled={deletingId === dossier.id}
+                        />
+                      </RowActions>
                     </TableCell>
                   </TableRow>
 
@@ -281,39 +268,26 @@ export function MaintenanceDossiersTable({
                                           {formatMileage(maintenance.mileage)}
                                         </TableCell>
                                         <TableCell>
-                                          <div
-                                            className="flex flex-nowrap items-center justify-end gap-2"
-                                            onClick={stopRowClick}
-                                          >
-                                            <Button
-                                              type="button"
-                                              variant="outline"
-                                              size="sm"
+                                          <RowActions onClick={stopRowClick}>
+                                            <EditAction
                                               onClick={() =>
                                                 router.push(
                                                   `/admin/maintenance/${dossier.id}/maintenance-work/${maintenance.id}`,
                                                 )
                                               }
-                                            >
-                                              Редагувати
-                                            </Button>
-                                            <Button
-                                              type="button"
-                                              variant="destructive"
-                                              size="sm"
-                                              disabled={
-                                                deletingMaintenanceId ===
-                                                maintenance.id
-                                              }
+                                            />
+                                            <DeleteAction
                                               onClick={() =>
                                                 onDeleteMaintenance(
                                                   maintenance.id,
                                                 )
                                               }
-                                            >
-                                              Видалити
-                                            </Button>
-                                          </div>
+                                              disabled={
+                                                deletingMaintenanceId ===
+                                                maintenance.id
+                                              }
+                                            />
+                                          </RowActions>
                                         </TableCell>
                                       </TableRow>
                                     )
@@ -335,11 +309,11 @@ export function MaintenanceDossiersTable({
       </div>
 
       {showPagination && pagination && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
+        <div className="flex flex-col gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>
             Показано {from}–{to} з {pagination.total}
           </span>
-          <Pagination className="mx-0 w-auto justify-end">
+          <Pagination className="mx-0 w-auto justify-center overflow-x-auto sm:justify-end">
             <PaginationContent>
               <PaginationItem>
                 <PaginationPrevious

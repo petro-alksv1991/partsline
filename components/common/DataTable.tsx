@@ -132,11 +132,11 @@ export function DataTable<T>({
       </div>
 
       {showPagination && pagination && (
-        <div className="flex items-center justify-between text-sm text-gray-600">
+        <div className="flex flex-col gap-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
           <span>
             Показано {from}–{to} з {pagination.total}
           </span>
-          <Pagination className="w-auto mx-0 justify-end">
+          <Pagination className="w-auto mx-0 justify-center overflow-x-auto sm:justify-end">
             <PaginationContent>
               <PaginationItem>
                 <PaginationPrevious

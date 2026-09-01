@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/prisma';
 import DeleteButton from '@/components/admin/DeleteButton';
+import { EditAction, RowActions } from '@/components/admin/RowActions';
 import { deleteInvoiceById } from '@/actions/admin/invoice.action';
 import { PAGE_SIZE } from '@/utils/app-constants';
 
@@ -29,17 +30,20 @@ export default async function InvoicePage(
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">Накладні</h1>
         <div className="flex items-center gap-3">
-          <Link href="/admin/invoice/new" className="rounded-md border px-3 py-1.5 hover:bg-gray-50">
+          <Link
+            href="/admin/invoice/new"
+            className="rounded-md border px-3 py-1.5 text-center whitespace-nowrap hover:bg-gray-50"
+          >
             Додати накладну
           </Link>
         </div>
       </div>
 
-      <div className="rounded-md border bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto rounded-md border bg-white">
+        <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-gray-50">
             <tr>
               <th className="px-3 py-2 text-left">Номер</th>
@@ -55,12 +59,10 @@ export default async function InvoicePage(
                 <td className="px-3 py-2">{inv.date.toLocaleDateString('uk-UA')}</td>
                 <td className="px-3 py-2">{inv.supplier ?? '—'}</td>
                 <td className="px-3 py-2 text-right">
-                  <div className="flex items-center justify-end gap-3">
-                    <Link href={`/admin/invoice/${inv.id}`} className="text-blue-600 hover:underline">
-                      Редагувати
-                    </Link>
+                  <RowActions>
+                    <EditAction href={`/admin/invoice/${inv.id}`} />
                     <DeleteButton onDelete={deleteInvoiceById.bind(null, inv.id)} />
-                  </div>
+                  </RowActions>
                 </td>
               </tr>
             ))}
@@ -76,11 +78,11 @@ export default async function InvoicePage(
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm text-gray-600">
+        <div className="flex flex-col gap-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
           <span>
             Показано {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} з {total} накладних
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
             {page > 1 ? (
               <Link href={pageHref(page - 1)} className="rounded-md border px-3 py-1.5 hover:bg-gray-50">
                 ← Попередня

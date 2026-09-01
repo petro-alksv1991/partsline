@@ -17,7 +17,7 @@ import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { OrdersData } from '@/types/repair-order.type';
 import PageLayout from '@/components/common/layout/PageLayout';
 import { useCompletedWorkViewModal } from '@/components/completed-works/CompletedWorkViewDialog';
-import { Button } from '@/components/ui/button';
+import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions';
 
 export default function CompletedWorksPage() {
   const router = useRouter();
@@ -80,34 +80,13 @@ export default function CompletedWorksPage() {
       header: '',
       headerClassName: 'w-64',
       cell: (o) => (
-        <div className="flex items-center gap-2 justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => openViewModal(o.id)}
-          >
-            Переглянути
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={restoringId === o.id}
-            onClick={() => handleRestore(o.id)}
-          >
+        <RowActions>
+          <EditAction onClick={() => openViewModal(o.id)}>Переглянути</EditAction>
+          <EditAction onClick={() => handleRestore(o.id)} disabled={restoringId === o.id}>
             Відновити
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={deletingId === o.id}
-            onClick={() => handleDelete(o.id)}
-          >
-            Видалити
-          </Button>
-        </div>
+          </EditAction>
+          <DeleteAction onClick={() => handleDelete(o.id)} disabled={deletingId === o.id} />
+        </RowActions>
       ),
     },
   ];

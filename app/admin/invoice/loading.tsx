@@ -5,8 +5,8 @@ export default function InvoiceLoading() {
         <div className="h-7 w-32 animate-pulse rounded bg-gray-200" />
       </div>
 
-      <div className="rounded-md border bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto rounded-md border bg-white">
+        <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-gray-50">
             <tr>
               <th className="px-3 py-2 text-left">Номер</th>

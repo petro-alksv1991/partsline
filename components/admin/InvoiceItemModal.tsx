@@ -21,8 +21,8 @@ type Props = {
 
 export default function InvoiceItemModal({ modal, onClose, onChange, onConfirm }: Props) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md rounded-xl border bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
+      <div className="my-auto w-full max-w-md rounded-xl border bg-white shadow-2xl">
         <div className="flex items-start justify-between border-b px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-gray-900">{modal.hit.title}</h2>
@@ -56,7 +56,7 @@ export default function InvoiceItemModal({ modal, onClose, onChange, onConfirm }
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1">
               <label className="text-sm font-medium text-gray-700">К-сть що надходить</label>
               <input
@@ -95,7 +95,7 @@ export default function InvoiceItemModal({ modal, onClose, onChange, onConfirm }
           </div>
         </div>
 
-        <div className="flex justify-end gap-3 border-t px-5 py-4">
+        <div className="flex flex-col-reverse gap-3 border-t px-5 py-4 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={onClose}

@@ -2,6 +2,11 @@
   min-height: 55px;
 }
 
+/* Keep the calendar grid readable on phones by scrolling it instead of squashing columns. */
+.schedule-calendar-scroll > * {
+  min-width: 640px;
+}
+
 .rbc-day-slot .rbc-event {
   border-top: none;
   border-bottom: none;

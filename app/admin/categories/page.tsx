@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import DeleteButton from "@/components/admin/DeleteButton";
+import { EditAction, RowActions } from "@/components/admin/RowActions";
 import { removeCategory } from "@/actions/admin/categories.action";
 import { PAGE_SIZE } from "@/utils/app-constants";
 
@@ -33,20 +34,20 @@ export default async function CategoriesPage(
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">Категорії</h1>
         <div className="flex items-center gap-2">
           <Link
             href="/admin/categories/new"
-            className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
+            className="rounded-md border px-3 py-1.5 text-center whitespace-nowrap hover:bg-gray-50"
           >
             Додати категорію
           </Link>
         </div>
       </div>
 
-      <div className="rounded-md border bg-white">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto rounded-md border bg-white">
+        <table className="w-full min-w-[760px] text-sm">
           <thead className="bg-gray-50">
             <tr>
               <th className="px-3 py-2"></th>
@@ -88,15 +89,10 @@ export default async function CategoriesPage(
                   </td>
                   <td className="px-3 py-2 text-center">{cat.sort}</td>
                   <td className="px-3 py-2 text-right">
-                    <div className="flex gap-8 justify-end">
-                      <Link
-                        href={`/admin/categories/${cat.id}`}
-                        className="text-blue-600 hover:underline"
-                      >
-                        Редагувати
-                      </Link>
+                    <RowActions>
+                      <EditAction href={`/admin/categories/${cat.id}`} />
                       <DeleteButton onDelete={removeCategory.bind(null, cat.id)} />
-                    </div>
+                    </RowActions>
                   </td>
                 </tr>
                 {cat.children.map((sub) => (
@@ -121,15 +117,10 @@ export default async function CategoriesPage(
                     </td>
                     <td className="px-3 py-2 text-center">{sub.sort}</td>
                     <td className="px-3 py-2 text-right">
-                      <div className="flex gap-8 justify-end">
-                        <Link
-                          href={`/admin/categories/${sub.id}`}
-                          className="text-blue-600 hover:underline"
-                        >
-                          Редагувати
-                        </Link>
+                      <RowActions>
+                        <EditAction href={`/admin/categories/${sub.id}`} />
                         <DeleteButton onDelete={removeCategory.bind(null, sub.id)} />
-                      </div>
+                      </RowActions>
                     </td>
                   </tr>
                 ))}
@@ -140,12 +131,12 @@ export default async function CategoriesPage(
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm text-gray-600">
+        <div className="flex flex-col gap-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
           <span>
             Показано {(page - 1) * PAGE_SIZE + 1}–
             {Math.min(page * PAGE_SIZE, total)} з {total} категорій
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
             {page > 1 ? (
               <Link
                 href={pageHref(page - 1)}

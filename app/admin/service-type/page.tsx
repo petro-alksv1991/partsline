@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { ServiceType } from '@prisma/client';
-import Link from 'next/link';
+import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions';
 import {
   DataTable,
   type DataTableColumn,
@@ -60,22 +60,13 @@ export default function ServiceTypePage() {
       header: '',
       headerClassName: 'w-32',
       cell: (item) => (
-        <div className="flex items-center justify-end gap-2">
-          <Link
-            href={`/admin/service-type/${item.id}`}
-            className="rounded-md border px-2.5 py-1 text-sm hover:bg-gray-50"
-          >
-            Редагувати
-          </Link>
-          <button
-            type="button"
+        <RowActions>
+          <EditAction href={`/admin/service-type/${item.id}`} />
+          <DeleteAction
             onClick={() => handleDelete(item.id)}
             disabled={deletingId === item.id}
-            className="rounded-md border border-red-200 px-2.5 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50"
-          >
-            Видалити
-          </button>
-        </div>
+          />
+        </RowActions>
       ),
     },
   ];

@@ -15,7 +15,7 @@ import {
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { ProductSalesData } from '@/types/product-sale.type';
 import PageLayout from '@/components/common/layout/PageLayout';
-import { Button } from '@/components/ui/button';
+import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions';
 
 export default function SalesPage() {
   const router = useRouter();
@@ -62,25 +62,13 @@ export default function SalesPage() {
       header: '',
       headerClassName: 'w-48',
       cell: (sale) => (
-        <div className="flex items-center gap-2 justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => router.push(`/admin/sales/${sale.id}`)}
-          >
-            Редагувати
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={deletingId === sale.id}
+        <RowActions>
+          <EditAction href={`/admin/sales/${sale.id}`} />
+          <DeleteAction
             onClick={() => handleDelete(sale.id)}
-          >
-            Видалити
-          </Button>
-        </div>
+            disabled={deletingId === sale.id}
+          />
+        </RowActions>
       ),
     },
   ];

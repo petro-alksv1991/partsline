@@ -315,17 +315,21 @@ export default function SchedulePage() {
   );
   return (
     <div className="flex flex-col gap-4 h-full">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col">
           <h1 className="text-xl font-semibold text-gray-900">Графік</h1>
           <p className="text-sm text-gray-500">Час у таймзоні {BUSINESS_TIME_ZONE}</p>
         </div>
-        <Button onClick={handleAddEvent} disabled={isPending}>
+        <Button
+          onClick={handleAddEvent}
+          disabled={isPending}
+          className="h-9 w-full sm:w-auto"
+        >
           <PlusIcon data-icon="inline-start" />
           Додати запис
         </Button>
       </div>
-      <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex-1 min-h-[600px]">
+      <div className="schedule-calendar-scroll flex-1 min-h-[600px] overflow-x-auto rounded-2xl border border-gray-100 bg-white p-2 shadow-sm sm:p-4">
         {mounted ? (
           <Calendar
             localizer={localizer}

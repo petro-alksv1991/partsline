@@ -1,8 +1,15 @@
-.order-container{
-    height: calc(100vh - 15rem);
-}
-.order-item-container{
+.order-item-container {
     display: block;
-    max-height: calc(100vh - 20rem);
     overflow: auto;
+}
+
+/* Fixed-height side-by-side layout only once the two columns actually fit. */
+@media (min-width: 1024px) {
+    .order-container {
+        height: calc(100vh - 15rem);
+    }
+
+    .order-item-container {
+        max-height: calc(100vh - 20rem);
+    }
 }

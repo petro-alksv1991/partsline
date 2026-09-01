@@ -32,20 +32,20 @@ export default async function InvoiceEditPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">
           Редагування накладної{" "}
           <span className="text-gray-500">{invoice.number}</span>
         </h1>
         <Link
           href="/admin/invoice"
-          className="rounded-md border px-3 py-1.5 text-sm hover:bg-gray-50"
+          className="rounded-md border px-3 py-1.5 text-center text-sm whitespace-nowrap hover:bg-gray-50"
         >
           ← До списку
         </Link>
       </div>
 
-      <div className="rounded-xl border bg-white p-6">
+      <div className="rounded-xl border bg-white p-4 sm:p-6">
         <InvoiceForm initialData={initialData} />
       </div>
     </div>
