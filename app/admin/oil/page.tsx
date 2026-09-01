@@ -11,10 +11,11 @@ import {
 } from '@/components/common/DataTable';
 import PageLayout from '@/components/common/layout/PageLayout';
 import {
+  deleteCar,
   deleteFluidSpec,
   getFluidSpecs,
-  type FluidSpecWithCar,
   type FluidSpecsData,
+  type OilListItem,
 } from '@/actions/admin/oil.action';
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { Status } from '@/utils/common/status-action.utils';
@@ -37,7 +38,7 @@ export default function OilPage() {
   const search = searchParams.get('search')?.trim() ?? '';
 
   const [data, setData] = useState<FluidSpecsData | null>(null);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
 
   const loadData = () => getFluidSpecs(page, search).then(setData);
 
@@ -51,10 +52,13 @@ export default function OilPage() {
     router.push(`/admin/oil${params.toString() ? `?${params.toString()}` : ''}`);
   };
 
-  const handleDelete = async (id: number) => {
-    setDeletingId(id);
-    const result = await deleteFluidSpec(id);
-    setDeletingId(null);
+  const handleDelete = async (
+    key: string,
+    action: () => ReturnType<typeof deleteFluidSpec>,
+  ) => {
+    setDeletingKey(key);
+    const result = await action();
+    setDeletingKey(null);
     if (await handleAdminActionResult(result)) return;
     if (result.status === Status.ERROR) {
       toast.error(result.message);
@@ -64,7 +68,7 @@ export default function OilPage() {
     loadData();
   };
 
-  const columns: DataTableColumn<FluidSpecWithCar>[] = [
+  const columns: DataTableColumn<OilListItem>[] = [
     {
       header: 'Марка',
       cell: (item) => <span className="font-medium">{item.car.brand}</span>,
@@ -87,24 +91,44 @@ export default function OilPage() {
     },
     {
       header: 'Літри',
-      cell: (item) => formatRange(item.volumeFrom, item.volumeTo),
+      cell: (item) =>
+        formatRange(item.fluidSpec?.volumeFrom, item.fluidSpec?.volumeTo),
     },
     {
       header: 'Вʼязкість',
-      cell: (item) => formatViscosities(item.viscosities),
+      cell: (item) => formatViscosities(item.fluidSpec?.viscosities ?? []),
     },
     {
       header: '',
-      headerClassName: 'w-48',
-      cell: (item) => (
-        <RowActions>
-          <EditAction href={`/admin/oil/${item.id}`} />
-          <DeleteAction
-            onClick={() => handleDelete(item.id)}
-            disabled={deletingId === item.id}
-          />
-        </RowActions>
-      ),
+      headerClassName: 'w-72',
+      cell: (item) => {
+        const spec = item.fluidSpec;
+        if (!spec) {
+          const key = `car-${item.car.id}`;
+          return (
+            <RowActions>
+              <EditAction href={`/admin/oil/new?carId=${item.car.id}`}>
+                Додати оливу
+              </EditAction>
+              <DeleteAction
+                onClick={() => handleDelete(key, () => deleteCar(item.car.id))}
+                disabled={deletingKey === key}
+              />
+            </RowActions>
+          );
+        }
+
+        const key = `spec-${spec.id}`;
+        return (
+          <RowActions>
+            <EditAction href={`/admin/oil/${spec.id}`} />
+            <DeleteAction
+              onClick={() => handleDelete(key, () => deleteFluidSpec(spec.id))}
+              disabled={deletingKey === key}
+            />
+          </RowActions>
+        );
+      },
     },
   ];
 
@@ -137,9 +161,12 @@ export default function OilPage() {
       <DataTable
         columns={columns}
         data={data?.items ?? []}
-        emptyMessage={search ? 'Нічого не знайдено' : 'Поки немає записів про оливу'}
+        emptyMessage={search ? 'Нічого не знайдено' : 'Поки немає автомобілів'}
         pagination={pagination}
-        getRowKey={(item) => item.id}
+        getRowKey={(item) =>
+          item.fluidSpec ? item.fluidSpec.id : `car-${item.car.id}`
+        }
+        rowClassName={(item) => (item.fluidSpec ? undefined : 'bg-muted/40')}
       />
     </PageLayout>
   );

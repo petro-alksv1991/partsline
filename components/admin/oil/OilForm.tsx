@@ -30,12 +30,14 @@ import {
 
 type OilFormProps = {
   fluidSpec?: FluidSpecWithCar;
+  car?: FluidSpecWithCar['car'];
 };
 
-export default function OilForm({ fluidSpec }: OilFormProps) {
+export default function OilForm({ fluidSpec, car }: OilFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const isEditing = !!fluidSpec;
+  const sourceCar = fluidSpec?.car ?? car;
 
   const {
     register,
@@ -44,12 +46,12 @@ export default function OilForm({ fluidSpec }: OilFormProps) {
   } = useForm<FluidSpecFormValues>({
     resolver: zodResolver(fluidSpecFormSchema),
     defaultValues: {
-      brand: fluidSpec?.car.brand ?? '',
-      model: fluidSpec?.car.model ?? '',
-      engineCode: fluidSpec?.car.engineCode ?? '',
-      generation: fluidSpec?.car.generation ?? '',
-      yearFrom: fluidSpec?.car.yearFrom ?? '',
-      yearTo: fluidSpec?.car.yearTo ?? '',
+      brand: sourceCar?.brand ?? '',
+      model: sourceCar?.model ?? '',
+      engineCode: sourceCar?.engineCode ?? '',
+      generation: sourceCar?.generation ?? '',
+      yearFrom: sourceCar?.yearFrom ?? '',
+      yearTo: sourceCar?.yearTo ?? '',
       volumeFrom: fluidSpec?.volumeFrom ?? '',
       volumeTo: fluidSpec?.volumeTo ?? '',
       viscosity1: fluidSpec?.viscosities[0] ?? '',
@@ -60,7 +62,9 @@ export default function OilForm({ fluidSpec }: OilFormProps) {
   function onSubmit(data: FluidSpecFormValues) {
     startTransition(async () => {
       const result = await runAdminAction(() =>
-        isEditing ? updateFluidSpec(fluidSpec.id, data) : createFluidSpec(data),
+        isEditing
+          ? updateFluidSpec(fluidSpec.id, data)
+          : createFluidSpec(data, car?.id),
       );
       if (!result) return;
 

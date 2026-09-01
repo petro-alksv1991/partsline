@@ -15,16 +15,59 @@ const UNMATCHED_YEAR_RANK = 1_000_000;
 /** Допуск у роках: для 2017 пошук починається з 2015. */
 const YEAR_TOLERANCE = 2;
 
-function tokenizeModel(model: string): string[] {
-  return model
+/** Рівні точності збігу коду двигуна; частковий збіг, як "YHZ (DV5RC)" і "DV5RC", не допускається. */
+const ENGINE_MATCH = {
+  none: 0,
+  mainCode: 1,
+  exact: 2,
+} as const;
+
+function tokenize(value: string): string[] {
+  return value
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 }
 
+function normalizeEngineCode(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
 function countSharedTokens(inputTokens: string[], candidateTokens: string[]): number {
   const candidate = new Set(candidateTokens);
   return inputTokens.filter((token) => candidate.has(token)).length;
+}
+
+function hasSameTokens(a: string[], b: string[]): boolean {
+  return a.length > 0 && a.length === b.length && [...a].sort().join(' ') === [...b].sort().join(' ');
+}
+
+type EngineCodeParts = {
+  normalized: string;
+  /** Основний код двигуна, для "YHZ (DV5RC)" це "YHZ". */
+  mainTokens: string[];
+  /** Усі частини коду, включно з дужками; потрібні лише для звуження вибірки в запиті. */
+  allTokens: string[];
+};
+
+function splitEngineCode(engineCode: string): EngineCodeParts {
+  const mainTokens = tokenize(engineCode.replace(/\([^)]*\)/g, ' '));
+  const allTokens = tokenize(engineCode);
+
+  return {
+    normalized: normalizeEngineCode(engineCode),
+    mainTokens: mainTokens.length ? mainTokens : allTokens,
+    allTokens,
+  };
+}
+
+function rankEngineMatch(carEngineCode: string | null, input: EngineCodeParts): number {
+  if (!carEngineCode) return ENGINE_MATCH.none;
+
+  if (normalizeEngineCode(carEngineCode) === input.normalized) return ENGINE_MATCH.exact;
+  if (hasSameTokens(tokenize(carEngineCode), input.mainTokens)) return ENGINE_MATCH.mainCode;
+
+  return ENGINE_MATCH.none;
 }
 
 /** Роки з БД, що не старіші за шуканий з допуском, мають пріоритет; далі — найближчі старіші. */
@@ -37,19 +80,34 @@ function rankYear(carYearFrom: string | null, yearFrom: number): number {
   return year >= minYear ? year - minYear : UNMATCHED_YEAR_RANK + (minYear - year);
 }
 
-function pickBestCar(
-  cars: CarWithFluidSpecs[],
-  inputTokens: string[],
-  yearFrom: number,
-): CarWithFluidSpecs | null {
-  // Сортування стабільне, тож при однакових балі та році береться перший знайдений запис.
+type MatchContext = {
+  modelTokens: string[];
+  engineCode: EngineCodeParts;
+  yearFrom: number;
+};
+
+/**
+ * Машина підходить лише тоді, коли збігається код двигуна і назва моделі має спільну частину.
+ * Порівняння йде цілими частинами назви, тому "308" і "3008" вважаються різними моделями.
+ */
+function pickBestCar(cars: CarWithFluidSpecs[], context: MatchContext): CarWithFluidSpecs | null {
+  // Сортування стабільне, тож при однакових балах і році береться перший знайдений запис.
   const [best] = cars
     .map((car) => ({
       car,
-      score: countSharedTokens(inputTokens, tokenizeModel(car.model)),
-      yearRank: rankYear(car.yearFrom, yearFrom),
+      engineRank: rankEngineMatch(car.engineCode, context.engineCode),
+      modelScore: countSharedTokens(context.modelTokens, tokenize(car.model)),
+      yearRank: rankYear(car.yearFrom, context.yearFrom),
     }))
-    .sort((a, b) => b.score - a.score || a.yearRank - b.yearRank);
+    .filter(({ engineRank, modelScore }) => engineRank !== ENGINE_MATCH.none && modelScore > 0)
+    .sort(
+      (a, b) =>
+        // Дублі одного авто можуть існувати без рідин, від них користі немає.
+        Number(b.car.fluidSpecs.length > 0) - Number(a.car.fluidSpecs.length > 0) ||
+        b.engineRank - a.engineRank ||
+        b.modelScore - a.modelScore ||
+        a.yearRank - b.yearRank,
+    );
 
   return best?.car ?? null;
 }
@@ -67,23 +125,31 @@ export async function getCarsByVehicle(params: GetCarsByVehicleInput): Promise<C
   const { brand, yearFrom, engineCode, model } = validate.data;
   log.info({ params: { brand, yearFrom, engineCode, model } }, 'Fetch cars');
 
-  const codeEngineWithoutSpaces = engineCode?.replace(/\s+/g, '') || '';
-  const modelTokens = tokenizeModel(model);
-  const modelOr = modelTokens.map((token) => ({
-    model: { contains: token, mode: 'insensitive' as const },
-  }));
+  const modelTokens = tokenize(model);
+  const context: MatchContext = {
+    modelTokens,
+    engineCode: splitEngineCode(engineCode),
+    yearFrom: Number(yearFrom),
+  };
 
   try {
+    // Запит лише звужує вибірку, остаточне рішення про збіг приймає pickBestCar.
     const where: Prisma.CarWhereInput = {
       brand: { equals: brand, mode: 'insensitive' },
       AND: [
         {
           OR: [
             { engineCode: { equals: engineCode, mode: 'insensitive' } },
-            { engineCode: { equals: codeEngineWithoutSpaces, mode: 'insensitive' } },
+            ...context.engineCode.allTokens.map((token) => ({
+              engineCode: { contains: token, mode: 'insensitive' as const },
+            })),
           ],
         },
-        ...(modelOr.length ? [{ OR: modelOr }] : []),
+        {
+          OR: modelTokens.map((token) => ({
+            model: { contains: token, mode: 'insensitive' as const },
+          })),
+        },
       ],
     };
 
@@ -93,7 +159,7 @@ export async function getCarsByVehicle(params: GetCarsByVehicleInput): Promise<C
       include: { fluidSpecs: true },
     });
 
-    const cars = pickBestCar(candidates, modelTokens, Number(yearFrom));
+    const cars = pickBestCar(candidates, context);
 
     log.info({ result: cars?.id, candidates: candidates.length }, 'Cars fetched');
     return cars;
