@@ -15,11 +15,12 @@ const UNMATCHED_YEAR_RANK = 1_000_000;
 /** Допуск у роках: для 2017 пошук починається з 2015. */
 const YEAR_TOLERANCE = 2;
 
-/** Рівні точності збігу коду двигуна; частковий збіг, як "YHZ (DV5RC)" і "DV5RC", не допускається. */
+/** Рівні точності збігу коду двигуна; частковий збіг використовується лише за відсутності точнішого. */
 const ENGINE_MATCH = {
   none: 0,
-  mainCode: 1,
-  exact: 2,
+  partialCode: 1,
+  mainCode: 2,
+  exact: 3,
 } as const;
 
 function tokenize(value: string): string[] {
@@ -42,11 +43,25 @@ function hasSameTokens(a: string[], b: string[]): boolean {
   return a.length > 0 && a.length === b.length && [...a].sort().join(' ') === [...b].sort().join(' ');
 }
 
+/**
+ * Код з БД є частиною шуканого: "M9T" для входу "M9T 716" або "DV5RC" для входу "YHZ (DV5RC)".
+ * Суто числові залишки, як "716", збігом не вважаються — вони не ідентифікують двигун.
+ */
+function isPartOfEngineCode(candidateTokens: string[], inputTokens: string[]): boolean {
+  const input = new Set(inputTokens);
+
+  return (
+    candidateTokens.length > 0 &&
+    candidateTokens.every((token) => input.has(token)) &&
+    candidateTokens.some((token) => /\p{L}/u.test(token))
+  );
+}
+
 type EngineCodeParts = {
   normalized: string;
   /** Основний код двигуна, для "YHZ (DV5RC)" це "YHZ". */
   mainTokens: string[];
-  /** Усі частини коду, включно з дужками; потрібні лише для звуження вибірки в запиті. */
+  /** Усі частини коду, включно з дужками; за ними шукаються часткові збіги. */
   allTokens: string[];
 };
 
@@ -64,8 +79,11 @@ function splitEngineCode(engineCode: string): EngineCodeParts {
 function rankEngineMatch(carEngineCode: string | null, input: EngineCodeParts): number {
   if (!carEngineCode) return ENGINE_MATCH.none;
 
+  const carTokens = tokenize(carEngineCode);
+
   if (normalizeEngineCode(carEngineCode) === input.normalized) return ENGINE_MATCH.exact;
-  if (hasSameTokens(tokenize(carEngineCode), input.mainTokens)) return ENGINE_MATCH.mainCode;
+  if (hasSameTokens(carTokens, input.mainTokens)) return ENGINE_MATCH.mainCode;
+  if (isPartOfEngineCode(carTokens, input.allTokens)) return ENGINE_MATCH.partialCode;
 
   return ENGINE_MATCH.none;
 }
@@ -87,8 +105,8 @@ type MatchContext = {
 };
 
 /**
- * Машина підходить лише тоді, коли збігається код двигуна і назва моделі має спільну частину.
- * Порівняння йде цілими частинами назви, тому "308" і "3008" вважаються різними моделями.
+ * Машина підходить лише тоді, коли збігається код двигуна (повністю або частково) і назва моделі
+ * має спільну частину. Порівняння йде цілими частинами назви, тому "308" і "3008" — різні моделі.
  */
 function pickBestCar(cars: CarWithFluidSpecs[], context: MatchContext): CarWithFluidSpecs | null {
   // Сортування стабільне, тож при однакових балах і році береться перший знайдений запис.
