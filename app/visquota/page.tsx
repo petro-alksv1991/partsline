@@ -3,10 +3,15 @@
 // ⚠ RGPD: плаки показані В ЧИСТОМУ вигляді на публічній сторінці — свідомий вибір власника.
 // Значення квоти НЕ реального часу (lastClickCount останнього справжнього виклику VIS).
 
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 const VIS_TOTAL = 2500; // повний обсяг кліків VIS (див. README §9)
 

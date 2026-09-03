@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getAuthSession } from "@/lib/auth";
 import { getPendingOrdersCount } from "@/actions/admin/orders.action";
 import { AdminNav } from "@/components/admin/AdminNav";
@@ -6,6 +7,10 @@ import { Toaster } from "@/components/ui/sonner";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminLayout({
   children,
