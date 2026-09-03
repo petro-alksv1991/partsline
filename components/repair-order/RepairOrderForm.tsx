@@ -125,7 +125,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
       <div className="rounded-lg border bg-white p-6">
         <FieldGroup>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Field data-invalid={!!errors.carNumber}>
               <FieldLabel htmlFor="carNumber">
                 Номер машини <span className="text-destructive">*</span>
