@@ -26,14 +26,16 @@ export type FluidSpecsData = {
   pageSize: number;
 };
 
-function carSearchSql(q: string): Prisma.Sql {
-  if (!q) return Prisma.empty;
-  const pattern = `%${q}%`;
-  return Prisma.sql`AND (
-    c.brand ILIKE ${pattern}
-    OR c.model ILIKE ${pattern}
-    OR c."engineCode" ILIKE ${pattern}
-  )`;
+function carSearchWhere(q: string): Prisma.CarWhereInput {
+  if (!q) return {};
+
+  return {
+    OR: [
+      { brand: { contains: q, mode: 'insensitive' } },
+      { model: { contains: q, mode: 'insensitive' } },
+      { engineCode: { contains: q, mode: 'insensitive' } },
+    ],
+  };
 }
 
 function emptyToNull(value?: string) {
@@ -73,94 +75,54 @@ export async function getFluidSpecs(
   const log = logger.child({ action: 'getFluidSpecs' });
   const safePage = Math.max(1, page);
   const q = search?.trim() ?? '';
+  const skip = (safePage - 1) * PAGE_SIZE;
   log.info({ params: { page: safePage, search: q } }, 'Fetch fluid specs');
 
-  const searchSql = carSearchSql(q);
-  const skip = (safePage - 1) * PAGE_SIZE;
+  const carWhere = carSearchWhere(q);
+  const specWhere: Prisma.FluidSpecWhereInput = {
+    fluidType: FluidType.OIL,
+    car: carWhere,
+  };
+  const unmatchedCarWhere: Prisma.CarWhereInput = {
+    ...carWhere,
+    fluidSpecs: { none: {} },
+  };
 
-  const [rows, countRows] = await Promise.all([
-    prisma.$queryRaw<Array<{ specId: number | null; carId: number }>>(Prisma.sql`
-      SELECT "specId", "carId" FROM (
-        SELECT fs.id AS "specId", fs."carId" AS "carId", fs."updatedAt" AS "sortAt"
-        FROM "FluidSpec" fs
-        INNER JOIN "Car" c ON c.id = fs."carId"
-        WHERE fs."fluidType" = 'OIL'::"FluidType"
-        ${searchSql}
-
-        UNION ALL
-
-        SELECT NULL::integer AS "specId", c.id AS "carId", TIMESTAMP '1970-01-01' AS "sortAt"
-        FROM "Car" c
-        WHERE NOT EXISTS (
-          SELECT 1 FROM "FluidSpec" fs WHERE fs."carId" = c.id
-        )
-        ${searchSql}
-      ) AS items
-      ORDER BY "sortAt" DESC, "carId" DESC, "specId" DESC NULLS LAST
-      LIMIT ${PAGE_SIZE}
-      OFFSET ${skip}
-    `),
-    prisma.$queryRaw<Array<{ count: number }>>(Prisma.sql`
-      SELECT COUNT(*)::int AS count FROM (
-        SELECT fs.id
-        FROM "FluidSpec" fs
-        INNER JOIN "Car" c ON c.id = fs."carId"
-        WHERE fs."fluidType" = 'OIL'::"FluidType"
-        ${searchSql}
-
-        UNION ALL
-
-        SELECT c.id
-        FROM "Car" c
-        WHERE NOT EXISTS (
-          SELECT 1 FROM "FluidSpec" fs WHERE fs."carId" = c.id
-        )
-        ${searchSql}
-      ) AS items
-    `),
+  const [specCount, unmatchedCount] = await Promise.all([
+    prisma.fluidSpec.count({ where: specWhere }),
+    prisma.car.count({ where: unmatchedCarWhere }),
   ]);
 
-  const specIds = [
-    ...new Set(
-      rows
-        .map((row) => row.specId)
-        .filter((id): id is number => id != null),
-    ),
-  ];
-  const unmatchedCarIds = [
-    ...new Set(
-      rows.filter((row) => row.specId == null).map((row) => row.carId),
-    ),
-  ];
+  const specSkip = Math.min(skip, specCount);
+  const specTake = Math.min(PAGE_SIZE, specCount - specSkip);
+  const unmatchedSkip = Math.max(0, skip - specCount);
+  const unmatchedTake = PAGE_SIZE - specTake;
 
   const [specs, unmatchedCars] = await Promise.all([
-    specIds.length
+    specTake
       ? prisma.fluidSpec.findMany({
-          where: { id: { in: specIds } },
+          where: specWhere,
           include: { car: true },
+          orderBy: [{ updatedAt: 'desc' }, { carId: 'desc' }, { id: 'desc' }],
+          skip: specSkip,
+          take: specTake,
         })
       : Promise.resolve([] as FluidSpecWithCar[]),
-    unmatchedCarIds.length
-      ? prisma.car.findMany({ where: { id: { in: unmatchedCarIds } } })
+    unmatchedTake
+      ? prisma.car.findMany({
+          where: unmatchedCarWhere,
+          orderBy: { id: 'desc' },
+          skip: unmatchedSkip,
+          take: unmatchedTake,
+        })
       : Promise.resolve([] as Car[]),
   ]);
 
-  const specById = new Map(specs.map((spec) => [spec.id, spec]));
-  const carById = new Map(unmatchedCars.map((car) => [car.id, car]));
-
-  const items: OilListItem[] = [];
-  for (const row of rows) {
-    if (row.specId != null) {
-      const spec = specById.get(row.specId);
-      if (spec) items.push({ car: spec.car, fluidSpec: spec });
-      continue;
-    }
-
-    const car = carById.get(row.carId);
-    if (car) items.push({ car, fluidSpec: null });
-  }
-
-  const total = countRows[0]?.count ?? 0;
+  const items: OilListItem[] = [
+    ...specs.map((fluidSpec) => ({ car: fluidSpec.car, fluidSpec })),
+    ...unmatchedCars.map((car) => ({ car, fluidSpec: null })),
+  ];
+  const total = specCount + unmatchedCount;
 
   log.info({ result: { total, page: safePage } }, 'Fluid specs fetched');
 
