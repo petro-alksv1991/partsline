@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import { usePathname, useRouter } from 'next/navigation';
+import GalleryOverview from '@/components/product/GalleryOverview';
 import {
   Car,
   Calendar,
@@ -90,8 +92,15 @@ function groupMaintenancesByCar(maintenances: Maintenance[]): CarGroup[] {
 }
 
 function MaintenanceWorkItem({ work }: { work: Work }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const interventionLines = getWorkInterventionLines(work.description);
   const partDetailLines = getDescriptionLines(work.description).filter(isPartDetailLine);
+  const galleryId = `work-${work.id}`;
+
+  const openOverView = (imageIndex: number) => {
+    router.push(`${pathname}?photo=${imageIndex}&gid=${galleryId}`);
+  };
 
   return (
     <li className="rounded-xl border border-gray-100 bg-white p-3 sm:p-4">
@@ -118,19 +127,23 @@ function MaintenanceWorkItem({ work }: { work: Work }) {
       {work.images.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-3">
           {work.images.map((image, imageIndex) => (
-            <a
+            <button
+              type="button"
               key={`${work.id}-img-${imageIndex}`}
-              href={image}
-              target="_blank"
-              rel="noopener noreferrer"
+              onClick={() => openOverView(imageIndex)}
               className="block shrink-0 overflow-hidden rounded-lg border border-gray-200 transition-opacity hover:opacity-90"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={image} alt="Pièce" className="size-20 object-cover sm:size-24" />
-            </a>
+              <img
+                src={image}
+                alt="Pièce"
+                className="size-20 cursor-zoom-in object-cover sm:size-24"
+              />
+            </button>
           ))}
         </div>
       )}
+      <GalleryOverview images={work.images} title="Pièce" galleryId={galleryId} />
     </li>
   );
 }

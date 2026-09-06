@@ -5,35 +5,53 @@ const getGallery = (images: any[]) => {
   const urls: string[] = [];
   const imgs: any[] = Array.isArray(images) ? images : [];
   for (const im of imgs) {
+    if (typeof im === "string") {
+      urls.push(im);
+      continue;
+    }
     const u = im?.url ?? null;
     if (u) urls.push(String(u));
   }
 
-  // унікалізуємо та чистимо
   return Array.from(new Set(urls.filter(Boolean)));
 };
 
-export default function GalleryOverview({ images, title }) {
+export default function GalleryOverview({
+  images,
+  title,
+  galleryId,
+}: {
+  images: any[];
+  title: string;
+  galleryId?: string;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const gallery = getGallery(images);
 
   const current = searchParams.get("photo");
+  const activeGalleryId = searchParams.get("gid");
   const index = current ? Number(current) : null;
+  const isActive = !galleryId || activeGalleryId === galleryId;
+
+  const photoHref = (i: number) => {
+    const gid = galleryId ? `&gid=${galleryId}` : "";
+    return `${pathname}?photo=${i}${gid}`;
+  };
 
   const handleClose = () => {
     router.back();
   };
 
   const onPrev = (i: number) => {
-    const prev = (i - 1 + images.length) % images.length;
-    router.replace(`${pathname}?photo=${prev}`);
+    const prev = (i - 1 + gallery.length) % gallery.length;
+    router.replace(photoHref(prev));
   };
 
   const onNext = (i: number) => {
-    const next = (i + 1) % images.length
-    router.replace(`${pathname}?photo=${next}`);
+    const next = (i + 1) % gallery.length;
+    router.replace(photoHref(next));
   };
 
   return (
@@ -100,7 +118,7 @@ export default function GalleryOverview({ images, title }) {
         }
       `}</style>
 
-      {index !== null && gallery[index] && (
+      {isActive && index !== null && gallery[index] && (
         <div className="lb__overlay" aria-modal="true" role="dialog">
           <a
             onClick={() => handleClose()}
