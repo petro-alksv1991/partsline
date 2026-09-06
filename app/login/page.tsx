@@ -21,6 +21,10 @@ export default function LoginPage() {
     setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
   }
 
+  function goToRegister() {
+    router.push('/register');
+  }
+
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
@@ -79,7 +83,9 @@ export default function LoginPage() {
             value={fields.password}
             onChange={handleChange}
           />
-          {fieldErrors.password && <p className="text-red-500 text-xs mt-1">{fieldErrors.password}</p>}
+          {fieldErrors.password && (
+            <p className="text-red-500 text-xs mt-1">{fieldErrors.password}</p>
+          )}
         </div>
 
         {error && <p className="text-red-500 text-sm">{error}</p>}
@@ -89,12 +95,15 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <p className="mt-3 text-sm">
-        Mot de passe oublié ? <a href="/forgot" className="text-blue-600">Réinitialiser le mot de passe</a>
-      </p>
+      <Button className="w-full mt-3" size="lg" onClick={goToRegister}>
+        S'inscrire
+      </Button>
 
-      <p className="mt-4 text-sm">
-        Vous n'avez pas de compte? <a className="text-blue-600" href="/register">S'inscrire</a>
+      <p className="mt-3 text-sm">
+        Mot de passe oublié ?{' '}
+        <a href="/forgot" className="text-blue-600">
+          Réinitialiser le mot de passe
+        </a>
       </p>
     </div>
   );

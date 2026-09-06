@@ -134,9 +134,6 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   if (!sub) {
     return (
       <div className="md:col-span-9">
-        <div className="mb-6">
-          <VehicleSearchWidget />
-        </div>
         {subcategories && subcategories.length > 0 ? (
           <>
             {/* Mobile: list with thumbnail, name, chevron — uniform row size */}
@@ -231,7 +228,6 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   return (
     <div className="md:col-span-9 pb-24 md:pb-0">
       <div className="mb-4">
-        <VehicleSearchWidget />
       </div>
 
       {sub && (
