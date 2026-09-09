@@ -32,6 +32,7 @@ export const UNIVERSAL_SLUGS: readonly string[] = [
   'nettoyant-frein',
   'adblue',
   'nettoyant-plastique',
+  'detailing-automobile'
 ];
 const SLUG_SET = new Set(UNIVERSAL_SLUGS);
 
@@ -47,6 +48,7 @@ export const UNIVERSAL_CATEGORY_IDS: ReadonlySet<number> = new Set([
   99, 100, 101,                           // Essuie-glaces (enfants)
   104,                                    // Carrosserie (nettoyants / absorbants)
   105, 106, 107,                          // Carrosserie (enfants)
+  205,                                    // Detailing automobile
 ]);
 
 /**
