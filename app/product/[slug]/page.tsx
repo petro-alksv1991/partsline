@@ -120,7 +120,7 @@ export default async function ProductPage(
             </>
           )}
           {" / "}
-          <span>{product.title}</span>
+          <span className="text-foreground">{product.title}</span>
         </>
       </BreadCrumbs>
       <div className="mt-4 grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-10">
