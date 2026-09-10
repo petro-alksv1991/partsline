@@ -20,6 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import OeReferencesTable from "@/components/product/OeReferencesTable";
 import {
   normalizeCrossCodes,
   parseDescriptionRows,
@@ -75,7 +76,9 @@ export default function ProductAccordion({
   crossCode: string | null | undefined;
 }) {
   const specRows = description ? parseDescriptionRows(description) : [];
-  const crossCodes = normalizeCrossCodes(crossCode);
+  const crossCodes = normalizeCrossCodes(crossCode).filter(
+    (item) => item.name && item.code,
+  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -127,14 +130,9 @@ export default function ProductAccordion({
               ) : null}
             </AccordionLabel>
           </AccordionTrigger>
-          <AccordionContent className="px-0 pb-0">
+          <AccordionContent className="h-auto px-0 pb-0">
             {crossCodes.length > 0 ? (
-              <SpecTable
-                rows={crossCodes.map((item) => ({
-                  label: item.name,
-                  value: item.code,
-                }))}
-              />
+              <OeReferencesTable items={crossCodes} />
             ) : null}
           </AccordionContent>
         </AccordionItem>
