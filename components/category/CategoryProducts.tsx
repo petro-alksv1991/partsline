@@ -7,7 +7,7 @@ import { useVehicle } from '@/context/VehicleContext';
 import { VehicleSearchWidget } from '@/components/search/VehicleSearchForms';
 import AddToCartWithQty from '@/components/cart/AddToCartWithQty';
 import InStock from '@/components/category/InStock';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, ShoppingCart } from 'lucide-react';
 import {
   Pagination,
   PaginationContent,
@@ -268,7 +268,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
             </div>
 
             {/* Desktop: tri + filtre marque */}
-            <div className="hidden md:flex items-center gap-2">
+            <div className="relative z-40 hidden md:flex items-center gap-2">
               {/* Boutons de tri */}
               <div className="flex items-center gap-1 border border-gray-200 rounded-xl p-1">
                 {(['none', 'asc', 'desc'] as const).map(opt => (
@@ -314,8 +314,8 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
 
                   {desktopBrandsOpen && (
                     <>
-                      <div className="fixed inset-0 z-10" onClick={() => setDesktopBrandsOpen(false)} />
-                      <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg z-20 min-w-[180px] max-h-60 overflow-y-auto">
+                      <div className="fixed inset-0 z-40" onClick={() => setDesktopBrandsOpen(false)} />
+                      <div className="absolute right-0 top-full z-50 mt-1.5 min-w-45 max-h-60 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-xl">
                         {allBrands.map(brand => {
                           const checked = brandFilters.includes(brand);
                           return (
@@ -391,102 +391,102 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                 : "Aucun article dans cette catégorie."}
             </div>
           ) : (
-            <div className="mt-6 space-y-6">
+            <div className="mt-4 divide-y divide-gray-200 border-y border-gray-200">
               {sortedProducts.map((p, index) => (
                 <article
                   key={p.id}
-                  className="relative rounded-2xl border p-3 md:p-4"
+                  className="relative py-4 md:py-5 md:hover:bg-gray-50/80"
                 >
-                  {/* Mobile: whole card opens the product; cart stays above the overlay */}
                   <Link
                     href={`/product/${p.slug}`}
-                    className="absolute inset-0 z-10 rounded-2xl md:hidden"
+                    className="absolute inset-0 z-10 md:hidden"
                     aria-hidden="true"
                     tabIndex={-1}
                   />
-                  <div className="flex gap-3 md:grid md:grid-cols-[160px_1fr_220px] md:gap-4">
-                    <div className="relative shrink-0 h-28 w-28 overflow-hidden rounded bg-gray-100 md:aspect-square md:h-auto md:w-full">
-                      <Link href={`/product/${p.slug}`} className="block h-full w-full">
-                        {p.images.length > 0 ? (
-                          <Image
-                            src={p.images[0].url}
-                            alt={p.title}
-                            fill
-                            sizes="(min-width: 768px) 160px, 112px"
-                            className="object-contain"
-                            priority={index === 0}
-                          />
-                        ) : (
-                          <span className="absolute inset-0 flex items-center justify-center text-xs text-gray-400 md:text-sm">
-                            Photo indisponible
-                          </span>
-                        )}
+                  <div className="flex items-start gap-3 md:gap-6">
+                    <Link
+                      href={`/product/${p.slug}`}
+                      className="relative size-20 shrink-0 overflow-hidden bg-white md:size-28"
+                    >
+                      {p.images.length > 0 ? (
+                        <Image
+                          src={p.images[0].url}
+                          alt={p.title}
+                          fill
+                          sizes="(min-width: 768px) 112px, 80px"
+                          className="object-contain"
+                          priority={index === 0}
+                        />
+                      ) : (
+                        <span className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-400 md:text-xs">
+                          Photo indisponible
+                        </span>
+                      )}
+                    </Link>
+
+                    <div className="min-w-0 flex-1">
+                      {p.code && (
+                        <div className="text-xs text-gray-500 md:text-sm">
+                          Code: <span className="font-medium text-gray-800">{p.code}</span>
+                        </div>
+                      )}
+                      <Link href={`/product/${p.slug}`} className="hover:underline">
+                        <h3 className="mt-0.5 text-sm font-bold leading-snug text-gray-900 md:text-base">
+                          {p.title}
+                        </h3>
                       </Link>
+                      {p.compatibilityUncertain && (
+                        <span
+                          title="Vérifiez la référence avant de commander — contactez-nous en cas de doute."
+                          className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-200"
+                        >
+                          À confirmer avant achat
+                        </span>
+                      )}
+                      {p.description && (
+                        <p className="mt-1 text-xs leading-5 text-gray-600 line-clamp-2 wrap-break-word md:mt-1.5 md:text-sm md:line-clamp-3">
+                          {p.description}
+                        </p>
+                      )}
                     </div>
 
-                    <div className="min-w-0 flex-1 flex flex-col gap-3 md:contents">
-                      <div className="min-w-0">
-                        {p.code && (
-                          <div className="text-xs text-gray-600 md:text-sm">
-                            Code: <b>{p.code}</b>
-                          </div>
-                        )}
-                        <Link href={`/product/${p.slug}`} className="font-semibold hover:underline">
-                          <h3 className="mt-1 text-sm font-semibold md:text-lg">{p.title}</h3>
-                        </Link>
-                        {p.compatibilityUncertain && (
-                          <span
-                            title="Vérifiez la référence avant de commander — contactez-nous en cas de doute."
-                            className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-200"
-                          >
-                            À confirmer avant achat
+                    <div className="relative z-20 flex w-[min(11.5rem,46%)] shrink-0 flex-col items-start gap-1.5 md:z-auto md:w-54 md:max-w-none">
+                      <div className="text-lg font-bold leading-none text-gray-900 md:text-2xl">
+                        {p.price.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} euro
+                      </div>
+
+                      {(p.quantityStock > 0 || p.quantityStore > 0) && (
+                        <InStock
+                          className="items-start"
+                          quantityStock={p.quantityStock}
+                          quantityStore={p.quantityStore}
+                        />
+                      )}
+                      {p.quantityStore === 0 && p.quantityStock === 0 && (
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs text-red-800">
+                            Fabriqué sur commande.
                           </span>
-                        )}
-                        {p.description && (
-                          <p className="mt-2 text-xs text-gray-600 line-clamp-2 break-words md:text-sm">
-                            {p.description}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="flex flex-col justify-between md:h-full">
-                        <div className="md:text-right">
-                          <div className="text-xl font-semibold md:text-2xl">{p.price} €</div>
+                          <span className="inline-flex items-center px-1 text-xs text-red-800">
+                            Livraison sous 5 à 10 jours.
+                          </span>
                         </div>
+                      )}
 
-                        <div className="mt-2 flex flex-col items-start gap-1 md:mt-3 md:flex-row md:items-center md:justify-end md:gap-3">
-                          {(p.quantityStock > 0 || p.quantityStore > 0) && (
-                            <InStock
-                              quantityStock={p.quantityStock}
-                              quantityStore={p.quantityStore}
-                            />
-                          )}
-                          {p.quantityStore === 0 && p.quantityStock === 0 && (
-                            <div className="flex flex-col items-start gap-1 md:items-end">
-                              <span className="inline-flex items-center rounded-full bg-red-100 px-3 py-1 text-xs text-red-800">
-                                Fabriqué sur commande.
-                              </span>
-                              <span className="inline-flex items-center px-3 text-xs text-red-800">
-                                Livraison sous 5 à 10 jours.
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="relative z-20 mt-2 flex items-start md:mt-3 md:justify-end md:pr-12">
-                          <AddToCartWithQty
-                            hideQtyOnMobile
-                            product={{
-                              id:          String(p.id),
-                              title:       p.title,
-                              price:       p.price,
-                              image:       p.images[0]?.url,
-                              description: p.description ?? undefined,
-                              quantity:    p.quantityStore,
-                            }}
-                          />
-                        </div>
-                      </div>
+                      <AddToCartWithQty
+                        hideQty
+                        variant="orange"
+                        className="mt-0.5 whitespace-nowrap text-xs md:text-sm"
+                        icon={<ShoppingCart className="size-3.5 md:size-4" />}
+                        product={{
+                          id:          String(p.id),
+                          title:       p.title,
+                          price:       p.price,
+                          image:       p.images[0]?.url,
+                          description: p.description ?? undefined,
+                          quantity:    p.quantityStore,
+                        }}
+                      />
                     </div>
                   </div>
                 </article>

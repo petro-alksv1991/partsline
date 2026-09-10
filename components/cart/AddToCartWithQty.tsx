@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import AddToCartButton from "@/components/cart/AddToCartButton";
 
 type ProductInput = {
@@ -22,11 +22,17 @@ export default function AddToCartWithQty({
   className,
   label,
   hideQtyOnMobile = false,
+  hideQty = false,
+  variant,
+  icon,
 }: {
   product: ProductInput;
   className?: string;
   label?: string;
   hideQtyOnMobile?: boolean;
+  hideQty?: boolean;
+  variant?: "default" | "orange";
+  icon?: ReactNode;
 }) {
   const [qty, setQty] = useState<number>(1);
   const dec = () => {
@@ -38,9 +44,10 @@ export default function AddToCartWithQty({
 
   return (
     <div
-      className="flex flex-col items-start gap-3 flex-wrap"
+      className={`flex flex-col items-start flex-wrap${hideQty ? '' : ' gap-3'}`}
       data-product-card
     >
+      {!hideQty && (
       <div className={`flex gap-3 items-center${hideQtyOnMobile ? ' hidden md:flex' : ''}`}>
         {label && <span className="text-sm text-gray-700">{label}</span>}
         <div className="inline-flex items-center overflow-hidden rounded-lg border">
@@ -71,12 +78,15 @@ export default function AddToCartWithQty({
           </button>
         </div>
       </div>
+      )}
 
       <AddToCartButton
         product={product}
         qty={qty}
         label="Ajouter au panier"
         className={className ?? "px-4 py-2 text-sm"}
+        variant={variant}
+        icon={icon}
       />
     </div>
   );

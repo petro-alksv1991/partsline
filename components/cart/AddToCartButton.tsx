@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useCart } from "@/context/CartContext";
 
@@ -73,6 +73,8 @@ type BtnProps = {
   className?: string;
   qty?: number; // примусова кількість (необовʼязково)
   qtySelector?: string; // CSS-селектор поля кількості (необовʼязково)
+  variant?: "default" | "orange";
+  icon?: ReactNode;
 };
 
 type MiniToastProps = {
@@ -123,6 +125,8 @@ export default function AddToCartButton({
   label = "Ajouter au panier",
   className,
   qty,
+  variant = "default",
+  icon,
 }: BtnProps) {
   const { addItem, items } = useCart();
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -208,10 +212,14 @@ export default function AddToCartButton({
         onPointerDown={handlePointerDown}
         aria-label={label}
         className={cn(
-          "relative inline-flex items-center gap-2 justify-center rounded-full border-2 border-red-700 bg-red-600 h-8 px-3 md:px-4 text-sm font-semibold text-white shadow-[0_2px_0_rgba(185,28,28,0.9)] hover:bg-red-700 hover:shadow-[0_1px_0_rgba(185,28,28,0.9)] active:translate-y-[1px] transition-all duration-150 shrink-0 select-none overflow-hidden touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed",
+          "relative inline-flex items-center gap-1.5 justify-center rounded-full text-sm font-semibold text-white shrink-0 select-none overflow-hidden touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150",
+          variant === "orange"
+            ? "h-8 border-0 bg-[#FF6B00] px-3 hover:bg-[#e86000] active:translate-y-px md:h-9 md:px-4"
+            : "h-8 border-2 border-red-700 bg-red-600 px-3 shadow-[0_2px_0_rgba(185,28,28,0.9)] hover:bg-red-700 hover:shadow-[0_1px_0_rgba(185,28,28,0.9)] active:translate-y-px md:px-4",
           className,
         )}
       >
+        {icon}
         {label}
       </button>
       {toastMsg && (
