@@ -59,13 +59,14 @@ export default async function RootLayout({
   }));
 
   return (
-    <html lang="fr" translate="yes" className={cn("font-sans", geist.variable)}>
-      <body className="min-h-screen flex flex-col">
+    <html lang="fr" translate="yes" className={cn("h-dvh overflow-hidden font-sans", geist.variable)}>
+      <body className="flex h-dvh min-h-0 flex-col overflow-hidden">
         <Providers>
           <Header categories={categories} />
           <PrefillFromAccount />
-          <main className="flex-1">{children}</main>
-          <footer className="border-t border-gray-200 bg-gray-50 text-gray-800">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain">
+            <main className="flex-1">{children}</main>
+            <footer className="border-t border-gray-200 bg-gray-50 text-gray-800">
             {/* верхній інфо-бар */}
             <div className="text-sm text-gray-600 border-b border-gray-200">
               <div className="mx-auto max-w-7xl px-4 py-3">
@@ -151,7 +152,8 @@ export default async function RootLayout({
                 </Link>
               </div>
             </div>
-          </footer>
+            </footer>
+          </div>
         </Providers>
       </body>
     </html>

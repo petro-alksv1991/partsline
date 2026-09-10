@@ -14,7 +14,7 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
   const accountHref = status === "authenticated" ? "/account" : "/login";
 
   return (
-    <header className="px-4 py-3 border-b border-gray-800 bg-black header-dark">
+    <header className="sticky top-0 z-40 shrink-0 px-4 py-3 border-b border-gray-800 bg-black header-dark">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
