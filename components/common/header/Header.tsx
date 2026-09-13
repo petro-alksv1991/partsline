@@ -1,17 +1,76 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import CartButton from "@/components/cart/CartButton";
 import SideMenu, { type SideMenuCategory } from "@/components/common/header/SideMenu";
 import SearchAutocomplete from "@/components/common/header/SearchAutocomplete";
 import { useSession } from "next-auth/react";
+import { cn } from "@/lib/utils";
+
+const MOBILE_MQ = "(max-width: 767px)";
 
 export default function Header({ categories }: { categories: SideMenuCategory[] }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileSearchHidden, setMobileSearchHidden] = useState(false);
   const { status } = useSession();
+  const pathname = usePathname();
   const accountHref = status === "authenticated" ? "/account" : "/login";
+  const isCategoryPage = pathname.startsWith("/category");
+
+  useEffect(() => {
+    if (!isCategoryPage) {
+      setMobileSearchHidden(false);
+      return;
+    }
+
+    const scroller = document.getElementById("page-scroll");
+    if (!scroller) return;
+
+    const mq = window.matchMedia(MOBILE_MQ);
+    let lastY = scroller.scrollTop;
+    let ticking = false;
+
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        if (!mq.matches) {
+          setMobileSearchHidden(false);
+          return;
+        }
+
+        const y = scroller.scrollTop;
+        const delta = y - lastY;
+        lastY = y;
+
+        if (y < 16) {
+          setMobileSearchHidden(false);
+          return;
+        }
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active.closest("header") && active.tagName === "INPUT") {
+          return;
+        }
+        if (delta > 6) setMobileSearchHidden(true);
+        else if (delta < -6) setMobileSearchHidden(false);
+      });
+    };
+
+    const onMqChange = () => {
+      if (!mq.matches) setMobileSearchHidden(false);
+    };
+
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    mq.addEventListener("change", onMqChange);
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      mq.removeEventListener("change", onMqChange);
+    };
+  }, [isCategoryPage]);
 
   return (
     <header className="sticky top-0 z-40 shrink-0 px-4 py-3 border-b border-gray-800 bg-black header-dark">
@@ -87,8 +146,16 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
         </div>
 
         {/* Search bar — mobile only, full-width second row */}
-        <div className="mt-2 md:hidden">
-          <SearchAutocomplete />
+        <div
+          className={cn(
+            "grid md:hidden transition-[grid-template-rows,margin] duration-200 ease-out",
+            mobileSearchHidden ? "mt-0 grid-rows-[0fr]" : "mt-2 grid-rows-[1fr]",
+          )}
+          aria-hidden={mobileSearchHidden}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <SearchAutocomplete />
+          </div>
         </div>
       </div>
 
