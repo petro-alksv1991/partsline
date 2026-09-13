@@ -5,6 +5,7 @@ import { fuzzyTokens, fuzzyTitleSearch, FUZZY_RESULT_THRESHOLD } from "@/lib/fuz
 import { loadCategoryLexicon, matchCategory, normalizeWords } from "@/lib/category-match";
 import Image from "next/image";
 import Link from "next/link";
+import { ShoppingCart } from "lucide-react";
 import AddToCartWithQty from "@/components/cart/AddToCartWithQty";
 import { PriceUtils } from "@/utils/common/price.utils";
 import { getUserRoleFromSession } from "@/actions/user.action";
@@ -398,6 +399,10 @@ export default async function SearchPage(props: {
                       </div>
                     )}
                     <AddToCartWithQty
+                      hideQty
+                      variant="orange"
+                      className="mt-0.5 whitespace-nowrap text-xs md:text-sm"
+                      icon={<ShoppingCart className="size-3.5 md:size-4" />}
                       product={{
                         id:          String(p.id),
                         title:       p.title,
