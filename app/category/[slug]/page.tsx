@@ -110,7 +110,7 @@ export default async function CategoryPage(
         Toutes les pièces auto
       </Link>
 
-      <div className="mt-8 grid gap-6 md:grid-cols-12">
+      <div className="mt-8 grid min-w-0 grid-cols-1 gap-6 md:grid-cols-12">
         {/* Сайдбар з категоріями (лише десктоп) */}
         <aside className="hidden md:block md:col-span-3 h-fit rounded-2xl border p-4 md:sticky md:top-4">
           <h3 className="text-base font-semibold">Catégories</h3>

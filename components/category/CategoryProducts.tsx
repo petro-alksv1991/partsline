@@ -133,7 +133,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
 
   if (!sub) {
     return (
-      <div className="md:col-span-9">
+      <div className="min-w-0 md:col-span-9">
         {subcategories && subcategories.length > 0 ? (
           <>
             {/* Mobile: list with thumbnail, name, chevron — uniform row size */}
@@ -226,7 +226,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   })();
 
   return (
-    <div className="md:col-span-9 pb-24 md:pb-0">
+    <div className="min-w-0 pb-24 md:col-span-9 md:pb-0">
       <div className="mb-4">
       </div>
 
@@ -450,7 +450,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                       )}
                     </div>
 
-                    <div className="relative z-20 flex w-[min(11.5rem,46%)] shrink-0 flex-col items-start gap-1.5 md:z-auto md:w-54 md:max-w-none">
+                    <div className="relative z-20 flex w-[min(11.5rem,46%)] max-w-[46%] shrink-0 flex-col items-start gap-1.5 overflow-hidden md:z-auto md:w-54 md:max-w-none">
                       <div className="text-lg font-bold leading-none text-gray-900 md:text-2xl">
                         {p.price.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} euro
                       </div>
