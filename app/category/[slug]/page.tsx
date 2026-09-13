@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import BreadCrumbs from "@/components/common/BreadCrumbs";
 import CategorySidebar from "@/components/category/CategorySidebar";
@@ -72,10 +73,15 @@ export default async function CategoryPage(
   
   const visibleRoots = roots;
 
-  // Поточна root-категорія
   const cat = await prisma.category.findUnique({
     where: { slug: selectedCat },
-    include: { children: { orderBy: [{ sort: "asc" }, { name: "asc" }], include: { _count: { select: { products: true, children: true } } } } },
+    include: {
+      parent: true,
+      children: {
+        orderBy: [{ sort: "asc" }, { name: "asc" }],
+        include: { _count: { select: { products: true, children: true } } },
+      },
+    },
   });
 
   if (!cat) {
@@ -93,21 +99,43 @@ export default async function CategoryPage(
     );
   }
 
+  if (cat.parent) {
+    const qs = new URLSearchParams();
+    qs.set("sub", cat.slug);
+    if (currentPage > 1) qs.set("page", String(currentPage));
+    redirect(`/category/${cat.parent.slug}?${qs.toString()}`);
+  }
+
+  const activeSub = cat.children.find((c) => c.slug === selectedSub);
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
       <BreadCrumbs>
-        <>
-          / <span>{cat.name}</span>
-        </>
+        {selectedSub ? (
+          <>
+            {" / "}
+            <Link href={`/category/${cat.slug}`} className="hover:underline">
+              {cat.name}
+            </Link>
+            {" / "}
+            <span className="text-foreground">{activeSub?.name ?? selectedSub}</span>
+          </>
+        ) : (
+          <>
+            / <span>{cat.name}</span>
+          </>
+        )}
       </BreadCrumbs>
       <h1 className="mt-3 text-3xl font-semibold">{cat.name}</h1>
 
-      {/* Мобільна версія: посилання «назад» під заголовком */}
-      <Link href="/" className="md:hidden flex items-center gap-1 text-sm text-gray-500 hover:text-black mt-2">
-        <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+      <Link
+        href={selectedSub ? `/category/${cat.slug}` : "/"}
+        className="mt-2 flex items-center gap-1 text-sm text-gray-500 hover:text-black md:hidden"
+      >
+        <svg className="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
-        Toutes les pièces auto
+        {selectedSub ? cat.name : "Toutes les pièces auto"}
       </Link>
 
       <div className="mt-8 grid min-w-0 grid-cols-1 gap-6 md:grid-cols-12">

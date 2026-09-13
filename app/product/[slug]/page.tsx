@@ -75,7 +75,7 @@ export default async function ProductPage(
     where: { slug: params.slug },
     include: {
       images: true,
-      category: true,
+      category: { include: { parent: true } },
     },
   });
 
@@ -94,6 +94,15 @@ export default async function ProductPage(
     );
   }
 
+  const category = product.category;
+  const parentCategory = category?.parent ?? null;
+  const categoryHref = parentCategory
+    ? `/category/${parentCategory.slug}?sub=${category.slug}`
+    : category
+      ? `/category/${category.slug}`
+      : null;
+  const parentHref = parentCategory ? `/category/${parentCategory.slug}` : null;
+
   const price = PriceUtils.getPrice(product.price, discountPercent, userRole);
   const formattedPrice = price.toLocaleString("fr-FR", {
     minimumFractionDigits: 2,
@@ -108,14 +117,19 @@ export default async function ProductPage(
     <div className="mx-auto max-w-7xl px-4 py-6 pb-28 md:py-8 md:pb-8">
       <BreadCrumbs>
         <>
-          {product.category && (
+          {parentCategory && parentHref && (
             <>
               {" / "}
-              <Link
-                href={`/category/${product.category.slug}`}
-                className="hover:underline"
-              >
-                {product.category.name}
+              <Link href={parentHref} className="hover:underline">
+                {parentCategory.name}
+              </Link>
+            </>
+          )}
+          {category && categoryHref && (
+            <>
+              {" / "}
+              <Link href={categoryHref} className="hover:underline">
+                {category.name}
               </Link>
             </>
           )}
