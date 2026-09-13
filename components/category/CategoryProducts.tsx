@@ -473,20 +473,22 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                         </div>
                       )}
 
-                      <AddToCartWithQty
-                        hideQty
-                        variant="orange"
-                        className="mt-0.5 whitespace-nowrap text-xs md:text-sm"
-                        icon={<ShoppingCart className="size-3.5 md:size-4" />}
-                        product={{
-                          id:          String(p.id),
-                          title:       p.title,
-                          price:       p.price,
-                          image:       p.images[0]?.url,
-                          description: p.description ?? undefined,
-                          quantity:    p.quantityStore,
-                        }}
-                      />
+                      <div className="hidden w-full md:block">
+                        <AddToCartWithQty
+                          hideQty
+                          variant="orange"
+                          className="mt-0.5 whitespace-nowrap text-xs md:text-sm"
+                          icon={<ShoppingCart className="size-3.5 md:size-4" />}
+                          product={{
+                            id:          String(p.id),
+                            title:       p.title,
+                            price:       p.price,
+                            image:       p.images[0]?.url,
+                            description: p.description ?? undefined,
+                            quantity:    p.quantityStore,
+                          }}
+                        />
+                      </div>
                     </div>
                   </div>
                 </article>
