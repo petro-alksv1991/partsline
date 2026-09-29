@@ -1,12 +1,13 @@
 /**
- * Набір OEM авто (лише linkage P, не більше 5000 артикулів), відфільтрований точною маркою.
+ * Набір OEM авто (лише linkage P, не більше 5000 артикулів). Перша сторінка
+ * TecDoc одна, решта до стелі йде паралельно. Набір відфільтрований точною маркою.
  * Сторінки лише читають кеш. Збір стартує у фоні при першому kType і не
  * записує неповний або зірваний результат. Новий kType зупиняє попередній збір.
  * Рядок старший за 30 днів не віддається.
  */
 import { prisma } from '../prisma';
 import { getArticlesByVehicle, getVehicleDetails } from '../tecdoc';
-import { cacheVerdict, collectExactMakeOems, isOemBuildCancelled, OEM_ARTICLE_CAP, OemBuildCancelled, oemBuildAction, takeWithinCap, type OemCarrier } from './vehicle-oem';
+import { cacheVerdict, collectExactMakeOems, isOemBuildCancelled, OEM_ARTICLE_CAP, OEM_PAGE_SIZE, OemBuildCancelled, oemBuildAction, remainingArticlePages, takeWithinCap, type OemCarrier } from './vehicle-oem';
 import logger from '../logger';
 
 const KEY = (kType: number) => `vehicle-oem-p|${kType}`;
@@ -21,38 +22,41 @@ const inflight = new Map<number, Promise<void>>();
 const failed = new Map<number, string>();
 let active: { kType: number; controller: AbortController } | null = null;
 
+async function fetchPage(kType: number, page: number, signal: AbortSignal) {
+  if (signal.aborted) throw new OemBuildCancelled();
+  return getArticlesByVehicle({
+    kTypeNumber: kType,
+    linkageTargetType: 'P',
+    fields: 'oem',
+    page,
+    perPage: OEM_PAGE_SIZE,
+    signal,
+  });
+}
+
 async function fetchAll(
   kType: number,
   signal: AbortSignal,
 ): Promise<{ articles: OemCarrier[]; capped: boolean }> {
-  if (signal.aborted) throw new OemBuildCancelled();
-  const all: OemCarrier[] = [];
-  let page = 1;
-  let total = 0;
-  for (;;) {
-    if (signal.aborted) throw new OemBuildCancelled();
-    const result = await getArticlesByVehicle({
-      kTypeNumber: kType,
-      linkageTargetType: 'P',
-      fields: 'oem',
-      page,
-      perPage: 1000,
-      signal,
-    });
-    total = result.totalMatchingArticles;
-    const taken = takeWithinCap(all.length, result.articles, OEM_ARTICLE_CAP);
-    all.push(...taken.items);
-    if (taken.capped || result.articles.length === 0 || all.length >= total) {
-      if (!taken.capped && all.length < total) {
-        throw new Error(`TecDoc incomplet P:${kType} ${all.length}/${total}`);
-      }
-      return { articles: all, capped: taken.capped };
-    }
-    page += 1;
-    if (page > 100) {
-      throw new Error(`TecDoc incomplet P:${kType} ${all.length}/${total}`);
-    }
+  const first = await fetchPage(kType, 1, signal);
+  const total = first.totalMatchingArticles;
+  if (first.articles.length === 0) {
+    if (total > 0) throw new Error(`TecDoc incomplet P:${kType} 0/${total}`);
+    return { articles: [], capped: false };
   }
+  const pages = remainingArticlePages(total, first.articles.length);
+  if (pages.length > 100) throw new Error(`TecDoc incomplet P:${kType} ${first.articles.length}/${total}`);
+  const rest = pages.length
+    ? await Promise.all(pages.map(page => fetchPage(kType, page, signal)))
+    : [];
+  if (signal.aborted) throw new OemBuildCancelled();
+  const merged = first.articles.concat(...rest.map(page => page.articles));
+  const target = Math.min(total, OEM_ARTICLE_CAP);
+  if (merged.length < target) {
+    throw new Error(`TecDoc incomplet P:${kType} ${merged.length}/${total}`);
+  }
+  const taken = takeWithinCap(0, merged);
+  return { articles: taken.items, capped: taken.capped };
 }
 
 async function build(kType: number, signal: AbortSignal): Promise<void> {

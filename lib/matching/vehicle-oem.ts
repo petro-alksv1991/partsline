@@ -8,6 +8,26 @@ import { getRefs, normalize } from '../oem-match';
 export const OEM_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Скільки артикулів TecDoc авто читаємо для одного kType. */
 export const OEM_ARTICLE_CAP = 5000;
+/** Розмір однієї сторінки getArticles. */
+export const OEM_PAGE_SIZE = 1000;
+
+/**
+ * Сторінки після першої, які можна запитати разом.
+ * Порожньо, коли перша сторінка вже закриває min(total, стеля).
+ */
+export function remainingArticlePages(
+  total: number,
+  firstPageCount: number,
+  cap = OEM_ARTICLE_CAP,
+  perPage = OEM_PAGE_SIZE,
+): number[] {
+  if (firstPageCount <= 0 || perPage <= 0) return [];
+  const target = Math.min(Math.max(total, 0), cap);
+  if (firstPageCount >= target) return [];
+  const pageCount = Math.ceil(target / perPage);
+  if (pageCount <= 1) return [];
+  return Array.from({ length: pageCount - 1 }, (_, i) => i + 2);
+}
 
 /** Добирає артикули, не переступаючи стелю. `capped` — стелю досягнуто. */
 export function takeWithinCap<T>(have: number, incoming: T[], cap = OEM_ARTICLE_CAP): { items: T[]; capped: boolean } {

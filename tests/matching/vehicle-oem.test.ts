@@ -9,6 +9,7 @@ import {
   isOemCacheFresh,
   OEM_ARTICLE_CAP,
   oemBuildAction,
+  remainingArticlePages,
   takeWithinCap,
   type OemCarrier,
 } from '../../lib/matching/vehicle-oem';
@@ -51,6 +52,18 @@ describe('crossCodeMatches', () => {
     expect(crossCodeMatches('AUDI: 12345-A', oems)).toBe(true);
     expect(crossCodeMatches(null, oems)).toBe(false);
     expect(crossCodeMatches('647945', oems)).toBe(false);
+  });
+});
+
+describe('remainingArticlePages', () => {
+  it('не чіпає другу сторінку, коли перша вже закриває набір', () => {
+    expect(remainingArticlePages(800, 800)).toEqual([]);
+    expect(remainingArticlePages(1000, 1000)).toEqual([]);
+  });
+
+  it('решту сторінок до стелі 5000 віддає разом', () => {
+    expect(remainingArticlePages(2500, 1000)).toEqual([2, 3]);
+    expect(remainingArticlePages(12000, 1000)).toEqual([2, 3, 4, 5]);
   });
 });
 
