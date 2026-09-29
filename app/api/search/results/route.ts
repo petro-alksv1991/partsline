@@ -15,23 +15,17 @@ import {
   getArticlesByVehicle,
   getAssemblyGroupFacets,
   getVehicleDetails,
-  searchArticlesByOem,
   TecDocError,
   DEFAULT_TECDOC_PARAMS,
-  type TecDocArticle,
   type VehicleDetails,
 } from '@/lib/tecdoc';
-import { buildOemSet, extractEngineCode, matchAndScoreOemSet, normalize, getRefs } from '@/lib/oem-match';
-import { MATCHING_V2, MATCHING_V4, BRAKE_VARIANT_FILTER, MATCHING_OE_GATE, classifyStockBinary, classifyStockV4 } from '@/lib/matching/apply';
+import { BRAKE_VARIANT_FILTER } from '@/lib/matching/apply';
 import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-variant-facet';
-import { oeGateHidden, isOeGateSlug } from '@/lib/matching/oe-gate';
 import type { BrakeVariant } from '@/lib/matching/brake-variants';
-import { getEngineIds } from '@/lib/matching/engine';
-import { productIdentity, getLinkedLegacyIds, v4PathOf } from '@/lib/matching/v4';
-import { isUniversalCategory, auditUniversalMismatch } from '@/lib/matching/universal';
+import { isUniversalCategory } from '@/lib/matching/universal';
 import { resolveNodeIds } from '@/lib/category-match';
-import { isSensitiveSlug } from '@/lib/matching/constructor-groups';
-import { genericIdsForSlug } from '@/lib/matching/generic-ids';
+import { crossCodeMatches } from '@/lib/matching/vehicle-oem';
+import { readVehicleOemSet } from '@/lib/matching/vehicle-oem-cache';
 import { Timing } from '@/lib/timing';
 
 export const runtime = 'nodejs';
@@ -126,6 +120,7 @@ export async function POST(req: Request) {
   // ── Крок 1: Визначення kTypeNumber ───────────────────────────────────────
 
   let kTypeNumber: number;
+  let vehicleOems = new Set<string>();
   let carName = '';
   let mfrName = '';
   let allVehicles: VISVehicle[]       = [];
@@ -205,6 +200,18 @@ export async function POST(req: Request) {
     );
   }
 
+  const oemGate = await readVehicleOemSet(kTypeNumber);
+  if (oemGate.status === 'pending') {
+    return NextResponse.json({ ok: true, pending: true, kTypeNumber });
+  }
+  if (oemGate.status === 'error') {
+    return NextResponse.json(
+      { ok: false, error: 'Erreur lors de la recherche' },
+      { status: 502 },
+    );
+  }
+  vehicleOems = oemGate.numbers;
+
   // ── Крок 2: Паралельний запит TecDoc ─────────────────────────────────────
 
   let totalFromTecDoc = 0;
@@ -213,12 +220,8 @@ export async function POST(req: Request) {
   let vehicleDetails: VehicleDetails | null = null;
 
   // Prisma запускається паралельно з TecDoc — між ними немає залежності
-  // `crossCode` VOLONTAIREMENT ABSENT de ce SELECT — il pesait à lui seul ~14,4 Mo (≈53× le reste des
-  // colonnes réunies : 2882 car. de moyenne × ~5300 lignes) transférés + désérialisés à CHAQUE requête.
-  // Or 90,6% du stock passe par le canal v4_pair, dont la décision repose sur `legacyArticleId`
-  // (identité pair-based) et ne lit JAMAIS crossCode — cf. lib/matching/v4-coverage.ts qui appelle déjà
-  // v4PathOf avec `crossCode: null`. Seuls v3_fallback + chimie (~9,4%, ≈0,2 Mo) en ont besoin : ils sont
-  // chargés à la demande par `loadCrossCodes` une fois les chemins connus. Verdict INCHANGÉ par construction.
+  // crossCode absent de ce SELECT (colonne lourde). Chargé ensuite pour le stock non universel :
+  // le verdict est l'intersection avec le set OEM de la marque du véhicule.
   type StockedRow = {
     id: number; sku: string | null; title: string; price: unknown; slug: string;
     quantityStore: number; quantityStock: number;
@@ -242,9 +245,10 @@ export async function POST(req: Request) {
   // Erreur DB → map vide : on ne fait jamais échouer la recherche pour un champ d'appoint.
   const loadCrossCodes = async (ids: number[]): Promise<Map<number, string | null>> => {
     if (!ids.length) return new Map();
-    const rows = await prisma.product
-      .findMany({ where: { id: { in: ids } }, select: { id: true, crossCode: true } })
-      .catch((): { id: number; crossCode: string | null }[] => []);
+    const rows = await prisma.product.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, crossCode: true },
+    });
     return new Map(rows.map(r => [r.id, r.crossCode]));
   };
 
@@ -298,57 +302,13 @@ export async function POST(req: Request) {
     );
   }
 
-  // ── Крок 3: Зіставлення зі складом ───────────────────────────────────────
-
-  const oemSet = buildOemSet(tecDocArticles);
-  log.info({ totalOemSet: oemSet.size }, 'OEM set built');
-
-  // Числовий код двигуна ("OM 651.955" → "651") — основа для OEM-скорингу та моніторингу
-  const enginePrefix = vehicleDetails?.engineCode?.match(/\d{3}/)?.[0];
-
-  // Моніторинг невідповідності OEM↔двигун: якщо жоден артикул не містить коду двигуна
-  // у своїх OEM-номерах — можливий хибний TecDoc linkage (напр. A642 для OM651 kType).
-  if (assemblyGroupNodeId !== undefined && enginePrefix) {
-    const allOems        = tecDocArticles.flatMap(a => a.oemNumbers.map(o => o.articleNumber));
-    const hasEngineMatch = allOems.some(o => extractEngineCode(normalize(o)) === enginePrefix);
-    if (!hasEngineMatch) {
-      log.warn(
-        { kTypeNumber, assemblyGroupNodeId, engineCode: vehicleDetails!.engineCode, sampleOems: allOems.slice(0, 10) },
-        'OEM mismatch: жоден артикул TecDoc не містить коду двигуна — можливий хибний linkage',
-      );
-    }
-  }
-
-  // OEM з підтвердженим кодом двигуна із вже завантажених статей — "насіння" для fallback:
-  // якщо OEM set не дав збігів зі складом, шукаємо TecDoc за одним із цих номерів.
-  const engineFamilyOems: string[] = [];
-  if (enginePrefix) {
-    outer: for (const article of tecDocArticles) {
-      for (const oem of article.oemNumbers) {
-        const n = normalize(oem.articleNumber);
-        const code = extractEngineCode(n);
-        if (code === enginePrefix && !engineFamilyOems.includes(n)) {
-          engineFamilyOems.push(n);
-          if (engineFamilyOems.length >= 10) break outer;
-        }
-      }
-    }
-  }
+  // ── Крок 3: Зіставлення зі складом (crossCode × кеш OEM марки) ─────────────
 
   let stockResults: StockProduct[] = [];
+  let brakeVariantsBySlug: Record<string, BrakeVariant[]> = {};
 
   // На цьому кроці Prisma вже виконалась паралельно з TecDoc
-  const [allStocked, ktypeOverrides] = await T.wrap('db_stock_override', () => Promise.all([
-    prismaPromise,
-    prisma.productKtypeOverride.findMany({
-      where:  { kTypeNumber },
-      select: { productId: true, status: true },
-    }),
-  ]));
-  const ktypeOverrideMap = new Map(ktypeOverrides.map(o => [o.productId, o.status]));
-  for (const ov of ktypeOverrides) {
-    log.info({ productId: ov.productId, kTypeNumber, status: ov.status }, 'KTYPE_OVERRIDE applied');
-  }
+  const allStocked = await T.wrap('db_stock', () => prismaPromise);
 
   try {
     log.info({ totalStocked: allStocked.length }, 'Stock products loaded');
@@ -366,17 +326,6 @@ export async function POST(req: Request) {
       compatibilityUncertain,
     });
 
-    // ── MATCHING_V2 (флаг) — уніфікований ланцюг (той самий рушій, що /api/category/products) ──
-    // МІГРАЦІЯ V4 (2026-07-16): класифікація ПО КАТЕГОРІЇ (nodeId за slug + classifyStockV4), точно як
-    // /api/category/products. Замість одного classifyStockBinary(nodeIds=[]) на весь стік → сторінка-плака
-    // і сторінка-категорія КОНВЕРГУЮТЬ (shadow: 78% комбо розбіжних → 0%). Конвергенція йде від рушія V4
-    // (98,4% стоку = канал v4_pair, nodeId-НЕЗАЛЕЖНИЙ); nodeId за-категорією лишається гардом залишку
-    // v3_fallback (~1,6%), щоб тримати його в лінії зі сторінкою-категорією. Групування по slug дає КОЖНІЙ
-    // групі один slug → sensitiveOf / genericIdsOf / nodeId когерентні (як /api/category/products).
-    // Док: docs/V4_MIGRATION_SEARCH_RESULTS_SHADOW_2026-07-16.md.
-    if (MATCHING_V2()) {
-      // Les slugs sont résolus AVANT le partitionnement : « universel » se décide désormais sur
-      // l'union slug ∪ id ∪ chimie (source unique), et non plus sur la seule liste d'ids locale.
       const cats = await prisma.category.findMany({ select: { id: true, slug: true } });
       const slugByCatId = new Map(cats.map(c => [c.id, c.slug]));
       const slugOf = (p: StockedRow): string => slugByCatId.get(p.categoryId) ?? '';
@@ -384,256 +333,48 @@ export async function POST(req: Request) {
       const universalV2 = allStocked.filter(p => isUniversalCategory(slugOf(p), p.categoryId)).map(p => toStockProduct(p));
       const specific = allStocked.filter(p => !isUniversalCategory(slugOf(p), p.categoryId));
       const byId = new Map(specific.map(p => [p.id, p]));
+      const crossById = await loadCrossCodes(specific.map(p => p.id));
 
-      // Observabilité : désaccords slug ↔ id, pour réconcilier les listes sur des données réelles.
-      // L'union tranche déjà (aucun produit masqué) ; ce log sert seulement au nettoyage futur.
-      const mismatches = new Map<string, string>();
-      for (const p of allStocked) {
-        const m = auditUniversalMismatch(slugOf(p), p.categoryId);
-        if (m) mismatches.set(`${slugOf(p)}|${p.categoryId}`, m);
-      }
-      if (mismatches.size) log.info({ mismatches: [...mismatches].slice(0, 30), total: mismatches.size }, 'UNIVERSAL_MISMATCH slug↔id');
+      const matched = specific.filter(p =>
+        crossCodeMatches(crossById.get(p.id) ?? null, vehicleOems),
+      );
 
-      const bySlug = new Map<string, typeof specific>();
-      for (const p of specific) {
-        const slug = slugByCatId.get(p.categoryId) ?? '';
+      const brakeOn = BRAKE_VARIANT_FILTER();
+      const bySlug = new Map<string, typeof matched>();
+      for (const p of matched) {
+        const slug = slugOf(p);
         (bySlug.get(slug) ?? bySlug.set(slug, []).get(slug)!).push(p);
       }
-      // engineIds раз на авто (classifyStockV4 інакше зробить refetch по кожній категорії).
-      const engineIds = await getEngineIds(kTypeNumber).catch(() => [] as number[]);
-      const v4on = MATCHING_V4();
-
-      // ── crossCode À LA DEMANDE (les chemins sont désormais connus : slug + identité pair-based) ──
-      // v4on : seuls v3_fallback + excluded_chemistry le consomment (decideBinary → getRefs). v4PathOf ne
-      // lit que sku/code/slug → l'appeler avec crossCode:null est exact. v4 OFF : classifyStockBinary
-      // traite TOUT le stock par OE → il faut crossCode partout (comportement d'avant, intact).
-      const needCrossIds: number[] = [];
-      for (const [slug, group] of bySlug) {
-        for (const p of group) {
-          if (!v4on || v4PathOf({ id: p.id, sku: p.sku, code: p.code, crossCode: null, title: p.title }, slug).path !== 'v4_pair') {
-            needCrossIds.push(p.id);
-          }
+      if (brakeOn) {
+        const chipGroups = [...bySlug].filter(([slug]) => isBrakeVariantSlug(slug));
+        const descIds = chipGroups.flatMap(([, g]) => g.map(p => p.id));
+        const descById = descIds.length
+          ? new Map((await prisma.product.findMany({ where: { id: { in: descIds } }, select: { id: true, description: true } })
+              .catch((): { id: number; description: string | null }[] => [])).map(r => [r.id, r.description]))
+          : new Map<number, string | null>();
+        for (const [slug, group] of chipGroups) {
+          const { nodeIds } = await resolveNodeIds(kTypeNumber, slug).catch(() => ({ nodeIds: [] as number[] }));
+          const shaped = group.map(p => ({
+            id: p.id,
+            sku: p.sku,
+            code: p.code,
+            crossCode: crossById.get(p.id) ?? null,
+            title: p.title,
+            description: descById.get(p.id) ?? null,
+          }));
+          const variants = (await brakeVariantFacet(shaped, kTypeNumber, nodeIds, null)).variants;
+          if (variants.length) brakeVariantsBySlug[slug] = variants;
         }
       }
-      const crossById = await loadCrossCodes(needCrossIds);
-      const crossOf = (id: number): string | null => crossById.get(id) ?? null;
 
-      // Descriptions À LA DEMANDE, uniquement pour les catégories à chips : elles alimentent la 3e source
-      // de cotes du facet (nos propres fiches — seule source pour les pièces Shafer, absentes de TecDoc).
-      // Ciblé de la même façon que crossCode, pour ne pas réintroduire un transfert massif.
-      const chipIds = [...bySlug].filter(([slug]) => isBrakeVariantSlug(slug)).flatMap(([, g]) => g.map(p => p.id));
-      const descById = chipIds.length
-        ? new Map((await prisma.product.findMany({ where: { id: { in: chipIds } }, select: { id: true, description: true } })
-            .catch((): { id: number; description: string | null }[] => [])).map(r => [r.id, r.description]))
-        : new Map<number, string | null>();
-      log.info({ stock: specific.length, crossCodeLoaded: needCrossIds.length }, 'crossCode lazy-load');
-      // ── PRE-WARM продуктивності (обов'язково для сторінки-плаки, ~90 категорій) ──────────────
-      // Один комбінований мережевий виклик getLinkedLegacyIds на ВЕСЬ véhicule (чанк 1000 всередині)
-      // заповнює кеш memLinked за kType ПЕРЕД циклом → per-category classifyStockV4 читає з кешу,
-      // 0 мережевих викликів на категорію. Без цього ~90 категорій × 1 виклик ПОСЛІДОВНО = 20-40с
-      // (сторінка-категорія швидка бо 1 категорія/запит; сторінка-плака охоплює всі). Стосується лише
-      // каналу v4_pair (v4on); v3_fallback (~1,6%) лишається як є. Кандидати = ідентичність pair-based.
-      if (v4on) {
-        const candSet = new Set<number>();
-        for (const p of specific) {
-          // productIdentity ne lit que sku/code (index pair-based) → crossCode inutile ici.
-          const { primary, tolerant } = productIdentity({ id: p.id, sku: p.sku, code: p.code, crossCode: null, title: p.title });
-          for (const id of primary) candSet.add(id);
-          for (const id of tolerant) candSet.add(id);
-        }
-        // Reverse-join getLinkedLegacyIds chunké EN SÉRIE domine le cold (~60s pour ~24k candidats catalogue).
-        // Chunks de 1000 en PARALLÈLE BORNÉ (pool 8) → ~6× plus rapide (offline 60→10s), set linked IDENTIQUE.
-        // Pool borné = doux pour TecAlliance (pas de rafale de 25 appels d'un coup). Warm ensuite = cache mémoire.
-        const uniq = [...candSet];
-        const CHUNK = 1000, POOL = 8;
-        const chunks: number[][] = [];
-        for (let i = 0; i < uniq.length; i += CHUNK) chunks.push(uniq.slice(i, i + CHUNK));
-        await T.wrap('linked_set', async () => {
-          for (let i = 0; i < chunks.length; i += POOL) {
-            await Promise.all(chunks.slice(i, i + POOL).map(c => getLinkedLegacyIds(kTypeNumber, c, engineIds).catch(() => {})));
-          }
-        });
-      }
-      // Пре-прогрів дерева assembly-group (перший resolveNodeIds тягне getAssemblyGroupFacets, далі кеш)
-      // → безпечно розпаралелити категорії нижче без гонки на кеш фасетів.
-      await resolveNodeIds(kTypeNumber, bySlug.keys().next().value ?? '').catch(() => ({ nodeIds: [] as number[] }));
-      // Категорії паралельно: після pre-warm кожна ітерація читає кеш (getLinkedLegacyIds + фасети) → CPU-bound.
-      const brakeOn = BRAKE_VARIANT_FILTER();
-      const oeGateOn = MATCHING_OE_GATE();
-      const perCat = await T.wrap('classify', () => Promise.all([...bySlug].map(async ([slug, group]) => {
-        const { nodeIds } = await resolveNodeIds(kTypeNumber, slug).catch(() => ({ nodeIds: [] as number[] }));
-        const shaped = group.map(p => ({ id: p.id, sku: p.sku, code: p.code, crossCode: crossOf(p.id), title: p.title }));
-        const opts = { engineIds, sensitiveOf: () => isSensitiveSlug(slug), genericIdsOf: () => genericIdsForSlug(slug) };
-        const results = v4on
-          ? await classifyStockV4(kTypeNumber, nodeIds, shaped, slug, opts)
-          : await classifyStockBinary(kTypeNumber, nodeIds, shaped, opts);
-        // Бінарно: показано = compatible. Override 'incompatible' ховає; 'compatible' примусово показує.
-        const compatEntries: Array<{ prod: typeof shaped[number]; forced: boolean }> = [];
-        for (const r of results) {
-          const ov = ktypeOverrideMap.get(r.product.id);
-          if (ov !== 'incompatible' && (r.decision.compatible || ov === 'compatible')) {
-            compatEntries.push({ prod: r.product, forced: ov === 'compatible' });
-          }
-        }
-        // Gate OE (flag off = inchangé) : cache la sur-largeur (montré via jumeau sans OE), sauf allowlist forcé.
-        let hidden = new Set<number>();
-        if (oeGateOn && isOeGateSlug(slug) && compatEntries.length) {
-          hidden = await oeGateHidden(compatEntries.map(e => e.prod), kTypeNumber, nodeIds, engineIds);
-        }
-        const out: StockProduct[] = [];
-        const compat: typeof shaped = [];
-        for (const e of compatEntries) {
-          if (hidden.has(e.prod.id) && !e.forced) continue;
-          out.push(toStockProduct(byId.get(e.prod.id)!, false));
-          compat.push(e.prod);
-        }
-        // Facet freinage (flag off = rien) : variantes par slug, filtrage côté client via productIds (0 re-fetch).
-        let variants: BrakeVariant[] | undefined;
-        if (brakeOn && isBrakeVariantSlug(slug) && compat.length) {
-          const withDesc = compat.map(p => ({ ...p, description: descById.get(p.id) ?? null }));
-          variants = (await brakeVariantFacet(withDesc, kTypeNumber, nodeIds, null, engineIds)).variants;
-        }
-        return { slug, out, variants };
-      })));
-      const specificV2 = perCat.flatMap(x => x.out);
-      const brakeVariantsBySlug: Record<string, BrakeVariant[]> = {};
-      for (const x of perCat) if (x.variants?.length) brakeVariantsBySlug[x.slug] = x.variants;
-      const bodyV2 = {
-        ok: true, kTypeNumber, allVehicles,
-        vehicle: { carName, mfrName, details: vehicleDetails },
-        assemblyGroups, totalFromTecDoc,
-        // mfrId / genericArticleId / legacyArticleId retirés : aucun rendu ne les lit (CatalogArticleCard
-        // n'utilise que imageUrl, genericArticleDescription, mfrName, articleNumber ; dataSupplierId sert
-        // de clé React et RESTE). Identifiants internes TecDoc → inutiles au navigateur.
-        catalogResults: tecDocArticles.map(a => ({ dataSupplierId: a.dataSupplierId, articleNumber: a.articleNumber, mfrName: a.mfrName, genericArticleDescription: a.genericArticleDescription ?? '', imageUrl: a.imageUrl })),
-        stockResults: [...universalV2, ...specificV2],
-        visQuotaRemaining,
-        ...(Object.keys(brakeVariantsBySlug).length ? { brakeVariants: brakeVariantsBySlug } : {}),
-      } as UnifiedSearchResponse;
-      log.info({ timing: T.toObject(), stock: bodyV2.stockResults.length }, 'PERF search/results');
-      return NextResponse.json(bodyV2, { status: 200, headers: { 'Cache-Control': 'no-store', 'Server-Timing': T.header() } });
-    }
-
-    // Катего́рії без прив'язки до авто — завжди повний склад.
-    // Chemin legacy : les slugs ne sont pas résolus ici → décision sur l'id seul (comportement d'avant).
-    const universalStock = allStocked
-      .filter(p => isUniversalCategory(null, p.categoryId))
-      .map(p => toStockProduct(p));
-
-    // Chemin LEGACY (MATCHING_V2 off) : le scoring OE lit crossCode sur TOUT le stock spécifique →
-    // chargement complet ici (pas de canal pair-based pour le restreindre). Mort en prod (les préréglages
-    // v4_0/v4_1 imposent v2=true) ; conservé à l'identique derrière le flag.
-    const legacySpecific = allStocked.filter(p => !isUniversalCategory(null, p.categoryId));
-    const legacyCross = await loadCrossCodes(legacySpecific.map(p => p.id));
-    const legacySpecificWithCross = legacySpecific.map(p => ({ ...p, crossCode: legacyCross.get(p.id) ?? null }));
-
-    const scoreSpecific = (set: Set<string>) =>
-      legacySpecificWithCross
-        .map(p => ({ p, score: matchAndScoreOemSet(p, set, enginePrefix) }))
-        .filter(x => x.score >= 0); // -1 = немає збігу
-
-    let scoredSpecific = scoreSpecific(oemSet);
-
-    // OEM fallback: якщо немає підтверджених збігів (score ≥ 1) і відомий код двигуна —
-    // шукаємо TecDoc за OEM двигуна (з кешу або з префіксу), додаємо нові cross-ref і перераховуємо.
-    // Тригер: або нема жодного збігу, або всі збіги — несумісний двигун (score === 0).
-    const noConfirmedMatch = scoredSpecific.length === 0 || scoredSpecific.every(x => x.score === 0);
-    // Якщо engineFamilyOems порожній (TecDoc не повернув OEM з префіксом двигуна),
-    // будуємо пошуковий OEM з префіксу двигуна напряму.
-    const fallbackOem = engineFamilyOems[0] ?? (enginePrefix ? `A${enginePrefix}` : null);
-
-    if (noConfirmedMatch && enginePrefix && fallbackOem) {
-      const fallbackArticles = await searchArticlesByOem(fallbackOem, {
-        kTypeNumber,
-        assemblyGroupNodeIds: assemblyGroupNodeId,
-      }).catch((err: unknown) => {
-        log.warn(
-          { error: err instanceof Error ? err.message : err, fallbackOem },
-          'OEM fallback search failed',
-        );
-        return [] as TecDocArticle[];
-      });
-
-      let newOemsAdded = 0;
-      for (const oem of buildOemSet(fallbackArticles)) {
-        if (!oemSet.has(oem)) { oemSet.add(oem); newOemsAdded++; }
-      }
-      log.info(
-        { kTypeNumber, enginePrefix, fallbackOem, newOemsAdded, noConfirmedMatch },
-        'OEM fallback triggered',
-      );
-
-      if (newOemsAdded > 0) scoredSpecific = scoreSpecific(oemSet);
-    }
-
-    // Ручні override — виправляють прогалини TecDoc без зміни стандартного OEM-флоу.
-    scoredSpecific.sort((a, b) => b.score - a.score);
-
-    const oemMatchedIds  = new Set(scoredSpecific.filter(x => x.score >= 1).map(x => x.p.id));
-    const stockedById    = new Map(allStocked.map(p => [p.id, p] as [number, typeof p]));
-
-    const specificFiltered = [
-      ...scoredSpecific
-        .filter(x => x.score >= 1 && ktypeOverrideMap.get(x.p.id) !== 'incompatible')
-        .map(x => toStockProduct(x.p)),
-      ...ktypeOverrides
-        .filter(o => o.status === 'compatible' && !oemMatchedIds.has(o.productId))
-        .map(o => stockedById.get(o.productId))
-        .filter((p): p is NonNullable<typeof p> => p !== undefined)
-        .map(p => toStockProduct(p)),
-      // Депріоритезація score=0 — у кінці, не виключаємо (див. route catégorie для деталей).
-      // ОСТАТОЧНЕ: постійна поведінка. Patrik підтвердив, що TecAlliance не звіряє OEM поштучно
-      //   на боці постачальника → декалаж OEM/kType структурний, не поодинокий.
-      // compatibilityUncertain=true → badge "compatibilité à vérifier" на фронті.
-      ...scoredSpecific
-        .filter(x => x.score === 0 && ktypeOverrideMap.get(x.p.id) !== 'incompatible')
-        .map(x => toStockProduct(x.p, true)),
-    ];
-
-    stockResults = [...universalStock, ...specificFiltered];
-
-    if (process.env.TECDOC_DIAG === '1') {
-      const articleNumberSet = new Set(
-        tecDocArticles.map(a => normalize(a.articleNumber)),
-      );
-      const oemNumberSet = new Set(
-        tecDocArticles.flatMap(a => a.oemNumbers.map(o => normalize(o.articleNumber))),
-      );
-      const diagMatchTrace = scoredSpecific
-        .map(({ p, score }) => {
-          if (score < 0) return null;
-          const matchedRefs = getRefs(p)
-            .map(r => normalize(r))
-            .filter(n => oemSet.has(n))
-            .map(n => ({
-              ref:        n,
-              provenance: (articleNumberSet.has(n) && oemNumberSet.has(n)) ? 'both'
-                        : articleNumberSet.has(n) ? 'articleNumber'
-                        : 'oemNumber',
-            }));
-          return { id: p.id, sku: p.sku, score, matchedRefs: matchedRefs.slice(0, 6) };
-        })
-        .filter((x): x is NonNullable<typeof x> => x !== null);
-
-      log.info({
-        kTypeNumber,
-        assemblyGroupNodeId,
-        enginePrefix,
-        oemSetSize:           oemSet.size,
-        articleNumberSetSize: articleNumberSet.size,
-        oemNumberSetSize:     oemNumberSet.size,
-        totalStocked:         allStocked.length,
-        matchedCount:         diagMatchTrace.length,
-        diagMatchTrace,
-      }, 'PROD_DIAG: search match trace');
-    }
-
-    log.info(
-      { universalCount: universalStock.length, specificCount: specificFiltered.length },
-      'Stock split done',
-    );
+      stockResults = [...universalV2, ...matched.map(p => toStockProduct(byId.get(p.id)!))];
+      log.info({ universal: universalV2.length, matched: matched.length, oems: vehicleOems.size }, 'vehicle OEM stock filter');
   } catch (err) {
-    log.error({ error: err }, 'Prisma stock lookup error (non-fatal)');
+    log.error({ error: err }, 'Prisma stock lookup error');
+    return NextResponse.json(
+      { ok: false, error: 'Erreur lors de la recherche' },
+      { status: 500 },
+    );
   }
 
   // ── Крок 4: Формування відповіді ─────────────────────────────────────────
@@ -658,6 +399,7 @@ export async function POST(req: Request) {
     })),
     stockResults,
     visQuotaRemaining,
+    ...(Object.keys(brakeVariantsBySlug).length ? { brakeVariants: brakeVariantsBySlug } : {}),
   };
 
   log.info(

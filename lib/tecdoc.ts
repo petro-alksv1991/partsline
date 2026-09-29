@@ -108,6 +108,8 @@ export interface GetArticlesParams {
    *   'full' → + generic + images (картки артикулів у /search). За замовч. 'full' (сумісність).
    */
   fields?: 'oem' | 'generic' | 'full';
+  /** Скасовує запит, коли користувач перейшов на інше авто. */
+  signal?: AbortSignal;
 }
 
 export class TecDocError extends Error {
@@ -211,11 +213,15 @@ const TECDOC_ENDPOINT = '/services/TecdocToCatDLB.jsonEndpoint';
 async function tecDocPost<T>(
   path: string,
   body: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<T> {
   const { baseUrl, apiKey } = getConfig();
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8_000);
+  const onAbort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener('abort', onAbort);
 
   let response: Response;
   try {
@@ -229,6 +235,7 @@ async function tecDocPost<T>(
       body: JSON.stringify(body),
     });
   } catch (networkErr) {
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new DOMException('aborted', 'AbortError');
     if (networkErr instanceof Error && networkErr.name === 'AbortError') {
       throw new TecDocError('TecDoc API timeout (8s)', 504);
     }
@@ -237,6 +244,7 @@ async function tecDocPost<T>(
     );
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
   }
 
   if (!response.ok) {
@@ -307,6 +315,7 @@ export async function getArticlesByVehicle(
     page = 1,
     perPage = 1000,
     fields = 'full',
+    signal,
   } = params;
 
   // Флаги include* адитивні: includeAll = все (важко); тут додаємо лише потрібне.
@@ -336,7 +345,7 @@ export async function getArticlesByVehicle(
   });
 
   // Один виклик: із perPage=1000 TecDoc повертає весь набір артикулів за раз.
-  const raw = await tecDocPost<RawGetArticlesResponse>(TECDOC_ENDPOINT, buildBody(page, perPage));
+  const raw = await tecDocPost<RawGetArticlesResponse>(TECDOC_ENDPOINT, buildBody(page, perPage), signal);
 
   if (!raw.articles) {
     throw new TecDocError(
@@ -503,10 +512,11 @@ function normalizeBodyStyle(raw: string): string {
  *   getArticlesByVehicle → linkageTargetId: kTypeNumber  (число)
  *   getVehicleDetails    → linkageTargetIds: { type, id } (об'єкт)
  *
- * Завжди обгорнуто в try/catch — повертає null при будь-якій помилці (некритично).
+ * Помилка мережі повертає null. Скасування збору (AbortSignal) прокидається далі і не кешується.
  */
 export async function getVehicleDetails(
   kTypeNumber: number,
+  signal?: AbortSignal,
 ): Promise<VehicleDetails | null> {
   const vkey = `${await getTecdocVersion()}:${kTypeNumber}`;
   if (vehicleDetailsCache.has(vkey)) return vehicleDetailsCache.get(vkey)!;
@@ -528,6 +538,7 @@ export async function getVehicleDetails(
           includeAllFacets: true,
         },
       },
+      signal,
     );
 
     const t = raw.linkageTargets?.[0];
@@ -565,6 +576,7 @@ export async function getVehicleDetails(
     kTypeLinkageCache.set(vkey, subType);
     return details;
   } catch (err) {
+    if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) throw err;
     logger.warn({ err: err instanceof Error ? err.message : err }, '[TecDoc] getVehicleDetails помилка');
     vehicleDetailsCache.set(vkey, null);
     return null;

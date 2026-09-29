@@ -26,16 +26,26 @@ function cfg() {
   return { apiKey, provider };
 }
 export type Poster = (body: Record<string, unknown>) => Promise<any>;
-const defaultPost: Poster = async (body) => {
+async function postJson(body: Record<string, unknown>, signal?: AbortSignal) {
   const { apiKey } = cfg();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12_000);
+  const onAbort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener('abort', onAbort);
   try {
     const res = await fetch(`${BASE}${ENDPOINT}`, { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json', 'X-Api-Key': apiKey }, body: JSON.stringify(body) });
     if (!res.ok) throw new Error(`TecDoc HTTP ${res.status}`);
     return await res.json();
-  } finally { clearTimeout(timer); }
-};
+  } catch (err) {
+    if (signal?.aborted) throw signal.reason instanceof Error ? signal.reason : new DOMException('aborted', 'AbortError');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
+const defaultPost: Poster = (body) => postJson(body);
 
 // ─── Типи ─────────────────────────────────────────────────────────────────────
 export interface LinkedArticleSet {
@@ -76,15 +86,20 @@ import { getTecdocVersion } from './tecdoc-version';   // usage interne (clé du
 //   • on ne mémorise PAS un résultat vide (échec réseau → [] ) pour ne pas figer une panne transitoire
 //     sur toute la vie du process.
 const memEngineIds = new Map<number, { v: string; ids: number[] }>();
-export async function getEngineIds(kType: number, post: Poster = defaultPost): Promise<number[]> {
+export async function getEngineIds(kType: number, post: Poster = defaultPost, signal?: AbortSignal): Promise<number[]> {
   const cacheable = post === defaultPost;
   const version = cacheable ? await getTecdocVersion().catch(() => '') : '';
   if (cacheable) {
     const hit = memEngineIds.get(kType);
     if (hit && hit.v === version) return hit.ids;
   }
+  if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
   const { provider } = cfg();
-  const j = await post({ getLinkageTargets: { linkageTargetCountry: 'fr', lang: 'fr', provider, linkageTargetIds: { type: 'P', id: kType }, perPage: 5, page: 1 } }).catch(() => null);
+  const send = cacheable ? (body: Record<string, unknown>) => postJson(body, signal) : post;
+  const j = await send({ getLinkageTargets: { linkageTargetCountry: 'fr', lang: 'fr', provider, linkageTargetIds: { type: 'P', id: kType }, perPage: 5, page: 1 } }).catch((err) => {
+    if (signal?.aborted) throw err;
+    return null;
+  });
   const engines = j?.linkageTargets?.[0]?.engines;
   const ids = Array.isArray(engines) ? engines.map((e: any) => e?.id).filter((x: any): x is number => typeof x === 'number') : [];
   if (cacheable && ids.length) memEngineIds.set(kType, { v: version, ids });

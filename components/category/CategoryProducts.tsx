@@ -44,6 +44,7 @@ interface BrakeVariant {
 
 interface ApiResponse {
   ok:          boolean;
+  pending?:    boolean;
   products:    ProductDTO[];
   totalCount:  number;
   totalPages:  number;
@@ -99,15 +100,31 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
     if (selectedVehicle?.kTypeNumber) params.set('ktype', String(selectedVehicle.kTypeNumber));
     if (selectedVariant) params.set('variant', selectedVariant);
 
-    fetch(`/api/category/products?${params}`)
-      .then(r => r.json())
-      .then((d: ApiResponse) => {
-        if (ignore) return;
-        if (d.ok) setData(d);
-        else      setError("Erreur lors du chargement des produits.");
-      })
-      .catch(() => { if (!ignore) setError("Erreur de connexion au serveur."); })
-      .finally(() => { if (!ignore) setLoading(false); });
+    async function load() {
+      while (!ignore) {
+        try {
+          const r = await fetch(`/api/category/products?${params}`);
+          const d = await r.json() as ApiResponse;
+          if (ignore) return;
+          if (d.pending) {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            if (ignore) return;
+            continue;
+          }
+          if (d.ok) setData(d);
+          else setError("Erreur lors du chargement des produits.");
+          setLoading(false);
+          return;
+        } catch {
+          if (!ignore) {
+            setError("Erreur de connexion au serveur.");
+            setLoading(false);
+          }
+          return;
+        }
+      }
+    }
+    void load();
     return () => { ignore = true; };
   }, [slug, sub, currentPage, selectedVehicle?.kTypeNumber, selectedVariant, hydrated]);
 

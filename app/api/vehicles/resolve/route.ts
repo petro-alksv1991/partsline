@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolvePlate, resolveVin, VISError } from '@/lib/vis';
 import { prisma } from '@/lib/prisma';
+import { readVehicleOemSet } from '@/lib/matching/vehicle-oem-cache';
 
 export const runtime = 'nodejs';
 
@@ -33,6 +34,7 @@ export async function GET(req: NextRequest) {
           prisma.vehicleLookupCache.update({
             where: { plate: normalizedPlate }, data: { lookups: { increment: 1 } },
           }).catch(() => {});
+          void readVehicleOemSet(cached.kTypeNumber);
           return NextResponse.json({
             ok:          true,
             kTypeNumber: cached.kTypeNumber,
@@ -58,6 +60,7 @@ export async function GET(req: NextRequest) {
         create: { plate: normalizedPlate, kTypeNumber, carName, mfrName, vin: vin ?? null },
       }).catch(err => console.error('[VIS cache write error]', err));
 
+      void readVehicleOemSet(kTypeNumber);
       return NextResponse.json({
         ok: true,
         kTypeNumber,
@@ -75,6 +78,7 @@ export async function GET(req: NextRequest) {
     }
 
     const { kTypeNumber, carName, mfrName, vin, vrm } = vehicles[0];
+    void readVehicleOemSet(kTypeNumber);
     return NextResponse.json({
       ok: true,
       kTypeNumber,

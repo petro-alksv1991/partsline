@@ -52,6 +52,7 @@ interface BrakeVariant {
 
 interface SearchResult {
   ok: true;
+  pending?: boolean;
   kTypeNumber: number;
   allVehicles: VISVehicle[];
   vehicle: { carName: string; mfrName: string; details: VehicleDetails | null };
@@ -167,6 +168,7 @@ export default function SearchResultsPage() {
   // = 2 exécutions backend complètes par recherche + clignotement (setLoading(true) du 2e passage).
   // Remis à null à chaque nouvelle recherche (voir l'effet) pour ne jamais réutiliser le kType du véhicule précédent.
   const resolvedKTypeRef = useRef<number | null>(null);
+  const searchGen = useRef(0);
 
   // ── Fetch-хелпер ─────────────────────────────────────────────────────────
   const doFetch = useCallback(
@@ -191,6 +193,19 @@ export default function SearchResultsPage() {
     [type, q],
   );
 
+  const fetchReady = useCallback(
+    async (opts: { assemblyGroupNodeId?: number; page?: number } = {}, gen: number = searchGen.current) => {
+      for (;;) {
+        if (gen !== searchGen.current) return { ok: false as const, error: "cancelled" };
+        const data = await doFetch(opts);
+        if (gen !== searchGen.current) return { ok: false as const, error: "cancelled" };
+        if (!data.ok || !(data as SearchResult).pending) return data;
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+    },
+    [doFetch],
+  );
+
   // ── Початкове завантаження ────────────────────────────────────────────────
   useEffect(() => {
     if (!q) { router.push("/"); return; }
@@ -212,6 +227,8 @@ export default function SearchResultsPage() {
     setError(null);
     resolvedKTypeRef.current = null;   // nouvelle recherche → ne jamais réutiliser le kType du véhicule précédent
 
+    const gen = ++searchGen.current;
+    let cancelled = false;
     async function init() {
       // Швидкий шлях: home-inner.tsx зберігає повний SearchResult у sessionStorage перед redirect,
       // що дозволяє уникнути повторного API-запиту при першому рендері сторінки
@@ -221,19 +238,22 @@ export default function SearchResultsPage() {
           try {
             const data = JSON.parse(stored) as SearchResult;
             sessionStorage.removeItem(storageKey);
-            setResult(data);
-            setCachedGroups(data.assemblyGroups ?? []);
-            setBaseStockResults(data.stockResults ?? []);
-            setBaseBrakeVariants(data.brakeVariants ?? {});
-            setCachedTotal(data.totalFromTecDoc);
-            resolvedKTypeRef.current = data.kTypeNumber;
-            setLoading(false);
-            return;
+            if (!data.pending) {
+              setResult(data);
+              setCachedGroups(data.assemblyGroups ?? []);
+              setBaseStockResults(data.stockResults ?? []);
+              setBaseBrakeVariants(data.brakeVariants ?? {});
+              setCachedTotal(data.totalFromTecDoc);
+              resolvedKTypeRef.current = data.kTypeNumber;
+              setLoading(false);
+              return;
+            }
           } catch {}
         }
       }
       try {
-        const data = await doFetch();
+        const data = await fetchReady({}, gen);
+        if (cancelled) return;
         if (!data.ok) {
           setError((data as { ok: false; error: string }).error ?? "Erreur lors de la recherche");
         } else {
@@ -246,14 +266,15 @@ export default function SearchResultsPage() {
           resolvedKTypeRef.current = sr.kTypeNumber;
         }
       } catch {
-        setError("Erreur de connexion au serveur");
+        if (!cancelled) setError("Erreur de connexion au serveur");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
-    init();
-  }, [q, type, storageKey, doFetch, router]);
+    void init();
+    return () => { cancelled = true; };
+  }, [q, type, storageKey, fetchReady, router]);
 
   // ── Клік по категорії БД (вкладка склад) — чисто клієнтський фільтр, без API-запиту ──
   const handleDbCategoryClick = useCallback(
@@ -288,7 +309,7 @@ export default function SearchResultsPage() {
 
       setLoadingMore(true);
       try {
-        const data = await doFetch({ assemblyGroupNodeId: nodeId ?? undefined });
+        const data = await fetchReady({ assemblyGroupNodeId: nodeId ?? undefined });
         if (data.ok) {
           const sr = data as SearchResult;
           setResult(prev => prev ? applyCache(sr) : { ...sr, stockResults: baseStockResults });
@@ -297,7 +318,7 @@ export default function SearchResultsPage() {
         setLoadingMore(false);
       }
     },
-    [doFetch, applyCache, baseStockResults],
+    [fetchReady, applyCache, baseStockResults],
   );
 
   // ── Клік по бейджу складу в боковій панелі каталогу — перемикання на вкладку склад ──
@@ -342,7 +363,7 @@ export default function SearchResultsPage() {
       setCurrentPage(page);
       setLoadingMore(true);
       try {
-        const data = await doFetch({
+        const data = await fetchReady({
           assemblyGroupNodeId: activeTecDocNodeId ?? undefined,
           page,
         });
@@ -355,7 +376,7 @@ export default function SearchResultsPage() {
         setLoadingMore(false);
       }
     },
-    [doFetch, activeTecDocNodeId, applyCache, baseStockResults],
+    [fetchReady, activeTecDocNodeId, applyCache, baseStockResults],
   );
 
   // ── Обчислювані значення ──────────────────────────────────────────────────
