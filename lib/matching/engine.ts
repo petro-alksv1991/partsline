@@ -271,46 +271,6 @@ export async function fetchArticleMetaByLegacyId(legacyArticleIds: number[], opt
   return out;
 }
 
-// ── OE constructeur : ensemble OE du véhicule + OE d'articles (pour le gate MATCHING_OE_GATE) ─────────
-// Le signal le plus fiable de compatibilité = la pièce porte un OE constructeur du véhicule. Ces 2 fetchers
-// alimentent le gate (post-filtre). Cachés en mémoire. N'affectent RIEN tant que le flag est off.
-const normOe = (s: string): string => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
-const memVehOe = new Map<string, Set<string>>();
-export async function fetchVehicleOeSet(kType: number, nodeIds: number[], opts: { engineIds?: number[]; post?: Poster } = {}): Promise<Set<string>> {
-  const key = `${kType}|${[...nodeIds].sort((a, b) => a - b).join(',')}`;
-  const hit = memVehOe.get(key); if (hit) return hit;
-  const post = opts.post ?? defaultPost; const { provider } = cfg();
-  const engineIds = opts.engineIds ?? await getEngineIds(kType, post);
-  const targets: Array<[number, 'P' | 'M']> = [[kType, 'P'], ...engineIds.map(e => [e, 'M'] as [number, 'M'])];
-  const oe = new Set<string>();
-  for (const [id, type] of targets) {
-    for (let page = 1; page <= 6; page++) {
-      const j = await post({ getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 100, page, linkageTargetId: id, linkageTargetType: type, ...(nodeIds.length ? { assemblyGroupNodeIds: nodeIds } : {}), includeOEMNumbers: true } }).catch(() => null);
-      const arts = (j?.articles ?? []) as Array<{ oemNumbers?: { articleNumber?: string }[] }>;
-      for (const a of arts) for (const o of a.oemNumbers ?? []) { const n = normOe(o.articleNumber ?? ''); if (n.length >= 6) oe.add(n); }
-      if (arts.length < 100) break;
-    }
-  }
-  memVehOe.set(key, oe); return oe;
-}
-const memArtOe = new Map<number, Set<string>>();
-export async function fetchArticleOeSet(legacyArticleIds: number[], opts: { post?: Poster } = {}): Promise<Map<number, Set<string>>> {
-  const post = opts.post ?? defaultPost; const { provider } = cfg();
-  const out = new Map<number, Set<string>>();
-  const missing = [...new Set(legacyArticleIds)].filter(id => { const c = memArtOe.get(id); if (c) { out.set(id, c); return false; } return Number.isFinite(id); });
-  for (let i = 0; i < missing.length; i += V4_CHUNK) {
-    const chunk = missing.slice(i, i + V4_CHUNK);
-    const j = await post({ getArticles: { articleCountry: 'FR', provider, lang: 'fr', perPage: 1000, page: 1, legacyArticleIds: chunk, includeGenericArticles: true, includeOEMNumbers: true } }).catch(() => null);
-    for (const a of (j?.articles ?? []) as Array<{ genericArticles?: { legacyArticleId?: number }[]; oemNumbers?: { articleNumber?: string }[] }>) {
-      const oes = new Set<string>();
-      for (const o of a.oemNumbers ?? []) { const n = normOe(o.articleNumber ?? ''); if (n.length >= 6) oes.add(n); }
-      for (const g of a.genericArticles ?? []) { const lid = g.legacyArticleId; if (lid == null) continue; const prev = memArtOe.get(lid) ?? new Set<string>(); for (const x of oes) prev.add(x); memArtOe.set(lid, prev); out.set(lid, prev); }
-    }
-    for (const id of chunk) if (!memArtOe.has(id)) { const empty = new Set<string>(); memArtOe.set(id, empty); out.set(id, empty); } // pas d'article → set vide (pas de refetch)
-  }
-  return out;
-}
-
 // ── Критерії гальмування (вісь / Ø диска / розмір) за legacyArticleId — фасет варіантів ──────────
 // Викликається ЛИШЕ під флагом BRAKE_VARIANT_FILTER + гальмівна категорія (route). Forward-запит P∪M з
 // includeArticleCriteria+includeLinkages; ключ = genericArticles[].legacyArticleId (простір індексу, як

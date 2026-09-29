@@ -27,7 +27,6 @@ export const MATCHING_BRIDGE_SHAFER_ONLY = () => getMatchingConfig().bridgeShafe
 export const MATCHING_V4 = () => getMatchingConfig().v4;
 export const MATCHING_V4_NO_TOLERANT = () => getMatchingConfig().v4NoTolerant;
 export const BRAKE_VARIANT_FILTER = () => getMatchingConfig().brakeVariantFilter;
-export const MATCHING_OE_GATE = () => getMatchingConfig().oeGate;                  // mort (repassé OFF le 21/07)
 export const MATCHING_OWN_LINK_STRICT = () => getMatchingConfig().ownLinkStrict;   // déprécié/mort (forcé off par config)
 export const MATCHING_STRICT_SCOPED = () => getMatchingConfig().strictScoped;
 export const MATCHING_T2_GATE = () => getMatchingConfig().t2Gate;
