@@ -8,7 +8,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { PhoneInput } from '@/components/ui/phone-input';
 import { Field, FieldError, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
 import { customerInfoSchema, type CustomerInfoFormValues } from '@/validators/appointment.schema';
-import { cn } from '@/lib/utils';
 
 type CustomerInfoFormProps = {
   defaultValues: CustomerInfoFormValues;

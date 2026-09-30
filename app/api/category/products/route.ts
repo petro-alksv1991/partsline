@@ -5,11 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
-import { resolveNodeIds } from '@/lib/category-match';
-import { BRAKE_VARIANT_FILTER } from '@/lib/matching/apply';
 import { isUniversalCategory } from '@/lib/matching/universal';
-import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-variant-facet';
-import type { BrakeVariant } from '@/lib/matching/brake-variants';
 import { crossCodeMatches } from '@/lib/matching/vehicle-oem';
 import { readVehicleOemSet } from '@/lib/matching/vehicle-oem-cache';
 
@@ -25,7 +21,6 @@ const PRODUCT_SELECT = {
   slug:          true,
   title:         true,
   code:          true,
-  sku:           true,
   description:   true,
   price:         true,
   quantityStore: true,
@@ -104,44 +99,18 @@ export async function GET(req: NextRequest) {
       crossCodeMatches(crossById.get(p.id) ?? null, oem.numbers),
     );
 
-    let visible = matched;
-    let brakeVariants: BrakeVariant[] | undefined;
-    const shelf = sub || slug;
-    if (BRAKE_VARIANT_FILTER() && isBrakeVariantSlug(shelf) && matched.length) {
-      const { nodeIds } = await resolveNodeIds(ktype, shelf).catch(() => ({ nodeIds: [] as number[] }));
-      const variantParam = sp.get('variant');
-      const facet = await brakeVariantFacet(
-        matched.map(p => ({
-          id: p.id,
-          sku: p.sku,
-          code: p.code,
-          crossCode: crossById.get(p.id) ?? null,
-          title: p.title,
-        })),
-        ktype,
-        nodeIds,
-        variantParam,
-      );
-      brakeVariants = facet.variants;
-      if (variantParam) {
-        const keep = new Set(facet.filtered.map(p => p.id));
-        visible = matched.filter(p => keep.has(p.id));
-      }
-    }
-
     const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
     const discountPct = discount?.percent ?? 0;
-    const totalCount = visible.length;
+    const totalCount = matched.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-    const paged = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const paged = matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     return NextResponse.json({
       ok: true,
-      products: paged.map(p => toDTO(p, discountPct, userRole, false)),
+      products: paged.map(p => toDTO(p, discountPct, userRole)),
       totalCount,
       totalPages,
       currentPage: page,
       filtered: true,
-      ...(brakeVariants ? { variants: brakeVariants } : {}),
     });
   }
 
@@ -270,8 +239,6 @@ function toDTO(
   },
   discountPct: number,
   role: Role,
-  compatibilityUncertain = false,
-  compatibility?: { level: string; label: string | null; firm: boolean },
 ) {
   return {
     id:            p.id,
@@ -284,7 +251,5 @@ function toDTO(
     quantityStock: p.quantityStock,
     images:        p.images.map(i => ({ url: i.url })),
     brand:         extractProductBrand(p.title),
-    compatibilityUncertain,
-    ...(compatibility ? { compatibility } : {}),
   };
 }

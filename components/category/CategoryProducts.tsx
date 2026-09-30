@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useVehicle } from '@/context/VehicleContext';
-import { VehicleSearchWidget } from '@/components/search/VehicleSearchForms';
 import AddToCartWithQty from '@/components/cart/AddToCartWithQty';
 import InStock from '@/components/category/InStock';
 import { ChevronRight, ShoppingCart } from 'lucide-react';

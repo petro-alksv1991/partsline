@@ -19,7 +19,7 @@ import {
   DEFAULT_TECDOC_PARAMS,
   type VehicleDetails,
 } from '@/lib/tecdoc';
-import { BRAKE_VARIANT_FILTER } from '@/lib/matching/apply';
+import { getMatchingConfig } from '@/lib/matching/config';
 import { brakeVariantFacet, isBrakeVariantSlug } from '@/lib/matching/brake-variant-facet';
 import type { BrakeVariant } from '@/lib/matching/brake-variants';
 import { isUniversalCategory } from '@/lib/matching/universal';
@@ -339,7 +339,7 @@ export async function POST(req: Request) {
         crossCodeMatches(crossById.get(p.id) ?? null, vehicleOems),
       );
 
-      const brakeOn = BRAKE_VARIANT_FILTER();
+      const brakeOn = getMatchingConfig().brakeVariantFilter;
       const bySlug = new Map<string, typeof matched>();
       for (const p of matched) {
         const slug = slugOf(p);

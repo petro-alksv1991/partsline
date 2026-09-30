@@ -29,7 +29,7 @@ export function computeV4Coverage(products: CoverageInput[]): V4Coverage {
 
   for (const p of products) {
     const slug = p.slug || '(без категорії)';
-    const r = v4PathOf({ id: 0, sku: p.sku, code: p.code, crossCode: null, title: '' }, slug);
+    const r = v4PathOf({ sku: p.sku, code: p.code }, slug);
     let key: CovKey;
     if (r.path === 'v4_pair') key = r.primary.length ? 'v4_pair_primary' : 'v4_pair_tolerant';
     else key = r.path;                                       // v3_fallback | excluded_chemistry
