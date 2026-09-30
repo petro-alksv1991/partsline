@@ -1,10 +1,6 @@
 node_modules
 .next
 .env
-# ⚠️ NE PAS gitignorer prisma/ca-certificate.crt — DÉPENDANCE RUNTIME PROD. Le DATABASE_URL prod (DO) contient
-# `sslrootcert=./prisma/ca-certificate.crt` (chemin RELATIF résolu au runtime par PrismaPg/pg, cf. lib/prisma.ts).
-# Ce cert (CA publique DO, non secret) DOIT rester TRACKÉ et déployé, sinon ENOENT → Prisma 500 site-wide
-# (incident 2026-07-23, digest 1920719292). Cf. docs/CONFIG_MIGRATION.md §« Dépendances runtime invisibles ».
 .DS_Store
 .vscode
 dist
@@ -12,104 +8,4 @@ coverage
 .agents
 skills-lock.json
 .claude
-# Artefacts de travail des audits TecDoc (capture brute + JSON intermédiaires régénérables).
-# Les livrables versionnés sont les rapports .md ; ces .json restent locaux (preuve consultable).
-docs/.*.json
-
-# ── Hors production : audit, analyse, tooling dev, rapports (ne pas polluer le repo GitHub) ──
-# Règle : scripts/ et docs/ ignorés PAR DÉFAUT. Le tooling V4 PÉRENNE (pipeline de build + suite de
-# non-régression + doctrine + runbook) est ré-inclus explicitement ci-dessous. Cf. scripts/README.md.
-/scripts/*
-!/scripts/README.md
-!/scripts/v4_build_index.py
-!/scripts/shafer_cross_pipeline.py
-!/scripts/v4_gen_runtime_index.py
-!/scripts/v4_gen_brand_taxonomy.py
-!/scripts/v4_shadow.ts
-!/scripts/v4_fixtures_assert.py
-!/scripts/v4_regression.sh
-!/scripts/v4_parity_sentinels.ts
-!/scripts/v4_rebuild_index.sh
-!/scripts/v4_index_build_report.py
-!/scripts/data/
-!/scripts/v4_reliability_run.sh
-!/scripts/v4_reliability_report.py
-!/scripts/v4_reliability_compare.py
-# ── Gestion des overrides prod (denylist/allowlist) — opérationnel + réversibilité (2026-07-14) ──
-!/scripts/v4_apply_denylist.ts
-!/scripts/v4_rollback_denylist.ts
-!/scripts/v4_remove_allowlist_pairs.ts
-!/scripts/v4_prod_check_incompatible.ts
-!/scripts/v4_live_sonde.py
-!/scripts/v4_allowlist_statuquo.py
-!/scripts/v4_andrij_verdicts.py
-!/scripts/v4_recidive.py
-!/scripts/v4_denylist_rescan.py
-!/scripts/v4_audit.py
-!/scripts/v4_triage.py
-# ── Automatisation surveillance hebdo (GitHub Action v4-weekly-sonde) ──
-!/scripts/v4_check_data_version.py
-!/scripts/v4_override_counts.ts
-!/scripts/v4_warm_cache.ts
-# ── Outils des livrables d'analyse 2026-07-15 (reproductibilité) ──
-!/scripts/v4_poc_linkage_criteria.py
-!/scripts/v4_shadow_supersession.py
-# ── Grand test trafic 2026-07-15 (outils) ──
-!/scripts/traffic_analysis.py
-!/scripts/traffic_triage.py
-# ── Pipeline résolution fitment Shafer (zone grise) + garde sentinelle — 2026-07-16 ──
-!/scripts/v4_shafer_resolve.py
-# ── Ingestion fichier fournisseur Shafer (scaffold prêt-à-brancher, selftest en CI) — 2026-07-23 ──
-!/scripts/shafer_ingest.py
-# ── Mesure FN-caps Pegasus (HARD_ARTICLE_CAP) sur grille — read-only, quota-conscient — 2026-07-23 ──
-!/scripts/v4_measure_caps.ts
-# ── Shadow gate dimensionnel local (cotes issues de Product.description) — read-only — 2026-08-02 ──
-!/scripts/v4_shadow_dims.ts
-/docs/*
-# ── Repo docs = STRICT minimum objectif : runbook + baselines CI + denylists (record + régression) + configs build ──
-!/docs/index_builds/
-!/docs/ROLLOUT_FINAL_LEVERS.md
-!/docs/T2_RECONCILIATION.md
-!/docs/T2_ANDRIJ_VALIDATION.csv
-!/docs/CONFIG_MIGRATION.md
-!/docs/PERF_BASELINE.md
-!/docs/V4_ROLLOUT_RUNBOOK.md
-!/docs/SHAFER_INGEST_PIPELINE.md
-!/docs/LIVE_FP_TRIAGE_2026-08-02.md
-!/docs/SHADOW_DIMS_TOP50.md
-# doctrine matching : leviers d'identité/référence évalués et écartés (POC-INA + supersession) — record pérenne
-!/docs/POC_INA_REFERENCETYPEKEY_2026-07-16.md
-!/docs/POC_SUPERSESSION_NONSHAFER_2026-07-16.md
-!/docs/V4_RELIABILITY_baseline_2026-07-13.json
-# baselines sonde hebdo (CI)
-!/docs/statuquo_reference.json
-!/docs/tecdoc_data_version_baseline.txt
-# DENYLIST appliqués en prod (record + chargés par glob dans v4:regression pour les sentinelles négatives)
-!/docs/DENYLIST_T2DUR_2026-07-14.csv
-!/docs/DENYLIST_ANDRIJ_2026-07-14.csv
-!/docs/DENYLIST_T2DUR_2026-07-15.csv
-!/docs/DENYLIST_SB24008_RECIDIVE_2026-07-15.csv
-!/docs/DENYLIST_TRAFIC_HORSPANEL_2026-07-15.csv
-!/docs/DENYLIST_ANDRIJ_2026-07-16.csv
-!/docs/DENYLIST_T2DUR_2026-07-18.csv
-!/docs/ALLOWLIST_EQUIV_OE_2026-07-18.csv
-!/docs/DENYLIST_SB23746_GEOM_2026-07-20.csv
-!/docs/DENYLIST_FILTRES_FP_2026-07-21.csv
-!/docs/OVERRIDE_EVOQUE_2026-07-21.csv
-# configs de build (index builder + reliability figée)
-!/docs/cross-artifacts/
-/docs/cross-artifacts/*
-!/docs/cross-artifacts/brands_to_map.json
-!/docs/cross-artifacts/v4_reliability_config_FROZEN.json
-# Tout le reste de docs/ (snapshots d'analyse, livrables Andrij, drafts, dumps) = LOCAL uniquement.
-# Logs d'audit (traces API TecDoc + accès DB host/db) — jamais committés.
-/audit_logs/
-/AUDIT_TECDOC.md
-/IMPLEMENTATION_REPORT.md
-/IMPLEMENTATION_REPORT_BINARY.md
-/IMPLEMENTATION_REPORT_BINARY_FULL.md
-/RESULTS_BINARY_FULL.md
-/ReadmeAndrij.md
-
-# Cache incrémental TypeScript (artefact de build)
 tsconfig.tsbuildinfo
