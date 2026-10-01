@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { RepairOrder } from '@prisma/client';
+import moment from 'moment';
+import 'moment/locale/fr';
 import {
   DataTable,
   type DataTableColumn,
@@ -13,6 +15,7 @@ import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { OrdersData } from '@/types/repair-order.type';
 import PageLayout from '@/components/common/layout/PageLayout';
 import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions';
+import { toBusinessTime } from '@/utils/common/business-time.utils';
 
 export default function RepairOrderPage() {
   const router = useRouter();
@@ -49,9 +52,15 @@ export default function RepairOrderPage() {
       headerClassName: 'w-12',
       cell: (o) => <span className="text-muted-foreground">{o.id}</span>,
     },
+    
     {
       header: "Ім'я",
       cell: (o) => <span className="font-medium">{o.name}</span>,
+    },
+    {
+      header: 'Дата створення',
+      cell: (o) =>
+        moment(toBusinessTime(o.createdAt)).locale('fr').format('DD-MM-YYYY HH:mm'),
     },
     {
       header: 'Телефон',

@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { ProductSale } from '@prisma/client';
+import moment from 'moment';
+import 'moment/locale/fr';
 import {
   DataTable,
   type DataTableColumn,
@@ -16,6 +18,7 @@ import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { ProductSalesData } from '@/types/product-sale.type';
 import PageLayout from '@/components/common/layout/PageLayout';
 import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions';
+import { toBusinessTime } from '@/utils/common/business-time.utils';
 
 export default function SalesPage() {
   const router = useRouter();
@@ -48,15 +51,7 @@ export default function SalesPage() {
     {
       header: 'Дата створення',
       cell: (sale) =>
-        (() => {
-          const d = new Date(sale.createdAt);
-          const dd = String(d.getDate()).padStart(2, '0');
-          const MM = String(d.getMonth() + 1).padStart(2, '0');
-          const YYYY = d.getFullYear();
-          const hh = String(d.getHours()).padStart(2, '0');
-          const mm = String(d.getMinutes()).padStart(2, '0');
-          return `${dd}-${MM}-${YYYY} ${hh}:${mm}`;
-        })(),
+        moment(toBusinessTime(sale.createdAt)).locale('fr').format('DD-MM-YYYY HH:mm'),
     },
     {
       header: '',
