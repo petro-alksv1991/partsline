@@ -3,7 +3,7 @@
  *
  * Problème corrigé : il existait TROIS définitions concurrentes de « universel », sur deux clés
  * différentes, maintenues séparément —
- *   1. `UNIVERSAL_CATEGORY_IDS` (19 ids)   → utilisé par /api/search/results (page plaque) ;
+ *   1. `UNIVERSAL_CATEGORY_IDS` (19 ids)   → isUniversalCategory (/api/category/products) ;
  *   2. `UNIVERSAL_CATEGORIES`   (7 slugs)  → utilisé par /api/category/products (page catégorie) ;
  *   3. `chemicalCats`           (11 slugs) → utilisé par l'index V4 (chemin `excluded_chemistry`).
  *

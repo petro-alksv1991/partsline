@@ -301,7 +301,7 @@ export function RefSearch() {
     const form = new FormData(e.currentTarget);
     const raw  = String(form.get('q') ?? form.get('plate') ?? '').trim();
     if (!raw) return;
-    router.push(`/search?plate=${encodeURIComponent(raw.replace(/\s+/g, ' '))}`);
+    router.push(`/search?q=${encodeURIComponent(raw.replace(/\s+/g, ' '))}`);
   }
 
   return (

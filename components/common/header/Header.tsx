@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -11,6 +11,22 @@ import { useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
 
 const MOBILE_MQ = "(max-width: 767px)";
+
+function SearchBarFallback() {
+  return (
+    <div className="relative w-full">
+      <div className="flex items-center w-full">
+        <input
+          className="border rounded-md px-3 py-1.5 w-full min-w-0 bg-white"
+          placeholder="Recherche"
+          aria-hidden
+          readOnly
+        />
+        <span className="ml-2 inline-flex h-9 w-9 shrink-0" aria-hidden />
+      </div>
+    </div>
+  );
+}
 
 export default function Header({ categories }: { categories: SideMenuCategory[] }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -114,7 +130,9 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
 
           {/* Search bar — tablet and desktop */}
           <div className="hidden md:flex flex-1 justify-center max-w-xl">
-            <SearchAutocomplete />
+            <Suspense fallback={<SearchBarFallback />}>
+              <SearchAutocomplete />
+            </Suspense>
           </div>
 
           <nav className="flex shrink-0 items-center gap-4">
@@ -154,7 +172,9 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
           aria-hidden={mobileSearchHidden}
         >
           <div className="min-h-0 overflow-hidden">
-            <SearchAutocomplete />
+            <Suspense fallback={<SearchBarFallback />}>
+              <SearchAutocomplete />
+            </Suspense>
           </div>
         </div>
       </div>

@@ -5,11 +5,10 @@
 // віддає без роздільників — інакше такі референси давали хибний негатив.
 //
 // УВАГА — кілька функцій normalize-* з РІЗНИМИ ролями, не зливати:
-//   normalize (тут)             — OEM-зіставлення: прибирає ВСЮ не-алфанумерику.
+//   normalize (тут)                 — OEM-зіставлення: прибирає ВСЮ не-алфанумерику.
 //   normalizeWords (category-match) — слова назв категорій: акценти+множина+стоп-слова.
-//   normalizeRef (search-parser)    — токен запиту: лише пробіли/дефіси/крапки.
-//   normalizeOemQuery (search/page) — рядок запиту: лише пробіли/дефіси/крапки.
-//   normalizePartCode (autocomplete)— код після ":": прибирає не-алфанумерику.
+//   normalizeRef (matching)         — референс TecDoc: прибирає ВСЮ не-алфанумерику.
+//   normalizePartCode (api/products)— код товару: прибирає не-алфанумерику.
 export const normalize = (ref: string) => ref.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 // Числові префікси родин двигунів Mercedes у OEM-номерах (A651xxx, A642xxx…).

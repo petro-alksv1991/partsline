@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { Spinner } from "@/components/ui/spinner";
@@ -27,7 +27,9 @@ function useDebounce<T>(value: T, delay: number): T {
 export default function SearchAutocomplete() {
   const router = useRouter();
   const pathname = usePathname();
-  const [query, setQuery] = useState("");
+  const searchParams = useSearchParams();
+  const urlQuery = pathname.startsWith("/search") ? (searchParams.get("q") ?? "") : "";
+  const [query, setQuery] = useState(urlQuery);
   const [results, setResults] = useState<AutocompleteProduct[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -41,12 +43,17 @@ export default function SearchAutocomplete() {
     setActiveIndex(-1);
   }, []);
 
-  useEffect(() => {
-    if (pathname.startsWith("/search")) return;
-    setQuery("");
+  // Keep the field aligned with /search?q= when the address changes, and clear it
+  // after leaving that page. Adjusting state during render avoids a sync effect.
+  const syncKey = `${pathname}\n${urlQuery}`;
+  const [syncedKey, setSyncedKey] = useState(syncKey);
+  if (syncKey !== syncedKey) {
+    setSyncedKey(syncKey);
+    setQuery(pathname.startsWith("/search") ? urlQuery : "");
     setResults([]);
     setIsOpen(false);
-  }, [pathname]);
+    setActiveIndex(-1);
+  }
 
   useEffect(() => {
     const q = debouncedQuery.trim();
@@ -90,7 +97,7 @@ export default function SearchAutocomplete() {
   const navigateToSearch = useCallback(() => {
     const q = query.trim();
     closeDropdown();
-    router.push(q ? `/search?plate=${encodeURIComponent(q)}` : "/search");
+    router.push(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
   }, [query, router, closeDropdown]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -148,7 +155,7 @@ export default function SearchAutocomplete() {
           <input
             ref={inputRef}
             className={`border rounded-md px-3 py-1.5 w-full min-w-0 bg-white ${isLoading ? "pr-9" : ""}`}
-            name="plate"
+            name="q"
             placeholder="Recherche"
             value={query}
             autoComplete="off"
@@ -235,7 +242,7 @@ export default function SearchAutocomplete() {
 
                   <div className="border-t border-gray-100">
                     <Link
-                      href={`/search?plate=${encodeURIComponent(query.trim())}`}
+                      href={`/search?q=${encodeURIComponent(query.trim())}`}
                       onClick={closeDropdown}
                       className="flex w-full items-center justify-center gap-1.5 px-4 py-2.5 text-sm font-medium text-blue-600 hover:bg-blue-50 transition-colors"
                     >

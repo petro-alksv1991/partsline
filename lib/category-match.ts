@@ -1,7 +1,5 @@
-// Спільні хелпери зіставлення «фраза ↔ категорія». Використовуються:
-//   - resolveNodeIds у app/api/category/products/route.ts (slug → TecDoc nodeId, matching véhicule)
-//   - семантичний пошук категорій у /search (keyword → categoryId)
-// Винесено сюди, щоб НЕ дублювати логіку між цими двома місцями.
+// Спільні хелпери зіставлення «фраза ↔ категорія».
+// resolveNodeIds у app/api/category/products/route.ts (slug → TecDoc nodeId, matching véhicule).
 
 import logger from './logger';
 import { getAssemblyGroupFacets, inferLinkageTargetType, type LinkageTargetType } from './tecdoc';
@@ -21,9 +19,7 @@ import { getTecdocVersion } from './matching/tecdoc-version';
 //   nettoyant-plastique → 700031 «Colle plastique», 704488/704494 «Nettoyant caoutchouc», 706294 «Nettoyant de surface»
 // Жоден SKU цих категорій не резолвиться в TecDoc (searchType=0=0 або колізія, прив'язана до авто)
 // → доказ універсальності на рівні ТИПУ пієси через дерево, згідно з рішенням аудиту.
-// DÉPLACÉ (2026-08-02) → lib/matching/universal.ts, SOURCE UNIQUE. Cette liste vivait ici en parallèle
-// d'une liste d'ids dans /api/search/results et des `chemicalCats` de l'index V4 : trois définitions
-// concurrentes de « universel », d'où des verdicts divergents entre la page plaque et la page catégorie.
+// DÉPLACÉ (2026-08-02) → lib/matching/universal.ts, SOURCE UNIQUE.
 // Ré-export conservé pour les consommateurs existants ; ne PAS redéfinir de liste ici.
 export { UNIVERSAL_SLUGS as UNIVERSAL_CATEGORIES } from './matching/universal';
 
@@ -311,137 +307,6 @@ export const SLUG_SYNONYMS: Record<string, string> = {
   // slug "lave-phare" ≠ TecDoc "Nettoyage des phares" (100342) → score 0.33 via keyword
   'pompe-lave-phare':                                      'nettoyage phare',
 };
-
-// ── Семантичне зіставлення keyword → categoryId (для /search) ─────────────────
-
-export interface CategoryEntry {
-  id:       number;
-  slug:     string;
-  name:     string;
-  words:    string[];    // normalizeWords(name) без стоп-слів, унікальні
-  synWords: string[];    // слова синоніма slug (окремо — щоб не розбавляти рекол назви)
-  childIds: number[];    // прямі діти (для розширення parent → parent+діти)
-}
-
-// Слова з фрази: нормалізує, прибирає стоп-слова, дедуплікує.
-function phraseWords(s: string): string[] {
-  return [...new Set(normalizeWords(s).filter(w => !FR_STOPWORDS.has(w)))];
-}
-
-let _lexicon: CategoryEntry[] | null = null;
-
-// Будує лексикон категорій із DB (назва + slug → нормалізовані слова) + синоніми.
-// Кешується в пам'яті процесу (як loadBrandSet). Один DB-запит за весь час роботи.
-export async function loadCategoryLexicon(): Promise<CategoryEntry[]> {
-  if (_lexicon) return _lexicon;
-  const { prisma } = await import('./prisma');
-  const cats = await prisma.category.findMany({
-    select: { id: true, slug: true, name: true, parentId: true },
-  });
-  const childrenOf = new Map<number, number[]>();
-  for (const c of cats) {
-    if (c.parentId != null) {
-      const arr = childrenOf.get(c.parentId) ?? [];
-      arr.push(c.id);
-      childrenOf.set(c.parentId, arr);
-    }
-  }
-  _lexicon = cats.map(c => {
-    const syn = SLUG_SYNONYMS[c.slug];
-    return {
-      id: c.id, slug: c.slug, name: c.name,
-      words:    phraseWords(c.name),
-      synWords: syn ? phraseWords(syn) : [],
-      childIds: childrenOf.get(c.id) ?? [],
-    };
-  });
-  logger.info({ size: _lexicon.length }, 'CATEGORY_LEXICON loaded');
-  return _lexicon;
-}
-
-// Результат семантичного зіставлення: id категорії + її нащадки (для фільтра).
-export interface CategoryMatch {
-  categoryIds: number[];   // [matched.id, ...childIds] — розширення parent → діти
-  slug:        string;
-  matchedWords: string[];  // слова keyword, що збіглися (для перевірки «літерал покриває?»)
-  score:       number;
-}
-
-// Мінімальний рекол по словах КАТЕГОРІЇ (скільки слів назви покрито keywords).
-// 0.5 + обов'язкове розпізнавальне слово (≥5 літер) — щоб "freinage" (рекол 1.0) і
-// "plaquettes avant" (рекол 0.5, "plaquette" розпізнавальне) проходили, а шум — ні.
-export const CATEGORY_MIN_RECALL = 0.5;
-const DISTINCTIVE_MIN_LEN = 5;
-
-// Зіставляє залишкові keywords запиту з категорією. Повертає найкращу або null.
-// Score = рекол по словах назви категорії; вимагає хоча б одне розпізнавальне слово,
-// щоб уникнути збігів лише на коротких/загальних токенах. Чисто: lexicon передається явно.
-export function matchCategory(keywords: string[], lexicon: CategoryEntry[]): CategoryMatch | null {
-  const kw = new Set(
-    keywords.flatMap(k => normalizeWords(k)).filter(w => w.length > 1 && !FR_STOPWORDS.has(w)),
-  );
-  if (kw.size === 0) return null;
-
-  const kwArr = [...kw];
-  const hasDistinctive = kwArr.some(w => w.length >= DISTINCTIVE_MIN_LEN);
-
-  // ── Прохід 1: загальний батьківський запит ────────────────────────────────
-  // Якщо ВСІ слова запиту містяться в назві БАТЬКІВСЬКОЇ категорії (має дітей),
-  // клієнт шукає всю родину ("embrayage" → всі пієси зчеплення), а не вузький
-  // підтип із найвищим реколом. Повертаємо parent + усіх дітей.
-  // Якщо ж запит містить слово підтипу ("émetteur embrayage"), він НЕ є підмножиною
-  // назви батька → пропускаємо сюди й беремо точний підтип у проході 2.
-  if (hasDistinctive) {
-    let parentBest: CategoryEntry | null = null;
-    for (const cat of lexicon) {
-      if (cat.childIds.length === 0 || cat.words.length === 0) continue;
-      const set = new Set(cat.words);
-      if (!kwArr.every(w => set.has(w))) continue;
-      // найширший батько (найбільше дітей) при кількох кандидатах
-      if (!parentBest || cat.childIds.length > parentBest.childIds.length) parentBest = cat;
-    }
-    if (parentBest) {
-      return {
-        categoryIds:  [parentBest.id, ...parentBest.childIds],
-        slug:         parentBest.slug,
-        matchedWords: parentBest.words.filter(w => kw.has(w)),
-        score:        1,
-      };
-    }
-  }
-
-  // ── Прохід 2: найкращий підтип за реколом ─────────────────────────────────
-  // Рекол по набору слів (скільки слів набору покрито keywords).
-  const recallOf = (words: string[]): { recall: number; hits: string[] } => {
-    if (words.length === 0) return { recall: 0, hits: [] };
-    const hits = words.filter(w => kw.has(w));
-    return { recall: hits.length / words.length, hits };
-  };
-
-  let best: CategoryEntry | null = null;
-  let bestRecall = 0;
-  let bestHits: string[] = [];
-  for (const cat of lexicon) {
-    // Рекол назви АБО синоніма (макс) — синонім не розбавляє рекол назви.
-    const byName = recallOf(cat.words);
-    const bySyn  = recallOf(cat.synWords);
-    const { recall, hits } = byName.recall >= bySyn.recall ? byName : bySyn;
-    if (hits.length === 0) continue;
-    const distinctive = hits.some(w => w.length >= DISTINCTIVE_MIN_LEN);
-    if (!distinctive || recall < CATEGORY_MIN_RECALL) continue;
-    if (recall > bestRecall || (recall === bestRecall && hits.length > bestHits.length)) {
-      best = cat; bestRecall = recall; bestHits = hits;
-    }
-  }
-  if (!best) return null;
-
-  return {
-    categoryIds:  [best.id, ...best.childIds],
-    slug:         best.slug,
-    matchedWords: bestHits,
-    score:        +bestRecall.toFixed(3),
-  };
-}
 
 // ── Резолюція slug → assemblyGroupNodeId[] ────────────────────────────────────
 // Спільна для app/api/category/products/route.ts (matching véhicule) і
