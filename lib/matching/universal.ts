@@ -20,6 +20,15 @@ const UNIVERSAL_SLUGS: readonly string[] = [
   'liquide-de-frein',
   'liquide-de-refroidissement',
   'liquides-de-transmission',
+  'oil-additives',
+  'systme-d-essuie-glaces',
+  'pompe-lave-phare',
+  'pompe-de-lave-glace',
+  'rservoir-lave-glace',
+  'carrosserie',
+  'vrin-de-coffre',
+  'vrin-de-capot',
+  'rservoirs-de-carburant-et-composants-associs'
 ];
 const SLUG_SET = new Set(UNIVERSAL_SLUGS);
 
