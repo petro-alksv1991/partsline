@@ -46,8 +46,6 @@ model Product {
   invoiceItems     InvoiceItem[]
   repairOrderParts RepairOrderPart[]
   productSaleItems ProductSaleItem[]
-  ktypeOverrides   ProductKtypeOverride[]
-  riskFlag         ProductRiskFlag?
 }
 
 model ProductImage {
@@ -338,11 +336,6 @@ model DossierWork {
   @@index([dossierMaintenanceId])
 }
 
-enum KtypeOverrideStatus {
-  compatible
-  incompatible
-}
-
 enum PaymentMethod {
   COD
   CARD
@@ -403,60 +396,12 @@ model VehicleLookupCache {
   @@index([createdAt])
 }
 
-// Override manuel de compatibilité véhicule↔produit.
-// Utilisé pour corriger les gaps de données TecDoc (ex : FT56322/kType30942)
-// sans modifier le flux OEM standard. Chaque ligne tracée dans les logs.
-model ProductKtypeOverride {
-  id          Int                 @id @default(autoincrement())
-  productId   Int
-  kTypeNumber Int
-  status      KtypeOverrideStatus
-  note        String?
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
-  product     Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
-
-  @@unique([productId, kTypeNumber])
-  @@index([kTypeNumber])
-}
-
-// Прапорець «продукт із системним ризиком faux positif» (correctif structurel 2026-06-30).
-// Виявлено в Phase 1 (scripts/identify-fp-risk-products.ts): продукти, чий ВЛАСНИЙ номер
-// артикула НЕ прив'язаний до жодного véhicule панелі, де вони збігаються через спільний
-// OE-реф (ratio linkage = 0), хоча артикул існує в TecDoc глобально. Класичний multi-fit
-// polluter (Stellox …SX, biellettes/rotules) — задокументовано в lib/oem-match.ts.
-//
-// На РАНТАЙМІ (app/api/category/products/route.ts) ці продукти НЕ ховаються наосліп:
-// якщо помічений продукт збігається лише через OE-номер (score=1, ≤2 réfs), route робить
-// ОДИН додатковий виклик countArticleVehicleLinkage(searchType=0) для конкретного kType.
-// linkage=0 → приховати; linkage>0 → показати. Так система самокоригується для БУДЬ-ЯКОГО
-// véhicule (тестованого чи ні), не плодячи ProductKtypeOverride вручну.
-//
-// Зворотно й трасовано: ratio + reason зберігаються; видалення рядка вимикає гейт для продукту.
-model ProductRiskFlag {
-  id        Int      @id @default(autoincrement())
-  productId Int      @unique
-  ratio     Float // (#kTypes панелі з реальним linkage) / (#kTypes, де збіг лише через OE)
-  reason    String // короткий опис патерну + кількість véhicules панелі
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-
-  @@index([productId])
-}
-
-// Знімок останнього відомого залишку квоти VIS. lastClickCount = залишок (підтверджено
-// емпірично — лічильник убуває). Один рядок (id=1), оновлюється при КОЖНОМУ реальному
-// виклику VIS (résolution plaque non cachée), не з кешу. Читається GET /api/vis-quota.
 model VisQuotaSnapshot {
   id        Int      @id @default(1)
   remaining Int
   updatedAt DateTime @updatedAt
 }
 
-// MATCHING_V2 — cache du set d'articles liés TecDoc (P∪M) par (kType, nodeIds), versionné par
-// getPegasusVersionInfo2. Changement de version = nouvelle clé (invalidation naturelle) ; TTL 30j
-// de sécurité. `payload` = set sérialisé (artNoIndex/oeIndex/linkedRefs/genArtIds/meta). ADDITIF.
 model TecdocLinkedSetCache {
   id            Int      @id @default(autoincrement())
   cacheKey      String   @unique // `${kType}|${nodeIdsSorted}|${tecdocVersion}`
@@ -468,53 +413,6 @@ model TecdocLinkedSetCache {
 
   @@index([kType])
   @@index([createdAt])
-}
-
-// MATCHING_T2_GATE — cache PERSISTANT des critères dimensionnels par legacyArticleId (stables dans le temps →
-// invalidés uniquement au refresh TecDoc via tecdocVersion). Alimente le gate T2 (freinage) sans refetch.
-model ArticleCriteriaCache {
-  id              Int      @id @default(autoincrement())
-  cacheKey        String   @unique // `${legacyArticleId}|${tecdocVersion}`
-  legacyArticleId Int
-  tecdocVersion   String
-  payload         Json // BrakeCrit sérialisé { axle, disc, l, w, h, wva? }
-  createdAt       DateTime @default(now())
-
-  @@index([legacyArticleId])
-  @@index([createdAt])
-}
-
-// SENSIBLE_V2 (P2) — journal des fallback du filtre GENERIC_IDS : le filtre curé donne 0 article pour
-// (kType, catégorie) → on retombe sur le comportement OE_BRAND (jamais de masquage), MAIS c'est un signal
-// de couverture manquante (curation à compléter / nœud non résolu, ex. chaîne de distribution). ADDITIF.
-model MatchingFallbackLog {
-  bucket     String   @id // `${kType}|${slug}`
-  kType      Int
-  slug       String
-  genericIds String // GENERIC_IDS curés n'ayant matché aucun article du nœud
-  nodeIds    String
-  hits       Int      @default(0)
-  updatedAt  DateTime @updatedAt
-
-  @@index([slug])
-  @@index([hits])
-}
-
-// Journal des masquages par gate V4 (strict_scoped_hidden / t2_dimension_mismatch).
-// Observabilité v4_1 : repérer tôt une catégorie anormalement gatée (candidat FN → allowlist).
-// Écrit fire-and-forget par classifyStockV4 ; aucune décision ne dépend de cette table.
-model MatchingGateLog {
-  bucket     String   @id // `${kType}|${slug}|${reason}`
-  kType      Int
-  slug       String
-  reason     String // strict_scoped_hidden | t2_dimension_mismatch
-  hits       Int      @default(0)
-  sampleSkus String // échantillon des dernières refs cachées (CSV, ≤10)
-  updatedAt  DateTime @updatedAt
-
-  @@index([slug])
-  @@index([reason])
-  @@index([hits])
 }
 
 model ServiceType {
