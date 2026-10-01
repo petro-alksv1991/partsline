@@ -1,0 +1,45 @@
+name: Purge linked set cache
+
+on:
+  schedule:
+    # GitHub Actions cron is UTC and has no rolling "every 30 days" interval.
+    # The 1st of each month at 01:00 UTC is the closest match.
+    # The route itself deletes only TecdocLinkedSetCache rows older than 30 days.
+    - cron: '0 1 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete TecdocLinkedSetCache rows older than 30 days
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          LINKED_SET_CACHE_TOKEN: ${{ secrets.LINKED_SET_CACHE_TOKEN }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$LINKED_SET_CACHE_TOKEN" ]; then
+            echo "APP_URL and LINKED_SET_CACHE_TOKEN repository secrets are required"
+            exit 1
+          fi
+          response=$(curl -sS -w "\n%{http_code}" -X POST \
+            -H "x-cron-token: $LINKED_SET_CACHE_TOKEN" \
+            "${APP_URL%/}/api/linked-set-cache")
+          http_code=$(printf '%s\n' "$response" | tail -n1)
+          body=$(printf '%s\n' "$response" | sed '$d')
+          status=$(printf '%s\n' "$body" | jq -r '.ok // false')
+          deleted=$(printf '%s\n' "$body" | jq -r '.deleted // 0')
+
+          echo "status: $status"
+          echo "http: $http_code"
+          echo "deleted: $deleted"
+
+          if [ "$http_code" -ge 400 ] || [ "$status" != "true" ]; then
+            echo "Purge linked set cache failed"
+            printf '%s\n' "$body"
+            exit 1
+          fi
+
+          echo "Purge linked set cache completed. Deleted rows: $deleted"
