@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useVehicle } from '@/context/VehicleContext';
+import AddToCartButton from '@/components/cart/AddToCartButton';
 import AddToCartWithQty from '@/components/cart/AddToCartWithQty';
 import InStock from '@/components/category/InStock';
 import { ChevronRight, ShoppingCart } from 'lucide-react';
@@ -408,7 +409,17 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
             </div>
           ) : (
             <div className="mt-4 divide-y divide-gray-200 border-y border-gray-200">
-              {sortedProducts.map((p, index) => (
+              {sortedProducts.map((p, index) => {
+                const cartProduct = {
+                  id:          String(p.id),
+                  title:       p.title,
+                  price:       p.price,
+                  image:       p.images[0]?.url,
+                  description: p.description ?? undefined,
+                  quantity:    p.quantityStore,
+                };
+
+                return (
                 <article
                   key={p.id}
                   className="relative py-4 md:py-5 md:hover:bg-gray-50/80"
@@ -489,26 +500,28 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
                         </div>
                       )}
 
+                      <AddToCartButton
+                        iconOnly
+                        variant="orange"
+                        label="Ajouter au panier"
+                        className="mt-0.5 md:hidden"
+                        icon={<ShoppingCart className="size-5" />}
+                        product={cartProduct}
+                      />
                       <div className="hidden w-full md:block">
                         <AddToCartWithQty
                           hideQty
                           variant="orange"
                           className="mt-0.5 whitespace-nowrap text-xs md:text-sm"
                           icon={<ShoppingCart className="size-3.5 md:size-4" />}
-                          product={{
-                            id:          String(p.id),
-                            title:       p.title,
-                            price:       p.price,
-                            image:       p.images[0]?.url,
-                            description: p.description ?? undefined,
-                            quantity:    p.quantityStore,
-                          }}
+                          product={cartProduct}
                         />
                       </div>
                     </div>
                   </div>
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
 

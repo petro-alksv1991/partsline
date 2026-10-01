@@ -75,6 +75,7 @@ type BtnProps = {
   qtySelector?: string; // CSS-селектор поля кількості (необовʼязково)
   variant?: "default" | "orange";
   icon?: ReactNode;
+  iconOnly?: boolean;
 };
 
 type MiniToastProps = {
@@ -127,6 +128,7 @@ export default function AddToCartButton({
   qty,
   variant = "default",
   icon,
+  iconOnly = false,
 }: BtnProps) {
   const { addItem, items } = useCart();
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -212,15 +214,22 @@ export default function AddToCartButton({
         onPointerDown={handlePointerDown}
         aria-label={label}
         className={cn(
-          "relative inline-flex items-center gap-1.5 justify-center rounded-full text-sm font-semibold text-white shrink-0 select-none overflow-hidden touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150",
-          variant === "orange"
-            ? "h-8 border-0 bg-[#FF6B00] px-3 hover:bg-[#e86000] active:translate-y-px md:h-9 md:px-4"
-            : "h-8 border-2 border-red-700 bg-red-600 px-3 shadow-[0_2px_0_rgba(185,28,28,0.9)] hover:bg-red-700 hover:shadow-[0_1px_0_rgba(185,28,28,0.9)] active:translate-y-px md:px-4",
+          "relative inline-flex items-center justify-center font-semibold text-white shrink-0 select-none overflow-hidden touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-150",
+          iconOnly
+            ? variant === "orange"
+              ? "size-10 rounded-lg border-0 bg-[#FF6B00] p-0 hover:bg-[#e86000] active:translate-y-px"
+              : "size-10 rounded-lg border-2 border-red-700 bg-red-600 p-0 shadow-[0_2px_0_rgba(185,28,28,0.9)] hover:bg-red-700 active:translate-y-px"
+            : cn(
+                "gap-1.5 rounded-full text-sm",
+                variant === "orange"
+                  ? "h-8 border-0 bg-[#FF6B00] px-3 hover:bg-[#e86000] active:translate-y-px md:h-9 md:px-4"
+                  : "h-8 border-2 border-red-700 bg-red-600 px-3 shadow-[0_2px_0_rgba(185,28,28,0.9)] hover:bg-red-700 hover:shadow-[0_1px_0_rgba(185,28,28,0.9)] active:translate-y-px md:px-4",
+              ),
           className,
         )}
       >
         {icon}
-        {label}
+        {!iconOnly && label}
       </button>
       {toastMsg && (
         <MiniToast message={toastMsg} onClose={() => setToastMsg(null)} />

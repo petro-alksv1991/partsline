@@ -137,6 +137,28 @@ export default async function ProductPage(
           <span className="text-foreground">{product.title}</span>
         </>
       </BreadCrumbs>
+      {category && categoryHref && (
+        <Link
+          href={categoryHref}
+          className="mt-2 flex w-fit items-center gap-1 text-sm text-gray-500 hover:text-black md:hidden"
+        >
+          <svg
+            className="size-4 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2.5}
+            aria-hidden
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M15 19l-7-7 7-7"
+            />
+          </svg>
+          {category.name}
+        </Link>
+      )}
       <div className="mt-4 grid gap-6 lg:grid-cols-12 lg:items-start lg:gap-10">
         <Gallery images={product.images} title={product.title} />
 
