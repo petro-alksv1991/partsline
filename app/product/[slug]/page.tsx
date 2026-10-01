@@ -16,6 +16,7 @@ import {
   extractProductBrand,
   getQuantity,
 } from "@/utils/pages/product.helper";
+import type { SimilarProduct } from "@/components/product/ProductAccordion";
 
 export async function generateMetadata(
   props: {
@@ -112,6 +113,11 @@ export default async function ProductPage(
   const qtyStore = getQuantity(product.quantityStore);
   const brand = extractProductBrand(product.title);
   const sku = product.sku ?? product.code;
+  const similarProducts = await findSimilarProducts(
+    product,
+    discountPercent,
+    userRole,
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 pb-28 md:py-8 md:pb-8">
@@ -233,10 +239,116 @@ export default async function ProductPage(
           <ProductAccordion
             description={product.description}
             crossCode={product.crossCode}
+            similarProducts={similarProducts}
           />
         </div>
       </div>
       <GalleryOverview images={product.images} title={product.title} />
     </div>
   );
+}
+
+const SIMILAR_LIMIT = 5;
+
+const similarSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  sku: true,
+  code: true,
+  price: true,
+  images: {
+    select: { url: true },
+    take: 1,
+    orderBy: { position: "asc" as const },
+  },
+} as const;
+
+function isListingPhantom(product: {
+  price: unknown;
+  quantityStock: number;
+  quantityStore: number;
+}) {
+  const price = PriceUtils.convertDecimalToNumber(product.price);
+  return price === 0 || (product.quantityStock === 0 && product.quantityStore === 0);
+}
+
+function formatEuro(price: number) {
+  return (
+    price.toLocaleString("fr-FR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }) + " €"
+  );
+}
+
+async function findSimilarProducts(
+  product: {
+    id: number;
+    categoryId: number;
+    createdAt: Date;
+    price: unknown;
+    quantityStock: number;
+    quantityStore: number;
+  },
+  discountPercent: number,
+  userRole: Awaited<ReturnType<typeof getUserRoleFromSession>>,
+): Promise<SimilarProduct[]> {
+  const listingOrder = [{ createdAt: "desc" as const }, { id: "desc" as const }];
+  const activeInCategory = {
+    categoryId: product.categoryId,
+    isActive: true,
+    id: { not: product.id },
+  };
+  const afterCurrent = {
+    OR: [
+      { createdAt: { lt: product.createdAt } },
+      { createdAt: product.createdAt, id: { lt: product.id } },
+    ],
+  };
+  const realFilter = {
+    price: { gt: 0 },
+    OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
+  };
+  const phantomFilter = {
+    OR: [{ price: { equals: 0 } }, { quantityStock: 0, quantityStore: 0 }],
+  };
+
+  const currentIsPhantom = isListingPhantom(product);
+  const realRows = currentIsPhantom
+    ? []
+    : await prisma.product.findMany({
+        where: { AND: [activeInCategory, realFilter, afterCurrent] },
+        orderBy: listingOrder,
+        take: SIMILAR_LIMIT,
+        select: similarSelect,
+      });
+
+  const remaining = SIMILAR_LIMIT - realRows.length;
+  const phantomRows =
+    remaining > 0
+      ? await prisma.product.findMany({
+          where: {
+            AND: [
+              activeInCategory,
+              phantomFilter,
+              ...(currentIsPhantom ? [afterCurrent] : []),
+            ],
+          },
+          orderBy: listingOrder,
+          take: remaining,
+          select: similarSelect,
+        })
+      : [];
+
+  return [...realRows, ...phantomRows].map((item) => ({
+    id: item.id,
+    slug: item.slug,
+    title: item.title,
+    sku: item.sku ?? item.code,
+    imageUrl: item.images[0]?.url ?? null,
+    priceLabel: formatEuro(
+      PriceUtils.getPrice(item.price, discountPercent, userRole),
+    ),
+  }));
 }
