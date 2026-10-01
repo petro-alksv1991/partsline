@@ -26,8 +26,6 @@ async function fetchPage(kType: number, page: number, signal: AbortSignal) {
   if (signal.aborted) throw new OemBuildCancelled();
   return getArticlesByVehicle({
     kTypeNumber: kType,
-    linkageTargetType: 'P',
-    fields: 'oem',
     page,
     perPage: OEM_PAGE_SIZE,
     signal,
@@ -55,7 +53,7 @@ async function fetchAll(
   if (merged.length < target) {
     throw new Error(`TecDoc incomplet P:${kType} ${merged.length}/${total}`);
   }
-  const taken = takeWithinCap(0, merged);
+  const taken = takeWithinCap(merged);
   return { articles: taken.items, capped: taken.capped };
 }
 
@@ -120,12 +118,4 @@ export async function readVehicleOemSet(kType: number): Promise<VehicleOemRead> 
   }
   start(kType);
   return { status: 'pending' };
-}
-
-/** Для тестів: скинути пам'ять збою і фонового збору. */
-export function resetVehicleOemMemory(): void {
-  active?.controller.abort(new OemBuildCancelled());
-  active = null;
-  inflight.clear();
-  failed.clear();
 }

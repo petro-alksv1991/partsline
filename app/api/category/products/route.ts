@@ -47,10 +47,7 @@ export async function GET(req: NextRequest) {
   // (0 €/без складу), вимкнені до появи реальної ціни та складу.
   const activeCategoryWhere = { AND: [categoryWhere, { isActive: true }] };
 
-  // SOURCE UNIQUE (lib/matching/universal.ts) : union slug ∪ id ∪ catégories chimiques. Avant, cette
-  // route ne connaissait que 7 slugs, alors que la page plaque utilisait 19 ids — d'où des verdicts
-  // divergents entre les deux pages. Les 11 catégories chimiques y entrent aussi : juger un lave-glace
-  // ou un liquide de frein par correspondance OE n'a aucun sens physique et donnait un résultat arbitraire.
+  // Універсальні slug-и (мастила, очисники, рідини) — lib/matching/universal.ts, без OEM-фільтра.
   const isUniversal = isUniversalCategory(slug) || (sub ? isUniversalCategory(sub) : false);
 
   // ── Авто вибране, категорія не універсальна: лише кеш OEM (crossCode × точна марка) ──

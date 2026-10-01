@@ -5,7 +5,7 @@
  */
 import { getRefs, normalize } from '../oem-match';
 
-export const OEM_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const OEM_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Скільки артикулів TecDoc авто читаємо для одного kType. */
 export const OEM_ARTICLE_CAP = 5000;
 /** Розмір однієї сторінки getArticles. */
@@ -15,33 +15,26 @@ export const OEM_PAGE_SIZE = 1000;
  * Сторінки після першої, які можна запитати разом.
  * Порожньо, коли перша сторінка вже закриває min(total, стеля).
  */
-export function remainingArticlePages(
-  total: number,
-  firstPageCount: number,
-  cap = OEM_ARTICLE_CAP,
-  perPage = OEM_PAGE_SIZE,
-): number[] {
-  if (firstPageCount <= 0 || perPage <= 0) return [];
-  const target = Math.min(Math.max(total, 0), cap);
+export function remainingArticlePages(total: number, firstPageCount: number): number[] {
+  if (firstPageCount <= 0) return [];
+  const target = Math.min(Math.max(total, 0), OEM_ARTICLE_CAP);
   if (firstPageCount >= target) return [];
-  const pageCount = Math.ceil(target / perPage);
+  const pageCount = Math.ceil(target / OEM_PAGE_SIZE);
   if (pageCount <= 1) return [];
   return Array.from({ length: pageCount - 1 }, (_, i) => i + 2);
 }
 
 /** Добирає артикули, не переступаючи стелю. `capped` — стелю досягнуто. */
-export function takeWithinCap<T>(have: number, incoming: T[], cap = OEM_ARTICLE_CAP): { items: T[]; capped: boolean } {
-  const room = cap - have;
-  if (room <= 0) return { items: [], capped: true };
-  if (incoming.length < room) return { items: incoming, capped: false };
-  return { items: incoming.slice(0, room), capped: true };
+export function takeWithinCap<T>(incoming: T[]): { items: T[]; capped: boolean } {
+  if (incoming.length < OEM_ARTICLE_CAP) return { items: incoming, capped: false };
+  return { items: incoming.slice(0, OEM_ARTICLE_CAP), capped: true };
 }
 
 export interface OemCarrier {
   oemNumbers: Array<{ articleNumber: string; brandName?: string | null }>;
 }
 
-export function isShortNumericOem(normalized: string): boolean {
+function isShortNumericOem(normalized: string): boolean {
   return normalized.length <= 6 && /^[0-9]+$/.test(normalized);
 }
 
@@ -72,8 +65,8 @@ export function crossCodeMatches(crossCode: string | null, oems: Set<string>): b
   return false;
 }
 
-export function isOemCacheFresh(createdAt: Date, now = Date.now()): boolean {
-  return now - createdAt.getTime() < OEM_CACHE_TTL_MS;
+function isOemCacheFresh(createdAt: Date): boolean {
+  return Date.now() - createdAt.getTime() < OEM_CACHE_TTL_MS;
 }
 
 /** Новий kType замінює поточний збір. Той самий kType збір не чіпає. */
@@ -97,8 +90,7 @@ export function isOemBuildCancelled(err: unknown, signal?: AbortSignal): boolean
 
 export function cacheVerdict(
   row: { createdAt: Date; numbers: unknown } | null,
-  now = Date.now(),
 ): 'ready' | 'stale' | 'miss' {
   if (!row || !Array.isArray(row.numbers) || row.numbers.some(n => typeof n !== 'string')) return 'miss';
-  return isOemCacheFresh(row.createdAt, now) ? 'ready' : 'stale';
+  return isOemCacheFresh(row.createdAt) ? 'ready' : 'stale';
 }

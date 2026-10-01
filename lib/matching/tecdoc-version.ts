@@ -2,8 +2,7 @@
  * Версія даних TecDoc через `getVersion` (актуальний сервіс; `getPegasusVersionInfo2` ЗАСТАРІЛИЙ).
  * Ключ інвалідації УСІХ кешів (LinkedSet персистентний + кеші пам'яті процесу).
  *
- * ІЗОЛЬОВАНИЙ модуль: НУЛЬ імпортів з engine/tecdoc/category-match/constructor-groups → без циклів
- * (constructor-groups імпортує tecdoc+category-match, тож version-fetcher мусить жити окремо).
+ * ІЗОЛЬОВАНИЙ модуль: не імпортує tecdoc (tecdoc імпортує цей файл) — без циклу.
  *
  * Тег = `supplierDataVersion|r{referenceDataVersion}` — рядок «as-is» (НЕ парсити як дату, пор. онбординг).
  * supplierData = каталог (артикули), referenceData = авто (linkage) → обидва впливають на зв'язаний set.
