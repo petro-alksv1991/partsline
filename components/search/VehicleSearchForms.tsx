@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import type { TecDocMake, TecDocModelSeries, TecDocEngine } from '@/lib/tecdoc';
 import { useVehicle, type SelectedVehicle, type SearchTab } from '@/context/VehicleContext';
 import VehicleInfoCard from '@/components/VehicleInfoCard';
@@ -291,48 +290,19 @@ export function VinSearch({ onFound }: { onFound: (v: SelectedVehicle) => void }
   );
 }
 
-// ─── RefSearch ────────────────────────────────────────────────────────────────
-
-export function RefSearch() {
-  const router = useRouter();
-
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const raw  = String(form.get('q') ?? form.get('plate') ?? '').trim();
-    if (!raw) return;
-    router.push(`/search?q=${encodeURIComponent(raw.replace(/\s+/g, ' '))}`);
-  }
-
-  return (
-    <form className="flex gap-3 flex-col md:flex-row" onSubmit={onSubmit}>
-      <input
-        className="border rounded-xl px-3 py-2 w-full"
-        name="q"
-        placeholder="Numéro ou nom de l'article"
-        aria-label="Recherche par numéro ou nom d'article"
-      />
-      <button type="submit" className="rounded-xl px-4 py-2 bg-black text-white">
-        Recherche
-      </button>
-    </form>
-  );
-}
-
 // ─── VehicleSearchPanel / VehicleSearchWidget (icon tabs) ────────────────────
 
 const SEARCH_TABS: { key: SearchTab; label: string; image: string }[] = [
   { key: 'PLATE', label: 'Par Plaque',    image: '/images/plaque.jpeg' },
   { key: 'VEH',   label: 'Par Véhicule',  image: '/images/voiture.png' },
   { key: 'VIN',   label: 'Par VIN',       image: '/images/vin.png' },
-  { key: 'REF',   label: 'Par Référence', image: '/images/pieces-de-voiture-2.png' },
 ];
 
 const ORANGE = '#FF6B00';
 
 function IconNav({ tab, onTabClick }: { tab: SearchTab; onTabClick: (key: SearchTab) => void }) {
   return (
-    <div className="grid grid-cols-4 border-b">
+    <div className="grid grid-cols-3 border-b">
       {SEARCH_TABS.map(({ key, label, image }) => {
         const active = tab === key;
         return (
@@ -371,7 +341,6 @@ export function VehicleSearchPanel({ onFound }: { onFound: (v: SelectedVehicle) 
         {tab === 'PLATE' && <PlateSearch   onFound={onFound} />}
         {tab === 'VEH'   && <VehicleSearch onFound={onFound} />}
         {tab === 'VIN'   && <VinSearch     onFound={onFound} />}
-        {tab === 'REF'   && <RefSearch />}
       </div>
     </div>
   );
@@ -380,8 +349,8 @@ export function VehicleSearchPanel({ onFound }: { onFound: (v: SelectedVehicle) 
 // ─── VehicleSearchWidget (автономний — керує selectedVehicle внутрішньо) ──────
 //
 // Авто вибрано → лише VehicleInfoCard, без IconNav.
-// Авто не вибрано → 4 вкладки + форма активної вкладки.
-// "Змінити авто" → clearVehicle() → повернення до 4 вкладок.
+// Авто не вибрано → 3 вкладки + форма активної вкладки.
+// "Змінити авто" → clearVehicle() → повернення до 3 вкладок.
 
 export function VehicleSearchWidget() {
   const { selectedVehicle, setVehicle } = useVehicle();
@@ -400,7 +369,7 @@ export function VehicleSearchWidget() {
     );
   }
 
-  // ── Авто не вибрано: 4 вкладки + форма ───────────────────────────────────
+  // ── Авто не вибрано: 3 вкладки + форма ───────────────────────────────────
   return (
     <div className="border rounded-2xl overflow-hidden">
       <IconNav tab={tab} onTabClick={setTab} />
@@ -408,7 +377,6 @@ export function VehicleSearchWidget() {
         {tab === 'PLATE' && <PlateSearch   onFound={found('PLATE')} />}
         {tab === 'VEH'   && <VehicleSearch onFound={found('VEH')}   />}
         {tab === 'VIN'   && <VinSearch     onFound={found('VIN')}   />}
-        {tab === 'REF'   && <RefSearch />}
       </div>
     </div>
   );

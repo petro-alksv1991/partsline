@@ -41,7 +41,7 @@ export function HomeInner({ cats, contact }: Props) {
           Trouvez vos pièces
         </h1>
         <p className="text-gray-600 mt-1">
-          EUR • Recherche par immatriculation, VIN, véhicule ou référence
+          EUR • Recherche par immatriculation, VIN ou véhicule
         </p>
         <div className="mt-5 grid gap-6 md:grid-cols-3">
           {/* Віджет пошуку авто */}
