@@ -17,6 +17,7 @@ import {
   getQuantity,
 } from "@/utils/pages/product.helper";
 import type { SimilarProduct } from "@/components/product/ProductAccordion";
+import { preloadPhotos } from "@/lib/preload-photos";
 
 export async function generateMetadata(
   props: {
@@ -113,6 +114,7 @@ export default async function ProductPage(
   const qtyStore = getQuantity(product.quantityStore);
   const brand = extractProductBrand(product.title);
   const sku = product.sku ?? product.code;
+  preloadPhotos(product.images.map((image) => image.url));
   const similarProducts = await findSimilarProducts(
     product,
     discountPercent,

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { DateTimeUtils } from '@/utils/common/date-time.utils';
+import { preloadPhotos } from '@/lib/preload-photos';
 
 type Work = {
   id: number;
@@ -251,6 +252,9 @@ export default function GaragePage() {
         const data = await res.json().catch(() => null);
         if (!res.ok) throw new Error(data?.error || 'Erreur serveur');
         const list: Maintenance[] = data?.maintenances || [];
+        preloadPhotos(
+          list.flatMap((maintenance) => maintenance.works.flatMap((work) => work.images)),
+        );
         setMaintenances(list);
 
         const groups = groupMaintenancesByCar(list);
