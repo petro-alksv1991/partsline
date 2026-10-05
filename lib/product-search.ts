@@ -12,59 +12,104 @@ export async function buildProductSearchWhere(query: string) {
   const qTrim = (query ?? "").trim()
   if (qTrim.length < MIN_QUERY_LEN) return {}
 
-  const normPattern = `%${normalizeCode(qTrim)}%`
-
-  const crossCodeRows = await prisma.$queryRaw<{ id: number }[]>(
-    Prisma.sql`
-      SELECT id
-      FROM   "Product"
-      WHERE  "isActive" = true
-        AND  normalize_code("crossCode") ILIKE ${normPattern}
-    `
-  )
-  const crossCodeIds = crossCodeRows.map((r) => r.id)
+  const norm = normalizeCode(qTrim)
 
   return {
     isActive: true,
     OR: [
       { sku: { contains: qTrim, mode: "insensitive" as const } },
       { code: { contains: qTrim, mode: "insensitive" as const } },
-      { crossCode: { contains: qTrim, mode: "insensitive" as const } },
-      ...(crossCodeIds.length > 0 ? [{ id: { in: crossCodeIds } }] : []),
       { title: { contains: qTrim, mode: "insensitive" as const } },
+      {
+        crossCodes: {
+          some: {
+            OR: [
+              { crossCode: { contains: qTrim, mode: "insensitive" as const } },
+              ...(norm ? [{ normalized: { contains: norm } }] : []),
+            ],
+          },
+        },
+      },
     ],
   }
 }
 
+function storefrontMatchSql(qTrim: string, needle: string | null): Prisma.Sql {
+  const like = `%${qTrim}%`
+  const titleOrCode = Prisma.sql`
+    p."isActive" = true
+    AND (p.title ILIKE ${like} OR p.code ILIKE ${like})
+  `
+  if (!needle) return titleOrCode
+
+  return Prisma.sql`
+    p."isActive" = true
+    AND (
+      p.title ILIKE ${like}
+      OR p.code ILIKE ${like}
+      OR p.id IN (
+        SELECT c."productId"
+        FROM "ProductCrossCode" c
+        WHERE c.normalized LIKE ${"%" + needle + "%"}
+      )
+    )
+  `
+}
+
+const storefrontOrderSql = (qTrim: string) => Prisma.sql`
+  ORDER BY
+    CASE
+      WHEN lower(btrim(coalesce(p.code, ''))) = lower(${qTrim}) THEN 0
+      ELSE 1
+    END,
+    p.title COLLATE "fr-FR-x-icu",
+    p.id
+`
+
 /**
- * Storefront WHERE: active products whose title or code contains the raw
- * query, or whose crossCode matches the normalized needle.
+ * Active products whose title or code contains the raw query, or whose
+ * cross-code rows contain the normalized needle.
  * Returns null when the trimmed query is shorter than 3 characters.
+ * `total` is omitted unless `includeTotal` is set (autocomplete does not need it).
  */
-export async function buildStorefrontSearchWhere(query: string) {
+export async function searchStorefrontProductIds(
+  query: string,
+  limit: number,
+  offset: number,
+  options?: { includeTotal?: boolean },
+): Promise<{ ids: number[]; total: number } | null> {
   const qTrim = (query ?? "").trim()
   if (qTrim.length < STOREFRONT_MIN_QUERY_LEN) return null
 
   const needle = crossCodeNeedle(qTrim)
-  const crossCodeIds = needle
-    ? (
-        await prisma.$queryRaw<{ id: number }[]>(
-          Prisma.sql`
-            SELECT id
-            FROM   "Product"
-            WHERE  "isActive" = true
-              AND  normalize_code("crossCode") ILIKE ${"%" + needle + "%"}
-          `
-        )
-      ).map((r) => r.id)
-    : []
+  const where = storefrontMatchSql(qTrim, needle)
+  const order = storefrontOrderSql(qTrim)
+
+  const idQuery = prisma.$queryRaw<{ id: number }[]>(Prisma.sql`
+    SELECT p.id
+    FROM "Product" p
+    WHERE ${where}
+    ${order}
+    LIMIT ${limit}
+    OFFSET ${offset}
+  `)
+
+  if (!options?.includeTotal) {
+    const rows = await idQuery
+    return { ids: rows.map((row) => row.id), total: 0 }
+  }
+
+  const [rows, countRows] = await Promise.all([
+    idQuery,
+    prisma.$queryRaw<{ n: number }[]>(Prisma.sql`
+      SELECT count(*)::int AS n
+      FROM "Product" p
+      WHERE ${where}
+    `),
+  ])
 
   return {
-    isActive: true,
-    OR: [
-      { title: { contains: qTrim, mode: "insensitive" as const } },
-      { code: { contains: qTrim, mode: "insensitive" as const } },
-      ...(crossCodeIds.length > 0 ? [{ id: { in: crossCodeIds } }] : []),
-    ],
+    ids: rows.map((row) => row.id),
+    total: Number(countRows[0]?.n ?? 0),
   }
 }

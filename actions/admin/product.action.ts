@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
+import { serializeCrossCodes, toCrossCodeRecords } from "@/lib/cross-codes";
 
 const schema = z.object({
   title: z.string({ message: "Поле обовязкове назва" }).trim(),
@@ -41,15 +42,23 @@ export async function getCategoriesForProduct() {
 export async function getProductById(id: number) {
   const product = await prisma.product.findUnique({
     where: { id },
-    include: { category: { include: { parent: true } }, images: true },
+    include: {
+      category: { include: { parent: true } },
+      images: true,
+      crossCodes: { orderBy: { id: "asc" } },
+    },
   });
 
   if (!product) {
     return product;
   }
 
-  const safeProduct = { ...product, price: product.price.toNumber() };
-  return safeProduct;
+  const { crossCodes, ...rest } = product;
+  return {
+    ...rest,
+    price: product.price.toNumber(),
+    crossCode: serializeCrossCodes(crossCodes),
+  };
 }
 
 export async function createProduct(
@@ -98,7 +107,6 @@ export async function createProduct(
         quantityStock: quantityStockParse,
         quantityStore: quantityStoreParse,
         code,
-        crossCode,
         description,
         longDescription,
         categoryId,
@@ -108,6 +116,7 @@ export async function createProduct(
             data: urlsConvert,
           },
         },
+        crossCodes: { create: toCrossCodeRecords(crossCode) },
       },
     });
     log.info({ result: { title, slug, categoryId } }, 'Product created');
@@ -171,7 +180,6 @@ export async function updateProduct(
         quantityStock: quantityStockParse,
         quantityStore: quantityStoreParse,
         code,
-        crossCode,
         description,
         longDescription,
         categoryId,
@@ -181,6 +189,10 @@ export async function updateProduct(
           createMany: {
             data: urlsConvert,
           },
+        },
+        crossCodes: {
+          deleteMany: {},
+          create: toCrossCodeRecords(crossCode),
         },
       },
     });

@@ -16,6 +16,7 @@ import {
   extractProductBrand,
   getQuantity,
 } from "@/utils/pages/product.helper";
+import { serializeCrossCodes } from "@/lib/cross-codes";
 import type { SimilarProduct } from "@/components/product/ProductAccordion";
 import { preloadPhotos } from "@/lib/preload-photos";
 
@@ -78,6 +79,7 @@ export default async function ProductPage(
     include: {
       images: true,
       category: { include: { parent: true } },
+      crossCodes: { orderBy: { id: "asc" } },
     },
   });
 
@@ -240,7 +242,7 @@ export default async function ProductPage(
 
           <ProductAccordion
             description={product.description}
-            crossCode={product.crossCode}
+            crossCode={serializeCrossCodes(product.crossCodes)}
             similarProducts={similarProducts}
           />
         </div>

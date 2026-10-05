@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { buildStorefrontSearchWhere } from "@/lib/product-search";
-import { compareStorefrontProducts } from "@/lib/storefront-search";
+import { searchStorefrontProductIds } from "@/lib/product-search";
 
 export const runtime = "nodejs";
 
@@ -16,27 +15,28 @@ export async function GET(req: Request) {
   }
 
   try {
-    const where = await buildStorefrontSearchWhere(q);
-    if (!where) {
+    const found = await searchStorefrontProductIds(q, AUTOCOMPLETE_LIMIT, 0);
+    if (!found || found.ids.length === 0) {
       return NextResponse.json({ items: [] }, { headers: { "Cache-Control": "no-store" } });
     }
 
-    const items = await prisma.product.findMany({
-      where,
+    const rows = await prisma.product.findMany({
+      where: { id: { in: found.ids } },
       select: {
         id: true,
         title: true,
         slug: true,
         sku: true,
         code: true,
-        images: { select: { url: true }, take: 1 },
+        images: { select: { url: true }, take: 1, orderBy: { position: "asc" } },
       },
     });
 
-    items.sort((a, b) => compareStorefrontProducts(a, b, q));
+    const order = new Map(found.ids.map((id, index) => [id, index]));
+    rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
 
     return NextResponse.json(
-      { items: items.slice(0, AUTOCOMPLETE_LIMIT) },
+      { items: rows },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (e: unknown) {

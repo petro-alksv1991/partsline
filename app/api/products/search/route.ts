@@ -15,6 +15,7 @@ export async function GET(req: Request) {
 
   const idFilter =
     /^\d+$/.test(q) ? [{ id: Number(q) }] : [];
+  const crossNorm = q.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
   try {
     const products = await prisma.product.findMany({
@@ -23,7 +24,12 @@ export async function GET(req: Request) {
           ...idFilter,
           { title:     { contains: q, mode: 'insensitive' } },
           { code:      { contains: q, mode: 'insensitive' } },
-          { crossCode: { contains: q, mode: 'insensitive' } },
+          { crossCodes: { some: {
+            OR: [
+              { crossCode: { contains: q, mode: 'insensitive' } },
+              ...(crossNorm ? [{ normalized: { contains: crossNorm } }] : []),
+            ],
+          } } },
           { sku:       { contains: q, mode: 'insensitive' } },
         ],
       },
