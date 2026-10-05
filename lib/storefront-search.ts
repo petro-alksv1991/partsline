@@ -4,7 +4,7 @@ import { normalizeRef } from "./matching/normalizeRef"
 export const STOREFRONT_MIN_QUERY_LEN = 3
 
 /**
- * Needle for `normalize_code("crossCode") ILIKE`.
+ * Needle for cross-code search (`ProductCrossCode.normalized LIKE`).
  * Returns null when fewer than 3 alphanumeric characters remain, so a query
  * like ".a." does not match every cross-code that contains "A".
  */

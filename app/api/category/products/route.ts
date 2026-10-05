@@ -6,7 +6,6 @@ import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { isUniversalCategory } from '@/lib/matching/universal';
-import { crossCodeMatches } from '@/lib/matching/vehicle-oem';
 import { readVehicleOemSet } from '@/lib/matching/vehicle-oem-cache';
 
 export const runtime = 'nodejs';
@@ -25,7 +24,6 @@ const PRODUCT_SELECT = {
   price:         true,
   quantityStore: true,
   quantityStock: true,
-  // crossCode chargé à part : colonne lourde, lue seulement pour le filtre OEM de cette catégorie.
   images: { select: { url: true }, take: 1, orderBy: { position: 'asc' as const } },
 } as const;
 
@@ -87,14 +85,15 @@ export async function GET(req: NextRequest) {
     ]);
 
     const ids = allInCategory.map(p => p.id);
-    const crossRows = ids.length
-      ? await prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true, crossCode: true } })
+    const oemNumbers = [...oem.numbers];
+    const crossRows = ids.length && oemNumbers.length
+      ? await prisma.productCrossCode.findMany({
+          where: { productId: { in: ids }, codeNorm: { in: oemNumbers } },
+          select: { productId: true },
+        })
       : [];
-    const crossById = new Map(crossRows.map(r => [r.id, r.crossCode]));
-
-    const matched = allInCategory.filter(p =>
-      crossCodeMatches(crossById.get(p.id) ?? null, oem.numbers),
-    );
+    const matchedIds = new Set(crossRows.map(r => r.productId));
+    const matched = allInCategory.filter(p => matchedIds.has(p.id));
 
     const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
     const discountPct = discount?.percent ?? 0;

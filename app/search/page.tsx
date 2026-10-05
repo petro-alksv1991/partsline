@@ -1,7 +1,7 @@
 import BreadCrumbs from "@/components/common/BreadCrumbs";
 import { prisma } from "@/lib/prisma";
-import { buildStorefrontSearchWhere } from "@/lib/product-search";
-import { compareStorefrontProducts, STOREFRONT_MIN_QUERY_LEN } from "@/lib/storefront-search";
+import { searchStorefrontProductIds } from "@/lib/product-search";
+import { STOREFRONT_MIN_QUERY_LEN } from "@/lib/storefront-search";
 import Image from "next/image";
 import Link from "next/link";
 import { ShoppingCart } from "lucide-react";
@@ -80,16 +80,25 @@ export default async function SearchPage(props: {
 
   try {
     if (hasQuery) {
-      const where = await buildStorefrontSearchWhere(q);
-      const rows = where
-        ? await prisma.product.findMany({ where, select: SEARCH_SELECT }) as SearchProduct[]
-        : [];
+      const found = await searchStorefrontProductIds(
+        q,
+        SEARCH_PAGE_SIZE,
+        (currentPage - 1) * SEARCH_PAGE_SIZE,
+        { includeTotal: true },
+      );
 
-      rows.sort((a, b) => compareStorefrontProducts(a, b, q));
-
-      totalCount = rows.length;
+      totalCount = found?.total ?? 0;
       totalPages = Math.max(1, Math.ceil(totalCount / SEARCH_PAGE_SIZE));
-      products   = rows.slice((currentPage - 1) * SEARCH_PAGE_SIZE, currentPage * SEARCH_PAGE_SIZE);
+
+      if (found && found.ids.length > 0) {
+        const rows = await prisma.product.findMany({
+          where: { id: { in: found.ids } },
+          select: SEARCH_SELECT,
+        }) as SearchProduct[];
+        const order = new Map(found.ids.map((id, index) => [id, index]));
+        rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+        products = rows;
+      }
     }
   } catch (e: unknown) {
     errorMsg = e instanceof Error ? e.message : "Erreur de recherche.";

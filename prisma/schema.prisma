@@ -31,7 +31,6 @@ model Product {
   createdAt        DateTime               @default(now())
   isActive         Boolean                @default(true)
   code             String?
-  crossCode        String?
   price            Decimal                @db.Decimal(10, 2)
   title            String
   updatedAt        DateTime               @updatedAt
@@ -46,6 +45,25 @@ model Product {
   invoiceItems     InvoiceItem[]
   repairOrderParts RepairOrderPart[]
   productSaleItems ProductSaleItem[]
+  crossCodes       ProductCrossCode[]
+}
+
+/// One OE / cross reference, stored as in the old Product.crossCode field.
+model ProductCrossCode {
+  id         Int     @id @default(autoincrement())
+  productId  Int
+  /// Original fragment, for example "MANN-FILTER: WK 6044".
+  crossCode  String
+  /// Reference only, A-Z0-9, for exact OEM matching.
+  codeNorm   String  @default("")
+  /// Whole fragment without separators, for substring search.
+  normalized String  @default("")
+  product    Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([codeNorm])
+  @@index([crossCode(ops: raw("gin_trgm_ops"))], type: Gin, map: "ProductCrossCode_crossCode_trgm_idx")
+  @@index([normalized(ops: raw("gin_trgm_ops"))], type: Gin, map: "ProductCrossCode_normalized_trgm_idx")
 }
 
 model ProductImage {
