@@ -1,10 +1,30 @@
 import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = String(Number(process.env.PORT || 3000));
 const hostname = '0.0.0.0';
+const buildIdPath = path.join(root, '.next', 'BUILD_ID');
+
+function hasSuccessfulBuild() {
+  if (!existsSync(buildIdPath)) return false;
+  try {
+    return readFileSync(buildIdPath, 'utf8').trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
+if (!hasSuccessfulBuild()) {
+  console.error(
+    'Next.js build is missing or incomplete (.next/BUILD_ID). Migrations were not run and Next.js was not started.',
+  );
+  process.exit(1);
+}
+
+console.log('Next.js build found');
 
 function runNode(script, args) {
   return spawn(process.execPath, [script, ...args], {
