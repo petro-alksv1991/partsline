@@ -1,68 +1,110 @@
-"use client";
+"use client"
 
-import Message from "@/components/common/message/Message";
-import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
-import { useState, useTransition } from "react";
+import { useTransition } from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { z } from "zod"
+import { toast } from "sonner"
+import { Lock, LockKeyhole } from "lucide-react"
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  ProfileFormCard,
+  ProfileIconInput,
+  ProfileSaveButton,
+} from "@/components/account/profile-section"
+import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate"
 
-applyGoogleTranslateFix();
+applyGoogleTranslateFix()
 
-export default function ChangePasswordForm({ handleAction }) {
-  const [isPending, startTransition] = useTransition();
-  const [message, setMessage] = useState(null);
+const passwordSchema = z
+  .object({
+    password: z.string().min(1, "Mot de passe requis"),
+    confirmPassword: z.string().min(1, "Confirmation du mot de passe requis"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Les mots de passe ne correspondent pas",
+    path: ["confirmPassword"],
+  })
 
-  function onSubmit(formData: FormData) {
-    setMessage(null);
+export type PasswordFormValues = z.infer<typeof passwordSchema>
+
+export type PasswordActionResult = {
+  success?: boolean
+  message?: string
+}
+
+type Props = {
+  action: (data: PasswordFormValues) => Promise<PasswordActionResult>
+}
+
+export default function ChangePasswordForm({ action }: Props) {
+  const [isPending, startTransition] = useTransition()
+
+  const form = useForm<PasswordFormValues>({
+    resolver: zodResolver(passwordSchema),
+    defaultValues: {
+      password: "",
+      confirmPassword: "",
+    },
+  })
+
+  const onSubmit = form.handleSubmit((data) => {
     startTransition(async () => {
-      const result = await handleAction(formData);
-      setMessage(result);
-    });
-  }
+      const result = await action(data)
+      if (result.success) {
+        form.reset()
+        toast.success(result.message ?? "Mot de passe mis à jour avec succès")
+      } else if (result.message) {
+        toast.error(result.message)
+      }
+    })
+  })
+
+  const { errors } = form.formState
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6 max-w-lg">
-      <h2 className="text-xl font-semibold text-gray-900 mb-5">
-        Changer le mot de passe
-      </h2>
+    <ProfileFormCard
+      icon={Lock}
+      title="Mot de passe"
+      description="Choisissez un nouveau mot de passe"
+    >
+      <form onSubmit={onSubmit} className="flex flex-col gap-5">
+        <FieldGroup>
+          <Field data-invalid={!!errors.password || undefined}>
+            <FieldLabel htmlFor="account-new-password">
+              Nouveau mot de passe <span className="text-destructive">*</span>
+            </FieldLabel>
+            <ProfileIconInput
+              id="account-new-password"
+              type="password"
+              icon={Lock}
+              autoComplete="new-password"
+              aria-invalid={!!errors.password || undefined}
+              {...form.register("password")}
+            />
+            <FieldError errors={errors.password ? [{ message: errors.password.message }] : undefined} />
+          </Field>
 
-      {message && (
-        <div className="mb-4">
-          <Message message={message?.message} severity={message?.status} />
-        </div>
-      )}
+          <Field data-invalid={!!errors.confirmPassword || undefined}>
+            <FieldLabel htmlFor="account-confirm-new-password">
+              Confirmer le mot de passe <span className="text-destructive">*</span>
+            </FieldLabel>
+            <ProfileIconInput
+              id="account-confirm-new-password"
+              type="password"
+              icon={LockKeyhole}
+              autoComplete="new-password"
+              aria-invalid={!!errors.confirmPassword || undefined}
+              {...form.register("confirmPassword")}
+            />
+            <FieldError
+              errors={errors.confirmPassword ? [{ message: errors.confirmPassword.message }] : undefined}
+            />
+          </Field>
+        </FieldGroup>
 
-      <form action={onSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Nouveau mot de passe
-          </label>
-          <input
-            type="password"
-            name="account-new-password"
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Confirmer le mot de passe
-          </label>
-          <input
-            type="password"
-            name="account-confirm-new-password"
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          />
-        </div>
-
-        <button
-          type="submit"
-          className="btn btn-primary min-w-32 justify-center"
-        >
-          {isPending ? (
-            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-          ) : (
-            <span>Enregistrer</span>
-          )}
-        </button>
+        <ProfileSaveButton pending={isPending} />
       </form>
-    </div>
-  );
+    </ProfileFormCard>
+  )
 }

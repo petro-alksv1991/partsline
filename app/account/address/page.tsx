@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import logger from '@/lib/logger';
 import { AddressForm, type AddressFormValues, type AddressActionResult } from './AddressForm';
+import { ProfileSection } from '@/components/account/profile-section';
 
 async function saveAddress(data: AddressFormValues): Promise<AddressActionResult> {
   'use server';
@@ -75,15 +76,17 @@ export default async function AddressPage() {
   });
 
   return (
-    <AddressForm
-      action={saveAddress}
-      address={{
-        country: addr?.country,
-        street: addr?.street,
-        house: addr?.house,
-        zip: addr?.zip,
-        city: addr?.city,
-      }}
-    />
+    <ProfileSection>
+      <AddressForm
+        action={saveAddress}
+        address={{
+          country: addr?.country,
+          street: addr?.street,
+          house: addr?.house,
+          zip: addr?.zip,
+          city: addr?.city,
+        }}
+      />
+    </ProfileSection>
   );
 }

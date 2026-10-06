@@ -5,11 +5,13 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { toast } from "sonner"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Building2, Globe, Hash, Home, MapPin } from "lucide-react"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Spinner } from "@/components/ui/spinner"
+import {
+  ProfileFormCard,
+  ProfileIconInput,
+  ProfileSaveButton,
+} from "@/components/account/profile-section"
 
 export const addressSchema = z.object({
   livr_pays: z.string().min(1, "Le pays est requis"),
@@ -63,91 +65,91 @@ export function AddressForm({ action, address }: Props) {
   const { errors } = form.formState
 
   return (
-    <Card className="max-w-lg">
-      <CardHeader>
-        <CardTitle>Adresse de livraison</CardTitle>
-      </CardHeader>
-      <form onSubmit={onSubmit}>
-        <CardContent>
-          <FieldGroup>
-            <Field data-invalid={!!errors.livr_pays || undefined}>
-              <FieldLabel htmlFor="livr_pays">
-                Territoire <span className="text-destructive">*</span>
-              </FieldLabel>
-              <Input
-                id="livr_pays"
-                placeholder="France"
-                autoComplete="off"
-                aria-invalid={!!errors.livr_pays || undefined}
-                {...form.register("livr_pays")}
-              />
-              <FieldError errors={errors.livr_pays ? [{ message: errors.livr_pays.message }] : undefined} />
-            </Field>
+    <ProfileFormCard
+      icon={MapPin}
+      title="Adresse"
+      description="Mettez à jour votre adresse de livraison"
+    >
+      <form onSubmit={onSubmit} className="flex flex-col gap-5">
+        <FieldGroup>
+          <Field data-invalid={!!errors.livr_pays || undefined}>
+            <FieldLabel htmlFor="livr_pays">
+              Territoire <span className="text-destructive">*</span>
+            </FieldLabel>
+            <ProfileIconInput
+              id="livr_pays"
+              icon={Globe}
+              placeholder="France"
+              autoComplete="off"
+              aria-invalid={!!errors.livr_pays || undefined}
+              {...form.register("livr_pays")}
+            />
+            <FieldError errors={errors.livr_pays ? [{ message: errors.livr_pays.message }] : undefined} />
+          </Field>
 
-            <Field data-invalid={!!errors.street || undefined}>
-              <FieldLabel htmlFor="street">
-                Rue <span className="text-destructive">*</span>
-              </FieldLabel>
-              <Input
-                id="street"
-                placeholder="Rue Gay-Lussac"
-                autoComplete="off"
-                aria-invalid={!!errors.street || undefined}
-                {...form.register("street")}
-              />
-              <FieldError errors={errors.street ? [{ message: errors.street.message }] : undefined} />
-            </Field>
+          <Field data-invalid={!!errors.street || undefined}>
+            <FieldLabel htmlFor="street">
+              Rue <span className="text-destructive">*</span>
+            </FieldLabel>
+            <ProfileIconInput
+              id="street"
+              icon={MapPin}
+              placeholder="Rue Gay-Lussac"
+              autoComplete="off"
+              aria-invalid={!!errors.street || undefined}
+              {...form.register("street")}
+            />
+            <FieldError errors={errors.street ? [{ message: errors.street.message }] : undefined} />
+          </Field>
 
-            <Field data-invalid={!!errors.house || undefined}>
-              <FieldLabel htmlFor="house">
-                Numéro de maison <span className="text-destructive">*</span>
-              </FieldLabel>
-              <Input
-                id="house"
-                placeholder="17"
-                autoComplete="off"
-                aria-invalid={!!errors.house || undefined}
-                {...form.register("house")}
-              />
-              <FieldError errors={errors.house ? [{ message: errors.house.message }] : undefined} />
-            </Field>
+          <Field data-invalid={!!errors.house || undefined}>
+            <FieldLabel htmlFor="house">
+              Numéro de maison <span className="text-destructive">*</span>
+            </FieldLabel>
+            <ProfileIconInput
+              id="house"
+              icon={Home}
+              placeholder="17"
+              autoComplete="off"
+              aria-invalid={!!errors.house || undefined}
+              {...form.register("house")}
+            />
+            <FieldError errors={errors.house ? [{ message: errors.house.message }] : undefined} />
+          </Field>
 
-            <Field data-invalid={!!errors.livr_cp || undefined}>
-              <FieldLabel htmlFor="livr_cp">
-                Code ZIP <span className="text-destructive">*</span>
-              </FieldLabel>
-              <Input
-                id="livr_cp"
-                placeholder="95500"
-                autoComplete="off"
-                aria-invalid={!!errors.livr_cp || undefined}
-                {...form.register("livr_cp")}
-              />
-              <FieldError errors={errors.livr_cp ? [{ message: errors.livr_cp.message }] : undefined} />
-            </Field>
+          <Field data-invalid={!!errors.livr_cp || undefined}>
+            <FieldLabel htmlFor="livr_cp">
+              Code ZIP <span className="text-destructive">*</span>
+            </FieldLabel>
+            <ProfileIconInput
+              id="livr_cp"
+              icon={Hash}
+              placeholder="95500"
+              autoComplete="off"
+              aria-invalid={!!errors.livr_cp || undefined}
+              {...form.register("livr_cp")}
+            />
+            <FieldError errors={errors.livr_cp ? [{ message: errors.livr_cp.message }] : undefined} />
+          </Field>
 
-            <Field data-invalid={!!errors.livr_ville || undefined}>
-              <FieldLabel htmlFor="livr_ville">
-                Localité <span className="text-destructive">*</span>
-              </FieldLabel>
-              <Input
-                id="livr_ville"
-                placeholder="Gonesse"
-                autoComplete="off"
-                aria-invalid={!!errors.livr_ville || undefined}
-                {...form.register("livr_ville")}
-              />
-              <FieldError errors={errors.livr_ville ? [{ message: errors.livr_ville.message }] : undefined} />
-            </Field>
-          </FieldGroup>
-        </CardContent>
-        <CardFooter className="border-t-0 bg-transparent">
-          <Button type="submit" disabled={isPending} className="min-w-32">
-            {isPending && <Spinner data-icon="inline-start" />}
-            Enregistrer
-          </Button>
-        </CardFooter>
+          <Field data-invalid={!!errors.livr_ville || undefined}>
+            <FieldLabel htmlFor="livr_ville">
+              Localité <span className="text-destructive">*</span>
+            </FieldLabel>
+            <ProfileIconInput
+              id="livr_ville"
+              icon={Building2}
+              placeholder="Gonesse"
+              autoComplete="off"
+              aria-invalid={!!errors.livr_ville || undefined}
+              {...form.register("livr_ville")}
+            />
+            <FieldError errors={errors.livr_ville ? [{ message: errors.livr_ville.message }] : undefined} />
+          </Field>
+        </FieldGroup>
+
+        <ProfileSaveButton pending={isPending} />
       </form>
-    </Card>
+    </ProfileFormCard>
   )
 }
