@@ -29,6 +29,12 @@ const BANNERS = [
     width: 1533,
     height: 760,
   },
+  {
+    src: "/images/banners/baner_4.jpg",
+    alt: "Promotion Partsline 3",
+    width: 1983,
+    height: 793,
+  },
 ] as const;
 
 const AUTOPLAY_INTERVAL_MS = 8_000;
