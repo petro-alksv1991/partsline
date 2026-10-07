@@ -37,7 +37,7 @@ export function ProfileSection({ children }: { children: React.ReactNode }) {
               key={tab.href}
               href={tab.href}
               className={cn(
-                "relative flex flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-4 text-center text-xs font-medium shadow-sm transition-colors sm:text-sm",
+                "flex flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-4 text-center text-xs font-medium shadow-sm transition-colors sm:text-sm",
                 active
                   ? "border-red-200 bg-red-50 text-brand-red"
                   : "border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
@@ -45,9 +45,6 @@ export function ProfileSection({ children }: { children: React.ReactNode }) {
             >
               <Icon className="size-5" />
               <span className="leading-tight">{tab.label}</span>
-              {active && (
-                <span className="absolute inset-x-4 bottom-0 h-0.5 rounded-full bg-brand-red" />
-              )}
             </Link>
           )
         })}
