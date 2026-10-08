@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
@@ -8,9 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import {
   Calendar,
-  CalendarClock,
   Car,
-  ChevronDown,
   ChevronRight,
   ClipboardList,
   LogOut,
@@ -39,10 +36,8 @@ const profileHref = "/account/vehicles";
 
 const profileHrefs = ["/account/vehicles", "/account/address", "/account/password"];
 
-const appointmentLinks: NavLink[] = [
-  { href: "/account/make-appointment", label: "Prendre rendez-vous", icon: Calendar },
-  { href: "/account/appointments", label: "Mes rendez-vous", icon: CalendarClock },
-];
+const appointmentHref = "/account/make-appointment";
+const appointmentHrefs = [appointmentHref, "/account/appointments"];
 
 function MobileTab({
   label,
@@ -143,13 +138,8 @@ export default function AccountLayout({
 }) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const appointmentActive = appointmentLinks.some(({ href }) => pathname === href);
+  const appointmentActive = appointmentHrefs.includes(pathname);
   const profileActive = profileHrefs.includes(pathname);
-  const [appointmentMenuOpen, setAppointmentMenuOpen] = useState(appointmentActive);
-
-  useEffect(() => {
-    setAppointmentMenuOpen(appointmentActive);
-  }, [pathname, appointmentActive]);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -173,28 +163,11 @@ export default function AccountLayout({
                 active={pathname === garageLink.href}
               />
               <SidebarItem
+                href={appointmentHref}
                 label="Rendez-vous"
                 icon={Calendar}
                 active={appointmentActive}
-                onClick={() => setAppointmentMenuOpen((open) => !open)}
-                trailing={
-                  <ChevronDown
-                    className={cn(
-                      "size-4 shrink-0 transition-transform",
-                      appointmentMenuOpen && "rotate-180"
-                    )}
-                  />
-                }
               />
-              {appointmentMenuOpen &&
-                appointmentLinks.map((item) => (
-                  <SidebarItem
-                    key={item.href}
-                    {...item}
-                    nested
-                    active={pathname === item.href}
-                  />
-                ))}
               <SidebarItem {...ordersLink} active={pathname === ordersLink.href} />
               <SidebarItem
                 href={profileHref}
@@ -219,7 +192,7 @@ export default function AccountLayout({
           </div>
         </aside>
 
-        <main className={cn("min-w-0 flex-1 pb-24 md:pb-0", appointmentMenuOpen && "max-md:pb-40")}>
+        <main className="min-w-0 flex-1 pb-24 md:pb-0">
           {children}
         </main>
       </div>
@@ -228,29 +201,6 @@ export default function AccountLayout({
         className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_12px_rgba(0,0,0,0.06)] md:hidden"
         data-account-nav
       >
-        {appointmentMenuOpen && (
-          <div className="grid grid-cols-2 gap-2 border-b border-gray-200 px-3 py-2">
-            {appointmentLinks.map((item) => {
-              const active = pathname === item.href;
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "flex items-center justify-center gap-2 rounded-xl border px-2 py-2.5 text-xs font-medium",
-                    active
-                      ? "border-red-200 bg-red-50 text-brand-red"
-                      : "border-gray-200 bg-white text-gray-600"
-                  )}
-                >
-                  <Icon className="size-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        )}
         <div className="flex h-16 items-stretch">
           <MobileTab
             href={garageLink.href}
@@ -259,10 +209,10 @@ export default function AccountLayout({
             active={pathname === garageLink.href}
           />
           <MobileTab
+            href={appointmentHref}
             label="Rendez-vous"
             icon={Calendar}
-            active={appointmentActive || appointmentMenuOpen}
-            onClick={() => setAppointmentMenuOpen((open) => !open)}
+            active={appointmentActive}
           />
           <MobileTab
             href={ordersLink.href}

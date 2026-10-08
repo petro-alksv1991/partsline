@@ -5,10 +5,6 @@ import { cn } from '@/lib/utils';
 import type { ServiceTypeItem } from '@/actions/appointment.action';
 import { MAX_APPOINTMENT_SERVICE_TYPES } from '@/utils/common/service-type.utils';
 
-function isOtherService(name: string): boolean {
-  return /autre|other/.test(name.toLowerCase());
-}
-
 type ServiceSelectionProps = {
   serviceTypes: ServiceTypeItem[];
   selectedServiceIds: number[];
@@ -37,23 +33,29 @@ export function ServiceSelection({
   };
 
   return (
-    <section className="flex flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-6">
-      <h3 className="mb-1 text-base font-bold text-gray-900 sm:text-lg">
-        1. Choisissez les services
-      </h3>
-      <p className="mb-3 text-sm text-gray-600 sm:mb-4">
-        Jusqu&apos;à {MAX_APPOINTMENT_SERVICE_TYPES} services ({selectedCount}/
-        {MAX_APPOINTMENT_SERVICE_TYPES})
-      </p>
+    <section className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h3 className="text-[15px] leading-tight font-bold whitespace-nowrap text-gray-900">
+            1. Choisissez les services
+          </h3>
+          <p className="text-sm text-gray-500">
+            Jusqu&apos;à {MAX_APPOINTMENT_SERVICE_TYPES} services ({selectedCount}/
+            {MAX_APPOINTMENT_SERVICE_TYPES})
+          </p>
+        </div>
+        <span className="shrink-0 rounded-md bg-[#FDE8E8] px-2.5 py-1 text-xs font-semibold text-brand-red">
+          Sélectionnés : {selectedCount}/{MAX_APPOINTMENT_SERVICE_TYPES}
+        </span>
+      </div>
 
       {serviceTypes.length === 0 ? (
         <p className="text-sm text-gray-500">Aucun service disponible pour le moment.</p>
       ) : (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
+        <div className="flex flex-col gap-2">
           {serviceTypes.map((service) => {
             const isSelected = selectedServiceIds.includes(service.id);
             const isDisabled = !isSelected && isMaxReached;
-            const fullWidth = isOtherService(service.name);
 
             return (
               <button
@@ -63,24 +65,31 @@ export function ServiceSelection({
                 disabled={isDisabled}
                 aria-pressed={isSelected}
                 className={cn(
-                  'flex w-full min-h-11 items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors active:scale-[0.99] sm:min-h-0 sm:px-4 sm:py-3.5',
-                  fullWidth && 'sm:col-span-2',
+                  'flex w-full min-h-12 items-center gap-3 rounded-xl border bg-white px-3.5 py-3 text-left transition-colors',
                   isSelected
                     ? 'border-brand-red bg-red-50'
-                    : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50',
-                  isDisabled && 'cursor-not-allowed opacity-50 hover:border-gray-200 hover:bg-white',
+                    : 'border-gray-200 hover:border-gray-300',
+                  isDisabled && 'cursor-not-allowed opacity-50 hover:border-gray-200',
                 )}
               >
-                <p className="min-w-0 flex-1 text-sm font-semibold leading-snug text-gray-900">
+                <span className="min-w-0 flex-1 text-sm font-semibold text-gray-900">
                   {service.name}
-                </p>
-
+                </span>
                 <ChevronRight
                   className={cn(
                     'size-4 shrink-0',
                     isSelected ? 'text-brand-red' : 'text-gray-400',
                   )}
                 />
+                <span
+                  aria-hidden
+                  className={cn(
+                    'flex size-5 shrink-0 items-center justify-center rounded-full border-2',
+                    isSelected ? 'border-brand-red' : 'border-gray-300',
+                  )}
+                >
+                  {isSelected && <span className="size-2.5 rounded-full bg-brand-red" />}
+                </span>
               </button>
             );
           })}

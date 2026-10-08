@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
@@ -15,6 +15,7 @@ import {
   toBookedSlots,
 } from '@/components/account/make-appointment/date-time-selection';
 import { CustomerInfoForm } from '@/components/account/make-appointment/customer-info-form';
+import { SelectedServicesNotice } from '@/components/account/make-appointment/selected-services-notice';
 import { cn } from '@/lib/utils';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -60,6 +61,10 @@ export function GuestAppointmentForm({
   );
   const selectedServiceNames = joinServiceTypeNames(selectedServices);
   const canProceedFromStep2 = isDateTimeStepComplete(selectedDate, selectedTime, bookedSlots);
+
+  useEffect(() => {
+    document.getElementById('page-scroll')?.scrollTo({ top: 0 });
+  }, [step]);
 
   const handleDateChange = (date: Date) => {
     setSelectedDate(date);
@@ -161,12 +166,7 @@ export function GuestAppointmentForm({
 
           {step === 2 && (
             <>
-              {selectedServiceNames && (
-                <p className="text-sm leading-snug text-gray-600">
-                  {selectedServices.length > 1 ? 'Services sélectionnés' : 'Service sélectionné'} :{' '}
-                  <span className="font-semibold text-gray-900">{selectedServiceNames}</span>
-                </p>
-              )}
+              <SelectedServicesNotice names={selectedServiceNames} />
 
               <DateTimeSelection
                 selectedDate={selectedDate}

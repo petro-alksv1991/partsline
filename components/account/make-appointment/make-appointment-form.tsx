@@ -13,6 +13,7 @@ import {
 } from '@/components/account/make-appointment/date-time-selection';
 import { CustomerInfoForm } from '@/components/account/make-appointment/customer-info-form';
 import { ConfirmationStep } from '@/components/account/make-appointment/confirmation-step';
+import { SelectedServicesNotice } from '@/components/account/make-appointment/selected-services-notice';
 import { UpcomingAppointmentsNotice } from '@/components/account/make-appointment/upcoming-appointments-notice';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -152,6 +153,10 @@ export function MakeAppointmentForm({
       localStorage.removeItem(PENDING_APPOINTMENT_STORAGE_KEY);
     });
   }, [applyPendingAppointment, initialPendingAppointment]);
+
+  useEffect(() => {
+    document.getElementById('page-scroll')?.scrollTo({ top: 0 });
+  }, [step]);
 
   useEffect(() => {
     if (step !== 4 || !pendingAppointment || pendingAppointment.status !== null) {
@@ -296,6 +301,13 @@ export function MakeAppointmentForm({
     <div className="flex flex-col gap-4 sm:gap-6">
       <UpcomingAppointmentsNotice appointments={visibleUpcomingAppointments} />
 
+      <div className="flex flex-col items-center gap-1 px-2 text-center">
+        <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">Prendre rendez-vous</h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-gray-500 sm:text-base">
+          Réservez un créneau pour l&apos;entretien ou la réparation de votre véhicule.
+        </p>
+      </div>
+
       <AppointmentStepper currentStep={step} />
 
       <div className="flex flex-col gap-4">
@@ -310,12 +322,7 @@ export function MakeAppointmentForm({
 
           {step === 2 && (
             <>
-              {selectedServiceNames && (
-                <p className="text-sm leading-snug text-gray-600">
-                  {selectedServices.length > 1 ? 'Services sélectionnés' : 'Service sélectionné'} :{' '}
-                  <span className="font-semibold text-gray-900">{selectedServiceNames}</span>
-                </p>
-              )}
+              <SelectedServicesNotice names={selectedServiceNames} />
 
               <DateTimeSelection
                 selectedDate={selectedDate}
