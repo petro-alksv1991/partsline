@@ -4,20 +4,31 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import GalleryOverview from '@/components/product/GalleryOverview';
+import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 import {
-  Car,
   Calendar,
-  Gauge,
+  Car,
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
-  CheckCircle2,
-  Info,
+  ChevronUp,
+  Gauge,
+  ImageIcon,
   Phone,
+  Wrench,
 } from 'lucide-react';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { DateTimeUtils } from '@/utils/common/date-time.utils';
 import { preloadPhotos } from '@/lib/preload-photos';
+
+const PHONES = [
+  { href: 'tel:+33780400612', label: '+33 7 80 40 06 12' },
+  { href: 'tel:+33666049553', label: '+33 6 66 04 95 53' },
+] as const;
+
+const VISIBLE_PHOTOS = 4;
 
 type Work = {
   id: number;
@@ -61,6 +72,17 @@ function formatMaintenanceDate(value: string) {
   return DateTimeUtils.formatDate(value);
 }
 
+function formatMileage(mileage: number) {
+  const grouped = new Intl.NumberFormat('fr-FR')
+    .format(mileage)
+    .replace(/[\u202f\u00a0]/g, ' ');
+  return `${grouped} km`;
+}
+
+function entretienLabel(count: number) {
+  return `${count} ${count > 1 ? 'entretiens' : 'entretien'}`;
+}
+
 function groupMaintenancesByCar(maintenances: Maintenance[]): CarGroup[] {
   const map = new Map<string, CarGroup>();
 
@@ -92,267 +114,284 @@ function groupMaintenancesByCar(maintenances: Maintenance[]): CarGroup[] {
   }));
 }
 
-function MaintenanceWorkItem({ work }: { work: Work }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const interventionLines = getWorkInterventionLines(work.description);
-  const partDetailLines = getDescriptionLines(work.description).filter(isPartDetailLine);
-  const galleryId = `work-${work.id}`;
-
-  const openOverView = (imageIndex: number) => {
-    router.push(`${pathname}?photo=${imageIndex}&gid=${galleryId}`);
-  };
-
-  return (
-    <li className="rounded-xl border border-gray-100 bg-white p-3 sm:p-4">
-      <ul className="flex flex-col gap-2">
-        {interventionLines.map((line, lineIndex) => (
-          <li
-            key={`${work.id}-line-${lineIndex}`}
-            className="flex items-start gap-2.5 text-sm text-gray-800"
-          >
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-red-500" />
-            <span className="leading-relaxed">{line}</span>
-          </li>
-        ))}
-      </ul>
-
-      {partDetailLines.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-1 pl-6 text-xs text-gray-600">
-          {partDetailLines.map((line, lineIndex) => (
-            <li key={`${work.id}-part-${lineIndex}`}>{line}</li>
-          ))}
-        </ul>
-      )}
-
-      {work.images.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-3">
-          {work.images.map((image, imageIndex) => (
-            <button
-              type="button"
-              key={`${work.id}-img-${imageIndex}`}
-              onClick={() => openOverView(imageIndex)}
-              className="block shrink-0 overflow-hidden rounded-lg border border-gray-200 transition-opacity hover:opacity-90"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={image}
-                alt="Pièce"
-                className="size-20 cursor-zoom-in object-cover sm:size-24"
-              />
-            </button>
-          ))}
-        </div>
-      )}
-      <GalleryOverview images={work.images} title="Pièce" galleryId={galleryId} />
-    </li>
-  );
+function vehicleTitle(group: CarGroup) {
+  return [group.carBrand, group.carNumber]
+    .filter(Boolean)
+    .join(' - ')
+    .toUpperCase();
 }
 
-function MaintenanceVisit({ maintenance }: { maintenance: Maintenance }) {
-  return (
-    <article className="border-t border-gray-100">
-      <div className="flex flex-wrap items-center gap-2 bg-gray-50 px-4 py-3 sm:px-5">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">
-          <Calendar className="size-3.5 shrink-0" />
-          {formatMaintenanceDate(maintenance.performedAt)}
-        </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700">
-          <Gauge className="size-3.5 shrink-0" />
-          {maintenance.mileage} km
-        </span>
-      </div>
-
-      {maintenance.works.length > 0 ? (
-        <div className="px-4 py-4 sm:px-5">
-          <ul className="flex flex-col gap-3">
-            {maintenance.works.map((work) => (
-              <MaintenanceWorkItem key={work.id} work={work} />
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </article>
-  );
-}
-
-function CarGroupCard({
+function VehicleCard({
   group,
-  isOpen,
-  onToggle,
+  expanded = false,
+  onClick,
 }: {
   group: CarGroup;
-  isOpen: boolean;
-  onToggle: () => void;
+  expanded?: boolean;
+  onClick: () => void;
 }) {
-  const vehicleTitle = [group.carBrand?.toUpperCase(), group.carNumber.toUpperCase()]
-    .filter(Boolean)
-    .join(' - ');
+  const Icon = expanded ? ChevronUp : ChevronRight;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={isOpen}
-        className="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-gray-50 sm:px-5"
-      >
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-red-50">
-          <Car className="size-4 text-red-500" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-gray-900 sm:text-base">{vehicleTitle}</p>
-          <p className="mt-0.5 text-xs text-gray-500">
-            {group.maintenances.length}{' '}
-            {group.maintenances.length > 1 ? 'entretiens' : 'entretien'}
-          </p>
-        </div>
-        <ChevronDown
-          className={`size-4 shrink-0 text-gray-400 transition-transform duration-200 ${
-            isOpen ? 'rotate-180' : ''
-          }`}
-        />
-      </button>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={expanded}
+      className="relative flex w-full items-center gap-3 overflow-hidden rounded-lg bg-white py-3.5 pr-3 pl-4 text-left shadow-[0_2px_14px_rgba(15,23,42,0.06)] ring-1 ring-black/5 transition-shadow hover:shadow-[0_4px_18px_rgba(15,23,42,0.1)]"
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-0 left-0 size-16 bg-[#F53236] [clip-path:polygon(0_0,62%_0,0_62%)]"
+      />
+      <span className="flex min-w-0 flex-1 flex-col gap-2 pl-8">
+        <span className="text-sm leading-tight font-bold text-gray-900 sm:text-[15px]">
+          {vehicleTitle(group)}
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-red">
+          <Wrench className="size-3.5 shrink-0" />
+          {entretienLabel(group.maintenances.length)}
+        </span>
+      </span>
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#fff1f3]">
+        <Icon className="size-5 text-brand-red" />
+      </span>
+    </button>
+  );
+}
 
-      {isOpen && (
-        <div>
-          {group.maintenances.map((maintenance) => (
-            <MaintenanceVisit key={maintenance.id} maintenance={maintenance} />
-          ))}
+function PhotoStrip({
+  images,
+  onOpen,
+}: {
+  images: string[];
+  onOpen: (index: number) => void;
+}) {
+  const visible = images.slice(0, VISIBLE_PHOTOS);
+  const extra = images.length - VISIBLE_PHOTOS;
 
-          <footer className="border-t border-gray-100 px-4 py-4 sm:px-5">
-            <div className="flex items-start gap-3 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3">
-              <Info className="mt-0.5 size-4 shrink-0 text-gray-400" />
-              <div className="text-sm leading-relaxed text-gray-600">
-                <p>
-                  Merci de votre confiance. Nous restons à votre disposition pour tout
-                  renseignement.
-                </p>
-                <p className="mt-1 font-semibold text-red-600">L&apos;équipe AUTO CLUB FR</p>
-              </div>
-            </div>
-          </footer>
-        </div>
-      )}
+  return (
+    <div className="grid grid-cols-4 gap-2">
+      {visible.map((src, index) => {
+        const showMore = extra > 0 && index === visible.length - 1;
+        return (
+          <button
+            key={`${src}-${index}`}
+            type="button"
+            onClick={() => onOpen(index)}
+            className="relative aspect-4/3 overflow-hidden rounded-lg bg-gray-100"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt="Photo d'entretien" className="size-full object-cover" />
+            {showMore && (
+              <span className="absolute right-1 bottom-1 inline-flex items-center gap-0.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                <ImageIcon className="size-3" />+{extra}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-export default function GaragePage() {
-  const [maintenances, setMaintenances] = useState<Maintenance[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const [openCars, setOpenCars] = useState<Set<string>>(new Set());
+function MaintenanceVisit({ maintenance }: { maintenance: Maintenance }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(true);
+  const galleryId = `visit-${maintenance.id}`;
+  const images = maintenance.works.flatMap((work) => work.images.filter(Boolean));
+  const hasBody = maintenance.works.some(
+    (work) => work.description.trim().length > 0 || work.images.length > 0,
+  );
+  const Chevron = open ? ChevronUp : ChevronDown;
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch('/api/garage/maintenances', { cache: 'no-store' });
-        const data = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(data?.error || 'Erreur serveur');
-        const list: Maintenance[] = data?.maintenances || [];
-        preloadPhotos(
-          list.flatMap((maintenance) => maintenance.works.flatMap((work) => work.images)),
-        );
-        setMaintenances(list);
-
-        const groups = groupMaintenancesByCar(list);
-        if (groups.length === 1) {
-          setOpenCars(new Set([groups[0].key]));
-        }
-      } catch (e: unknown) {
-        setErr((e as Error)?.message || 'Server error');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="flex h-40 items-center justify-center">
-        <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  if (err) {
-    return (
-      <div className="flex h-40 items-center justify-center">
-        <p className="text-red-600 text-sm">{err}</p>
-      </div>
-    );
-  }
-
-  const carGroups = groupMaintenancesByCar(maintenances);
-  const totalPages = Math.ceil(carGroups.length / PAGE_SIZE);
-  const paginated = carGroups.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
-  const toggleCar = (key: string) => {
-    setOpenCars((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const openOverview = (imageIndex: number) => {
+    router.push(`${pathname}?photo=${imageIndex}&gid=${galleryId}`);
   };
 
   return (
-    <div className="space-y-3">
-      <div className="text-center space-y-4 mb-2">
-        <div className="flex justify-center">
-          <Image
-            src="/images/garage/AUTO_CLUB_FR_logo.png"
-            alt="Auto Club FR"
-            width={360}
-            height={108}
-            className="h-20 sm:h-28 w-auto max-w-[min(100%,360px)] object-contain"
-          />
+    <article className="overflow-hidden rounded-lg border border-red-100 bg-white">
+      {hasBody ? (
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          className="flex w-full items-center gap-3 px-3.5 py-3 text-left"
+        >
+          <VisitMeta maintenance={maintenance} />
+          <Chevron className="ml-auto size-5 shrink-0 text-brand-red" />
+        </button>
+      ) : (
+        <div className="flex items-center px-3.5 py-3">
+          <VisitMeta maintenance={maintenance} />
         </div>
-        <div className="space-y-3 text-sm leading-relaxed">
-          <p className="font-bold text-gray-900">
-            Nos partenaires pour la réparation et l&apos;entretien automobile AUTO CLUB FR
-          </p>
-          <p className="text-gray-700">Pour prendre rendez-vous, veuillez nous contacter :</p>
-          <div className="flex flex-col items-center gap-1">
-            <a
-              href="tel:+33780400612"
-              className="inline-flex items-center gap-2 font-bold text-gray-900"
-            >
-              <Phone className="size-4 text-red-500" />
-              +33 7 80 40 06 12
-            </a>
-            <a
-              href="tel:+33666049553"
-              className="inline-flex items-center gap-2 font-bold text-gray-900"
-            >
-              <Phone className="size-4 text-red-500" />
-              +33 6 66 04 95 53
-            </a>
-          </div>
-          <hr className="border-gray-200" />
-          <p className="pt-1 font-bold text-gray-900">
-            Historique d&apos;entretien de votre véhicule
-          </p>
+      )}
+
+      {open && hasBody && (
+        <div className="flex flex-col gap-3 px-3.5 pb-3.5">
+          {maintenance.works.map((work) => {
+            const interventionLines = getWorkInterventionLines(work.description);
+            const partDetailLines = getDescriptionLines(work.description).filter(isPartDetailLine);
+            if (interventionLines.length === 0 && partDetailLines.length === 0) return null;
+
+            return (
+              <div key={work.id} className="flex flex-col gap-2">
+                {interventionLines.map((line, lineIndex) => (
+                  <p
+                    key={`${work.id}-line-${lineIndex}`}
+                    className="flex items-start gap-2 text-sm leading-snug font-medium text-gray-900"
+                  >
+                    <span className="mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full bg-brand-red">
+                      <Check className="size-3 text-white" strokeWidth={3} />
+                    </span>
+                    <span>{line}</span>
+                  </p>
+                ))}
+                {partDetailLines.length > 0 && (
+                  <ul className="flex flex-col gap-0.5 pl-7 text-xs text-gray-500">
+                    {partDetailLines.map((line, lineIndex) => (
+                      <li key={`${work.id}-part-${lineIndex}`}>{line}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+
+          {images.length > 0 && <PhotoStrip images={images} onOpen={openOverview} />}
         </div>
+      )}
+
+      <GalleryOverview images={images} title="Entretien" galleryId={galleryId} />
+    </article>
+  );
+}
+
+function VisitMeta({ maintenance }: { maintenance: Maintenance }) {
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-red">
+        <Calendar className="size-4 shrink-0" />
+        {formatMaintenanceDate(maintenance.performedAt)}
+      </span>
+      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-red">
+        <Gauge className="size-4 shrink-0" />
+        {formatMileage(maintenance.mileage)}
+      </span>
+    </span>
+  );
+}
+
+function PartnerBanner() {
+  return (
+    <div className="overflow-hidden rounded-2xl bg-white shadow-[0_2px_14px_rgba(15,23,42,0.06)] ring-1 ring-black/5">
+      <Image
+        src="/images/garage/AUTO_CLUB_FR_logo.jpg"
+        alt="Auto Club FR, nos partenaires pour la réparation et l'entretien automobile"
+        width={1962}
+        height={801}
+        priority
+        className="h-auto w-full"
+      />
+    </div>
+  );
+}
+
+function ContactCard() {
+  return (
+    <div className="flex items-center gap-2 rounded-lg border border-red-100 bg-[#fff6f6] px-2.5 py-3 shadow-[0_2px_14px_rgba(15,23,42,0.04)] sm:gap-3 sm:px-4">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-red text-white">
+        <Phone className="size-4" />
+      </span>
+      <span className="h-8 w-px shrink-0 bg-red-200" />
+      <p className="min-w-0 flex-1 text-xs leading-snug text-gray-800 sm:text-sm">
+        Pour prendre rendez-vous, veuillez nous contacter :
+      </p>
+      <div className="flex shrink-0 flex-col gap-1">
+        {PHONES.map((phone) => (
+          <a
+            key={phone.href}
+            href={phone.href}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold whitespace-nowrap text-brand-red sm:text-sm"
+          >
+            <Phone className="size-3 shrink-0" />
+            {phone.label}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function GarageHistory({ maintenances }: { maintenances: Maintenance[] }) {
+  const [page, setPage] = useState(1);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const carGroups = groupMaintenancesByCar(maintenances);
+  const selected = carGroups.find((group) => group.key === selectedKey) ?? null;
+  const totalPages = Math.ceil(carGroups.length / PAGE_SIZE);
+  const paginated = carGroups.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const openCar = (key: string) => {
+    setSelectedKey(key);
+    document.getElementById('page-scroll')?.scrollTo({ top: 0 });
+  };
+
+  const closeCar = () => {
+    setSelectedKey(null);
+    document.getElementById('page-scroll')?.scrollTo({ top: 0 });
+  };
+
+  if (selected) {
+    return (
+      <div className="flex flex-col gap-4">
+        <button type="button" onClick={closeCar} className="flex items-center gap-3 text-left">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white shadow-sm">
+            <ChevronLeft className="size-5 text-gray-800" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-lg leading-tight font-bold text-gray-900">Mon garage</span>
+            <span className="block text-sm text-gray-500">
+              Historique d&apos;entretien de votre véhicule
+            </span>
+          </span>
+        </button>
+
+        <VehicleCard group={selected} expanded onClick={closeCar} />
+
+        <div className="flex flex-col gap-3">
+          {selected.maintenances.map((maintenance) => (
+            <MaintenanceVisit key={maintenance.id} maintenance={maintenance} />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PartnerBanner />
+      <ContactCard />
+
+      <div className="flex flex-col items-center gap-2 px-2 pt-1 text-center">
+        <span className="h-1 w-10 rounded-full bg-brand-red" />
+        <h1 className="text-lg leading-tight font-bold text-gray-900">
+          Historique d&apos;entretien de votre véhicule
+        </h1>
+        <p className="text-sm text-gray-500">
+          Sélectionnez un véhicule pour voir l&apos;historique des entretiens.
+        </p>
       </div>
 
       {carGroups.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-10 flex flex-col items-center gap-3 text-center">
-          <Car className="w-10 h-10 text-gray-300" />
-          <p className="text-gray-500 text-sm">Aucun entretien enregistré pour le moment.</p>
+        <div className="flex flex-col items-center gap-3 rounded-lg bg-white p-10 text-center shadow-sm ring-1 ring-black/5">
+          <Car className="size-10 text-gray-300" />
+          <p className="text-sm text-gray-500">Aucun entretien enregistré pour le moment.</p>
         </div>
       ) : (
         <>
-          <div className="space-y-4">
+          <div className="flex flex-col gap-3">
             {paginated.map((group) => (
-              <CarGroupCard
-                key={group.key}
-                group={group}
-                isOpen={openCars.has(group.key)}
-                onToggle={() => toggleCar(group.key)}
-              />
+              <VehicleCard key={group.key} group={group} onClick={() => openCar(group.key)} />
             ))}
           </div>
 
@@ -367,9 +406,9 @@ export default function GaragePage() {
                   type="button"
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                   disabled={page === 1}
-                  className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 active:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  className="rounded-lg border border-gray-200 p-1.5 text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="size-4" />
                 </button>
 
                 {Array.from({ length: totalPages }, (_, i) => i + 1)
@@ -381,7 +420,7 @@ export default function GaragePage() {
                   }, [])
                   .map((p, idx) =>
                     p === '…' ? (
-                      <span key={`ellipsis-${idx}`} className="px-1 text-gray-400 text-sm">
+                      <span key={`ellipsis-${idx}`} className="px-1 text-sm text-gray-400">
                         …
                       </span>
                     ) : (
@@ -389,11 +428,12 @@ export default function GaragePage() {
                         key={p}
                         type="button"
                         onClick={() => setPage(p)}
-                        className={`min-w-[32px] h-8 rounded-lg text-xs font-medium border transition-colors ${
+                        className={cn(
+                          'h-8 min-w-8 rounded-lg border text-xs font-medium transition-colors',
                           page === p
-                            ? 'bg-blue-600 text-white border-blue-600'
-                            : 'border-gray-200 text-gray-700 hover:bg-gray-100 active:bg-gray-200'
-                        }`}
+                            ? 'border-brand-red bg-brand-red text-white'
+                            : 'border-gray-200 text-gray-700 hover:bg-gray-100',
+                        )}
                       >
                         {p}
                       </button>
@@ -404,9 +444,9 @@ export default function GaragePage() {
                   type="button"
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                   disabled={page === totalPages}
-                  className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100 active:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  className="rounded-lg border border-gray-200 p-1.5 text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="size-4" />
                 </button>
               </div>
             </div>
@@ -415,4 +455,47 @@ export default function GaragePage() {
       )}
     </div>
   );
+}
+
+export default function GaragePage() {
+  const [maintenances, setMaintenances] = useState<Maintenance[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch('/api/garage/maintenances', { cache: 'no-store' });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.error || 'Erreur serveur');
+        const list: Maintenance[] = data?.maintenances || [];
+        preloadPhotos(
+          list.flatMap((maintenance) => maintenance.works.flatMap((work) => work.images)),
+        );
+        setMaintenances(list);
+      } catch (e: unknown) {
+        setErr((e as Error)?.message || 'Server error');
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex h-40 items-center justify-center">
+        <Spinner className="size-8 text-brand-red" />
+      </div>
+    );
+  }
+
+  if (err) {
+    return (
+      <div className="flex h-40 items-center justify-center">
+        <p className="text-sm text-red-600">{err}</p>
+      </div>
+    );
+  }
+
+  return <GarageHistory maintenances={maintenances} />;
 }
