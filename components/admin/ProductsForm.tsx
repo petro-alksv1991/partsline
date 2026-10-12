@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import ProductImageField from "@/components/admin/ProductImageField";
 import CategoryPicker from "@/components/admin/CategoryPicker";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel, FieldError, FieldGroup } from "@/components/ui/field";
+import { Field, FieldLabel, FieldDescription, FieldError, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
@@ -18,6 +18,7 @@ import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import { Status } from "@/utils/common/status-action.utils";
 import { runAdminAction } from "@/utils/admin/admin-action.client";
 import { productSchema, type ProductFormValues, type ProductFormInput } from "@/validators/product.schema";
+import { canonicalizeCrossCodeText } from "@/lib/cross-codes";
 
 const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
 
@@ -37,28 +38,8 @@ const modules = {
 };
 const formats = ["bold", "italic", "underline", "strike", "list", "indent"];
 
-function addCommaToLine(line: string): string {
-  const trimmed = line.trimEnd();
-  if (!trimmed || trimmed.endsWith(",")) return line;
-  return trimmed + ",";
-}
-
-function formatCrossCodeWithCommas(value: string): string {
-  return value
-    .split("\n")
-    .map((line) => {
-      const trimmed = line.trimEnd();
-      if (!trimmed) return "";
-      return trimmed.endsWith(",") ? trimmed : `${trimmed},`;
-    })
-    .join("\n");
-}
-
-function formatPastedCrossCode(text: string): string {
-  return text
-    .split("\n")
-    .map((line) => addCommaToLine(line))
-    .join("\n");
+function pastedCrossCodeNeedsTemplate(text: string): boolean {
+  return /[,;:\n\r]|\s+[-–—]\s+/.test(text);
 }
 
 export default function ProductsForm({
@@ -114,7 +95,7 @@ export default function ProductsForm({
       code: product?.code ?? "",
       quantityStore: product?.quantityStore ?? 0,
       quantityStock: product?.quantityStock ?? 0,
-      crossCode: product?.crossCode ?? "",
+      crossCode: canonicalizeCrossCodeText(product?.crossCode ?? ""),
       description: product?.description ?? "",
       categoryId: initialCategoryId ?? undefined,
     },
@@ -186,13 +167,13 @@ export default function ProductsForm({
 
     e.preventDefault();
 
-    const lineWithComma = addCommaToLine(currentLine);
+    const lineCanonical = canonicalizeCrossCodeText(currentLine);
     const newValue =
-      value.slice(0, lineStart) + lineWithComma + "\n" + afterCursor;
+      value.slice(0, lineStart) + lineCanonical + "\n" + afterCursor;
 
     setValue("crossCode", newValue, { shouldValidate: true });
 
-    const newCursorPos = lineStart + lineWithComma.length + 1;
+    const newCursorPos = lineStart + lineCanonical.length + 1;
     requestAnimationFrame(() => {
       textarea.setSelectionRange(newCursorPos, newCursorPos);
     });
@@ -200,13 +181,13 @@ export default function ProductsForm({
 
   function handleCrossCodePaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     const pasted = e.clipboardData.getData("text");
-    if (!pasted.includes("\n")) return;
+    if (!pastedCrossCodeNeedsTemplate(pasted)) return;
 
     e.preventDefault();
 
     const textarea = e.currentTarget;
     const { value, selectionStart, selectionEnd } = textarea;
-    const formattedPasted = formatPastedCrossCode(pasted);
+    const formattedPasted = canonicalizeCrossCodeText(pasted);
     const newValue =
       value.slice(0, selectionStart) +
       formattedPasted +
@@ -245,7 +226,7 @@ export default function ProductsForm({
     formData.set("code", data.code ?? "");
     formData.set(
       "crossCode",
-      data.crossCode ? formatCrossCodeWithCommas(data.crossCode) : "",
+      data.crossCode ? canonicalizeCrossCodeText(data.crossCode) : "",
     );
     formData.set("description", data.description ?? "");
     formData.set("categoryId", String(data.categoryId));
@@ -383,16 +364,20 @@ export default function ProductsForm({
             <Textarea
               {...crossCodeRegister}
               rows={3}
+              placeholder="VW: 4E0 411 317D"
               onKeyDown={handleCrossCodeKeyDown}
               onPaste={handleCrossCodePaste}
               onBlur={(e) => {
                 crossCodeRegister.onBlur(e);
-                const formatted = formatCrossCodeWithCommas(e.target.value);
+                const formatted = canonicalizeCrossCodeText(e.target.value);
                 if (formatted !== e.target.value) {
                   setValue("crossCode", formatted, { shouldValidate: true });
                 }
               }}
             />
+            <FieldDescription>
+              Кожен рядок у форматі Бренд: код. Наприклад, VW: 4E0 411 317D.
+            </FieldDescription>
             <FieldError>{errors.crossCode?.message}</FieldError>
           </Field>
 

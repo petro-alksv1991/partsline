@@ -24,6 +24,109 @@ export function crossCodeReference(crossCode: string): string {
   return crossCode.slice(colon + 1).trim()
 }
 
+function tidyToken(value: string): string {
+  return value.trim().replace(/\s+/g, " ")
+}
+
+function hasDigit(value: string): boolean {
+  return /\d/.test(value)
+}
+
+function hasLetter(value: string): boolean {
+  return /\p{L}/u.test(value)
+}
+
+/** Car or parts brand: letters, no digits. "VW", "Peugeot", "MANN-FILTER". */
+function looksLikeBrand(value: string): boolean {
+  const text = tidyToken(value)
+  if (!text || text.length > 40 || hasDigit(text) || !hasLetter(text)) return false
+  return !text.includes(":")
+}
+
+/** OE / cross number: must contain a digit. "4E0 411 317D", "V7 634 711 80". */
+function looksLikeCode(value: string): boolean {
+  const text = tidyToken(value)
+  if (!text || text.length > 80 || !hasDigit(text)) return false
+  return !text.includes(":")
+}
+
+function formatBrandCode(brand: string, code: string): string {
+  return `${tidyToken(brand)}: ${tidyToken(code)}`
+}
+
+/**
+ * One fragment to "Brand: code" when the brand and the number are swapped
+ * or separated by a dash. Returns null when this fragment is only a brand
+ * or only a number.
+ */
+function rewriteSingle(part: string): string | null {
+  const text = tidyToken(part)
+  const colon = text.indexOf(":")
+  if (colon !== -1) {
+    const left = text.slice(0, colon)
+    const right = text.slice(colon + 1)
+    if (looksLikeBrand(left) && looksLikeCode(right)) return formatBrandCode(left, right)
+    if (looksLikeCode(left) && looksLikeBrand(right)) return formatBrandCode(right, left)
+    if (tidyToken(left) && tidyToken(right)) {
+      return `${tidyToken(left)}: ${tidyToken(right)}`
+    }
+    return null
+  }
+
+  const dash = text.match(/^(.*)\s+[-–—]\s+(.*)$/)
+  if (dash) {
+    const left = dash[1]
+    const right = dash[2]
+    if (looksLikeBrand(left) && looksLikeCode(right)) return formatBrandCode(left, right)
+    if (looksLikeCode(left) && looksLikeBrand(right)) return formatBrandCode(right, left)
+  }
+
+  return null
+}
+
+/**
+ * Admin input to one "Brand: code" per line.
+ * "VW, 4E0 411 317D" and "V7 634 711 80 - Peugeot" become the template.
+ * A number typed alone stays a number: there is no brand to put before the colon.
+ */
+export function canonicalizeCrossCodeText(raw: string | null | undefined): string {
+  if (!raw?.trim()) return ""
+
+  const entries: string[] = []
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim().replace(/[,;]+\s*$/, "")
+    if (!trimmed) continue
+
+    const parts = trimmed.split(/[,;]+/).map((part) => part.trim()).filter(Boolean)
+    for (let i = 0; i < parts.length; i++) {
+      const rewritten = rewriteSingle(parts[i])
+      if (rewritten) {
+        entries.push(rewritten)
+        continue
+      }
+
+      const next = parts[i + 1]
+      if (
+        next &&
+        looksLikeBrand(parts[i]) &&
+        looksLikeCode(next) &&
+        !rewriteSingle(next)
+      ) {
+        entries.push(formatBrandCode(parts[i], next))
+        i++
+        continue
+      }
+
+      entries.push(tidyToken(parts[i]))
+    }
+  }
+
+  return entries
+    .filter(Boolean)
+    .map((entry) => (entry.endsWith(",") ? entry : `${entry},`))
+    .join("\n")
+}
+
 /** One original reference per line, for the product form and the product page. */
 export function serializeCrossCodes(rows: { crossCode: string }[]): string {
   return rows
@@ -34,7 +137,7 @@ export function serializeCrossCodes(rows: { crossCode: string }[]): string {
 }
 
 export function toCrossCodeRecords(raw: string | null | undefined) {
-  return parseCrossCodeText(raw).map((crossCode) => ({
+  return parseCrossCodeText(canonicalizeCrossCodeText(raw)).map((crossCode) => ({
     crossCode,
     codeNorm: normalizeCrossCodeValue(crossCodeReference(crossCode)),
     normalized: normalizeCrossCodeValue(crossCode),
