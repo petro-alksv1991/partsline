@@ -143,3 +143,34 @@ export function toCrossCodeRecords(raw: string | null | undefined) {
     normalized: normalizeCrossCodeValue(crossCode),
   }))
 }
+
+type CrossCodeRecord = ReturnType<typeof toCrossCodeRecords>[number]
+
+/**
+ * Rows that are still in the list keep their id: scheme markers point at
+ * ProductCrossCode.id and must survive an ordinary product save.
+ * A row matches when only spacing or punctuation differs; its text is rewritten.
+ */
+export function planCrossCodeUpdate(
+  existing: { id: number; crossCode: string }[],
+  raw: string | null | undefined,
+) {
+  const unmatched = new Map<string, { id: number; crossCode: string }[]>()
+  for (const row of existing) {
+    const key = normalizeCrossCodeValue(row.crossCode)
+    const rows = unmatched.get(key) ?? []
+    rows.push(row)
+    unmatched.set(key, rows)
+  }
+
+  const create: CrossCodeRecord[] = []
+  const update: { id: number; data: CrossCodeRecord }[] = []
+  for (const record of toCrossCodeRecords(raw)) {
+    const row = unmatched.get(record.normalized)?.shift()
+    if (!row) create.push(record)
+    else if (row.crossCode !== record.crossCode) update.push({ id: row.id, data: record })
+  }
+
+  const deleteIds = [...unmatched.values()].flat().map((row) => row.id)
+  return { deleteIds, create, update }
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   canonicalizeCrossCodeText,
   parseCrossCodeText,
+  planCrossCodeUpdate,
   serializeCrossCodes,
   toCrossCodeRecords,
 } from "../lib/cross-codes"
@@ -67,6 +68,52 @@ describe("toCrossCodeRecords", () => {
       crossCode: "V7 634 711 80",
       codeNorm: "V763471180",
     })
+  })
+})
+
+describe("planCrossCodeUpdate", () => {
+  const existing = [
+    { id: 1, crossCode: "MANN-FILTER: WK 6044" },
+    { id: 2, crossCode: "BOSCH: 1 987 435" },
+  ]
+
+  it("keeps every row when the list did not change", () => {
+    expect(planCrossCodeUpdate(existing, "MANN-FILTER: WK 6044,\nBOSCH: 1 987 435,")).toEqual({
+      deleteIds: [],
+      create: [],
+      update: [],
+    })
+  })
+
+  it("deletes only removed codes and creates only new ones", () => {
+    const plan = planCrossCodeUpdate(existing, "BOSCH: 1 987 435,\nVW: 4E0 411 317D,")
+    expect(plan.deleteIds).toEqual([1])
+    expect(plan.create.map((row) => row.crossCode)).toEqual(["VW: 4E0 411 317D"])
+    expect(plan.update).toEqual([])
+  })
+
+  it("keeps the id of a row that differs only in spacing and rewrites its text", () => {
+    const plan = planCrossCodeUpdate(
+      [{ id: 7, crossCode: "MANN-FILTER:\tWK 6044" }],
+      "MANN-FILTER: WK 6044,",
+    )
+    expect(plan.deleteIds).toEqual([])
+    expect(plan.create).toEqual([])
+    expect(plan.update).toEqual([
+      { id: 7, data: expect.objectContaining({ crossCode: "MANN-FILTER: WK 6044" }) },
+    ])
+  })
+
+  it("matches duplicates one to one", () => {
+    const plan = planCrossCodeUpdate(
+      [
+        { id: 1, crossCode: "VW: 123" },
+        { id: 2, crossCode: "VW: 123" },
+      ],
+      "VW: 123,",
+    )
+    expect(plan.deleteIds).toEqual([2])
+    expect(plan.create).toEqual([])
   })
 })
 

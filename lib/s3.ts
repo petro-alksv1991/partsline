@@ -17,6 +17,11 @@ export function buildPublicUrl(key: string): string {
     return `${endpoint}/${bucket}/${key}`;
 }
 
+export function keyFromPublicUrl(url: string): string | null {
+    const prefix = `${endpoint}/${bucket}/`;
+    return url.startsWith(prefix) ? url.slice(prefix.length) : null;
+}
+
 export async function uploadToS3(
     key: string,
     buffer: Buffer,

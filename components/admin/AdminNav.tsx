@@ -24,6 +24,7 @@ import AdminLogoutButton from '@/components/admin/AdminLogoutButton';
 const navItems = [
   { href: '/admin/users', label: 'Користувачі' },
   { href: '/admin/feedback', label: "Зворотній зв'язок" },
+  { href: '/admin/schemes', label: 'Схеми' },
 ];
 
 const settingsItems = [
