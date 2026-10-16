@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
-import { serializeCrossCodes, toCrossCodeRecords } from "@/lib/cross-codes";
+import { planCrossCodeUpdate, serializeCrossCodes, toCrossCodeRecords } from "@/lib/cross-codes";
 
 const schema = z.object({
   title: z.string({ message: "Поле обовязкове назва" }).trim(),
@@ -171,6 +171,12 @@ export async function updateProduct(
   const quantityStockParse = getQuantity(quantityStock);
 
   try {
+    const existingCrossCodes = await prisma.productCrossCode.findMany({
+      where: { productId: product.id },
+      select: { id: true, crossCode: true },
+    });
+    const crossCodePlan = planCrossCodeUpdate(existingCrossCodes, crossCode);
+
     await prisma.product.update({
       where: { id: product.id },
       data: {
@@ -191,8 +197,9 @@ export async function updateProduct(
           },
         },
         crossCodes: {
-          deleteMany: {},
-          create: toCrossCodeRecords(crossCode),
+          deleteMany: { id: { in: crossCodePlan.deleteIds } },
+          update: crossCodePlan.update.map(({ id, data }) => ({ where: { id }, data })),
+          create: crossCodePlan.create,
         },
       },
     });

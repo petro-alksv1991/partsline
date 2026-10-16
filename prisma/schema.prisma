@@ -59,6 +59,7 @@ model ProductCrossCode {
   /// Whole fragment without separators, for substring search.
   normalized String  @default("")
   product    Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  schemeMarkers SchemeMarkerCrossCode[]
 
   @@index([productId])
   @@index([codeNorm])
@@ -485,4 +486,37 @@ model FluidSpec {
 
 enum FluidType {
   OIL
+}
+
+model Scheme {
+  id        Int            @id @default(autoincrement())
+  imageUrl  String
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  markers   SchemeMarker[]
+}
+
+/// Positions are percentages (0-100) of the image width and height.
+model SchemeMarker {
+  id         Int                     @id @default(autoincrement())
+  schemeId   Int
+  number     Int
+  labelX     Float
+  labelY     Float
+  pointX     Float
+  pointY     Float
+  scheme     Scheme                  @relation(fields: [schemeId], references: [id], onDelete: Cascade)
+  crossCodes SchemeMarkerCrossCode[]
+
+  @@index([schemeId])
+}
+
+model SchemeMarkerCrossCode {
+  markerId    Int
+  crossCodeId Int
+  marker      SchemeMarker     @relation(fields: [markerId], references: [id], onDelete: Cascade)
+  crossCode   ProductCrossCode @relation(fields: [crossCodeId], references: [id], onDelete: Cascade)
+
+  @@id([markerId, crossCodeId])
+  @@index([crossCodeId])
 }

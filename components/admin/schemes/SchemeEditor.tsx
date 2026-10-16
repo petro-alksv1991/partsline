@@ -1,0 +1,265 @@
+'use client';
+
+import { useEffect, useRef, useState, useTransition } from 'react';
+import type React from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Spinner } from '@/components/ui/spinner';
+import { ConfirmDialog } from '@/components/admin/ConfirmDialog';
+import { useUnsavedChangesWarning } from '@/hooks/use-unsaved-changes-warning';
+import { runAdminAction } from '@/utils/admin/admin-action.client';
+import { Status } from '@/utils/common/status-action.utils';
+import type { SchemeMarkerValues } from '@/validators/scheme.schema';
+import {
+  createScheme,
+  updateScheme,
+  type SchemeCrossCodeOption,
+} from '@/actions/admin/scheme.action';
+import { SchemeCanvas } from './SchemeCanvas';
+import { SchemeMarkerList } from './SchemeMarkerList';
+import type { EditorMarker, EditorScheme, MarkerHandle } from './types';
+
+type Point = { x: number; y: number };
+
+function toMarkerValues(markers: EditorMarker[]): SchemeMarkerValues[] {
+  return markers.map((m) => ({
+    labelX: m.labelX,
+    labelY: m.labelY,
+    pointX: m.pointX,
+    pointY: m.pointY,
+    crossCodeIds: m.crossCodes.map((c) => c.id),
+  }));
+}
+
+async function uploadSchemeImage(file: File): Promise<string> {
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('folder', 'schemes');
+  const res = await fetch('/api/upload', { method: 'POST', body: fd });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error || 'Помилка завантаження');
+  return data.url as string;
+}
+
+function deleteUnsavedImage(url: string) {
+  fetch('/api/upload', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: url }),
+  }).catch(() => {});
+}
+
+export function SchemeEditor({ scheme }: { scheme?: EditorScheme }) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  const [imageUrl, setImageUrl] = useState(scheme?.imageUrl ?? '');
+  const [savedImageUrl, setSavedImageUrl] = useState(scheme?.imageUrl ?? '');
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [fileToReplace, setFileToReplace] = useState<File | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const [markers, setMarkers] = useState<EditorMarker[]>(scheme?.markers ?? []);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [pendingLabel, setPendingLabel] = useState<Point | null>(null);
+  const nextKey = useRef(0);
+
+  const snapshot = JSON.stringify({
+    imageUrl,
+    markers: toMarkerValues(markers),
+  });
+  const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
+  useUnsavedChangesWarning(snapshot !== savedSnapshot);
+
+  useEffect(() => {
+    if (!pendingLabel) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setPendingLabel(null);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingLabel]);
+
+  async function upload(file: File) {
+    setImageError(null);
+    setUploading(true);
+    try {
+      const url = await uploadSchemeImage(file);
+      if (imageUrl && imageUrl !== savedImageUrl) deleteUnsavedImage(imageUrl);
+      setImageUrl(url);
+      setMarkers([]);
+      setSelectedKey(null);
+      setPendingLabel(null);
+    } catch (e) {
+      setImageError(e instanceof Error ? e.message : 'Не вдалося завантажити файл');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (markers.length > 0) setFileToReplace(file);
+    else upload(file);
+  }
+
+  function onCanvasClick(point: Point) {
+    if (!pendingLabel) {
+      setPendingLabel(point);
+      setSelectedKey(null);
+      return;
+    }
+    const key = `new-${nextKey.current++}`;
+    setMarkers((prev) => [
+      ...prev,
+      {
+        key,
+        labelX: pendingLabel.x,
+        labelY: pendingLabel.y,
+        pointX: point.x,
+        pointY: point.y,
+        crossCodes: [],
+      },
+    ]);
+    setSelectedKey(key);
+    setPendingLabel(null);
+  }
+
+  function updateMarker(key: string, change: (m: EditorMarker) => EditorMarker) {
+    setMarkers((prev) => prev.map((m) => (m.key === key ? change(m) : m)));
+  }
+
+  function onMove(key: string, handle: MarkerHandle, p: Point) {
+    updateMarker(key, (m) =>
+      handle === 'label' ? { ...m, labelX: p.x, labelY: p.y } : { ...m, pointX: p.x, pointY: p.y },
+    );
+  }
+
+  function onAddCode(key: string, option: SchemeCrossCodeOption) {
+    updateMarker(key, (m) =>
+      m.crossCodes.some((c) => c.id === option.id) ? m : { ...m, crossCodes: [...m.crossCodes, option] },
+    );
+  }
+
+  function onRemoveCode(key: string, crossCodeId: number) {
+    updateMarker(key, (m) => ({ ...m, crossCodes: m.crossCodes.filter((c) => c.id !== crossCodeId) }));
+  }
+
+  function onRemoveMarker(key: string) {
+    setMarkers((prev) => prev.filter((m) => m.key !== key));
+    setSelectedKey(null);
+  }
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!imageUrl) {
+      setImageError('Завантажте зображення');
+      return;
+    }
+    const values = { imageUrl, markers: toMarkerValues(markers) };
+    const submitted = snapshot;
+
+    startTransition(async () => {
+      const result = await runAdminAction(() =>
+        scheme ? updateScheme(scheme.id, values) : createScheme(values),
+      );
+      if (!result) return;
+
+      if (result.status !== Status.SUCCESS) {
+        toast.error(result.message);
+        return;
+      }
+
+      toast.success(result.message);
+      setSavedSnapshot(submitted);
+      setSavedImageUrl(imageUrl);
+      if (!scheme && 'data' in result) {
+        router.push(`/admin/schemes/${(result.data as { id: number }).id}`);
+      }
+    });
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="space-y-4">
+      <div className="rounded-md border bg-white p-4">
+        <Field data-invalid={imageError ? true : undefined}>
+          <FieldLabel>Зображення *</FieldLabel>
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={uploading}
+              onClick={() => fileInput.current?.click()}
+            >
+              {uploading && <Spinner data-icon="inline-start" />}
+              {imageUrl ? 'Замінити зображення' : 'Завантажити зображення'}
+            </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={onFileChange}
+            />
+          </div>
+          <FieldError>{imageError}</FieldError>
+        </Field>
+      </div>
+
+      {imageUrl && (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              {pendingLabel
+                ? 'Тепер клікніть на деталь, до якої веде лінія. Esc — скасувати.'
+                : 'Клікніть, де стоятиме цифра, потім — на деталь. Цифру й кінець лінії можна перетягувати.'}
+            </p>
+            <SchemeCanvas
+              imageUrl={imageUrl}
+              markers={markers}
+              selectedKey={selectedKey}
+              pendingLabel={pendingLabel}
+              onCanvasClick={onCanvasClick}
+              onSelect={setSelectedKey}
+              onMove={onMove}
+            />
+          </div>
+          <aside className="space-y-2">
+            <h2 className="font-medium">Маркери</h2>
+            <SchemeMarkerList
+              markers={markers}
+              selectedKey={selectedKey}
+              onSelect={setSelectedKey}
+              onAddCode={onAddCode}
+              onRemoveCode={onRemoveCode}
+              onRemove={onRemoveMarker}
+            />
+          </aside>
+        </div>
+      )}
+
+      <Button type="submit" size="lg" disabled={isPending || uploading}>
+        {isPending && <Spinner data-icon="inline-start" />}
+        Зберегти
+      </Button>
+
+      <ConfirmDialog
+        open={fileToReplace !== null}
+        onOpenChange={(open) => !open && setFileToReplace(null)}
+        title="Замінити зображення?"
+        description="Усі маркери на поточному зображенні буде видалено."
+        confirmLabel="Замінити"
+        onConfirm={() => {
+          const file = fileToReplace;
+          setFileToReplace(null);
+          if (file) upload(file);
+        }}
+      />
+    </form>
+  );
+}
