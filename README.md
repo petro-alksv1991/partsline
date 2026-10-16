@@ -228,6 +228,7 @@ VIS API повертає поле `lastClickCount` (з 2500 всього) у к�
 
 > **Кредит VIS не витрачається, якщо номер є в кеші DB** — `resolvePlate()` не викликається.
 > `VIS_MOCK=true` не викликає VIS. Відповідь mock все одно записується в `VehicleLookupCache`.
+> `POST /api/vehicle-lookup-cache` (токен `LINKED_SET_CACHE_TOKEN`) прибирає рядки старші за 30 днів. GitHub Actions викликає його в перший понеділок місяця о 01:15 UTC.
 
 ### Кеш VIS plaques — `app/api/vehicles/resolve/route.ts`
 

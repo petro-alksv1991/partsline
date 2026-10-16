@@ -1,0 +1,66 @@
+name: Purge vehicle lookup cache
+
+on:
+  schedule:
+    # GitHub Actions cron is UTC and cannot express "every 30 days" or
+    # "the first Monday" in one expression: when both day-of-month and
+    # day-of-week are set, the job runs if either field matches.
+    # This fires every Monday at 01:15 UTC. The gate below continues only
+    # when that Monday is day 1–7 (the first Monday of the month, ~28–31 days).
+    # The route itself deletes only VehicleLookupCache rows older than 30 days.
+    - cron: '15 1 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Continue only on the first Monday of the month
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "Manual run. Purging."
+            exit 0
+          fi
+          day=$((10#$(date -u +%d)))
+          if [ "$day" -le 7 ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "First Monday of the month (UTC day $day). Purging."
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Monday UTC day $day is not the first Monday. Skipping."
+          fi
+
+      - name: Delete VehicleLookupCache rows older than 30 days
+        if: steps.gate.outputs.run == 'true'
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          LINKED_SET_CACHE_TOKEN: ${{ secrets.LINKED_SET_CACHE_TOKEN }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$LINKED_SET_CACHE_TOKEN" ]; then
+            echo "APP_URL and LINKED_SET_CACHE_TOKEN repository secrets are required"
+            exit 1
+          fi
+          response=$(curl -sS -w "\n%{http_code}" -X POST \
+            -H "x-cron-token: $LINKED_SET_CACHE_TOKEN" \
+            "${APP_URL%/}/api/vehicle-lookup-cache")
+          http_code=$(printf '%s\n' "$response" | tail -n1)
+          body=$(printf '%s\n' "$response" | sed '$d')
+          status=$(printf '%s\n' "$body" | jq -r '.ok // false')
+          deleted=$(printf '%s\n' "$body" | jq -r '.deleted // 0')
+
+          echo "status: $status"
+          echo "http: $http_code"
+          echo "deleted: $deleted"
+
+          if [ "$http_code" -ge 400 ] || [ "$status" != "true" ]; then
+            echo "Purge vehicle lookup cache failed"
+            printf '%s\n' "$body"
+            exit 1
+          fi
+
+          echo "Purge vehicle lookup cache completed. Deleted rows: $deleted"
