@@ -60,7 +60,6 @@ model ProductCrossCode {
   /// Whole fragment without separators, for substring search.
   normalized String  @default("")
   product    Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  schemeMarkers SchemeMarkerCrossCode[]
 
   @@index([productId])
   @@index([codeNorm])
@@ -537,12 +536,18 @@ model SchemeMarker {
   @@index([schemeId])
 }
 
+/// Крос-код маркера схеми. Свій текст, без звʼязку з крос-кодами товарів.
 model SchemeMarkerCrossCode {
-  markerId    Int
-  crossCodeId Int
-  marker      SchemeMarker     @relation(fields: [markerId], references: [id], onDelete: Cascade)
-  crossCode   ProductCrossCode @relation(fields: [crossCodeId], references: [id], onDelete: Cascade)
+  id        Int          @id @default(autoincrement())
+  markerId  Int
+  crossCode String
+  /// Лише літери та цифри, верхній регістр. Символи з введеного крос-коду відкидаються.
+  codeNorm   String       @default("")
+  /// Той самий крос-код без пробілів і символів: лише A–Z і цифри.
+  normalized String       @default("")
+  marker     SchemeMarker @relation(fields: [markerId], references: [id], onDelete: Cascade)
 
-  @@id([markerId, crossCodeId])
-  @@index([crossCodeId])
+  @@index([markerId])
+  @@index([codeNorm])
+  @@index([normalized])
 }

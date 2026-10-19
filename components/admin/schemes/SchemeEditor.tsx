@@ -12,11 +12,7 @@ import { useUnsavedChangesWarning } from '@/hooks/use-unsaved-changes-warning';
 import { runAdminAction } from '@/utils/admin/admin-action.client';
 import { Status } from '@/utils/common/status-action.utils';
 import type { SchemeMarkerValues } from '@/validators/scheme.schema';
-import {
-  createScheme,
-  updateScheme,
-  type SchemeCrossCodeOption,
-} from '@/actions/admin/scheme.action';
+import { createScheme, updateScheme } from '@/actions/admin/scheme.action';
 import { SelectCategory, type CategorySelectItem } from '@/components/admin/categories/SelectCategory';
 import { SchemeCanvas } from './SchemeCanvas';
 import { SchemeMarkerList } from './SchemeMarkerList';
@@ -30,7 +26,7 @@ function toMarkerValues(markers: EditorMarker[]): SchemeMarkerValues[] {
     labelY: m.labelY,
     pointX: m.pointX,
     pointY: m.pointY,
-    crossCodeIds: m.crossCodes.map((c) => c.id),
+    crossCodes: m.crossCode.trim() ? [m.crossCode.trim().replace(/\s+/g, ' ')] : [],
   }));
 }
 
@@ -135,7 +131,7 @@ export function SchemeEditor({
         labelY: pendingLabel.y,
         pointX: point.x,
         pointY: point.y,
-        crossCodes: [],
+        crossCode: '',
       },
     ]);
     setSelectedKey(key);
@@ -152,14 +148,8 @@ export function SchemeEditor({
     );
   }
 
-  function onAddCode(key: string, option: SchemeCrossCodeOption) {
-    updateMarker(key, (m) =>
-      m.crossCodes.some((c) => c.id === option.id) ? m : { ...m, crossCodes: [...m.crossCodes, option] },
-    );
-  }
-
-  function onRemoveCode(key: string, crossCodeId: number) {
-    updateMarker(key, (m) => ({ ...m, crossCodes: m.crossCodes.filter((c) => c.id !== crossCodeId) }));
+  function onChangeCode(key: string, code: string) {
+    updateMarker(key, (m) => ({ ...m, crossCode: code }));
   }
 
   function onRemoveMarker(key: string) {
@@ -268,8 +258,7 @@ export function SchemeEditor({
               markers={markers}
               selectedKey={selectedKey}
               onSelect={setSelectedKey}
-              onAddCode={onAddCode}
-              onRemoveCode={onRemoveCode}
+              onChangeCode={onChangeCode}
               onRemove={onRemoveMarker}
             />
           </aside>

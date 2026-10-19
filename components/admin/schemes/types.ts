@@ -1,12 +1,10 @@
-import type { SchemeCrossCodeOption } from '@/actions/admin/scheme.action';
-
 export type EditorMarker = {
   key: string;
   labelX: number;
   labelY: number;
   pointX: number;
   pointY: number;
-  crossCodes: SchemeCrossCodeOption[];
+  crossCode: string;
 };
 
 export type EditorScheme = {

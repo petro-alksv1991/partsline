@@ -1,18 +1,15 @@
 'use client';
 
-import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import type { SchemeCrossCodeOption } from '@/actions/admin/scheme.action';
-import { CrossCodePicker } from './CrossCodePicker';
 import type { EditorMarker } from './types';
 
 type Props = {
   markers: EditorMarker[];
   selectedKey: string | null;
   onSelect: (key: string) => void;
-  onAddCode: (key: string, option: SchemeCrossCodeOption) => void;
-  onRemoveCode: (key: string, crossCodeId: number) => void;
+  onChangeCode: (key: string, code: string) => void;
   onRemove: (key: string) => void;
 };
 
@@ -20,8 +17,7 @@ export function SchemeMarkerList({
   markers,
   selectedKey,
   onSelect,
-  onAddCode,
-  onRemoveCode,
+  onChangeCode,
   onRemove,
 }: Props) {
   if (markers.length === 0) {
@@ -33,10 +29,11 @@ export function SchemeMarkerList({
   }
 
   return (
-    <ul className="space-y-2">
+    <ul className="flex flex-col gap-2">
       {markers.map((m, index) => {
         const selected = m.key === selectedKey;
-        const empty = m.crossCodes.length === 0;
+        const code = m.crossCode.trim();
+        const empty = code === '';
         return (
           <li
             key={m.key}
@@ -57,44 +54,27 @@ export function SchemeMarkerList({
               >
                 {index + 1}
               </span>
-              <div className="min-w-0 flex-1 space-y-1">
-                {empty ? (
-                  <span className="text-sm text-amber-600">без коду</span>
-                ) : (
-                  m.crossCodes.map((code) => (
-                    <div key={code.id} className="flex items-start gap-1 text-sm">
-                      <div className="min-w-0 flex-1">
-                        <div className="font-medium break-words">{code.crossCode}</div>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {code.product.title}
-                        </div>
-                      </div>
-                      {selected && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label="Прибрати код"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onRemoveCode(m.key, code.id);
-                          }}
-                        >
-                          <X />
-                        </Button>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
+              {selected ? (
+                <Input
+                  value={m.crossCode}
+                  maxLength={200}
+                  placeholder="Крос-код, напр. WK 6044"
+                  aria-label={`Крос-код маркера ${index + 1}`}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.preventDefault();
+                  }}
+                  onChange={(e) => onChangeCode(m.key, e.target.value)}
+                />
+              ) : empty ? (
+                <span className="text-sm text-amber-600">без коду</span>
+              ) : (
+                <span className="min-w-0 flex-1 text-sm font-medium break-words">{code}</span>
+              )}
             </div>
 
             {selected && (
-              <div className="mt-2 space-y-2" onClick={(e) => e.stopPropagation()}>
-                <CrossCodePicker
-                  excludeIds={m.crossCodes.map((c) => c.id)}
-                  onPick={(option) => onAddCode(m.key, option)}
-                />
+              <div className="mt-2" onClick={(e) => e.stopPropagation()}>
                 <Button
                   type="button"
                   variant="destructive"

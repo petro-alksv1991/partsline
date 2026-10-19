@@ -91,15 +91,15 @@ export function SchemeCanvas({
             y2={m.pointY}
             vectorEffect="non-scaling-stroke"
             strokeWidth={m.key === selectedKey ? 2.5 : 1.5}
-            strokeDasharray={m.crossCodes.length ? undefined : '4 3'}
-            className={m.crossCodes.length ? 'stroke-red-600' : 'stroke-gray-500'}
+            strokeDasharray={m.crossCode.trim() ? undefined : '4 3'}
+            className={m.crossCode.trim() ? 'stroke-red-600' : 'stroke-gray-500'}
           />
         ))}
       </svg>
 
       {markers.map((m, index) => {
         const selected = m.key === selectedKey;
-        const empty = m.crossCodes.length === 0;
+        const empty = m.crossCode.trim() === '';
         return (
           <div key={m.key}>
             <span

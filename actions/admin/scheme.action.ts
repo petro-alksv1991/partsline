@@ -10,18 +10,6 @@ import { HandleError } from "@/utils/common/handle-error.utils";
 import { StatusAction } from "@/utils/common/status-action.utils";
 import { schemeSchema, type SchemeFormValues } from "@/validators/scheme.schema";
 
-const crossCodeSelect = {
-  id: true,
-  crossCode: true,
-  product: { select: { id: true, title: true } },
-} as const;
-
-export type SchemeCrossCodeOption = {
-  id: number;
-  crossCode: string;
-  product: { id: number; title: string };
-};
-
 export async function getSchemeById(id: number) {
   return prisma.scheme.findUnique({
     where: { id },
@@ -31,42 +19,25 @@ export async function getSchemeById(id: number) {
       },
       markers: {
         orderBy: { number: "asc" },
-        include: { crossCodes: { include: { crossCode: { select: crossCodeSelect } } } },
+        include: { crossCodes: { orderBy: { id: "asc" } } },
       },
     },
   });
 }
 
-export async function searchSchemeCrossCodes(q: string) {
-  const auth = await guardAdminMutation();
-  if (isAdminUnauthorized(auth)) return auth;
-
-  const query = q.trim();
-  const norm = normalizeCrossCodeValue(query);
-  if (!query) return StatusAction.success("", [] as SchemeCrossCodeOption[]);
-
-  const rows: SchemeCrossCodeOption[] = await prisma.productCrossCode.findMany({
-    where: {
-      OR: [
-        { crossCode: { contains: query, mode: "insensitive" } },
-        ...(norm ? [{ normalized: { contains: norm } }] : []),
-      ],
-    },
-    select: crossCodeSelect,
-    orderBy: [{ crossCode: "asc" }, { id: "asc" }],
-    take: 30,
-  });
-  return StatusAction.success("", rows);
+function uniqueCrossCodes(codes: string[]) {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const code of codes) {
+    const value = code.trim().replace(/\s+/g, " ");
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    result.push(value);
+  }
+  return result;
 }
 
-/** Codes can disappear between loading the editor and saving: such links are dropped. */
-async function toMarkerCreates(markers: SchemeFormValues["markers"]) {
-  const ids = [...new Set(markers.flatMap((m) => m.crossCodeIds))];
-  const existing = ids.length
-    ? await prisma.productCrossCode.findMany({ where: { id: { in: ids } }, select: { id: true } })
-    : [];
-  const known = new Set(existing.map((row) => row.id));
-
+function toMarkerCreates(markers: SchemeFormValues["markers"]) {
   return markers.map((m, index) => ({
     number: index + 1,
     labelX: m.labelX,
@@ -74,9 +45,11 @@ async function toMarkerCreates(markers: SchemeFormValues["markers"]) {
     pointX: m.pointX,
     pointY: m.pointY,
     crossCodes: {
-      create: [...new Set(m.crossCodeIds)]
-        .filter((id) => known.has(id))
-        .map((crossCodeId) => ({ crossCodeId })),
+      create: uniqueCrossCodes(m.crossCodes).map((crossCode) => ({
+        crossCode,
+        codeNorm: normalizeCrossCodeValue(crossCode),
+        normalized: normalizeCrossCodeValue(crossCode),
+      })),
     },
   }));
 }
@@ -113,7 +86,7 @@ export async function createScheme(schemeCarId: number, values: SchemeFormValues
         schemeCarId,
         categoryId,
         imageUrl,
-        markers: { create: await toMarkerCreates(markers) },
+        markers: { create: toMarkerCreates(markers) },
       },
       select: { id: true },
     });
@@ -155,7 +128,7 @@ export async function updateScheme(id: number, values: SchemeFormValues) {
       data: {
         imageUrl,
         categoryId,
-        markers: { deleteMany: {}, create: await toMarkerCreates(markers) },
+        markers: { deleteMany: {}, create: toMarkerCreates(markers) },
       },
     });
 
