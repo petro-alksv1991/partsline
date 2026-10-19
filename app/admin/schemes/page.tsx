@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import {
@@ -17,6 +18,7 @@ import {
   type DataTableColumn,
   type DataTablePagination,
 } from '@/components/common/DataTable'
+import { Button } from '@/components/ui/button'
 import { useModal } from '@/context/ModalContext'
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
 import { Status } from '@/utils/common/status-action.utils'
@@ -93,9 +95,17 @@ export default function SchemesPage() {
     },
     {
       header: '',
-      headerClassName: 'w-56',
+      headerClassName: 'w-80',
       cell: (car) => (
         <RowActions>
+          <Button
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<Link href="/admin/schemes/new" />}
+          >
+            Додати схему
+          </Button>
           <EditAction onClick={() => openEdit(car)} />
           <DeleteAction onClick={() => setDeleteId(car.id)} disabled={deleting} />
         </RowActions>
