@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getAllCategories } from "@/actions/admin/categories.action";
 import { getSchemeById } from "@/actions/admin/scheme.action";
 import { SchemeEditor } from "@/components/admin/schemes/SchemeEditor";
 import type { EditorScheme } from "@/components/admin/schemes/types";
@@ -10,13 +11,17 @@ export default async function EditSchemePage(props: {
 }) {
   const params = await props.params;
   const id = Number(params.id);
-  const scheme = Number.isInteger(id) ? await getSchemeById(id) : null;
+  const [scheme, categories] = await Promise.all([
+    Number.isInteger(id) ? getSchemeById(id) : null,
+    getAllCategories(),
+  ]);
 
   if (!scheme) return notFound();
 
   const editorScheme: EditorScheme = {
     id: scheme.id,
     imageUrl: scheme.imageUrl,
+    categoryId: scheme.categoryId,
     markers: scheme.markers.map((m) => ({
       key: `db-${m.id}`,
       labelX: m.labelX,
@@ -48,7 +53,12 @@ export default async function EditSchemePage(props: {
           ← До списку схем
         </Link>
       </div>
-      <SchemeEditor key={scheme.id} scheme={editorScheme} schemeCarId={scheme.schemeCarId} />
+      <SchemeEditor
+        key={scheme.id}
+        scheme={editorScheme}
+        schemeCarId={scheme.schemeCarId}
+        categories={categories}
+      />
     </div>
   );
 }

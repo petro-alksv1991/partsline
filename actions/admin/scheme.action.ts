@@ -97,16 +97,21 @@ export async function createScheme(schemeCarId: number, values: SchemeFormValues
     return StatusAction.error("Авто не знайдено");
   }
 
-  const { imageUrl, markers } = parsed.data;
-  log.info({ params: { schemeCarId, imageUrl, markerCount: markers.length } }, "Create scheme");
+  const { imageUrl, categoryId, markers } = parsed.data;
+  log.info({ params: { schemeCarId, categoryId, imageUrl, markerCount: markers.length } }, "Create scheme");
 
   try {
-    const car = await prisma.schemeCar.findUnique({ where: { id: schemeCarId }, select: { id: true } });
+    const [car, category] = await Promise.all([
+      prisma.schemeCar.findUnique({ where: { id: schemeCarId }, select: { id: true } }),
+      prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } }),
+    ]);
     if (!car) return StatusAction.error("Авто не знайдено");
+    if (!category) return StatusAction.error("Категорію не знайдено");
 
     const scheme = await prisma.scheme.create({
       data: {
         schemeCarId,
+        categoryId,
         imageUrl,
         markers: { create: await toMarkerCreates(markers) },
       },
@@ -134,17 +139,22 @@ export async function updateScheme(id: number, values: SchemeFormValues) {
     return StatusAction.error(error);
   }
 
-  const { imageUrl, markers } = parsed.data;
-  log.info({ params: { id, markerCount: markers.length } }, "Update scheme");
+  const { imageUrl, categoryId, markers } = parsed.data;
+  log.info({ params: { id, categoryId, markerCount: markers.length } }, "Update scheme");
 
   try {
-    const previous = await prisma.scheme.findUnique({ where: { id }, select: { imageUrl: true } });
+    const [previous, category] = await Promise.all([
+      prisma.scheme.findUnique({ where: { id }, select: { imageUrl: true } }),
+      prisma.category.findUnique({ where: { id: categoryId }, select: { id: true } }),
+    ]);
     if (!previous) return StatusAction.error("Схему не знайдено");
+    if (!category) return StatusAction.error("Категорію не знайдено");
 
     await prisma.scheme.update({
       where: { id },
       data: {
         imageUrl,
+        categoryId,
         markers: { deleteMany: {}, create: await toMarkerCreates(markers) },
       },
     });

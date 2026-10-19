@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-interface CategorySelectItem {
+export interface CategorySelectItem {
   id: number;
   name: string;
   children?: CategorySelectItem[];
@@ -22,35 +22,39 @@ export function SelectCategory({
   categories,
   value,
   onValueChange,
+  allowRoot = true,
+  invalid = false,
 }: {
   categories: CategorySelectItem[];
   value?: number;
   onValueChange?: (id: number | undefined) => void;
+  allowRoot?: boolean;
+  invalid?: boolean;
 }) {
   const items = useMemo<Record<string, string>>(() => ({
-    [ROOT_VALUE]: '— Коренева —',
+    ...(allowRoot ? { [ROOT_VALUE]: '— Коренева —' } : {}),
     ...Object.fromEntries(
       categories.flatMap((cat) => [
         [String(cat.id), cat.name],
         ...(cat.children ?? []).map((child) => [String(child.id), child.name]),
       ])
     ),
-  }), [categories]);
+  }), [allowRoot, categories]);
 
   return (
     <Select
       items={items}
-      value={value !== undefined ? String(value) : ROOT_VALUE}
+      value={value !== undefined ? String(value) : allowRoot ? ROOT_VALUE : null}
       onValueChange={(val) =>
-        onValueChange?.(val === ROOT_VALUE ? undefined : Number(val))
+        onValueChange?.(!val || val === ROOT_VALUE ? undefined : Number(val))
       }
     >
-      <SelectTrigger className="w-full">
-        <SelectValue />
+      <SelectTrigger className="w-full" aria-invalid={invalid || undefined}>
+        <SelectValue placeholder="Оберіть категорію" />
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
-          <SelectItem value={ROOT_VALUE}>— Коренева —</SelectItem>
+          {allowRoot && <SelectItem value={ROOT_VALUE}>— Коренева —</SelectItem>}
           {categories.flatMap((cat) => [
             <SelectItem key={cat.id} value={String(cat.id)} className="font-medium">
               {cat.name}

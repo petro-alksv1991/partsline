@@ -12,6 +12,10 @@ export const schemeMarkerSchema = z.object({
 
 export const schemeSchema = z.object({
   imageUrl: z.string().min(1, "Завантажте зображення"),
+  categoryId: z
+    .number({ message: "Оберіть категорію" })
+    .int()
+    .positive("Оберіть категорію"),
   markers: z.array(schemeMarkerSchema),
 })
 

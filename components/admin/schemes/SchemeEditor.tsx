@@ -17,6 +17,7 @@ import {
   updateScheme,
   type SchemeCrossCodeOption,
 } from '@/actions/admin/scheme.action';
+import { SelectCategory, type CategorySelectItem } from '@/components/admin/categories/SelectCategory';
 import { SchemeCanvas } from './SchemeCanvas';
 import { SchemeMarkerList } from './SchemeMarkerList';
 import type { EditorMarker, EditorScheme, MarkerHandle } from './types';
@@ -54,13 +55,17 @@ function deleteUnsavedImage(url: string) {
 export function SchemeEditor({
   scheme,
   schemeCarId,
+  categories,
 }: {
   scheme?: EditorScheme
   schemeCarId: number
+  categories: CategorySelectItem[]
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
+  const [categoryId, setCategoryId] = useState<number | undefined>(scheme?.categoryId ?? undefined);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState(scheme?.imageUrl ?? '');
   const [savedImageUrl, setSavedImageUrl] = useState(scheme?.imageUrl ?? '');
   const [imageError, setImageError] = useState<string | null>(null);
@@ -75,6 +80,7 @@ export function SchemeEditor({
 
   const snapshot = JSON.stringify({
     imageUrl,
+    categoryId: categoryId ?? null,
     markers: toMarkerValues(markers),
   });
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
@@ -163,11 +169,18 @@ export function SchemeEditor({
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    let valid = true;
+    if (!categoryId) {
+      setCategoryError('Оберіть категорію');
+      valid = false;
+    }
     if (!imageUrl) {
       setImageError('Завантажте зображення');
-      return;
+      valid = false;
     }
-    const values = { imageUrl, markers: toMarkerValues(markers) };
+    if (!valid || !categoryId) return;
+
+    const values = { imageUrl, categoryId, markers: toMarkerValues(markers) };
     const submitted = snapshot;
 
     startTransition(async () => {
@@ -192,7 +205,21 @@ export function SchemeEditor({
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <div className="rounded-md border bg-white p-4">
+      <div className="flex flex-col gap-4 rounded-md border bg-white p-4">
+        <Field data-invalid={categoryError ? true : undefined}>
+          <FieldLabel>Категорія *</FieldLabel>
+          <SelectCategory
+            categories={categories}
+            value={categoryId}
+            allowRoot={false}
+            invalid={Boolean(categoryError)}
+            onValueChange={(id) => {
+              setCategoryId(id);
+              setCategoryError(null);
+            }}
+          />
+          <FieldError>{categoryError}</FieldError>
+        </Field>
         <Field data-invalid={imageError ? true : undefined}>
           <FieldLabel>Зображення *</FieldLabel>
           <div>

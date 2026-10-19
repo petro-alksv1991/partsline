@@ -12,6 +12,7 @@ export type EditorMarker = {
 export type EditorScheme = {
   id: number;
   imageUrl: string;
+  categoryId: number | null;
   markers: EditorMarker[];
 };
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { getAllCategories } from "@/actions/admin/categories.action";
 import { getSchemeCarById } from "@/actions/admin/scheme-car.action";
 import { SchemeEditor } from "@/components/admin/schemes/SchemeEditor";
 import { formatSchemeCarLabel } from "@/validators/scheme-car.schema";
@@ -11,7 +12,7 @@ export default async function NewSchemePage(props: {
   const carId = Number(searchParams.carId);
   if (!Number.isInteger(carId) || carId <= 0) redirect("/admin/schemes");
 
-  const car = await getSchemeCarById(carId);
+  const [car, categories] = await Promise.all([getSchemeCarById(carId), getAllCategories()]);
   if (!car) notFound();
 
   return (
@@ -28,7 +29,7 @@ export default async function NewSchemePage(props: {
           ← До списку схем
         </Link>
       </div>
-      <SchemeEditor schemeCarId={car.id} />
+      <SchemeEditor schemeCarId={car.id} categories={categories} />
     </div>
   );
 }

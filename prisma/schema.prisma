@@ -17,6 +17,7 @@ model Category {
   parent      Category?  @relation("CategoryToChildren", fields: [parentId], references: [id])
   children    Category[] @relation("CategoryToChildren")
   products    Product[]
+  schemes     Scheme[]
   createdAt   DateTime   @default(now())
   description String?
   updatedAt   DateTime   @updatedAt
@@ -510,12 +511,15 @@ model Scheme {
   id          Int            @id @default(autoincrement())
   schemeCarId Int
   schemeCar   SchemeCar      @relation(fields: [schemeCarId], references: [id], onDelete: Cascade)
+  categoryId  Int?
+  category    Category?      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   imageUrl    String
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
   markers     SchemeMarker[]
 
   @@index([schemeCarId])
+  @@index([categoryId])
 }
 
 /// Positions are percentages (0-100) of the image width and height.
