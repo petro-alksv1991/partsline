@@ -51,7 +51,13 @@ function deleteUnsavedImage(url: string) {
   }).catch(() => {});
 }
 
-export function SchemeEditor({ scheme }: { scheme?: EditorScheme }) {
+export function SchemeEditor({
+  scheme,
+  schemeCarId,
+}: {
+  scheme?: EditorScheme
+  schemeCarId: number
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -166,7 +172,7 @@ export function SchemeEditor({ scheme }: { scheme?: EditorScheme }) {
 
     startTransition(async () => {
       const result = await runAdminAction(() =>
-        scheme ? updateScheme(scheme.id, values) : createScheme(values),
+        scheme ? updateScheme(scheme.id, values) : createScheme(schemeCarId, values),
       );
       if (!result) return;
 

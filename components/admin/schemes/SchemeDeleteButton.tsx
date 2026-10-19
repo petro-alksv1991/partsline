@@ -9,7 +9,7 @@ import { runAdminAction } from '@/utils/admin/admin-action.client';
 import { Status } from '@/utils/common/status-action.utils';
 import { removeScheme } from '@/actions/admin/scheme.action';
 
-export function SchemeDeleteButton({ id }: { id: number }) {
+export function SchemeDeleteButton({ id, onDeleted }: { id: number; onDeleted?: () => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -25,6 +25,7 @@ export function SchemeDeleteButton({ id }: { id: number }) {
       return;
     }
     setOpen(false);
+    onDeleted?.();
     router.refresh();
   }
 

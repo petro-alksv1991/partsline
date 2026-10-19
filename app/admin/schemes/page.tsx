@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import {
@@ -11,14 +10,9 @@ import {
   type SchemeCarsData,
 } from '@/actions/admin/scheme-car.action'
 import { ConfirmDialog } from '@/components/admin/ConfirmDialog'
-import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions'
 import { AddCarButton, AddCarForm } from '@/components/admin/schemes/AddCarButton'
-import {
-  DataTable,
-  type DataTableColumn,
-  type DataTablePagination,
-} from '@/components/common/DataTable'
-import { Button } from '@/components/ui/button'
+import { SchemeCarsTable } from '@/components/admin/schemes/SchemeCarsTable'
+import type { DataTablePagination } from '@/components/common/DataTable'
 import { useModal } from '@/context/ModalContext'
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
 import { Status } from '@/utils/common/status-action.utils'
@@ -71,48 +65,6 @@ export default function SchemesPage() {
     loadData()
   }
 
-  const columns: DataTableColumn<SchemeCarListItem>[] = [
-    {
-      header: '#',
-      headerClassName: 'w-16',
-      cell: (car) => <span className="text-muted-foreground">{car.id}</span>,
-    },
-    {
-      header: 'Марка',
-      cell: (car) => <span className="font-medium">{car.brand}</span>,
-    },
-    {
-      header: 'Модель',
-      cell: (car) => car.model,
-    },
-    {
-      header: 'Рік',
-      cell: (car) => car.year,
-    },
-    {
-      header: 'Код двигуна',
-      cell: (car) => car.engineCode,
-    },
-    {
-      header: '',
-      headerClassName: 'w-80',
-      cell: (car) => (
-        <RowActions>
-          <Button
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={<Link href="/admin/schemes/new" />}
-          >
-            Додати схему
-          </Button>
-          <EditAction onClick={() => openEdit(car)} />
-          <DeleteAction onClick={() => setDeleteId(car.id)} disabled={deleting} />
-        </RowActions>
-      ),
-    },
-  ]
-
   const pagination: DataTablePagination | undefined = data
     ? {
         page,
@@ -130,12 +82,14 @@ export default function SchemesPage() {
         <AddCarButton onSaved={loadData} />
       </div>
 
-      <DataTable
-        columns={columns}
-        data={data?.cars ?? []}
+      <SchemeCarsTable
+        cars={data?.cars ?? []}
         emptyMessage={data ? 'Поки немає авто' : 'Завантаження…'}
         pagination={pagination}
-        getRowKey={(car) => car.id}
+        deleting={deleting}
+        onEdit={openEdit}
+        onDelete={setDeleteId}
+        onSchemeDeleted={loadData}
       />
 
       <ConfirmDialog
@@ -144,7 +98,7 @@ export default function SchemesPage() {
           if (!open && !deleting) setDeleteId(null)
         }}
         title="Видалити авто?"
-        description="Запис авто буде видалено."
+        description="Запис авто та всі його схеми буде видалено."
         confirmLabel="Видалити"
         pending={deleting}
         onConfirm={confirmDelete}

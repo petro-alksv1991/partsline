@@ -498,6 +498,7 @@ model SchemeCar {
   engineCode    String
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+  schemes       Scheme[]
 
   @@index([brand])
   @@index([model])
@@ -506,11 +507,15 @@ model SchemeCar {
 }
 
 model Scheme {
-  id        Int            @id @default(autoincrement())
-  imageUrl  String
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
-  markers   SchemeMarker[]
+  id          Int            @id @default(autoincrement())
+  schemeCarId Int
+  schemeCar   SchemeCar      @relation(fields: [schemeCarId], references: [id], onDelete: Cascade)
+  imageUrl    String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  markers     SchemeMarker[]
+
+  @@index([schemeCarId])
 }
 
 /// Positions are percentages (0-100) of the image width and height.

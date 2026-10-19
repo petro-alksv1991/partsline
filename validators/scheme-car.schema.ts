@@ -48,3 +48,12 @@ export function formatSchemeCarYear(date: Date) {
   const year = String(date.getUTCFullYear())
   return `${day}-${month}-${year}`
 }
+
+export function formatSchemeCarLabel(car: {
+  brand: string
+  model: string
+  year: string
+  engineCode: string
+}) {
+  return `${car.brand} ${car.model} · ${car.year} · ${car.engineCode}`
+}

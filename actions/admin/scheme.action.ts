@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import logger from "@/lib/logger";
-import { deleteFromS3, keyFromPublicUrl } from "@/lib/s3";
+import { deleteSchemeImage } from "@/lib/scheme-image";
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 import { normalizeCrossCodeValue } from "@/lib/cross-codes";
 import { HandleError } from "@/utils/common/handle-error.utils";
@@ -26,6 +26,9 @@ export async function getSchemeById(id: number) {
   return prisma.scheme.findUnique({
     where: { id },
     include: {
+      schemeCar: {
+        select: { id: true, brand: true, model: true, year: true, engineCode: true },
+      },
       markers: {
         orderBy: { number: "asc" },
         include: { crossCodes: { include: { crossCode: { select: crossCodeSelect } } } },
@@ -56,16 +59,6 @@ export async function searchSchemeCrossCodes(q: string) {
   return StatusAction.success("", rows);
 }
 
-async function deleteSchemeImage(url: string) {
-  const key = keyFromPublicUrl(url);
-  if (!key?.startsWith("schemes/")) return;
-  try {
-    await deleteFromS3(key);
-  } catch (e) {
-    logger.error({ error: e instanceof Error ? e.message : e, params: { key } }, "Delete scheme image failed");
-  }
-}
-
 /** Codes can disappear between loading the editor and saving: such links are dropped. */
 async function toMarkerCreates(markers: SchemeFormValues["markers"]) {
   const ids = [...new Set(markers.flatMap((m) => m.crossCodeIds))];
@@ -88,7 +81,7 @@ async function toMarkerCreates(markers: SchemeFormValues["markers"]) {
   }));
 }
 
-export async function createScheme(values: SchemeFormValues) {
+export async function createScheme(schemeCarId: number, values: SchemeFormValues) {
   const auth = await guardAdminMutation();
   if (isAdminUnauthorized(auth)) return auth;
 
@@ -100,12 +93,23 @@ export async function createScheme(values: SchemeFormValues) {
     return StatusAction.error(error);
   }
 
+  if (!Number.isInteger(schemeCarId) || schemeCarId <= 0) {
+    return StatusAction.error("Авто не знайдено");
+  }
+
   const { imageUrl, markers } = parsed.data;
-  log.info({ params: { imageUrl, markerCount: markers.length } }, "Create scheme");
+  log.info({ params: { schemeCarId, imageUrl, markerCount: markers.length } }, "Create scheme");
 
   try {
+    const car = await prisma.schemeCar.findUnique({ where: { id: schemeCarId }, select: { id: true } });
+    if (!car) return StatusAction.error("Авто не знайдено");
+
     const scheme = await prisma.scheme.create({
-      data: { imageUrl, markers: { create: await toMarkerCreates(markers) } },
+      data: {
+        schemeCarId,
+        imageUrl,
+        markers: { create: await toMarkerCreates(markers) },
+      },
       select: { id: true },
     });
     revalidatePath("/admin/schemes");
@@ -113,7 +117,7 @@ export async function createScheme(values: SchemeFormValues) {
     return StatusAction.success("Схему створено", { id: scheme.id });
   } catch (e) {
     const message = HandleError.handlePrismaError(e).message;
-    log.error({ error: message, params: { imageUrl } }, "Create scheme failed");
+    log.error({ error: message, params: { schemeCarId, imageUrl } }, "Create scheme failed");
     return StatusAction.error(message);
   }
 }

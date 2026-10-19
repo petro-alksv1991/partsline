@@ -7,6 +7,7 @@ import { guardAdminMutation, isAdminUnauthorized } from '@/lib/auth'
 import { HandleError } from '@/utils/common/handle-error.utils'
 import { StatusAction } from '@/utils/common/status-action.utils'
 import { PAGE_SIZE } from '@/utils/app-constants'
+import { deleteSchemeImages } from '@/lib/scheme-image'
 import {
   formatSchemeCarYear,
   parseSchemeCarYear,
@@ -14,7 +15,10 @@ import {
   type SchemeCarFormValues,
 } from '@/validators/scheme-car.schema'
 
-export type SchemeCarListItem = SchemeCarFormValues & { id: number }
+export type SchemeCarListItem = SchemeCarFormValues & {
+  id: number
+  schemes: { id: number; imageUrl: string }[]
+}
 
 export type SchemeCarsData = {
   cars: SchemeCarListItem[]
@@ -31,6 +35,7 @@ function toListItem(car: {
   modelSeriesId: number | null
   year: Date
   engineCode: string
+  schemes: { id: number; imageUrl: string }[]
 }): SchemeCarListItem {
   return {
     id: car.id,
@@ -40,6 +45,7 @@ function toListItem(car: {
     modelSeriesId: car.modelSeriesId,
     year: formatSchemeCarYear(car.year),
     engineCode: car.engineCode,
+    schemes: car.schemes,
   }
 }
 
@@ -53,6 +59,12 @@ export async function getSchemeCars(page: number): Promise<SchemeCarsData> {
       orderBy: { createdAt: 'desc' },
       skip: (safePage - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
+      include: {
+        schemes: {
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, imageUrl: true },
+        },
+      },
     }),
     prisma.schemeCar.count(),
   ])
@@ -65,6 +77,22 @@ export async function getSchemeCars(page: number): Promise<SchemeCarsData> {
     totalPages: Math.ceil(total / PAGE_SIZE),
     pageSize: PAGE_SIZE,
   }
+}
+
+export async function getSchemeCarById(id: number): Promise<SchemeCarListItem | null> {
+  if (!Number.isInteger(id) || id <= 0) return null
+
+  const car = await prisma.schemeCar.findUnique({
+    where: { id },
+    include: {
+      schemes: {
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, imageUrl: true },
+      },
+    },
+  })
+
+  return car ? toListItem(car) : null
 }
 
 export async function createSchemeCar(data: SchemeCarFormValues) {
@@ -148,7 +176,14 @@ export async function deleteSchemeCar(id: number) {
   if (isAdminUnauthorized(auth)) return auth
 
   try {
+    const car = await prisma.schemeCar.findUnique({
+      where: { id },
+      select: { schemes: { select: { imageUrl: true } } },
+    })
+    if (!car) return StatusAction.error('Авто не знайдено')
+
     await prisma.schemeCar.delete({ where: { id } })
+    await deleteSchemeImages(car.schemes.map((scheme) => scheme.imageUrl))
     revalidatePath('/admin/schemes')
     return StatusAction.success('Авто видалено')
   } catch (error) {
