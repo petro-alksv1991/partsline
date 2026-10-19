@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "SchemeCar" ALTER COLUMN "mfrId" DROP NOT NULL;
+ALTER TABLE "SchemeCar" ALTER COLUMN "modelSeriesId" DROP NOT NULL;

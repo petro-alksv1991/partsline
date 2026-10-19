@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { EditAction, RowActions } from "@/components/admin/RowActions";
+import { AddCarButton } from "@/components/admin/schemes/AddCarButton";
 import { SchemeDeleteButton } from "@/components/admin/schemes/SchemeDeleteButton";
 import { PAGE_SIZE } from "@/utils/app-constants";
 
@@ -30,12 +31,7 @@ export default async function SchemesPage(props: {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">Схеми</h1>
-        <Link
-          href="/admin/schemes/new"
-          className="rounded-md border px-3 py-1.5 text-center whitespace-nowrap hover:bg-gray-50"
-        >
-          Додати схему
-        </Link>
+        <AddCarButton />
       </div>
 
       <div className="overflow-x-auto rounded-md border bg-white">

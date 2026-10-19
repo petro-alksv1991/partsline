@@ -488,6 +488,23 @@ enum FluidType {
   OIL
 }
 
+model SchemeCar {
+  id            Int      @id @default(autoincrement())
+  brand         String
+  mfrId         Int?
+  model         String
+  modelSeriesId Int?
+  year          DateTime @db.Date
+  engineCode    String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([brand])
+  @@index([model])
+  @@index([engineCode])
+  @@index([mfrId, modelSeriesId])
+}
+
 model Scheme {
   id        Int            @id @default(autoincrement())
   imageUrl  String
