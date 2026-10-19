@@ -1,105 +1,144 @@
-import Link from "next/link";
-import { prisma } from "@/lib/prisma";
-import { EditAction, RowActions } from "@/components/admin/RowActions";
-import { AddCarButton } from "@/components/admin/schemes/AddCarButton";
-import { SchemeDeleteButton } from "@/components/admin/schemes/SchemeDeleteButton";
-import { PAGE_SIZE } from "@/utils/app-constants";
+'use client'
 
-export default async function SchemesPage(props: {
-  searchParams?: Promise<{ page?: string }>;
-}) {
-  const searchParams = await props.searchParams;
-  const page = Math.max(1, parseInt(searchParams?.page ?? "1", 10) || 1);
+import { useCallback, useEffect, useState } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { toast } from 'sonner'
+import {
+  deleteSchemeCar,
+  getSchemeCars,
+  type SchemeCarListItem,
+  type SchemeCarsData,
+} from '@/actions/admin/scheme-car.action'
+import { ConfirmDialog } from '@/components/admin/ConfirmDialog'
+import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions'
+import { AddCarButton, AddCarForm } from '@/components/admin/schemes/AddCarButton'
+import {
+  DataTable,
+  type DataTableColumn,
+  type DataTablePagination,
+} from '@/components/common/DataTable'
+import { useModal } from '@/context/ModalContext'
+import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
+import { Status } from '@/utils/common/status-action.utils'
 
-  const [schemes, total] = await Promise.all([
-    prisma.scheme.findMany({
-      orderBy: { createdAt: "desc" },
-      include: { _count: { select: { markers: true } } },
-      take: PAGE_SIZE,
-      skip: (page - 1) * PAGE_SIZE,
-    }),
-    prisma.scheme.count(),
-  ]);
+function pageHref(page: number) {
+  return page > 1 ? `/admin/schemes?page=${page}` : '/admin/schemes'
+}
 
-  const totalPages = Math.ceil(total / PAGE_SIZE);
+export default function SchemesPage() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const { openModal } = useModal()
+  const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1)
 
-  function pageHref(p: number) {
-    return p > 1 ? `/admin/schemes?page=${p}` : "/admin/schemes";
+  const [data, setData] = useState<SchemeCarsData | null>(null)
+  const [deleteId, setDeleteId] = useState<number | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const loadData = useCallback(() => {
+    getSchemeCars(page).then(setData)
+  }, [page])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  function openEdit(car: SchemeCarListItem) {
+    openModal(<AddCarForm key={car.id} car={car} onSaved={loadData} />, {
+      title: 'Редагувати авто',
+      className: 'sm:max-w-lg',
+    })
   }
+
+  async function confirmDelete() {
+    if (deleteId == null) return
+    setDeleting(true)
+    const result = await deleteSchemeCar(deleteId)
+    setDeleting(false)
+    if (await handleAdminActionResult(result)) return
+    if (result.status === Status.ERROR) {
+      toast.error(result.message)
+      return
+    }
+    toast.success(result.message)
+    setDeleteId(null)
+    if ((data?.cars.length ?? 0) <= 1 && page > 1) {
+      router.push(pageHref(page - 1))
+      return
+    }
+    loadData()
+  }
+
+  const columns: DataTableColumn<SchemeCarListItem>[] = [
+    {
+      header: '#',
+      headerClassName: 'w-16',
+      cell: (car) => <span className="text-muted-foreground">{car.id}</span>,
+    },
+    {
+      header: 'Марка',
+      cell: (car) => <span className="font-medium">{car.brand}</span>,
+    },
+    {
+      header: 'Модель',
+      cell: (car) => car.model,
+    },
+    {
+      header: 'Рік',
+      cell: (car) => car.year,
+    },
+    {
+      header: 'Код двигуна',
+      cell: (car) => car.engineCode,
+    },
+    {
+      header: '',
+      headerClassName: 'w-56',
+      cell: (car) => (
+        <RowActions>
+          <EditAction onClick={() => openEdit(car)} />
+          <DeleteAction onClick={() => setDeleteId(car.id)} disabled={deleting} />
+        </RowActions>
+      ),
+    },
+  ]
+
+  const pagination: DataTablePagination | undefined = data
+    ? {
+        page,
+        totalPages: data.totalPages,
+        total: data.total,
+        pageSize: data.pageSize,
+        pageHref,
+      }
+    : undefined
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">Схеми</h1>
-        <AddCarButton />
+        <AddCarButton onSaved={loadData} />
       </div>
 
-      <div className="overflow-x-auto rounded-md border bg-white">
-        <table className="w-full min-w-[560px] text-sm">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-3 py-2"></th>
-              <th className="px-3 py-2 text-left">Схема</th>
-              <th className="px-3 py-2 text-left">Створено</th>
-              <th className="px-3 py-2 text-center">Маркерів</th>
-              <th className="px-3 py-2"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {schemes.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-3 py-6 text-center text-gray-500">
-                  Поки немає схем
-                </td>
-              </tr>
-            )}
-            {schemes.map((scheme) => (
-              <tr key={scheme.id} className="border-t">
-                <td className="px-3 py-2">
-                  <img
-                    src={scheme.imageUrl}
-                    alt={`Схема №${scheme.id}`}
-                    className="h-10 w-14 rounded border object-cover"
-                  />
-                </td>
-                <td className="px-3 py-2 font-medium">
-                  <Link href={`/admin/schemes/${scheme.id}`} className="hover:underline">
-                    Схема №{scheme.id}
-                  </Link>
-                </td>
-                <td className="px-3 py-2 text-gray-500">
-                  {scheme.createdAt.toLocaleDateString("uk-UA")}
-                </td>
-                <td className="px-3 py-2 text-center">{scheme._count.markers}</td>
-                <td className="px-3 py-2 text-right">
-                  <RowActions>
-                    <EditAction href={`/admin/schemes/${scheme.id}`} />
-                    <SchemeDeleteButton id={scheme.id} />
-                  </RowActions>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        columns={columns}
+        data={data?.cars ?? []}
+        emptyMessage={data ? 'Поки немає авто' : 'Завантаження…'}
+        pagination={pagination}
+        getRowKey={(car) => car.id}
+      />
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-end gap-2 text-sm text-gray-600">
-          {page > 1 && (
-            <Link href={pageHref(page - 1)} className="rounded-md border px-3 py-1.5 hover:bg-gray-50">
-              ← Попередня
-            </Link>
-          )}
-          <span className="px-2">
-            Стор. {page} / {totalPages}
-          </span>
-          {page < totalPages && (
-            <Link href={pageHref(page + 1)} className="rounded-md border px-3 py-1.5 hover:bg-gray-50">
-              Наступна →
-            </Link>
-          )}
-        </div>
-      )}
+      <ConfirmDialog
+        open={deleteId != null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteId(null)
+        }}
+        title="Видалити авто?"
+        description="Запис авто буде видалено."
+        confirmLabel="Видалити"
+        pending={deleting}
+        onConfirm={confirmDelete}
+      />
     </div>
-  );
+  )
 }

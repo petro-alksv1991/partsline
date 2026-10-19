@@ -41,3 +41,10 @@ export function parseSchemeCarYear(value: string) {
   const [day, month, year] = value.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1, day))
 }
+
+export function formatSchemeCarYear(date: Date) {
+  const day = String(date.getUTCDate()).padStart(2, '0')
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0')
+  const year = String(date.getUTCFullYear())
+  return `${day}-${month}-${year}`
+}

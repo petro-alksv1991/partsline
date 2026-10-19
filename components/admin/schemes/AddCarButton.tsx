@@ -23,7 +23,11 @@ import {
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useModal } from '@/context/ModalContext'
-import { createSchemeCar } from '@/actions/admin/scheme-car.action'
+import {
+  createSchemeCar,
+  updateSchemeCar,
+  type SchemeCarListItem,
+} from '@/actions/admin/scheme-car.action'
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
 import { Status } from '@/utils/common/status-action.utils'
 import {
@@ -111,7 +115,13 @@ function CatalogCombobox({
   )
 }
 
-function AddCarForm() {
+export function AddCarForm({
+  car,
+  onSaved,
+}: {
+  car?: SchemeCarListItem
+  onSaved?: () => void
+}) {
   const { closeModal } = useModal()
   const [isPending, startTransition] = useTransition()
   const [makes, setMakes] = useState<CatalogOption[]>([])
@@ -123,23 +133,28 @@ function AddCarForm() {
     control,
     handleSubmit,
     setValue,
+    trigger,
     watch,
     formState: { errors, isValid },
   } = useForm<SchemeCarFormValues>({
     resolver: zodResolver(schemeCarSchema),
     mode: 'onChange',
     defaultValues: {
-      brand: '',
-      mfrId: null,
-      model: '',
-      modelSeriesId: null,
-      year: '',
-      engineCode: '',
+      brand: car?.brand ?? '',
+      mfrId: car?.mfrId ?? null,
+      model: car?.model ?? '',
+      modelSeriesId: car?.modelSeriesId ?? null,
+      year: car?.year ?? '',
+      engineCode: car?.engineCode ?? '',
     },
   })
 
   const mfrId = watch('mfrId')
   const modelSeriesId = watch('modelSeriesId')
+
+  useEffect(() => {
+    if (car) void trigger()
+  }, [car, trigger])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -189,13 +204,16 @@ function AddCarForm() {
 
   function onSubmit(data: SchemeCarFormValues) {
     startTransition(async () => {
-      const result = await createSchemeCar(data)
+      const result = car
+        ? await updateSchemeCar(car.id, data)
+        : await createSchemeCar(data)
       if (await handleAdminActionResult(result)) return
       if (result.status === Status.ERROR) {
         toast.error(result.message)
         return
       }
       toast.success(result.message)
+      onSaved?.()
       closeModal()
     })
   }
@@ -314,7 +332,7 @@ function AddCarForm() {
                 value={field.value}
                 onBlur={field.onBlur}
                 onChange={(event) =>
-                  field.onChange(event.target.value.replace(/[^A-Za-z0-9]/g, ''))
+                  field.onChange(event.target.value)
                 }
               />
               <FieldError>{errors.engineCode?.message}</FieldError>
@@ -338,7 +356,7 @@ function AddCarForm() {
   )
 }
 
-export function AddCarButton() {
+export function AddCarButton({ onSaved }: { onSaved?: () => void }) {
   const { openModal } = useModal()
 
   return (
@@ -346,7 +364,7 @@ export function AddCarButton() {
       type="button"
       variant="outline"
       onClick={() =>
-        openModal(<AddCarForm />, {
+        openModal(<AddCarForm onSaved={onSaved} />, {
           title: 'Додати авто',
           className: 'sm:max-w-lg',
         })
