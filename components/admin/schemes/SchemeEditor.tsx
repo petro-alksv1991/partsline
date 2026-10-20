@@ -40,12 +40,18 @@ async function uploadSchemeImage(file: File): Promise<string> {
   return data.url as string;
 }
 
-function deleteUnsavedImage(url: string) {
-  fetch('/api/upload', {
+async function deleteSchemeImageFile(url: string) {
+  const res = await fetch('/api/upload', {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path: url }),
-  }).catch(() => {});
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || 'Не вдалося видалити файл');
+}
+
+function deleteUnsavedImage(url: string) {
+  deleteSchemeImageFile(url).catch(() => {});
 }
 
 export function SchemeEditor({
@@ -66,7 +72,9 @@ export function SchemeEditor({
   const [savedImageUrl, setSavedImageUrl] = useState(scheme?.imageUrl ?? '');
   const [imageError, setImageError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [fileToReplace, setFileToReplace] = useState<File | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [markers, setMarkers] = useState<EditorMarker[]>(scheme?.markers ?? []);
@@ -105,6 +113,25 @@ export function SchemeEditor({
       setImageError(e instanceof Error ? e.message : 'Не вдалося завантажити файл');
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function removeImage() {
+    if (!imageUrl) return;
+    setImageError(null);
+    setDeleting(true);
+    try {
+      await deleteSchemeImageFile(imageUrl);
+      setImageUrl('');
+      setMarkers([]);
+      setSelectedKey(null);
+      setPendingLabel(null);
+      setConfirmDelete(false);
+    } catch (e) {
+      setImageError(e instanceof Error ? e.message : 'Не вдалося видалити файл');
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -212,16 +239,26 @@ export function SchemeEditor({
         </Field>
         <Field data-invalid={imageError ? true : undefined}>
           <FieldLabel>Зображення *</FieldLabel>
-          <div>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
-              disabled={uploading}
+              disabled={uploading || deleting}
               onClick={() => fileInput.current?.click()}
             >
               {uploading && <Spinner data-icon="inline-start" />}
               {imageUrl ? 'Замінити зображення' : 'Завантажити зображення'}
             </Button>
+            {imageUrl && (
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={uploading || deleting}
+                onClick={() => setConfirmDelete(true)}
+              >
+                Видалити
+              </Button>
+            )}
             <input
               ref={fileInput}
               type="file"
@@ -265,7 +302,7 @@ export function SchemeEditor({
         </div>
       )}
 
-      <Button type="submit" size="lg" disabled={isPending || uploading}>
+      <Button type="submit" size="lg" disabled={isPending || uploading || deleting}>
         {isPending && <Spinner data-icon="inline-start" />}
         Зберегти
       </Button>
@@ -281,6 +318,19 @@ export function SchemeEditor({
           setFileToReplace(null);
           if (file) upload(file);
         }}
+      />
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title="Видалити зображення?"
+        description={
+          markers.length > 0
+            ? 'Файл буде видалено зі сховища, а маркери на ньому зникнуть.'
+            : 'Файл буде видалено зі сховища.'
+        }
+        confirmLabel="Видалити"
+        pending={deleting}
+        onConfirm={removeImage}
       />
     </form>
   );
