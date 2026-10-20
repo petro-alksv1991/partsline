@@ -301,8 +301,8 @@ export function AddCarForm({
               <Input
                 id="scheme-car-year"
                 inputMode="numeric"
-                placeholder="dd-MM-YYYY"
-                maxLength={10}
+                placeholder="YYYY"
+                maxLength={4}
                 aria-invalid={!!errors.year || undefined}
                 name={field.name}
                 ref={field.ref}

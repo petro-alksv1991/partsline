@@ -494,7 +494,7 @@ model SchemeCar {
   mfrId         Int?
   model         String
   modelSeriesId Int?
-  year          DateTime @db.Date
+  year          Int
   engineCode    String
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

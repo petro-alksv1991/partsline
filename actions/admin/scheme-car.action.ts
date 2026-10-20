@@ -33,7 +33,7 @@ function toListItem(car: {
   mfrId: number | null
   model: string
   modelSeriesId: number | null
-  year: Date
+  year: number
   engineCode: string
   schemes: { id: number; imageUrl: string }[]
 }): SchemeCarListItem {
