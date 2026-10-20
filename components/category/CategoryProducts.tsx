@@ -64,11 +64,20 @@ interface Props {
   sub:            string;
   currentPage:    number;
   subcategories?: Subcategory[];
+  columnClassName?: string;
+  codeNorms?: string[];
 }
 
 const ORANGE = '#FF6B00';
 
-export default function CategoryProducts({ slug, sub, currentPage, subcategories }: Props) {
+export default function CategoryProducts({
+  slug,
+  sub,
+  currentPage,
+  subcategories,
+  columnClassName = 'md:col-span-9',
+  codeNorms = [],
+}: Props) {
   const { selectedVehicle, hydrated } = useVehicle();
   const [data, setData]         = useState<ApiResponse | null>(null);
   const [loading, setLoading]   = useState(true);
@@ -79,6 +88,8 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   const [mobileSortOpen,   setMobileSortOpen]   = useState(false);
   const [desktopBrandsOpen, setDesktopBrandsOpen] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState<string | null>(null); // filtre variante freinage (serveur)
+
+  const codeNormKey = codeNorms.join(',');
 
   useEffect(() => { setSelectedVariant(null); }, [sub, selectedVehicle?.kTypeNumber]);
 
@@ -99,6 +110,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
     params.set('sub', sub);
     if (selectedVehicle?.kTypeNumber) params.set('ktype', String(selectedVehicle.kTypeNumber));
     if (selectedVariant) params.set('variant', selectedVariant);
+    for (const code of codeNorms) params.append('codeNorm', code);
 
     async function load() {
       while (!ignore) {
@@ -126,7 +138,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
     }
     void load();
     return () => { ignore = true; };
-  }, [slug, sub, currentPage, selectedVehicle?.kTypeNumber, selectedVariant, hydrated]);
+  }, [slug, sub, currentPage, selectedVehicle?.kTypeNumber, selectedVariant, hydrated, codeNormKey]);
 
   function buildHref(page: number) {
     const sp = new URLSearchParams();
@@ -150,7 +162,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
 
   if (!sub) {
     return (
-      <div className="min-w-0 md:col-span-9">
+      <div className={`min-w-0 ${columnClassName}`}>
         {subcategories && subcategories.length > 0 ? (
           <>
             {/* Mobile: list with thumbnail, name, chevron — uniform row size */}
@@ -243,7 +255,7 @@ export default function CategoryProducts({ slug, sub, currentPage, subcategories
   })();
 
   return (
-    <div className="min-w-0 pb-24 md:col-span-9 md:pb-0">
+    <div className={`min-w-0 pb-24 ${columnClassName} md:pb-0`}>
       <div className="mb-4">
       </div>
 

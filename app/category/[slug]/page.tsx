@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import BreadCrumbs from "@/components/common/BreadCrumbs";
 import CategorySidebar from "@/components/category/CategorySidebar";
-import CategoryProducts from "@/components/category/CategoryProducts";
+import CategoryBrowse from "@/components/category/CategoryBrowse";
 
 export const dynamic = 'force-dynamic';
 
@@ -149,7 +149,7 @@ export default async function CategoryPage(
           />
         </aside>
 
-        <CategoryProducts
+        <CategoryBrowse
           slug={selectedCat}
           sub={selectedSub}
           currentPage={currentPage}

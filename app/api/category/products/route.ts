@@ -34,6 +34,12 @@ export async function GET(req: NextRequest) {
   const page  = Math.max(1, parseInt(sp.get('page') ?? '1', 10) || 1);
   const ktypeRaw = sp.get('ktype');
   const ktype    = ktypeRaw ? Number(ktypeRaw) : null;
+  const codeNorms = [...new Set(
+    sp.getAll('codeNorm')
+      .flatMap((value) => value.split(','))
+      .map((value) => value.trim().toUpperCase())
+      .filter((value) => /^[A-Z0-9]{1,40}$/.test(value)),
+  )].slice(0, 30);
 
   if (!slug) return NextResponse.json({ ok: false, error: 'slug requis' }, { status: 400 });
 
@@ -47,6 +53,39 @@ export async function GET(req: NextRequest) {
 
   // Універсальні slug-и (мастила, очисники, рідини) — lib/matching/universal.ts, без OEM-фільтра.
   const isUniversal = isUniversalCategory(slug) || (sub ? isUniversalCategory(sub) : false);
+
+  // Маркер схеми: товари категорії, у яких ProductCrossCode.codeNorm збігається з крос-кодом маркера.
+  if (codeNorms.length) {
+    const where = {
+      AND: [
+        activeCategoryWhere,
+        { OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }] },
+        { crossCodes: { some: { codeNorm: { in: codeNorms } } } },
+      ],
+    };
+    const [session, discount, totalCount, rows] = await Promise.all([
+      getServerSession(authOptions),
+      prisma.discount.findFirst(),
+      prisma.product.count({ where }),
+      prisma.product.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }],
+        select: PRODUCT_SELECT,
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+      }),
+    ]);
+    const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
+    const discountPct = discount?.percent ?? 0;
+    return NextResponse.json({
+      ok: true,
+      products: rows.map((p) => toDTO(p, discountPct, userRole)),
+      totalCount,
+      totalPages: Math.max(1, Math.ceil(totalCount / PAGE_SIZE)),
+      currentPage: page,
+      filtered: true,
+    });
+  }
 
   // ── Авто вибране, категорія не універсальна: лише кеш OEM (crossCode × точна марка) ──
   if (ktype && !isUniversal) {
