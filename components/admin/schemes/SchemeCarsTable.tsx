@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import type { SchemeCarListItem } from '@/actions/admin/scheme-car.action'
@@ -24,11 +23,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Button, buttonVariants } from '@/components/ui/button'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
+import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
 import type { DataTablePagination } from '@/components/common/DataTable'
 
@@ -39,6 +34,8 @@ type SchemeCarsTableProps = {
   emptyMessage: string
   pagination?: DataTablePagination
   deleting: boolean
+  expandedIds: number[]
+  onExpandedChange: (id: number, open: boolean) => void
   onEdit: (car: SchemeCarListItem) => void
   onDelete: (id: number) => void
   onSchemeDeleted: () => void
@@ -49,6 +46,8 @@ export function SchemeCarsTable({
   emptyMessage,
   pagination,
   deleting,
+  expandedIds,
+  onExpandedChange,
   onEdit,
   onDelete,
   onSchemeDeleted,
@@ -56,16 +55,25 @@ export function SchemeCarsTable({
   return (
     <div className="flex flex-col gap-4">
       <div className="rounded-md border bg-white">
-        <Table>
+        <Table className="min-w-[960px] table-fixed">
+          <colgroup>
+            <col className="w-10" />
+            <col className="w-16" />
+            <col className="w-36" />
+            <col />
+            <col className="w-24" />
+            <col className="w-40" />
+            <col className="w-96" />
+          </colgroup>
           <TableHeader>
             <TableRow className="border-t-0">
-              <TableHead className="w-10" />
-              <TableHead className="w-16">#</TableHead>
+              <TableHead />
+              <TableHead>#</TableHead>
               <TableHead>Марка</TableHead>
               <TableHead>Модель</TableHead>
               <TableHead>Рік</TableHead>
               <TableHead>Код двигуна</TableHead>
-              <TableHead className="w-80" />
+              <TableHead />
             </TableRow>
           </TableHeader>
           {cars.length === 0 ? (
@@ -81,7 +89,9 @@ export function SchemeCarsTable({
               <SchemeCarRow
                 key={car.id}
                 car={car}
+                open={expandedIds.includes(car.id)}
                 deleting={deleting}
+                onOpenChange={(open) => onExpandedChange(car.id, open)}
                 onEdit={onEdit}
                 onDelete={onDelete}
                 onSchemeDeleted={onSchemeDeleted}
@@ -97,24 +107,26 @@ export function SchemeCarsTable({
 
 function SchemeCarRow({
   car,
+  open,
   deleting,
+  onOpenChange,
   onEdit,
   onDelete,
   onSchemeDeleted,
 }: {
   car: SchemeCarListItem
+  open: boolean
   deleting: boolean
+  onOpenChange: (open: boolean) => void
   onEdit: (car: SchemeCarListItem) => void
   onDelete: (id: number) => void
   onSchemeDeleted: () => void
 }) {
-  const [open, setOpen] = useState(false)
-
   return (
-    <Collapsible open={open} onOpenChange={setOpen} render={<tbody />}>
+    <Collapsible open={open} onOpenChange={onOpenChange} render={<tbody />}>
       <TableRow
         className="cursor-pointer hover:bg-gray-50"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => onOpenChange(!open)}
       >
         <TableCell>
           <CollapsibleTrigger
@@ -129,11 +141,15 @@ function SchemeCarRow({
           <span className="text-gray-500">{car.id}</span>
         </TableCell>
         <TableCell>
-          <span className="font-medium">{car.brand}</span>
+          <span className="block truncate font-medium">{car.brand}</span>
         </TableCell>
-        <TableCell>{car.model}</TableCell>
+        <TableCell>
+          <span className="block truncate">{car.model}</span>
+        </TableCell>
         <TableCell>{car.year}</TableCell>
-        <TableCell>{car.engineCode}</TableCell>
+        <TableCell>
+          <span className="block truncate">{car.engineCode}</span>
+        </TableCell>
         <TableCell>
           <RowActions onClick={(event) => event.stopPropagation()}>
             <Button
@@ -149,34 +165,40 @@ function SchemeCarRow({
           </RowActions>
         </TableCell>
       </TableRow>
-      <TableRow className="hidden border-t-0 hover:bg-transparent in-data-[open]:table-row">
-        <TableCell colSpan={COLUMN_COUNT} className="p-0">
-          <CollapsibleContent>
-            <SchemeList schemes={car.schemes} onDeleted={onSchemeDeleted} />
-          </CollapsibleContent>
-        </TableCell>
-      </TableRow>
+      {open && <SchemeRows schemes={car.schemes} onDeleted={onSchemeDeleted} />}
     </Collapsible>
   )
 }
 
-function SchemeList({
+function SchemeRows({
   schemes,
   onDeleted,
 }: {
   schemes: SchemeCarListItem['schemes']
   onDeleted: () => void
 }) {
-  if (schemes.length === 0) {
-    return <p className="border-t px-3 py-2 text-sm text-gray-500">Схем поки немає</p>
-  }
-
   return (
-    <Table>
-      <TableBody>
-        {schemes.map((scheme) => (
-          <TableRow key={scheme.id} className="text-gray-600 hover:bg-transparent">
-            <TableCell className="w-16 pl-9">
+    <>
+      <TableRow className="bg-gray-50 hover:bg-gray-50">
+        <TableHead className="bg-gray-50" />
+        <TableHead className="bg-gray-50">#</TableHead>
+        <TableHead className="bg-gray-50">Зображення</TableHead>
+        <TableHead className="bg-gray-50" colSpan={3}>
+          Категорія
+        </TableHead>
+        <TableHead className="bg-gray-50" />
+      </TableRow>
+      {schemes.length === 0 ? (
+        <TableRow className="hover:bg-transparent">
+          <TableCell colSpan={COLUMN_COUNT} className="py-3 text-center text-gray-500">
+            Схем поки немає
+          </TableCell>
+        </TableRow>
+      ) : (
+        schemes.map((scheme) => (
+          <TableRow key={scheme.id} className="hover:bg-gray-50">
+            <TableCell />
+            <TableCell>
               <span className="text-gray-500">{scheme.id}</span>
             </TableCell>
             <TableCell>
@@ -186,16 +208,26 @@ function SchemeList({
                 className="h-14 w-24 rounded border bg-white object-contain"
               />
             </TableCell>
-            <TableCell className="w-48">
+            <TableCell colSpan={3} className="whitespace-normal">
+              {scheme.category ? (
+                <span className="text-gray-800">
+                  {scheme.category.parentName ? `${scheme.category.parentName} / ` : ''}
+                  {scheme.category.name}
+                </span>
+              ) : (
+                <span className="text-gray-400">Без категорії</span>
+              )}
+            </TableCell>
+            <TableCell>
               <RowActions>
                 <EditAction href={`/admin/schemes/${scheme.id}`} />
                 <SchemeDeleteButton id={scheme.id} onDeleted={onDeleted} />
               </RowActions>
             </TableCell>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        ))
+      )}
+    </>
   )
 }
 

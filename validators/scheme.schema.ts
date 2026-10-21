@@ -7,6 +7,7 @@ export const schemeMarkerSchema = z.object({
   labelY: percent,
   pointX: percent,
   pointY: percent,
+  side: z.enum(['L', 'R']).nullable(),
   crossCodes: z.array(z.string().trim().min(1).max(200)),
 })
 

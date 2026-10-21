@@ -16,7 +16,7 @@ import { createScheme, updateScheme } from '@/actions/admin/scheme.action';
 import { SelectCategory, type CategorySelectItem } from '@/components/admin/categories/SelectCategory';
 import { SchemeCanvas } from './SchemeCanvas';
 import { SchemeMarkerList } from './SchemeMarkerList';
-import type { EditorMarker, EditorScheme, MarkerHandle } from './types';
+import type { EditorMarker, EditorScheme, MarkerHandle, MarkerSide } from './types';
 
 type Point = { x: number; y: number };
 
@@ -26,7 +26,8 @@ function toMarkerValues(markers: EditorMarker[]): SchemeMarkerValues[] {
     labelY: m.labelY,
     pointX: m.pointX,
     pointY: m.pointY,
-    crossCodes: m.crossCode.trim() ? [m.crossCode.trim().replace(/\s+/g, ' ')] : [],
+    side: m.side,
+    crossCodes: m.crossCodes.map((code) => code.trim().replace(/\s+/g, ' ')).filter(Boolean),
   }));
 }
 
@@ -54,14 +55,28 @@ function deleteUnsavedImage(url: string) {
   deleteSchemeImageFile(url).catch(() => {});
 }
 
+function markerInList(markers: EditorMarker[], key: string | null | undefined) {
+  if (!key) return null;
+  return markers.some((marker) => marker.key === key) ? key : null;
+}
+
+function writeSelectedMarker(key: string | null) {
+  const url = new URL(window.location.href);
+  if (key) url.searchParams.set('marker', key);
+  else url.searchParams.delete('marker');
+  window.history.replaceState(window.history.state, '', url);
+}
+
 export function SchemeEditor({
   scheme,
   schemeCarId,
   categories,
+  initialSelectedKey = null,
 }: {
   scheme?: EditorScheme
   schemeCarId: number
   categories: CategorySelectItem[]
+  initialSelectedKey?: string | null
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -78,7 +93,14 @@ export function SchemeEditor({
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [markers, setMarkers] = useState<EditorMarker[]>(scheme?.markers ?? []);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKeyState] = useState<string | null>(() =>
+    markerInList(scheme?.markers ?? [], initialSelectedKey),
+  );
+
+  function setSelectedKey(key: string | null) {
+    setSelectedKeyState(key);
+    writeSelectedMarker(key);
+  }
   const [pendingLabel, setPendingLabel] = useState<Point | null>(null);
   const nextKey = useRef(0);
 
@@ -158,7 +180,8 @@ export function SchemeEditor({
         labelY: pendingLabel.y,
         pointX: point.x,
         pointY: point.y,
-        crossCode: '',
+        side: null,
+        crossCodes: [''],
       },
     ]);
     setSelectedKey(key);
@@ -175,8 +198,26 @@ export function SchemeEditor({
     );
   }
 
-  function onChangeCode(key: string, code: string) {
-    updateMarker(key, (m) => ({ ...m, crossCode: code }));
+  function onChangeSide(key: string, side: MarkerSide | null) {
+    updateMarker(key, (m) => ({ ...m, side }));
+  }
+
+  function onChangeCode(key: string, index: number, code: string) {
+    updateMarker(key, (m) => ({
+      ...m,
+      crossCodes: m.crossCodes.map((current, i) => (i === index ? code : current)),
+    }));
+  }
+
+  function onAddCode(key: string) {
+    updateMarker(key, (m) => ({ ...m, crossCodes: [...m.crossCodes, ''] }));
+  }
+
+  function onRemoveCode(key: string, index: number) {
+    updateMarker(key, (m) => {
+      const crossCodes = m.crossCodes.filter((_, i) => i !== index);
+      return { ...m, crossCodes: crossCodes.length > 0 ? crossCodes : [''] };
+    });
   }
 
   function onRemoveMarker(key: string) {
@@ -295,7 +336,10 @@ export function SchemeEditor({
               markers={markers}
               selectedKey={selectedKey}
               onSelect={setSelectedKey}
+              onChangeSide={onChangeSide}
               onChangeCode={onChangeCode}
+              onAddCode={onAddCode}
+              onRemoveCode={onRemoveCode}
               onRemove={onRemoveMarker}
             />
           </aside>

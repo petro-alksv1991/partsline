@@ -1,11 +1,18 @@
+export type MarkerSide = 'L' | 'R';
+
 export type EditorMarker = {
   key: string;
   labelX: number;
   labelY: number;
   pointX: number;
   pointY: number;
-  crossCode: string;
+  side: MarkerSide | null;
+  crossCodes: string[];
 };
+
+export function markerHasCrossCode(codes: string[]) {
+  return codes.some((code) => code.trim() !== '');
+}
 
 export type EditorScheme = {
   id: number;

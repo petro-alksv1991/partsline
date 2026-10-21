@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import logger from "@/lib/logger";
 import { deleteSchemeImage } from "@/lib/scheme-image";
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
-import { normalizeCrossCodeValue } from "@/lib/cross-codes";
+import { crossCodeReference, normalizeCrossCodeValue } from "@/lib/cross-codes";
 import { HandleError } from "@/utils/common/handle-error.utils";
 import { StatusAction } from "@/utils/common/status-action.utils";
 import { schemeSchema, type SchemeFormValues } from "@/validators/scheme.schema";
@@ -44,10 +44,11 @@ function toMarkerCreates(markers: SchemeFormValues["markers"]) {
     labelY: m.labelY,
     pointX: m.pointX,
     pointY: m.pointY,
+    side: m.side,
     crossCodes: {
       create: uniqueCrossCodes(m.crossCodes).map((crossCode) => ({
         crossCode,
-        codeNorm: normalizeCrossCodeValue(crossCode),
+        codeNorm: normalizeCrossCodeValue(crossCodeReference(crossCode)),
         normalized: normalizeCrossCodeValue(crossCode),
       })),
     },

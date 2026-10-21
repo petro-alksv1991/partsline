@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { Role } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
+import { markerCodeNorms } from '@/lib/cross-codes';
 import { isUniversalCategory } from '@/lib/matching/universal';
 import { readVehicleOemSet } from '@/lib/matching/vehicle-oem-cache';
 
@@ -34,12 +35,11 @@ export async function GET(req: NextRequest) {
   const page  = Math.max(1, parseInt(sp.get('page') ?? '1', 10) || 1);
   const ktypeRaw = sp.get('ktype');
   const ktype    = ktypeRaw ? Number(ktypeRaw) : null;
-  const codeNorms = [...new Set(
-    sp.getAll('codeNorm')
-      .flatMap((value) => value.split(','))
-      .map((value) => value.trim().toUpperCase())
-      .filter((value) => /^[A-Z0-9]{1,40}$/.test(value)),
-  )].slice(0, 30);
+  const markerCodes = [
+    ...sp.getAll('crossCode'),
+    ...sp.getAll('codeNorm').flatMap((value) => value.split(',')),
+  ];
+  const codeNorms = markerCodeNorms(markerCodes);
 
   if (!slug) return NextResponse.json({ ok: false, error: 'slug requis' }, { status: 400 });
 
@@ -54,13 +54,15 @@ export async function GET(req: NextRequest) {
   // Універсальні slug-и (мастила, очисники, рідини) — lib/matching/universal.ts, без OEM-фільтра.
   const isUniversal = isUniversalCategory(slug) || (sub ? isUniversalCategory(sub) : false);
 
-  // Маркер схеми: товари категорії, у яких ProductCrossCode.codeNorm збігається з крос-кодом маркера.
-  if (codeNorms.length) {
+  // Маркер схеми: кожен кроскод нормалізується так само, як у товару, і шукається в ProductCrossCode.codeNorm.
+  if (markerCodes.some((value) => value.trim())) {
     const where = {
       AND: [
         activeCategoryWhere,
         { OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }] },
-        { crossCodes: { some: { codeNorm: { in: codeNorms } } } },
+        codeNorms.length
+          ? { crossCodes: { some: { codeNorm: { in: codeNorms } } } }
+          : { id: -1 },
       ],
     };
     const [session, discount, totalCount, rows] = await Promise.all([

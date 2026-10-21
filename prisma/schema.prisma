@@ -488,6 +488,11 @@ enum FluidType {
   OIL
 }
 
+enum SchemeMarkerSide {
+  L
+  R
+}
+
 model SchemeCar {
   id            Int      @id @default(autoincrement())
   brand         String
@@ -530,6 +535,8 @@ model SchemeMarker {
   labelY     Float
   pointX     Float
   pointY     Float
+  /// Сторона: L або R. Порожнє, якщо не обрано.
+  side       SchemeMarkerSide?
   scheme     Scheme                  @relation(fields: [schemeId], references: [id], onDelete: Cascade)
   crossCodes SchemeMarkerCrossCode[]
 

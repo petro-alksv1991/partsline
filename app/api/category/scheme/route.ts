@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import logger from '@/lib/logger';
+import { markerCodeNorms } from '@/lib/cross-codes';
 import { normalizeCarName, schemeCarNameKey } from '@/lib/scheme-car-match';
 
 export const dynamic = 'force-dynamic';
@@ -55,7 +56,7 @@ export async function GET(req: NextRequest) {
             pointY: true,
             crossCodes: {
               orderBy: { id: 'asc' },
-              select: { codeNorm: true },
+              select: { crossCode: true, codeNorm: true },
             },
           },
         },
@@ -74,7 +75,8 @@ export async function GET(req: NextRequest) {
           labelY: marker.labelY,
           pointX: marker.pointX,
           pointY: marker.pointY,
-          codeNorms: marker.crossCodes.map((code) => code.codeNorm).filter(Boolean),
+          crossCodes: marker.crossCodes.map((code) => code.crossCode.trim()).filter(Boolean),
+          codeNorms: markerCodeNorms(marker.crossCodes.map((code) => code.crossCode)),
         })),
       }));
 

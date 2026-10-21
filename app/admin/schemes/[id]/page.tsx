@@ -8,8 +8,9 @@ import { formatSchemeCarLabel, formatSchemeCarYear } from "@/validators/scheme-c
 
 export default async function EditSchemePage(props: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ marker?: string }>;
 }) {
-  const params = await props.params;
+  const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   const id = Number(params.id);
   const [scheme, categories] = await Promise.all([
     Number.isInteger(id) ? getSchemeById(id) : null,
@@ -28,7 +29,8 @@ export default async function EditSchemePage(props: {
       labelY: m.labelY,
       pointX: m.pointX,
       pointY: m.pointY,
-      crossCode: m.crossCodes[0]?.crossCode ?? '',
+      side: m.side,
+      crossCodes: m.crossCodes.length > 0 ? m.crossCodes.map((code) => code.crossCode) : [''],
     })),
   };
 
@@ -47,7 +49,7 @@ export default async function EditSchemePage(props: {
           <p className="text-sm text-muted-foreground">{carLabel}</p>
         </div>
         <Link
-          href="/admin/schemes"
+          href={`/admin/schemes?expanded=${scheme.schemeCarId}`}
           className="rounded-md border px-3 py-1.5 text-center whitespace-nowrap hover:bg-gray-50"
         >
           ← До списку схем
@@ -58,6 +60,7 @@ export default async function EditSchemePage(props: {
         scheme={editorScheme}
         schemeCarId={scheme.schemeCarId}
         categories={categories}
+        initialSelectedKey={searchParams.marker ?? null}
       />
     </div>
   );

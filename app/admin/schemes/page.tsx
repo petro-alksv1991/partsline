@@ -1,7 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import {
   deleteSchemeCar,
@@ -17,12 +17,27 @@ import { useModal } from '@/context/ModalContext'
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client'
 import { Status } from '@/utils/common/status-action.utils'
 
-function pageHref(page: number) {
-  return page > 1 ? `/admin/schemes?page=${page}` : '/admin/schemes'
+function parseExpandedIds(value: string | null): number[] {
+  if (!value) return []
+  const ids: number[] = []
+  for (const part of value.split(',')) {
+    const id = Number(part)
+    if (Number.isInteger(id) && id > 0 && !ids.includes(id)) ids.push(id)
+  }
+  return ids
+}
+
+function schemesHref(page: number, expandedIds: number[]) {
+  const params = new URLSearchParams()
+  if (page > 1) params.set('page', String(page))
+  if (expandedIds.length > 0) params.set('expanded', expandedIds.join(','))
+  const qs = params.toString()
+  return qs ? `/admin/schemes?${qs}` : '/admin/schemes'
 }
 
 export default function SchemesPage() {
   const router = useRouter()
+  const pathname = usePathname()
   const searchParams = useSearchParams()
   const { openModal } = useModal()
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1)
@@ -30,6 +45,14 @@ export default function SchemesPage() {
   const [data, setData] = useState<SchemeCarsData | null>(null)
   const [deleteId, setDeleteId] = useState<number | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [expandedIds, setExpandedIds] = useState(() => parseExpandedIds(searchParams.get('expanded')))
+  const expandedRef = useRef(expandedIds)
+
+  useEffect(() => {
+    const fromUrl = parseExpandedIds(new URLSearchParams(window.location.search).get('expanded'))
+    expandedRef.current = fromUrl
+    setExpandedIds(fromUrl)
+  }, [])
 
   const loadData = useCallback(() => {
     getSchemeCars(page).then(setData)
@@ -58,11 +81,35 @@ export default function SchemesPage() {
     }
     toast.success(result.message)
     setDeleteId(null)
+    const nextExpanded = expandedRef.current.filter((id) => id !== deleteId)
+    expandedRef.current = nextExpanded
+    setExpandedIds(nextExpanded)
     if ((data?.cars.length ?? 0) <= 1 && page > 1) {
-      router.push(pageHref(page - 1))
+      router.push(schemesHref(page - 1, nextExpanded))
       return
     }
+    replaceExpanded(nextExpanded)
     loadData()
+  }
+
+  function replaceExpanded(next: number[]) {
+    const params = new URLSearchParams(window.location.search)
+    if (next.length > 0) params.set('expanded', next.join(','))
+    else params.delete('expanded')
+    const qs = params.toString()
+    window.history.replaceState(window.history.state, '', qs ? `${pathname}?${qs}` : pathname)
+  }
+
+  function toggleExpanded(id: number, open: boolean) {
+    const prev = expandedRef.current
+    const next = open
+      ? prev.includes(id)
+        ? prev
+        : [...prev, id]
+      : prev.filter((item) => item !== id)
+    expandedRef.current = next
+    setExpandedIds(next)
+    replaceExpanded(next)
   }
 
   const pagination: DataTablePagination | undefined = data
@@ -71,7 +118,7 @@ export default function SchemesPage() {
         totalPages: data.totalPages,
         total: data.total,
         pageSize: data.pageSize,
-        pageHref,
+        pageHref: (nextPage) => schemesHref(nextPage, expandedIds),
       }
     : undefined
 
@@ -87,6 +134,8 @@ export default function SchemesPage() {
         emptyMessage={data ? 'Поки немає авто' : 'Завантаження…'}
         pagination={pagination}
         deleting={deleting}
+        expandedIds={expandedIds}
+        onExpandedChange={toggleExpanded}
         onEdit={openEdit}
         onDelete={setDeleteId}
         onSchemeDeleted={loadData}

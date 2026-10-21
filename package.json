@@ -25,6 +25,7 @@
     "bcryptjs": "^3.0.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "cn": "^0.5.0",
     "dotenv": "^17.4.2",
     "embla-carousel-react": "^8.6.0",
     "lucide-react": "^1.16.0",

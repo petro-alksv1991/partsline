@@ -89,7 +89,7 @@ export default function CategoryProducts({
   const [desktopBrandsOpen, setDesktopBrandsOpen] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState<string | null>(null); // filtre variante freinage (serveur)
 
-  const codeNormKey = codeNorms.join(',');
+  const codeNormKey = codeNorms.join('\n');
 
   useEffect(() => { setSelectedVariant(null); }, [sub, selectedVehicle?.kTypeNumber]);
 

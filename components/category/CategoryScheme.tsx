@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
+import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
 
 export type CategorySchemeMarker = {
   number: number;
@@ -8,6 +9,7 @@ export type CategorySchemeMarker = {
   labelY: number;
   pointX: number;
   pointY: number;
+  crossCodes: string[];
   codeNorms: string[];
 };
 
@@ -21,14 +23,24 @@ function markerKey(schemeId: number, marker: CategorySchemeMarker, index: number
   return `${schemeId}-${marker.number}-${index}`;
 }
 
+function markerCodeNorms(marker: CategorySchemeMarker) {
+  return marker.codeNorms.map((code) => code.trim()).filter(Boolean);
+}
+
+function isSchemeMarkerTarget(event: Event) {
+  return event.target instanceof Element && Boolean(event.target.closest('[data-scheme-marker]'));
+}
+
 function SchemeFigure({
   scheme,
   selectedKey,
   onSelect,
+  onClear,
 }: {
   scheme: CategorySchemeData;
   selectedKey: string | null;
   onSelect: (key: string, codeNorms: string[]) => void;
+  onClear: (key: string) => void;
 }) {
   return (
     <figure className="overflow-hidden rounded-2xl border bg-white">
@@ -41,50 +53,94 @@ function SchemeFigure({
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
         >
-          {scheme.markers.map((marker, index) => (
-            <line
-              key={`${marker.number}-${index}`}
-              x1={marker.labelX}
-              y1={marker.labelY}
-              x2={marker.pointX}
-              y2={marker.pointY}
-              vectorEffect="non-scaling-stroke"
-              strokeWidth={1.5}
-              className="stroke-red-600"
-            />
-          ))}
+          {scheme.markers.map((marker, index) => {
+            const selected = markerKey(scheme.id, marker, index) === selectedKey;
+            return (
+              <line
+                key={`${marker.number}-${index}`}
+                x1={marker.labelX}
+                y1={marker.labelY}
+                x2={marker.pointX}
+                y2={marker.pointY}
+                vectorEffect="non-scaling-stroke"
+                strokeWidth={selected ? 2.5 : 1.5}
+                className={selected ? 'stroke-orange-500' : 'stroke-red-600'}
+              />
+            );
+          })}
         </svg>
 
         {scheme.markers.map((marker, index) => {
           const key = markerKey(scheme.id, marker, index);
           const selected = key === selectedKey;
-          const select = () => onSelect(key, marker.codeNorms);
+          const crossCodes = marker.crossCodes ?? [];
+          const choose = () => (selected ? onClear(key) : onSelect(key, markerCodeNorms(marker)));
+          const labelClassName = cn(
+            'absolute z-10 flex size-8 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-red-600 bg-red-600 text-sm font-semibold text-white',
+            selected && 'ring-2 ring-orange-500 ring-offset-2',
+          );
+          const labelStyle = { left: `${marker.labelX}%`, top: `${marker.labelY}%` };
           return (
             <div key={key}>
               <button
                 type="button"
+                data-scheme-marker=""
                 aria-label={`Marqueur ${marker.number}`}
                 aria-pressed={selected}
-                onClick={select}
+                onClick={choose}
                 style={{ left: `${marker.pointX}%`, top: `${marker.pointY}%` }}
                 className={cn(
                   'absolute z-10 size-3.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border-2 border-white bg-red-600',
                   selected && 'ring-2 ring-orange-500 ring-offset-2',
                 )}
               />
-              <button
-                type="button"
-                aria-label={`Marqueur ${marker.number}`}
-                aria-pressed={selected}
-                onClick={select}
-                style={{ left: `${marker.labelX}%`, top: `${marker.labelY}%` }}
-                className={cn(
-                  'absolute z-10 flex size-8 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-red-600 bg-red-600 text-sm font-semibold text-white',
-                  selected && 'ring-2 ring-orange-500 ring-offset-2',
-                )}
-              >
-                {marker.number}
-              </button>
+              {crossCodes.length > 0 ? (
+                <Popover
+                  open={selected}
+                  onOpenChange={(open, details) => {
+                    if (
+                      !open &&
+                      (details.reason === 'outside-press' || details.reason === 'focus-out') &&
+                      isSchemeMarkerTarget(details.event)
+                    ) {
+                      details.cancel();
+                      return;
+                    }
+                    if (open) onSelect(key, markerCodeNorms(marker));
+                    else onClear(key);
+                  }}
+                >
+                  <PopoverTrigger
+                    type="button"
+                    data-scheme-marker=""
+                    aria-label={`Marqueur ${marker.number}`}
+                    aria-pressed={selected}
+                    style={labelStyle}
+                    className={labelClassName}
+                  >
+                    {marker.number}
+                  </PopoverTrigger>
+                  <PopoverContent side="top" sideOffset={8} className="w-auto max-w-xs">
+                    <PopoverHeader>
+                      {crossCodes.map((code, codeIndex) => (
+                        <PopoverTitle key={`${code}-${codeIndex}`}>{code}</PopoverTitle>
+                      ))}
+                    </PopoverHeader>
+                  </PopoverContent>
+                </Popover>
+              ) : (
+                <button
+                  type="button"
+                  data-scheme-marker=""
+                  aria-label={`Marqueur ${marker.number}`}
+                  aria-pressed={selected}
+                  onClick={choose}
+                  style={labelStyle}
+                  className={labelClassName}
+                >
+                  {marker.number}
+                </button>
+              )}
             </div>
           );
         })}
@@ -97,11 +153,13 @@ export default function CategoryScheme({
   schemes,
   selectedKey,
   onSelect,
+  onClear,
   className,
 }: {
   schemes: CategorySchemeData[];
   selectedKey: string | null;
   onSelect: (key: string, codeNorms: string[]) => void;
+  onClear: (key: string) => void;
   className?: string;
 }) {
   if (schemes.length === 0) return null;
@@ -116,6 +174,7 @@ export default function CategoryScheme({
             scheme={scheme}
             selectedKey={selectedKey}
             onSelect={onSelect}
+            onClear={onClear}
           />
         ))}
       </div>

@@ -3,7 +3,7 @@
 import { useRef } from 'react';
 import type React from 'react';
 import { cn } from '@/lib/utils';
-import type { EditorMarker, MarkerHandle } from './types';
+import { markerHasCrossCode, type EditorMarker, type MarkerHandle } from './types';
 
 type Point = { x: number; y: number };
 
@@ -82,24 +82,27 @@ export function SchemeCanvas({
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
       >
-        {markers.map((m) => (
-          <line
-            key={m.key}
-            x1={m.labelX}
-            y1={m.labelY}
-            x2={m.pointX}
-            y2={m.pointY}
-            vectorEffect="non-scaling-stroke"
-            strokeWidth={m.key === selectedKey ? 2.5 : 1.5}
-            strokeDasharray={m.crossCode.trim() ? undefined : '4 3'}
-            className={m.crossCode.trim() ? 'stroke-red-600' : 'stroke-gray-500'}
-          />
-        ))}
+        {markers.map((m) => {
+          const filled = markerHasCrossCode(m.crossCodes);
+          return (
+            <line
+              key={m.key}
+              x1={m.labelX}
+              y1={m.labelY}
+              x2={m.pointX}
+              y2={m.pointY}
+              vectorEffect="non-scaling-stroke"
+              strokeWidth={m.key === selectedKey ? 2.5 : 1.5}
+              strokeDasharray={filled ? undefined : '4 3'}
+              className={filled ? 'stroke-red-600' : 'stroke-gray-500'}
+            />
+          );
+        })}
       </svg>
 
       {markers.map((m, index) => {
         const selected = m.key === selectedKey;
-        const empty = m.crossCode.trim() === '';
+        const empty = !markerHasCrossCode(m.crossCodes);
         return (
           <div key={m.key}>
             <span

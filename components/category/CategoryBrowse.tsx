@@ -61,14 +61,22 @@ export default function CategoryBrowse({ slug, sub, currentPage, subcategories }
     setSelectedMarker(null);
   }, [slug, sub, carName]);
 
+  function resetPage() {
+    if (currentPage <= 1) return;
+    const params = new URLSearchParams();
+    if (sub) params.set('sub', sub);
+    const query = params.toString();
+    router.push(`/category/${slug}${query ? `?${query}` : ''}`);
+  }
+
   function selectMarker(key: string, codeNorms: string[]) {
-    setSelectedMarker((current) => (current?.key === key ? null : { key, codeNorms }));
-    if (currentPage > 1) {
-      const params = new URLSearchParams();
-      if (sub) params.set('sub', sub);
-      const query = params.toString();
-      router.push(`/category/${slug}${query ? `?${query}` : ''}`);
-    }
+    setSelectedMarker((current) => (current?.key === key ? current : { key, codeNorms }));
+    resetPage();
+  }
+
+  function clearMarker(key: string) {
+    setSelectedMarker((current) => (current?.key === key ? null : current));
+    resetPage();
   }
 
   return (
@@ -78,6 +86,7 @@ export default function CategoryBrowse({ slug, sub, currentPage, subcategories }
           schemes={schemes}
           selectedKey={selectedMarker?.key ?? null}
           onSelect={selectMarker}
+          onClear={clearMarker}
         />
       )}
       <CategoryProducts
