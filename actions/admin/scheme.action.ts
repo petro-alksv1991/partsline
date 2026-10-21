@@ -49,7 +49,6 @@ function toMarkerCreates(markers: SchemeFormValues["markers"]) {
       create: uniqueCrossCodes(m.crossCodes).map((crossCode) => ({
         crossCode,
         codeNorm: normalizeCrossCodeValue(crossCodeReference(crossCode)),
-        normalized: normalizeCrossCodeValue(crossCode),
       })),
     },
   }));
