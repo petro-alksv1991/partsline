@@ -6,7 +6,7 @@ import { SchemeEditor } from "@/components/admin/schemes/SchemeEditor";
 import { formatSchemeCarLabel } from "@/validators/scheme-car.schema";
 
 export default async function NewSchemePage(props: {
-  searchParams: Promise<{ carId?: string }>;
+  searchParams: Promise<{ carId?: string; marker?: string }>;
 }) {
   const searchParams = await props.searchParams;
   const carId = Number(searchParams.carId);
@@ -23,13 +23,17 @@ export default async function NewSchemePage(props: {
           <p className="text-sm text-muted-foreground">{formatSchemeCarLabel(car)}</p>
         </div>
         <Link
-          href="/admin/schemes"
+          href={`/admin/schemes?expanded=${car.id}`}
           className="rounded-md border px-3 py-1.5 text-center whitespace-nowrap hover:bg-gray-50"
         >
           ← До списку схем
         </Link>
       </div>
-      <SchemeEditor schemeCarId={car.id} categories={categories} />
+      <SchemeEditor
+        schemeCarId={car.id}
+        categories={categories}
+        initialSelectedKey={searchParams.marker ?? null}
+      />
     </div>
   );
 }

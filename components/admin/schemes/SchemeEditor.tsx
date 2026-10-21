@@ -54,14 +54,28 @@ function deleteUnsavedImage(url: string) {
   deleteSchemeImageFile(url).catch(() => {});
 }
 
+function markerInList(markers: EditorMarker[], key: string | null | undefined) {
+  if (!key) return null;
+  return markers.some((marker) => marker.key === key) ? key : null;
+}
+
+function writeSelectedMarker(key: string | null) {
+  const url = new URL(window.location.href);
+  if (key) url.searchParams.set('marker', key);
+  else url.searchParams.delete('marker');
+  window.history.replaceState(window.history.state, '', url);
+}
+
 export function SchemeEditor({
   scheme,
   schemeCarId,
   categories,
+  initialSelectedKey = null,
 }: {
   scheme?: EditorScheme
   schemeCarId: number
   categories: CategorySelectItem[]
+  initialSelectedKey?: string | null
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -78,7 +92,14 @@ export function SchemeEditor({
   const fileInput = useRef<HTMLInputElement>(null);
 
   const [markers, setMarkers] = useState<EditorMarker[]>(scheme?.markers ?? []);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKeyState] = useState<string | null>(() =>
+    markerInList(scheme?.markers ?? [], initialSelectedKey),
+  );
+
+  function setSelectedKey(key: string | null) {
+    setSelectedKeyState(key);
+    writeSelectedMarker(key);
+  }
   const [pendingLabel, setPendingLabel] = useState<Point | null>(null);
   const nextKey = useRef(0);
 

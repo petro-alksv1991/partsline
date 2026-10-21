@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import type { SchemeCarListItem } from '@/actions/admin/scheme-car.action'
@@ -39,6 +38,8 @@ type SchemeCarsTableProps = {
   emptyMessage: string
   pagination?: DataTablePagination
   deleting: boolean
+  expandedIds: number[]
+  onExpandedChange: (id: number, open: boolean) => void
   onEdit: (car: SchemeCarListItem) => void
   onDelete: (id: number) => void
   onSchemeDeleted: () => void
@@ -49,6 +50,8 @@ export function SchemeCarsTable({
   emptyMessage,
   pagination,
   deleting,
+  expandedIds,
+  onExpandedChange,
   onEdit,
   onDelete,
   onSchemeDeleted,
@@ -81,7 +84,9 @@ export function SchemeCarsTable({
               <SchemeCarRow
                 key={car.id}
                 car={car}
+                open={expandedIds.includes(car.id)}
                 deleting={deleting}
+                onOpenChange={(open) => onExpandedChange(car.id, open)}
                 onEdit={onEdit}
                 onDelete={onDelete}
                 onSchemeDeleted={onSchemeDeleted}
@@ -97,24 +102,26 @@ export function SchemeCarsTable({
 
 function SchemeCarRow({
   car,
+  open,
   deleting,
+  onOpenChange,
   onEdit,
   onDelete,
   onSchemeDeleted,
 }: {
   car: SchemeCarListItem
+  open: boolean
   deleting: boolean
+  onOpenChange: (open: boolean) => void
   onEdit: (car: SchemeCarListItem) => void
   onDelete: (id: number) => void
   onSchemeDeleted: () => void
 }) {
-  const [open, setOpen] = useState(false)
-
   return (
-    <Collapsible open={open} onOpenChange={setOpen} render={<tbody />}>
+    <Collapsible open={open} onOpenChange={onOpenChange} render={<tbody />}>
       <TableRow
         className="cursor-pointer hover:bg-gray-50"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => onOpenChange(!open)}
       >
         <TableCell>
           <CollapsibleTrigger
