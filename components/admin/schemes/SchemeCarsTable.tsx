@@ -186,6 +186,16 @@ function SchemeList({
                 className="h-14 w-24 rounded border bg-white object-contain"
               />
             </TableCell>
+            <TableCell>
+              {scheme.category ? (
+                <span className="text-sm text-gray-800">
+                  {scheme.category.parentName ? `${scheme.category.parentName} / ` : ''}
+                  {scheme.category.name}
+                </span>
+              ) : (
+                <span className="text-sm text-gray-400">Без категорії</span>
+              )}
+            </TableCell>
             <TableCell className="w-48">
               <RowActions>
                 <EditAction href={`/admin/schemes/${scheme.id}`} />

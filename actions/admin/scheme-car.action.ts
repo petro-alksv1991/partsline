@@ -15,9 +15,15 @@ import {
   type SchemeCarFormValues,
 } from '@/validators/scheme-car.schema'
 
+export type SchemeListItem = {
+  id: number
+  imageUrl: string
+  category: { name: string; parentName: string | null } | null
+}
+
 export type SchemeCarListItem = SchemeCarFormValues & {
   id: number
-  schemes: { id: number; imageUrl: string }[]
+  schemes: SchemeListItem[]
 }
 
 export type SchemeCarsData = {
@@ -27,6 +33,17 @@ export type SchemeCarsData = {
   pageSize: number
 }
 
+const schemeListSelect = {
+  id: true,
+  imageUrl: true,
+  category: {
+    select: {
+      name: true,
+      parent: { select: { name: true } },
+    },
+  },
+} as const
+
 function toListItem(car: {
   id: number
   brand: string
@@ -35,7 +52,11 @@ function toListItem(car: {
   modelSeriesId: number | null
   year: number
   engineCode: string
-  schemes: { id: number; imageUrl: string }[]
+  schemes: {
+    id: number
+    imageUrl: string
+    category: { name: string; parent: { name: string } | null } | null
+  }[]
 }): SchemeCarListItem {
   return {
     id: car.id,
@@ -45,7 +66,13 @@ function toListItem(car: {
     modelSeriesId: car.modelSeriesId,
     year: formatSchemeCarYear(car.year),
     engineCode: car.engineCode,
-    schemes: car.schemes,
+    schemes: car.schemes.map((scheme) => ({
+      id: scheme.id,
+      imageUrl: scheme.imageUrl,
+      category: scheme.category
+        ? { name: scheme.category.name, parentName: scheme.category.parent?.name ?? null }
+        : null,
+    })),
   }
 }
 
@@ -62,7 +89,7 @@ export async function getSchemeCars(page: number): Promise<SchemeCarsData> {
       include: {
         schemes: {
           orderBy: { createdAt: 'asc' },
-          select: { id: true, imageUrl: true },
+          select: schemeListSelect,
         },
       },
     }),
@@ -87,7 +114,7 @@ export async function getSchemeCarById(id: number): Promise<SchemeCarListItem | 
     include: {
       schemes: {
         orderBy: { createdAt: 'asc' },
-        select: { id: true, imageUrl: true },
+        select: schemeListSelect,
       },
     },
   })
