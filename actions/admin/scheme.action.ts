@@ -44,6 +44,7 @@ function toMarkerCreates(markers: SchemeFormValues["markers"]) {
     labelY: m.labelY,
     pointX: m.pointX,
     pointY: m.pointY,
+    side: m.side,
     crossCodes: {
       create: uniqueCrossCodes(m.crossCodes).map((crossCode) => ({
         crossCode,

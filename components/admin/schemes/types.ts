@@ -1,9 +1,12 @@
+export type MarkerSide = 'L' | 'R';
+
 export type EditorMarker = {
   key: string;
   labelX: number;
   labelY: number;
   pointX: number;
   pointY: number;
+  side: MarkerSide | null;
   crossCodes: string[];
 };
 

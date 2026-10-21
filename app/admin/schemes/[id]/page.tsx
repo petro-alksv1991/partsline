@@ -29,6 +29,7 @@ export default async function EditSchemePage(props: {
       labelY: m.labelY,
       pointX: m.pointX,
       pointY: m.pointY,
+      side: m.side,
       crossCodes: m.crossCodes.length > 0 ? m.crossCodes.map((code) => code.crossCode) : [''],
     })),
   };

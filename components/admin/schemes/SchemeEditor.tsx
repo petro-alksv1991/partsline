@@ -16,7 +16,7 @@ import { createScheme, updateScheme } from '@/actions/admin/scheme.action';
 import { SelectCategory, type CategorySelectItem } from '@/components/admin/categories/SelectCategory';
 import { SchemeCanvas } from './SchemeCanvas';
 import { SchemeMarkerList } from './SchemeMarkerList';
-import type { EditorMarker, EditorScheme, MarkerHandle } from './types';
+import type { EditorMarker, EditorScheme, MarkerHandle, MarkerSide } from './types';
 
 type Point = { x: number; y: number };
 
@@ -26,6 +26,7 @@ function toMarkerValues(markers: EditorMarker[]): SchemeMarkerValues[] {
     labelY: m.labelY,
     pointX: m.pointX,
     pointY: m.pointY,
+    side: m.side,
     crossCodes: m.crossCodes.map((code) => code.trim().replace(/\s+/g, ' ')).filter(Boolean),
   }));
 }
@@ -179,6 +180,7 @@ export function SchemeEditor({
         labelY: pendingLabel.y,
         pointX: point.x,
         pointY: point.y,
+        side: null,
         crossCodes: [''],
       },
     ]);
@@ -194,6 +196,10 @@ export function SchemeEditor({
     updateMarker(key, (m) =>
       handle === 'label' ? { ...m, labelX: p.x, labelY: p.y } : { ...m, pointX: p.x, pointY: p.y },
     );
+  }
+
+  function onChangeSide(key: string, side: MarkerSide | null) {
+    updateMarker(key, (m) => ({ ...m, side }));
   }
 
   function onChangeCode(key: string, index: number, code: string) {
@@ -330,6 +336,7 @@ export function SchemeEditor({
               markers={markers}
               selectedKey={selectedKey}
               onSelect={setSelectedKey}
+              onChangeSide={onChangeSide}
               onChangeCode={onChangeCode}
               onAddCode={onAddCode}
               onRemoveCode={onRemoveCode}

@@ -4,13 +4,18 @@ import { useEffect, useRef } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
-import { markerHasCrossCode, type EditorMarker } from './types';
+import { markerHasCrossCode, type EditorMarker, type MarkerSide } from './types';
+
+const selectedSideClass =
+  'aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground hover:aria-pressed:border-primary hover:aria-pressed:bg-primary hover:aria-pressed:text-primary-foreground';
 
 type Props = {
   markers: EditorMarker[];
   selectedKey: string | null;
   onSelect: (key: string) => void;
+  onChangeSide: (key: string, side: MarkerSide | null) => void;
   onChangeCode: (key: string, index: number, code: string) => void;
   onAddCode: (key: string) => void;
   onRemoveCode: (key: string, index: number) => void;
@@ -21,6 +26,7 @@ export function SchemeMarkerList({
   markers,
   selectedKey,
   onSelect,
+  onChangeSide,
   onChangeCode,
   onAddCode,
   onRemoveCode,
@@ -80,6 +86,32 @@ export function SchemeMarkerList({
                   className="flex min-w-0 flex-1 flex-col gap-1.5"
                   onClick={(e) => e.stopPropagation()}
                 >
+                  <ToggleGroup
+                    variant="outline"
+                    size="sm"
+                    spacing={0}
+                    aria-label={`Сторона маркера ${index + 1}`}
+                    value={m.side ? [m.side] : []}
+                    onValueChange={(value) => {
+                      const next = value[0];
+                      onChangeSide(m.key, next === 'L' || next === 'R' ? next : null);
+                    }}
+                  >
+                    <ToggleGroupItem
+                      value="L"
+                      aria-label="Ліва сторона"
+                      className={selectedSideClass}
+                    >
+                      L
+                    </ToggleGroupItem>
+                    <ToggleGroupItem
+                      value="R"
+                      aria-label="Права сторона"
+                      className={selectedSideClass}
+                    >
+                      R
+                    </ToggleGroupItem>
+                  </ToggleGroup>
                   {fields.map((code, codeIndex) => (
                     <InputGroup key={codeIndex}>
                       <InputGroupInput
@@ -120,9 +152,13 @@ export function SchemeMarkerList({
                   </Button>
                 </div>
               ) : empty ? (
-                <span className="text-sm text-amber-600">без коду</span>
+                <span className="flex min-w-0 flex-1 items-center gap-2 text-sm text-amber-600">
+                  {m.side && <span className="font-medium text-foreground">{m.side}</span>}
+                  без коду
+                </span>
               ) : (
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm font-medium break-words">
+                  {m.side && <span className="text-muted-foreground">{m.side}</span>}
                   {codes.map((code, codeIndex) => (
                     <span key={`${code}-${codeIndex}`}>{code}</span>
                   ))}
