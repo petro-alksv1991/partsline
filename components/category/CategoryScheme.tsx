@@ -23,6 +23,10 @@ function markerKey(schemeId: number, marker: CategorySchemeMarker, index: number
   return `${schemeId}-${marker.number}-${index}`;
 }
 
+function markerCodeNorms(marker: CategorySchemeMarker) {
+  return marker.codeNorms.map((code) => code.trim()).filter(Boolean);
+}
+
 function isSchemeMarkerTarget(event: Event) {
   return event.target instanceof Element && Boolean(event.target.closest('[data-scheme-marker]'));
 }
@@ -70,7 +74,7 @@ function SchemeFigure({
           const key = markerKey(scheme.id, marker, index);
           const selected = key === selectedKey;
           const crossCodes = marker.crossCodes ?? [];
-          const choose = () => (selected ? onClear(key) : onSelect(key, marker.codeNorms));
+          const choose = () => (selected ? onClear(key) : onSelect(key, markerCodeNorms(marker)));
           const labelClassName = cn(
             'absolute z-10 flex size-8 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-red-600 bg-red-600 text-sm font-semibold text-white',
             selected && 'ring-2 ring-orange-500 ring-offset-2',
@@ -102,7 +106,7 @@ function SchemeFigure({
                       details.cancel();
                       return;
                     }
-                    if (open) onSelect(key, marker.codeNorms);
+                    if (open) onSelect(key, markerCodeNorms(marker));
                     else onClear(key);
                   }}
                 >

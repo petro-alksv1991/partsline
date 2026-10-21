@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   canonicalizeCrossCodeText,
+  markerCodeNorms,
   parseCrossCodeText,
   planCrossCodeUpdate,
   serializeCrossCodes,
@@ -114,6 +115,20 @@ describe("planCrossCodeUpdate", () => {
     )
     expect(plan.deleteIds).toEqual([2])
     expect(plan.create).toEqual([])
+  })
+})
+
+describe("markerCodeNorms", () => {
+  it("normalizes every cross-code the same way as a product", () => {
+    expect(markerCodeNorms([
+      "RENAULT: 8200795348",
+      "8200 795 348",
+      "PEUGEOT: 9800097580",
+      "фівф",
+    ])).toEqual(["8200795348", "9800097580"])
+    expect(markerCodeNorms(["MANN-FILTER: WK 6044"])).toEqual(
+      toCrossCodeRecords("MANN-FILTER: WK 6044").map((row) => row.codeNorm),
+    )
   })
 })
 

@@ -26,7 +26,7 @@ function toMarkerValues(markers: EditorMarker[]): SchemeMarkerValues[] {
     labelY: m.labelY,
     pointX: m.pointX,
     pointY: m.pointY,
-    crossCodes: m.crossCode.trim() ? [m.crossCode.trim().replace(/\s+/g, ' ')] : [],
+    crossCodes: m.crossCodes.map((code) => code.trim().replace(/\s+/g, ' ')).filter(Boolean),
   }));
 }
 
@@ -179,7 +179,7 @@ export function SchemeEditor({
         labelY: pendingLabel.y,
         pointX: point.x,
         pointY: point.y,
-        crossCode: '',
+        crossCodes: [''],
       },
     ]);
     setSelectedKey(key);
@@ -196,8 +196,22 @@ export function SchemeEditor({
     );
   }
 
-  function onChangeCode(key: string, code: string) {
-    updateMarker(key, (m) => ({ ...m, crossCode: code }));
+  function onChangeCode(key: string, index: number, code: string) {
+    updateMarker(key, (m) => ({
+      ...m,
+      crossCodes: m.crossCodes.map((current, i) => (i === index ? code : current)),
+    }));
+  }
+
+  function onAddCode(key: string) {
+    updateMarker(key, (m) => ({ ...m, crossCodes: [...m.crossCodes, ''] }));
+  }
+
+  function onRemoveCode(key: string, index: number) {
+    updateMarker(key, (m) => {
+      const crossCodes = m.crossCodes.filter((_, i) => i !== index);
+      return { ...m, crossCodes: crossCodes.length > 0 ? crossCodes : [''] };
+    });
   }
 
   function onRemoveMarker(key: string) {
@@ -317,6 +331,8 @@ export function SchemeEditor({
               selectedKey={selectedKey}
               onSelect={setSelectedKey}
               onChangeCode={onChangeCode}
+              onAddCode={onAddCode}
+              onRemoveCode={onRemoveCode}
               onRemove={onRemoveMarker}
             />
           </aside>

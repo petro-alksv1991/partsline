@@ -136,6 +136,26 @@ export function serializeCrossCodes(rows: { crossCode: string }[]): string {
     .join("\n")
 }
 
+const MARKER_SEARCH_LIMIT = 30
+
+/** Same codeNorm as a product cross-code: reference after ":", then A-Z and digits only. */
+export function markerCodeNorms(values: string[]) {
+  const codeNorms: string[] = []
+  const seen = new Set<string>()
+
+  for (const value of values) {
+    if (codeNorms.length >= MARKER_SEARCH_LIMIT) break
+    const text = value.trim()
+    if (!text || text.length > 200) continue
+    const norm = normalizeCrossCodeValue(crossCodeReference(text))
+    if (!norm || seen.has(norm)) continue
+    seen.add(norm)
+    codeNorms.push(norm)
+  }
+
+  return codeNorms
+}
+
 export function toCrossCodeRecords(raw: string | null | undefined) {
   return parseCrossCodeText(canonicalizeCrossCodeText(raw)).map((crossCode) => ({
     crossCode,

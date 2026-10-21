@@ -4,8 +4,12 @@ export type EditorMarker = {
   labelY: number;
   pointX: number;
   pointY: number;
-  crossCode: string;
+  crossCodes: string[];
 };
+
+export function markerHasCrossCode(codes: string[]) {
+  return codes.some((code) => code.trim() !== '');
+}
 
 export type EditorScheme = {
   id: number;
