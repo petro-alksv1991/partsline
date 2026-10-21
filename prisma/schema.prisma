@@ -550,11 +550,8 @@ model SchemeMarkerCrossCode {
   crossCode String
   /// Лише літери та цифри, верхній регістр. Символи з введеного крос-коду відкидаються.
   codeNorm   String       @default("")
-  /// Той самий крос-код без пробілів і символів: лише A–Z і цифри.
-  normalized String       @default("")
   marker     SchemeMarker @relation(fields: [markerId], references: [id], onDelete: Cascade)
 
   @@index([markerId])
   @@index([codeNorm])
-  @@index([normalized])
 }
