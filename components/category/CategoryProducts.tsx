@@ -7,6 +7,8 @@ import { useVehicle } from '@/context/VehicleContext';
 import AddToCartButton from '@/components/cart/AddToCartButton';
 import AddToCartWithQty from '@/components/cart/AddToCartWithQty';
 import InStock from '@/components/category/InStock';
+import { findAutoPartsBrand } from '@/lib/autoPartsBrands';
+import { cn } from '@/lib/utils';
 import { ChevronRight, ShoppingCart } from 'lucide-react';
 import {
   Pagination,
@@ -69,6 +71,29 @@ interface Props {
 }
 
 const ORANGE = '#FF6B00';
+
+function BrandAboveImage({
+  title,
+  description,
+  className,
+}: {
+  title: string;
+  description?: string | null;
+  className?: string;
+}) {
+  const brand = findAutoPartsBrand(title, description);
+  if (!brand) return null;
+  return (
+    <span
+      className={cn(
+        'inline-flex w-fit items-center rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#FF6B00] ring-1 ring-orange-200',
+        className,
+      )}
+    >
+      {brand}
+    </span>
+  );
+}
 
 export default function CategoryProducts({
   slug,
@@ -173,16 +198,19 @@ export default function CategoryProducts({
                   href={`/category/${slug}?sub=${child.slug}`}
                   className="flex min-h-20 items-center gap-4 py-4 active:bg-gray-50"
                 >
-                  <div className={`relative h-16 w-16 shrink-0 overflow-hidden ${child.image ? "bg-white" : "bg-gray-100"}`}>
-                    {child.image && (
-                      <Image
-                        src={child.image}
-                        alt={child.name}
-                        fill
-                        sizes="64px"
-                        className="object-contain"
-                      />
-                    )}
+                  <div className="flex w-16 shrink-0 flex-col items-center gap-1">
+                    <BrandAboveImage title={child.name} description={child.description} />
+                    <div className={`relative h-16 w-full overflow-hidden ${child.image ? "bg-white" : "bg-gray-100"}`}>
+                      {child.image && (
+                        <Image
+                          src={child.image}
+                          alt={child.name}
+                          fill
+                          sizes="64px"
+                          className="object-contain"
+                        />
+                      )}
+                    </div>
                   </div>
                   <div className="min-w-0 flex-1">
                     <span className="block text-base font-semibold text-gray-900">
@@ -207,6 +235,11 @@ export default function CategoryProducts({
                   href={`/category/${slug}?sub=${child.slug}`}
                   className="group rounded-2xl border bg-white p-4 transition-colors hover:border-orange-500"
                 >
+                  <BrandAboveImage
+                    title={child.name}
+                    description={child.description}
+                    className="mb-2"
+                  />
                   <div className={`mb-3 relative h-40 rounded-lg overflow-hidden ${child.image ? "bg-white" : "bg-gray-100"}`}>
                     {child.image && (
                       <Image
@@ -430,7 +463,6 @@ export default function CategoryProducts({
                   description: p.description ?? undefined,
                   quantity:    p.quantityStore,
                 };
-
                 return (
                 <article
                   key={p.id}
@@ -442,26 +474,28 @@ export default function CategoryProducts({
                     aria-hidden="true"
                     tabIndex={-1}
                   />
+                  <div className="flex flex-col gap-1.5">
+                    <BrandAboveImage title={p.title} description={p.description} />
                   <div className="flex items-start gap-3 md:gap-6">
                     <Link
                       href={`/product/${p.slug}`}
                       className="relative size-20 shrink-0 overflow-hidden bg-white md:size-28"
                     >
-                      {p.images.length > 0 ? (
-                        <Image
-                          src={p.images[0].url}
-                          alt={p.title}
-                          fill
-                          sizes="(min-width: 768px) 112px, 80px"
-                          className="object-contain"
-                          priority={index === 0}
-                        />
-                      ) : (
-                        <span className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-400 md:text-xs">
-                          Photo indisponible
-                        </span>
-                      )}
-                    </Link>
+                        {p.images.length > 0 ? (
+                          <Image
+                            src={p.images[0].url}
+                            alt={p.title}
+                            fill
+                            sizes="(min-width: 768px) 112px, 80px"
+                            className="object-contain"
+                            priority={index === 0}
+                          />
+                        ) : (
+                          <span className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-400 md:text-xs">
+                            Photo indisponible
+                          </span>
+                        )}
+                      </Link>
 
                     <div className="min-w-0 flex-1">
                       {p.code && (
@@ -530,6 +564,7 @@ export default function CategoryProducts({
                         />
                       </div>
                     </div>
+                  </div>
                   </div>
                 </article>
                 );
