@@ -186,7 +186,7 @@ function SchemeFigure({
                     x2={marker.pointX}
                     y2={marker.pointY}
                     vectorEffect="non-scaling-stroke"
-                    strokeWidth={selected ? 2.5 : 1.5}
+                    strokeWidth={isDesktop ? (selected ? 1.5 : 1) : selected ? 1 : 0.75}
                     className={selected ? 'stroke-orange-500' : 'stroke-red-600'}
                   />
                 );
@@ -199,8 +199,8 @@ function SchemeFigure({
               const sideLabel = markerSideLabel(marker.side);
               const choose = () => (selected ? onClear(key) : onSelect(key, markerCodeNorms(marker)));
               const labelClassName = cn(
-                'absolute z-10 flex size-4 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-red-600 bg-red-600 text-[10px] font-semibold leading-none text-white md:size-7 md:border-2 md:text-xs',
-                selected && 'z-20 border-orange-500 bg-orange-500 ring-2 ring-orange-500 ring-offset-1 md:border-red-600 md:bg-red-600',
+                'absolute z-10 flex size-3 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-red-600 bg-red-600 text-[7px] font-semibold leading-none text-white md:size-5 md:text-[10px]',
+                selected && 'z-20 border-orange-500 bg-orange-500 ring-1 ring-orange-500 md:border-red-600 md:bg-red-600 md:ring-2 md:ring-offset-1',
               );
               const labelStyle = { left: `${marker.labelX}%`, top: `${marker.labelY}%` };
               return (
@@ -213,8 +213,8 @@ function SchemeFigure({
                     onClick={choose}
                     style={{ left: `${marker.pointX}%`, top: `${marker.pointY}%` }}
                     className={cn(
-                      'absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border border-white bg-red-600 md:size-3 md:border-2',
-                      selected && 'z-20 ring-2 ring-orange-500 ring-offset-1',
+                      'absolute z-10 size-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border border-white bg-red-600 md:size-2',
+                      selected && 'z-20 ring-1 ring-orange-500 md:ring-2 md:ring-offset-1',
                     )}
                   />
                   {crossCodes.length > 0 && isDesktop ? (
