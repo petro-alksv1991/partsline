@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { cn } from '@/lib/utils';
 import CopySkuButton from '@/components/product/CopySkuButton';
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
@@ -58,6 +58,15 @@ function markerCodeNorms(marker: CategorySchemeMarker) {
   return marker.codeNorms.map((code) => code.trim()).filter(Boolean);
 }
 
+function rememberNatural(
+  current: { w: number; h: number } | null,
+  width: number,
+  height: number,
+) {
+  if (current?.w === width && current?.h === height) return current;
+  return { w: width, h: height };
+}
+
 function isSchemeMarkerTarget(event: Event) {
   return event.target instanceof Element && Boolean(event.target.closest('[data-scheme-marker]'));
 }
@@ -74,7 +83,39 @@ function SchemeFigure({
   onClear: (key: string) => void;
 }) {
   const isDesktop = useIsDesktop();
+  const frameRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+  const [frameWidth, setFrameWidth] = useState(0);
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const measure = () => setFrameWidth(frame.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const image = imageRef.current;
+    if (image?.complete && image.naturalWidth > 0 && image.naturalHeight > 0) {
+      setNatural((current) => rememberNatural(current, image.naturalWidth, image.naturalHeight));
+      return;
+    }
+    setNatural(null);
+  }, [scheme.imageUrl]);
+
+  const stageHeight = frameWidth > 0 ? frameWidth / 2 : 0;
+  const fitted =
+    stageHeight > 0 && natural && natural.w > 0 && natural.h > 0
+      ? (() => {
+          const scale = Math.min(frameWidth / natural.w, stageHeight / natural.h);
+          return { width: natural.w * scale, height: natural.h * scale };
+        })()
+      : null;
 
   const entries = scheme.markers.map((marker, index) => ({
     marker,
@@ -105,14 +146,30 @@ function SchemeFigure({
 
   return (
     <figure className="-mx-4 overflow-hidden border-y bg-white md:mx-0 md:rounded-2xl md:border">
-      <div className="relative">
-        <div
-          ref={viewportRef}
-          className="overflow-x-auto overflow-y-hidden md:overflow-visible"
-        >
-          <div className="relative w-[200%] md:w-full">
+      <div ref={frameRef} className="relative">
+        <div ref={viewportRef} className="overflow-hidden">
+          <div
+            className="flex w-full items-center justify-center"
+            style={stageHeight > 0 ? { height: stageHeight } : undefined}
+          >
+            <div
+              className={cn('relative shrink-0', fitted ? 'h-auto' : 'w-full')}
+              style={fitted ? { width: fitted.width, height: fitted.height } : undefined}
+            >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={scheme.imageUrl} alt="Schéma" draggable={false} className="block h-auto w-full" />
+            <img
+              ref={imageRef}
+              src={scheme.imageUrl}
+              alt="Schéma"
+              draggable={false}
+              onLoad={(event) => {
+                const image = event.currentTarget;
+                if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+                  setNatural((current) => rememberNatural(current, image.naturalWidth, image.naturalHeight));
+                }
+              }}
+              className={cn('block max-h-full max-w-full', fitted ? 'size-full' : 'h-auto w-full')}
+            />
 
             <svg
               className="pointer-events-none absolute inset-0 size-full"
@@ -142,8 +199,8 @@ function SchemeFigure({
               const sideLabel = markerSideLabel(marker.side);
               const choose = () => (selected ? onClear(key) : onSelect(key, markerCodeNorms(marker)));
               const labelClassName = cn(
-                'absolute z-10 flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-red-600 bg-red-600 text-xs font-semibold text-white md:size-8 md:text-sm',
-                selected && 'z-20 border-orange-500 bg-orange-500 ring-2 ring-orange-500 ring-offset-1 md:border-red-600 md:bg-red-600 md:ring-offset-2',
+                'absolute z-10 flex size-4 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-red-600 bg-red-600 text-[10px] font-semibold leading-none text-white md:size-7 md:border-2 md:text-xs',
+                selected && 'z-20 border-orange-500 bg-orange-500 ring-2 ring-orange-500 ring-offset-1 md:border-red-600 md:bg-red-600',
               );
               const labelStyle = { left: `${marker.labelX}%`, top: `${marker.labelY}%` };
               return (
@@ -156,8 +213,8 @@ function SchemeFigure({
                     onClick={choose}
                     style={{ left: `${marker.pointX}%`, top: `${marker.pointY}%` }}
                     className={cn(
-                      'absolute z-10 size-2.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border-2 border-white bg-red-600 md:size-3.5',
-                      selected && 'z-20 ring-2 ring-orange-500 ring-offset-1 md:ring-offset-2',
+                      'absolute z-10 size-2 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border border-white bg-red-600 md:size-3 md:border-2',
+                      selected && 'z-20 ring-2 ring-orange-500 ring-offset-1',
                     )}
                   />
                   {crossCodes.length > 0 && isDesktop ? (
@@ -220,6 +277,7 @@ function SchemeFigure({
                 </div>
               );
             })}
+            </div>
           </div>
         </div>
       </div>
