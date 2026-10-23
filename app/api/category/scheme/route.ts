@@ -54,6 +54,7 @@ export async function GET(req: NextRequest) {
             labelY: true,
             pointX: true,
             pointY: true,
+            side: true,
             crossCodes: {
               orderBy: { id: 'asc' },
               select: { crossCode: true, codeNorm: true },
@@ -75,6 +76,7 @@ export async function GET(req: NextRequest) {
           labelY: marker.labelY,
           pointX: marker.pointX,
           pointY: marker.pointY,
+          side: marker.side,
           crossCodes: marker.crossCodes.map((code) => code.crossCode.trim()).filter(Boolean),
           codeNorms: markerCodeNorms(marker.crossCodes.map((code) => code.crossCode)),
         })),
