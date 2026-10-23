@@ -58,15 +58,8 @@ export default async function CategoryPage(
     parseInt(typeof searchParams?.page === "string" ? searchParams.page : "1", 10) || 1,
   );
 
-  // Сайдбар: кореневі категорії з підкатегоріями
   const roots = await prisma.category.findMany({
     where: { parentId: null },
-    include: {
-      children: {
-        orderBy: [{ sort: "asc" }, { name: "asc" }],
-        include: { _count: { select: { products: true, children: true } } },
-      },
-    },
     orderBy: [{ sort: "asc" }, { name: "asc" }],
   });
 
@@ -145,7 +138,6 @@ export default async function CategoryPage(
           <CategorySidebar
             roots={visibleRoots}
             selectedCat={selectedCat}
-            selectedSub={selectedSub}
           />
         </aside>
 
