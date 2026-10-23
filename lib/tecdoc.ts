@@ -55,7 +55,7 @@ export interface TecDocArticlesResult {
   articles: TecDocArticle[];
 }
 
-class TecDocError extends Error {
+export class TecDocError extends Error {
   constructor(
     message: string,
     public readonly statusCode?: number,
@@ -96,14 +96,14 @@ const vehicleDetailsCache  = new Map<string, VehicleDetails | null>();
 // (ліниво, з валідацією); статична константа не може його безпечно тримати, а дубль
 // зламав би перевизначення через env. Так само linkageTargetCountry (getLinkageTargets)
 // має іншу назву поля й лишається поза цією константою.
-const DEFAULT_TECDOC_PARAMS = {
+export const DEFAULT_TECDOC_PARAMS = {
   articleCountry: 'FR',
   lang:           'fr',
 } as const;
 
 // ─── Конфігурація ─────────────────────────────────────────────────────────────
 
-function getConfig(): { baseUrl: string; apiKey: string; providerId: number } {
+export function getConfig(): { baseUrl: string; apiKey: string; providerId: number } {
   const apiKey       = process.env.TECDOC_API_KEY;
   const providerIdRaw = process.env.TECDOC_PROVIDER_ID;
   const baseUrl      =
@@ -122,9 +122,9 @@ function getConfig(): { baseUrl: string; apiKey: string; providerId: number } {
 // ─── Базовий fetch-хелпер ─────────────────────────────────────────────────────
 
 // Єдиний endpoint для всіх TecDoc DLB запитів
-const TECDOC_ENDPOINT = '/services/TecdocToCatDLB.jsonEndpoint';
+export const TECDOC_ENDPOINT = '/services/TecdocToCatDLB.jsonEndpoint';
 
-async function tecDocPost<T>(
+export async function tecDocPost<T>(
   path: string,
   body: Record<string, unknown>,
   signal?: AbortSignal,

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -23,6 +23,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import OeReferencesTable from "@/components/product/OeReferencesTable";
+import CompatibleVehicles from "@/components/product/CompatibleVehicles";
 import {
   normalizeCrossCodes,
   parseDescriptionRows,
@@ -83,15 +84,22 @@ export default function ProductAccordion({
   description,
   crossCode,
   similarProducts,
+  sku,
+  code,
+  brand,
 }: {
   description: string | null | undefined;
   crossCode: string | null | undefined;
   similarProducts: SimilarProduct[];
+  sku?: string | null;
+  code?: string | null;
+  brand?: string | null;
 }) {
   const specRows = description ? parseDescriptionRows(description) : [];
   const crossCodes = normalizeCrossCodes(crossCode).filter(
     (item) => item.name && item.code,
   );
+  const [openItems, setOpenItems] = useState<string[]>([]);
 
   return (
     <div className="flex flex-col gap-3">
@@ -124,12 +132,20 @@ export default function ProductAccordion({
         </CardHeader>
       </Card>
 
-      <Accordion className="gap-3">
+      <Accordion className="gap-3" onValueChange={setOpenItems}>
         <AccordionItem value="vehicules" className={itemClass}>
           <AccordionTrigger className={triggerClass}>
             <AccordionLabel icon={Car}>Véhicules compatibles</AccordionLabel>
           </AccordionTrigger>
-          <AccordionContent className="px-4 pb-3" />
+          <AccordionContent className="px-0 pb-0">
+            <CompatibleVehicles
+              key={`${sku ?? ""}|${code ?? ""}|${brand ?? ""}`}
+              sku={sku ?? null}
+              code={code ?? null}
+              brand={brand ?? null}
+              active={openItems.includes("vehicules")}
+            />
+          </AccordionContent>
         </AccordionItem>
 
         <AccordionItem value="oe" className={itemClass}>

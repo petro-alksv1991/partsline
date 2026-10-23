@@ -244,6 +244,9 @@ export default async function ProductPage(
             description={product.description}
             crossCode={serializeCrossCodes(product.crossCodes)}
             similarProducts={similarProducts}
+            sku={product.sku}
+            code={product.code}
+            brand={brand}
           />
         </div>
       </div>
