@@ -2,7 +2,10 @@
 
 import { useRef, useSyncExternalStore } from 'react';
 import { cn } from '@/lib/utils';
-import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
+import CopySkuButton from '@/components/product/CopySkuButton';
+import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
+
+export type CategorySchemeMarkerSide = 'L' | 'R';
 
 export type CategorySchemeMarker = {
   number: number;
@@ -10,9 +13,20 @@ export type CategorySchemeMarker = {
   labelY: number;
   pointX: number;
   pointY: number;
+  side: CategorySchemeMarkerSide | null;
   crossCodes: string[];
   codeNorms: string[];
 };
+
+const SIDE_LABEL: Record<CategorySchemeMarkerSide, string> = {
+  L: 'Côté gauche',
+  R: 'Côté droit',
+};
+
+function markerSideLabel(side: CategorySchemeMarkerSide | null | undefined) {
+  if (side !== 'L' && side !== 'R') return null;
+  return SIDE_LABEL[side];
+}
 
 export type CategorySchemeData = {
   id: number;
@@ -125,6 +139,7 @@ function SchemeFigure({
             {entries.map(({ marker, key }) => {
               const selected = key === selectedKey;
               const crossCodes = marker.crossCodes ?? [];
+              const sideLabel = markerSideLabel(marker.side);
               const choose = () => (selected ? onClear(key) : onSelect(key, markerCodeNorms(marker)));
               const labelClassName = cn(
                 'absolute z-10 flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-red-600 bg-red-600 text-xs font-semibold text-white md:size-8 md:text-sm',
@@ -174,8 +189,16 @@ function SchemeFigure({
                       </PopoverTrigger>
                       <PopoverContent side="top" sideOffset={8} className="w-auto max-w-xs">
                         <PopoverHeader>
+                          {sideLabel && (
+                            <PopoverDescription className="font-medium text-foreground">
+                              {sideLabel}
+                            </PopoverDescription>
+                          )}
                           {crossCodes.map((code, codeIndex) => (
-                            <PopoverTitle key={`${code}-${codeIndex}`}>{code}</PopoverTitle>
+                            <div key={`${code}-${codeIndex}`} className="flex items-center justify-between gap-2">
+                              <PopoverTitle className="min-w-0 break-all">{code}</PopoverTitle>
+                              <CopySkuButton value={code} />
+                            </div>
                           ))}
                         </PopoverHeader>
                       </PopoverContent>
@@ -227,10 +250,18 @@ function SchemeFigure({
           </div>
           {selectedEntry && (selectedEntry.marker.crossCodes ?? []).length > 0 && (
             <div className="rounded-lg bg-orange-50 px-3 py-2 text-sm ring-1 ring-orange-200">
+              {markerSideLabel(selectedEntry.marker.side) && (
+                <p className="font-medium text-gray-900">
+                  {markerSideLabel(selectedEntry.marker.side)}
+                </p>
+              )}
               <p className="mb-1 text-xs text-gray-500">Marqueur {selectedEntry.marker.number}</p>
-              <ul className="space-y-0.5 font-medium text-gray-900">
+              <ul className="flex flex-col gap-0.5 font-medium text-gray-900">
                 {selectedEntry.marker.crossCodes.map((code, codeIndex) => (
-                  <li key={`${code}-${codeIndex}`}>{code}</li>
+                  <li key={`${code}-${codeIndex}`} className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 break-all">{code}</span>
+                    <CopySkuButton value={code} />
+                  </li>
                 ))}
               </ul>
             </div>
