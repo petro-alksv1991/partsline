@@ -23,6 +23,9 @@ const SIDE_LABEL: Record<CategorySchemeMarkerSide, string> = {
   R: 'Côté droit',
 };
 
+const MARKER_IDLE = 'border-neutral-800 bg-white text-neutral-950';
+const MARKER_SELECTED = 'border-[#ffcc00] bg-[#ffcc00] text-neutral-950';
+
 function markerSideLabel(side: CategorySchemeMarkerSide | null | undefined) {
   if (side !== 'L' && side !== 'R') return null;
   return SIDE_LABEL[side];
@@ -176,21 +179,23 @@ function SchemeFigure({
               viewBox="0 0 100 100"
               preserveAspectRatio="none"
             >
-              {entries.map(({ marker, key }) => {
-                const selected = key === selectedKey;
-                return (
-                  <line
-                    key={key}
-                    x1={marker.labelX}
-                    y1={marker.labelY}
-                    x2={marker.pointX}
-                    y2={marker.pointY}
-                    vectorEffect="non-scaling-stroke"
-                    strokeWidth={isDesktop ? (selected ? 1.5 : 1) : selected ? 1 : 0.75}
-                    className={selected ? 'stroke-orange-500' : 'stroke-red-600'}
-                  />
-                );
-              })}
+              {[...entries]
+                .sort((a, b) => Number(a.key === selectedKey) - Number(b.key === selectedKey))
+                .map(({ marker, key }) => {
+                  const selected = key === selectedKey;
+                  return (
+                    <line
+                      key={key}
+                      x1={marker.labelX}
+                      y1={marker.labelY}
+                      x2={marker.pointX}
+                      y2={marker.pointY}
+                      vectorEffect="non-scaling-stroke"
+                      stroke={selected ? '#ffcc00' : '#262626'}
+                      strokeWidth={isDesktop ? (selected ? 2 : 1) : selected ? 1.5 : 0.75}
+                    />
+                  );
+                })}
             </svg>
 
             {entries.map(({ marker, key }) => {
@@ -199,8 +204,8 @@ function SchemeFigure({
               const sideLabel = markerSideLabel(marker.side);
               const choose = () => (selected ? onClear(key) : onSelect(key, markerCodeNorms(marker)));
               const labelClassName = cn(
-                'absolute z-10 flex size-3 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-red-600 bg-red-600 text-[7px] font-semibold leading-none text-white md:size-5 md:text-[10px]',
-                selected && 'z-20 border-orange-500 bg-orange-500 ring-1 ring-orange-500 md:border-red-600 md:bg-red-600 md:ring-2 md:ring-offset-1',
+                'absolute z-10 flex size-3 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border text-[7px] font-semibold leading-none md:size-5 md:text-[10px]',
+                selected ? cn('z-20', MARKER_SELECTED) : MARKER_IDLE,
               );
               const labelStyle = { left: `${marker.labelX}%`, top: `${marker.labelY}%` };
               return (
@@ -213,8 +218,8 @@ function SchemeFigure({
                     onClick={choose}
                     style={{ left: `${marker.pointX}%`, top: `${marker.pointY}%` }}
                     className={cn(
-                      'absolute z-10 size-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border border-white bg-red-600 md:size-2',
-                      selected && 'z-20 ring-1 ring-orange-500 md:ring-2 md:ring-offset-1',
+                      'absolute z-10 size-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border md:size-2',
+                      selected ? 'z-20 border-[#ffcc00] bg-[#ffcc00]' : 'border-white bg-neutral-800',
                     )}
                   />
                   {crossCodes.length > 0 && isDesktop ? (
@@ -296,9 +301,7 @@ function SchemeFigure({
                   onClick={() => chooseFromList(key, marker)}
                   className={cn(
                     'flex size-10 items-center justify-center rounded-full border-2 text-sm font-semibold transition-colors active:scale-95',
-                    selected
-                      ? 'border-orange-500 bg-orange-500 text-white'
-                      : 'border-red-600 bg-white text-red-600',
+                    selected ? MARKER_SELECTED : MARKER_IDLE,
                   )}
                 >
                   {marker.number}
@@ -307,7 +310,7 @@ function SchemeFigure({
             })}
           </div>
           {selectedEntry && (selectedEntry.marker.crossCodes ?? []).length > 0 && (
-            <div className="rounded-lg bg-orange-50 px-3 py-2 text-sm ring-1 ring-orange-200">
+            <div className="rounded-lg bg-[#ffcc00]/15 px-3 py-2 text-sm ring-1 ring-[#ffcc00]/50">
               {markerSideLabel(selectedEntry.marker.side) && (
                 <p className="font-medium text-gray-900">
                   {markerSideLabel(selectedEntry.marker.side)}
