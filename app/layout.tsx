@@ -90,7 +90,7 @@ export default async function RootLayout({
                       width={180}
                       height={48}
                       className="w-auto"
-                      sizes="15rem"
+                      sizes="16rem"
                     />
                   </Link>
                 </div>

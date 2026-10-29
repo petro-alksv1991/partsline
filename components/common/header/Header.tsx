@@ -120,9 +120,9 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
             <Image
               src="/logo.png"
               alt="PARTSLINE"
-              width={170}
+              width={180}
               height={40}
-              className="w-48 object-contain select-none"
+              className="w-48 sm:w-56 object-contain select-none"
               priority
             />
           </Link>
