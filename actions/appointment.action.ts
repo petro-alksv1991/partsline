@@ -16,6 +16,7 @@ export type ServiceTypeItem = {
   id: number;
   name: string;
   duration: number;
+  fileUrl: string | null;
 };
 
 export type BookedScheduleItem = {
@@ -117,6 +118,7 @@ export async function getServiceTypes(): Promise<ServiceTypeItem[]> {
       id: true,
       name: true,
       duration: true,
+      fileUrl: true,
     },
     orderBy: { name: 'asc' },
   });
