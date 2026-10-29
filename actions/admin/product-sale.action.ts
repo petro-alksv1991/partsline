@@ -24,6 +24,9 @@ export async function getProductSales(page: number): Promise<ProductSalesData> {
       orderBy: { createdAt: "desc" },
       take: PAGE_SIZE,
       skip: (page - 1) * PAGE_SIZE,
+      include: {
+        items: { select: { price: true, quantity: true } },
+      },
     }),
     prisma.productSale.count(),
   ]);
@@ -31,7 +34,16 @@ export async function getProductSales(page: number): Promise<ProductSalesData> {
   log.info({ result: { total, page } }, "Product sales fetched");
 
   return {
-    sales,
+    sales: sales.map(({ items, ...sale }) => ({
+      ...sale,
+      totalAmount: +items
+        .reduce(
+          (sum, item) =>
+            sum + PriceUtils.convertDecimalToNumber(item.price) * item.quantity,
+          0,
+        )
+        .toFixed(2),
+    })),
     total,
     totalPages: Math.ceil(total / PAGE_SIZE),
     pageSize: PAGE_SIZE,

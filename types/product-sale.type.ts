@@ -1,7 +1,11 @@
 import { ProductSale, ProductSaleItem } from "@prisma/client";
 
+export type ProductSaleListItem = ProductSale & {
+  totalAmount: number;
+};
+
 export type ProductSalesData = {
-  sales: ProductSale[];
+  sales: ProductSaleListItem[];
   total: number;
   totalPages: number;
   pageSize: number;

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import type { ProductSale } from '@prisma/client';
 import moment from 'moment';
 import 'moment/locale/fr';
 import {
@@ -15,7 +14,8 @@ import {
   deleteProductSaleById,
 } from '@/actions/admin/product-sale.action';
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
-import { ProductSalesData } from '@/types/product-sale.type';
+import { ProductSaleListItem, ProductSalesData } from '@/types/product-sale.type';
+import { PriceUtils } from '@/utils/common/price.utils';
 import PageLayout from '@/components/common/layout/PageLayout';
 import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions';
 import { toBusinessTime } from '@/utils/common/business-time.utils';
@@ -42,7 +42,7 @@ export default function SalesPage() {
     loadData();
   };
 
-  const columns: DataTableColumn<ProductSale>[] = [
+  const columns: DataTableColumn<ProductSaleListItem>[] = [
     {
       header: '#',
       headerClassName: 'w-20',
@@ -52,6 +52,12 @@ export default function SalesPage() {
       header: 'Дата створення',
       cell: (sale) =>
         moment(toBusinessTime(sale.createdAt)).locale('fr').format('DD-MM-YYYY HH:mm'),
+    },
+    {
+      header: 'Сума продажу',
+      headerClassName: 'w-40',
+      cellClassName: 'tabular-nums',
+      cell: (sale) => PriceUtils.formatPrice(sale.totalAmount),
     },
     {
       header: '',
