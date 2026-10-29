@@ -20,9 +20,10 @@ export class PriceUtils {
 
   static transformDecimal(obj: any) {
     if (obj instanceof Prisma.Decimal) {
-
       return obj.toNumber();
     }
+    // Date has no enumerable fields, so walking it would turn it into {}.
+    if (obj instanceof Date) return obj;
     if (Array.isArray(obj)) {
       return obj.map((item) => PriceUtils.transformDecimal(item));
     }

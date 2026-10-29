@@ -25,7 +25,16 @@ export async function getProductSales(page: number): Promise<ProductSalesData> {
       take: PAGE_SIZE,
       skip: (page - 1) * PAGE_SIZE,
       include: {
-        items: { select: { price: true, quantity: true } },
+        items: {
+          orderBy: { id: "asc" },
+          select: {
+            id: true,
+            title: true,
+            price: true,
+            quantity: true,
+            image: true,
+          },
+        },
       },
     }),
     prisma.productSale.count(),
@@ -33,15 +42,13 @@ export async function getProductSales(page: number): Promise<ProductSalesData> {
 
   log.info({ result: { total, page } }, "Product sales fetched");
 
+  const normalized = PriceUtils.transformDecimal(sales);
+
   return {
-    sales: sales.map(({ items, ...sale }) => ({
+    sales: normalized.map((sale) => ({
       ...sale,
-      totalAmount: +items
-        .reduce(
-          (sum, item) =>
-            sum + PriceUtils.convertDecimalToNumber(item.price) * item.quantity,
-          0,
-        )
+      totalAmount: +sale.items
+        .reduce((sum, item) => sum + item.price * item.quantity, 0)
         .toFixed(2),
     })),
     total,

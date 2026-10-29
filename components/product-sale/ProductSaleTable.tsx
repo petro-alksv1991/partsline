@@ -18,9 +18,10 @@ import {
 type ProductSaleTableProps = {
   items: SaleItem[]
   onSelectItem: (item: SaleItem) => void
-  onRemoveItem: (uid: string) => void
-  onUpdateQuantity: (uid: string, delta: number) => void
-  onSetItemQuantity: (uid: string, value: number) => void
+  onRemoveItem?: (uid: string) => void
+  onUpdateQuantity?: (uid: string, delta: number) => void
+  onSetItemQuantity?: (uid: string, value: number) => void
+  readOnly?: boolean
 }
 
 export function ProductSaleTable({
@@ -29,6 +30,7 @@ export function ProductSaleTable({
   onRemoveItem,
   onUpdateQuantity,
   onSetItemQuantity,
+  readOnly = false,
 }: ProductSaleTableProps) {
   const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
 
@@ -49,7 +51,7 @@ export function ProductSaleTable({
             <TableHead className="text-muted-foreground">Назва товару</TableHead>
             <TableHead className="w-32 text-muted-foreground">Ціна</TableHead>
             <TableHead className="w-40 text-muted-foreground">Кількість</TableHead>
-            <TableHead className="w-10" />
+            {!readOnly && <TableHead className="w-10" />}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -85,45 +87,51 @@ export function ProductSaleTable({
                 {PriceUtils.formatPrice(item.price)}
               </TableCell>
               <TableCell>
-                <div className="flex items-center gap-1">
+                {readOnly ? (
+                  <span className="tabular-nums">{item.quantity}</span>
+                ) : (
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onUpdateQuantity?.(item.uid, -1)}
+                      disabled={item.quantity <= 1}
+                      className="size-7 p-0 text-muted-foreground"
+                    >
+                      <Minus className="size-3" />
+                    </Button>
+                    <QuantityInput
+                      value={item.quantity}
+                      max={item.quantityStore}
+                      onChange={(v) => onSetItemQuantity?.(item.uid, v)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onUpdateQuantity?.(item.uid, 1)}
+                      disabled={item.quantity >= item.quantityStore}
+                      className="size-7 p-0 text-muted-foreground"
+                    >
+                      <Plus className="size-3" />
+                    </Button>
+                  </div>
+                )}
+              </TableCell>
+              {!readOnly && (
+                <TableCell className="pr-3 text-right">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => onUpdateQuantity(item.uid, -1)}
-                    disabled={item.quantity <= 1}
-                    className="size-7 p-0 text-muted-foreground"
+                    onClick={() => onRemoveItem?.(item.uid)}
+                    className="size-7 p-0 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
                   >
-                    <Minus className="size-3" />
+                    <X data-icon className="size-3.5" />
                   </Button>
-                  <QuantityInput
-                    value={item.quantity}
-                    max={item.quantityStore}
-                    onChange={(v) => onSetItemQuantity(item.uid, v)}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onUpdateQuantity(item.uid, 1)}
-                    disabled={item.quantity >= item.quantityStore}
-                    className="size-7 p-0 text-muted-foreground"
-                  >
-                    <Plus className="size-3" />
-                  </Button>
-                </div>
-              </TableCell>
-              <TableCell className="pr-3 text-right">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onRemoveItem(item.uid)}
-                  className="size-7 p-0 text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <X data-icon className="size-3.5" />
-                </Button>
-              </TableCell>
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>
