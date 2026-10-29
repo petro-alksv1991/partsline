@@ -438,6 +438,7 @@ model ServiceType {
   id        Int        @id @default(autoincrement())
   name      String
   duration  Int        @default(0)
+  fileUrl   String?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   schedules Schedule[]

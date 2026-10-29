@@ -53,6 +53,23 @@ export default function ServiceTypePage() {
       cell: (item) => <span className="text-muted-foreground">{item.id}</span>,
     },
     {
+      header: 'Зображення',
+      headerClassName: 'w-16',
+      cell: (item) =>
+        item.fileUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={item.fileUrl}
+            alt={item.name}
+            width={32}
+            height={32}
+            className="size-8 rounded object-cover"
+          />
+        ) : (
+          <span className="inline-block size-8 rounded bg-muted" />
+        ),
+    },
+    {
       header: 'Назва',
       cell: (item) => <span className="font-medium">{item.name}</span>,
     },

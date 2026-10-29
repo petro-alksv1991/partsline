@@ -6,7 +6,7 @@ import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
-const ALLOWED_FOLDERS = new Set(['categories', 'maintenance', 'products', 'schemes']);
+const ALLOWED_FOLDERS = new Set(['categories', 'maintenance', 'products', 'schemes', 'service-type']);
 
 function sanitizeFilename(name: string) {
   const base = path.basename(name).replace(/\s+/g, '-').replace(/[^a-zA-Z0-9._-]/g, '');
@@ -45,14 +45,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Файл не передано' }, { status: 400 });
   }
   if (!file.type.startsWith('image/')) {
-    log.error({ error: 'Not an image', params: { fileType: file.type } }, 'Upload failed');
+    log.error({ error: 'Not an image', params: { fileType: file.type, folder } }, 'Upload failed');
     return NextResponse.json({ error: 'Дозволені лише зображення' }, { status: 400 });
   }
 
   const maxSize = 15 * 1024 * 1024; // 15MB
   if (file.size > maxSize) {
     log.error({ error: 'File too large', params: { fileSize: file.size } }, 'Upload failed');
-    return NextResponse.json({ error: 'Файл завеликий (макс. 5MB)' }, { status: 400 });
+    return NextResponse.json({ error: 'Файл завеликий (макс. 15MB)' }, { status: 400 });
   }
 
   try {

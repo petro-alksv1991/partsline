@@ -11,6 +11,7 @@ import {
   serviceTypeSchema,
   type ServiceTypeFormValues,
 } from '@/validators/service-type.schema';
+import { deleteServiceTypeFile, serviceTypeFileKey } from '@/lib/service-type-file';
 
 export type ServiceTypesData = {
   items: ServiceType[];
@@ -51,6 +52,14 @@ export async function getServiceTypes(
   };
 }
 
+const INVALID_FILE = Symbol('invalid-service-type-file');
+
+function resolveFileUrl(fileUrl: string | null | undefined): string | null | typeof INVALID_FILE {
+  const value = fileUrl?.trim() || null;
+  if (!value) return null;
+  return serviceTypeFileKey(value) ? value : INVALID_FILE;
+}
+
 export async function getServiceTypeById(id: number) {
   return prisma.serviceType.findUnique({ where: { id } });
 }
@@ -73,11 +82,15 @@ export async function createServiceType(data: ServiceTypeFormValues) {
   }
 
   const { name, duration } = validate.data;
-  log.info({ params: { name, duration } }, 'Create service type');
+  const fileUrl = resolveFileUrl(validate.data.fileUrl);
+  if (fileUrl === INVALID_FILE) {
+    return StatusAction.error('Некоректний файл');
+  }
+  log.info({ params: { name, duration, fileUrl } }, 'Create service type');
 
   try {
     await prisma.serviceType.create({
-      data: { name, duration },
+      data: { name, duration, fileUrl },
     });
     log.info({ result: { name } }, 'Service type created');
     return StatusAction.success('Тип послуги створено');
@@ -106,13 +119,24 @@ export async function updateServiceType(id: number, data: ServiceTypeFormValues)
   }
 
   const { name, duration } = validate.data;
-  log.info({ params: { id, name, duration } }, 'Update service type');
+  const fileUrl = resolveFileUrl(validate.data.fileUrl);
+  if (fileUrl === INVALID_FILE) {
+    return StatusAction.error('Некоректний файл');
+  }
+  log.info({ params: { id, name, duration, fileUrl } }, 'Update service type');
 
   try {
+    const previous = await prisma.serviceType.findUnique({
+      where: { id },
+      select: { fileUrl: true },
+    });
     await prisma.serviceType.update({
       where: { id },
-      data: { name, duration },
+      data: { name, duration, fileUrl },
     });
+    if (previous?.fileUrl && previous.fileUrl !== fileUrl) {
+      await deleteServiceTypeFile(previous.fileUrl);
+    }
     log.info({ result: { id } }, 'Service type updated');
     return StatusAction.success('Тип послуги оновлено');
   } catch (e) {
@@ -134,7 +158,8 @@ export async function deleteServiceType(id: number) {
   log.info({ params: { id } }, 'Delete service type');
 
   try {
-    await prisma.serviceType.delete({ where: { id } });
+    const deleted = await prisma.serviceType.delete({ where: { id } });
+    await deleteServiceTypeFile(deleted.fileUrl);
     log.info({ result: { id } }, 'Service type deleted');
     return StatusAction.success('Тип послуги успішно видалено');
   } catch (e) {
