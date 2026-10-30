@@ -120,7 +120,7 @@ export async function getServiceTypes(): Promise<ServiceTypeItem[]> {
       duration: true,
       fileUrl: true,
     },
-    orderBy: { name: 'asc' },
+    orderBy: [{ sort: 'asc' }, { name: 'asc' }],
   });
 }
 
@@ -163,7 +163,7 @@ async function findSchedulesForUser(
     include: {
       serviceTypes: {
         select: { id: true, name: true },
-        orderBy: { name: 'asc' },
+        orderBy: [{ sort: 'asc' }, { name: 'asc' }],
       },
     },
     orderBy,
@@ -239,7 +239,7 @@ export async function getAppointmentById(id: number): Promise<PendingAppointment
     include: {
       serviceTypes: {
         select: { id: true, name: true },
-        orderBy: { name: 'asc' },
+        orderBy: [{ sort: 'asc' }, { name: 'asc' }],
       },
     },
   });
@@ -348,7 +348,7 @@ async function createScheduleFromInput(input: CreateAppointmentInput, action: st
       include: {
         serviceTypes: {
           select: { id: true, name: true },
-          orderBy: { name: 'asc' },
+          orderBy: [{ sort: 'asc' }, { name: 'asc' }],
         },
       },
     });

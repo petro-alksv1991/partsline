@@ -11,6 +11,7 @@ import type { ServiceType } from '@prisma/client';
 
 import {
   serviceTypeSchema,
+  type ServiceTypeFormInput,
   type ServiceTypeFormValues,
 } from '@/validators/service-type.schema';
 import {
@@ -70,11 +71,12 @@ export default function ServiceTypeForm({ serviceType }: ServiceTypeFormProps) {
     setValue,
     watch,
     formState: { errors },
-  } = useForm<ServiceTypeFormValues>({
+  } = useForm<ServiceTypeFormInput, unknown, ServiceTypeFormValues>({
     resolver: zodResolver(serviceTypeSchema),
     defaultValues: {
       name: serviceType?.name ?? '',
       duration: serviceType?.duration ?? 0,
+      sort: serviceType?.sort ?? 0,
       fileUrl: savedFileUrl,
     },
   });
@@ -169,6 +171,17 @@ export default function ServiceTypeForm({ serviceType }: ServiceTypeFormProps) {
               {...register('duration', { valueAsNumber: true })}
             />
             <FieldError>{errors.duration?.message}</FieldError>
+          </Field>
+
+          <Field data-invalid={!!errors.sort}>
+            <FieldLabel htmlFor="sort">Сортування</FieldLabel>
+            <Input
+              id="sort"
+              type="number"
+              aria-invalid={!!errors.sort}
+              {...register('sort')}
+            />
+            <FieldError>{errors.sort?.message}</FieldError>
           </Field>
 
           <Field data-invalid={!!fileError || !!errors.fileUrl} data-disabled={busy}>

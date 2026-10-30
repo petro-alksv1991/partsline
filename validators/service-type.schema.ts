@@ -6,7 +6,9 @@ export const serviceTypeSchema = z.object({
     .number({ message: 'Тривалість має бути числом' })
     .int('Тривалість має бути цілим числом')
     .min(0, 'Тривалість не може бути відʼємною'),
+  sort: z.coerce.number().int('Порядок має бути цілим числом').default(0),
   fileUrl: z.string().trim().max(2048).nullable().optional(),
 });
 
-export type ServiceTypeFormValues = z.infer<typeof serviceTypeSchema>;
+export type ServiceTypeFormValues = z.output<typeof serviceTypeSchema>;
+export type ServiceTypeFormInput = z.input<typeof serviceTypeSchema>;

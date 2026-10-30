@@ -44,7 +44,7 @@ export async function getSchedules(): Promise<ScheduleListItem[]> {
     include: {
       serviceTypes: {
         select: { id: true, name: true },
-        orderBy: { name: 'asc' },
+        orderBy: [{ sort: 'asc' }, { name: 'asc' }],
       },
     },
     orderBy: { startDate: 'asc' },

@@ -74,6 +74,11 @@ export default function ServiceTypePage() {
       cell: (item) => <span className="font-medium">{item.name}</span>,
     },
     {
+      header: 'Сортування',
+      headerClassName: 'w-28 text-center',
+      cell: (item) => <span className="block text-center">{item.sort}</span>,
+    },
+    {
       header: '',
       headerClassName: 'w-32',
       cell: (item) => (

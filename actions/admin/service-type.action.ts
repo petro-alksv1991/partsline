@@ -35,7 +35,7 @@ export async function getServiceTypes(
   const [items, total] = await Promise.all([
     prisma.serviceType.findMany({
       where,
-      orderBy: { id: 'asc' },
+      orderBy: [{ sort: 'asc' }, { name: 'asc' }],
       take: PAGE_SIZE,
       skip: (page - 1) * PAGE_SIZE,
     }),
@@ -81,16 +81,16 @@ export async function createServiceType(data: ServiceTypeFormValues) {
     return StatusAction.error(error);
   }
 
-  const { name, duration } = validate.data;
+  const { name, duration, sort } = validate.data;
   const fileUrl = resolveFileUrl(validate.data.fileUrl);
   if (fileUrl === INVALID_FILE) {
     return StatusAction.error('Некоректний файл');
   }
-  log.info({ params: { name, duration, fileUrl } }, 'Create service type');
+  log.info({ params: { name, duration, sort, fileUrl } }, 'Create service type');
 
   try {
     await prisma.serviceType.create({
-      data: { name, duration, fileUrl },
+      data: { name, duration, sort, fileUrl },
     });
     log.info({ result: { name } }, 'Service type created');
     return StatusAction.success('Тип послуги створено');
@@ -118,12 +118,12 @@ export async function updateServiceType(id: number, data: ServiceTypeFormValues)
     return StatusAction.error(error);
   }
 
-  const { name, duration } = validate.data;
+  const { name, duration, sort } = validate.data;
   const fileUrl = resolveFileUrl(validate.data.fileUrl);
   if (fileUrl === INVALID_FILE) {
     return StatusAction.error('Некоректний файл');
   }
-  log.info({ params: { id, name, duration, fileUrl } }, 'Update service type');
+  log.info({ params: { id, name, duration, sort, fileUrl } }, 'Update service type');
 
   try {
     const previous = await prisma.serviceType.findUnique({
@@ -132,7 +132,7 @@ export async function updateServiceType(id: number, data: ServiceTypeFormValues)
     });
     await prisma.serviceType.update({
       where: { id },
-      data: { name, duration, fileUrl },
+      data: { name, duration, sort, fileUrl },
     });
     if (previous?.fileUrl && previous.fileUrl !== fileUrl) {
       await deleteServiceTypeFile(previous.fileUrl);
