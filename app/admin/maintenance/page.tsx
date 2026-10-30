@@ -10,8 +10,14 @@ import {
   useDossierCreateModal,
   useDossierEditModal,
 } from '@/components/maintenance/DossierFormDialog';
+import { useMaintenanceCategoryCreateModal } from '@/components/maintenance/MaintenanceCategoryFormDialog';
 import { MaintenanceDossiersTable } from '@/components/maintenance/MaintenanceDossiersTable';
+import { Button } from '@/components/ui/button';
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
+import { toast } from 'sonner';
+
+const headerButtonClassName =
+  'h-9 w-full rounded-md border px-3 py-1.5 whitespace-nowrap hover:bg-gray-50 sm:w-auto';
 
 export default function MaintenancePage() {
   const router = useRouter();
@@ -30,6 +36,7 @@ export default function MaintenancePage() {
   const loadData = () => getDossiers(page, search).then(setData);
   const openCreateDossier = useDossierCreateModal(loadData);
   const openEditDossier = useDossierEditModal(loadData);
+  const openCreateCategory = useMaintenanceCategoryCreateModal();
 
   useEffect(() => {
     loadData();
@@ -82,6 +89,26 @@ export default function MaintenancePage() {
       onSearch={pushSearch}
       onCreate={openCreateDossier}
       buttonText="Створити досьє"
+      actions={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            className={headerButtonClassName}
+            onClick={openCreateCategory}
+          >
+            Створити категорію
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className={headerButtonClassName}
+            onClick={() => toast('Перегляд категорій ще не реалізовано')}
+          >
+            Переглянути категорії
+          </Button>
+        </>
+      }
     >
       <MaintenanceDossiersTable
         data={data?.dossiers ?? []}

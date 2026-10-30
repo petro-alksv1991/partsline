@@ -15,6 +15,7 @@ type Props = {
   onCreate?: () => void;
   buttonText?: string;
   showCreateButton?: boolean;
+  actions?: React.ReactNode;
 };
 
 export default function PageLayout({
@@ -27,6 +28,7 @@ export default function PageLayout({
   searchPlaceholder = 'Пошук',
   showCreateButton = true,
   buttonText = 'Створити',
+  actions,
 }: Props) {
   const [inputValue, setInputValue] = useState(searchValue ?? '');
 
@@ -42,7 +44,7 @@ export default function PageLayout({
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">{title}</h1>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
           {showSearch && (
             <form
               onSubmit={handleSearchSubmit}
@@ -65,6 +67,7 @@ export default function PageLayout({
               </Button>
             </form>
           )}
+          {actions}
           {showCreateButton && (
             <Button
               variant="outline"
