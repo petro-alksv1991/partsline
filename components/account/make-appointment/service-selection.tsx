@@ -77,9 +77,9 @@ export function ServiceSelection({
                   <img
                     src={service.fileUrl}
                     alt=""
-                    width={32}
-                    height={32}
-                    className="size-8 shrink-0 rounded object-cover"
+                    width={40}
+                    height={40}
+                    className="size-10 shrink-0 rounded object-cover"
                   />
                 )}
                 <span className="min-w-0 flex-1 text-sm font-semibold text-gray-900">
