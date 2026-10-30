@@ -355,6 +355,19 @@ model DossierWork {
   @@index([dossierMaintenanceId])
 }
 
+model MaintenanceCategory {
+  id        Int                   @id @default(autoincrement())
+  name      String
+  parentId  Int?
+  parent    MaintenanceCategory?  @relation("MaintenanceCategoryToChildren", fields: [parentId], references: [id])
+  children  MaintenanceCategory[] @relation("MaintenanceCategoryToChildren")
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @updatedAt
+
+  @@index([id])
+  @@index([parentId])
+}
+
 enum PaymentMethod {
   COD
   CARD
