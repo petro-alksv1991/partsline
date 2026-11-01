@@ -3,6 +3,7 @@ import { z } from "zod"
 export const maintenanceWorkItemSchema = z.object({
   description: z.string().min(1, "Введіть опис роботи"),
   images: z.array(z.string()),
+  categoryIds: z.array(z.number().int().positive()),
 })
 
 export const maintenanceWorkSchema = z.object({

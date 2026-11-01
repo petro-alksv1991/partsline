@@ -8,10 +8,10 @@ import {
   maintenanceWorkSchema,
   type MaintenanceWorkFormValues,
 } from "@/validators/maintenance-work.schema"
-import type { DossierMaintenanceWithWorks } from "@/types/dossier.type"
-import type { Dossier } from "@prisma/client"
+import type { Dossier, DossierMaintenance, DossierWork } from "@prisma/client"
 
-export type MaintenanceWithDossier = DossierMaintenanceWithWorks & {
+export type MaintenanceWithDossier = DossierMaintenance & {
+  works: (DossierWork & { categories: { id: number }[] })[]
   dossier: Dossier
 }
 
@@ -19,7 +19,17 @@ function buildWorksCreateInput(works: MaintenanceWorkFormValues["works"]) {
   return works.map((work) => ({
     description: work.description,
     images: work.images,
+    categories: {
+      connect: [...new Set(work.categoryIds)].map((id) => ({ id })),
+    },
   }))
+}
+
+async function hasUnknownCategories(works: MaintenanceWorkFormValues["works"]) {
+  const ids = [...new Set(works.flatMap((work) => work.categoryIds))]
+  if (ids.length === 0) return false
+  const count = await prisma.maintenanceCategory.count({ where: { id: { in: ids } } })
+  return count !== ids.length
 }
 
 export async function getMaintenanceById(
@@ -28,7 +38,7 @@ export async function getMaintenanceById(
   return prisma.dossierMaintenance.findUnique({
     where: { id },
     include: {
-      works: true,
+      works: { include: { categories: { select: { id: true } } } },
       dossier: true,
     },
   })
@@ -51,6 +61,9 @@ export async function createMaintenance(
     const dossier = await prisma.dossier.findUnique({ where: { id: dossierId } })
     if (!dossier) {
       return StatusAction.error("Досьє не знайдено")
+    }
+    if (await hasUnknownCategories(parsed.data.works)) {
+      return StatusAction.error("Категорію не знайдено")
     }
 
     await prisma.dossierMaintenance.create({
@@ -93,6 +106,9 @@ export async function updateMaintenance(
     const existing = await prisma.dossierMaintenance.findUnique({ where: { id } })
     if (!existing) {
       return StatusAction.error("ТО не знайдено")
+    }
+    if (await hasUnknownCategories(parsed.data.works)) {
+      return StatusAction.error("Категорію не знайдено")
     }
 
     await prisma.dossierMaintenance.update({

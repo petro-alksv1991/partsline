@@ -1,10 +1,13 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Loader2, Plus, Tags, X } from "lucide-react"
+import { Loader2, Plus, X } from "lucide-react"
 import { toast } from "sonner"
+import type { MaintenanceCategoryOption } from "@/actions/admin/maintenance-category.action"
 import ImageUploader from "@/components/admin/ImageUploader"
 import { CameraCapture } from "@/components/maintenance/CameraCapture"
+import { MaintenanceCategoryPickerDialog } from "@/components/maintenance/MaintenanceCategoryPickerDialog"
+import { MaintenanceWorkCategoryList } from "@/components/maintenance/MaintenanceWorkCategoryList"
 import type { MaintenanceWorkItemInput } from "@/validators/maintenance-work.schema"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -26,10 +29,12 @@ type WorkItem = {
   uid: string
   description: string
   images: string[]
+  categoryIds: number[]
 }
 
 type MaintenanceWorkItemsFieldProps = {
   defaultWorks?: MaintenanceWorkItemInput[]
+  categories: MaintenanceCategoryOption[]
   onChange: (works: MaintenanceWorkItemInput[]) => void
   error?: string
 }
@@ -39,11 +44,13 @@ function createWorkItem(work?: MaintenanceWorkItemInput): WorkItem {
     uid: generateUUID(),
     description: work?.description ?? "",
     images: work?.images ?? [],
+    categoryIds: work?.categoryIds ?? [],
   }
 }
 
 export function MaintenanceWorkItemsField({
   defaultWorks = [],
+  categories,
   onChange,
   error,
 }: MaintenanceWorkItemsFieldProps) {
@@ -56,13 +63,23 @@ export function MaintenanceWorkItemsField({
     onChange(
       works
         .filter(({ description }) => description.trim() !== "")
-        .map(({ description, images }) => ({ description, images })),
+        .map(({ description, images, categoryIds }) => ({
+          description,
+          images,
+          categoryIds,
+        })),
     )
   }, [works, onChange])
 
   function updateDescription(uid: string, description: string) {
     setWorks((prev) =>
       prev.map((work) => (work.uid === uid ? { ...work, description } : work)),
+    )
+  }
+
+  function updateCategories(uid: string, categoryIds: number[]) {
+    setWorks((prev) =>
+      prev.map((work) => (work.uid === uid ? { ...work, categoryIds } : work)),
     )
   }
 
@@ -154,15 +171,16 @@ export function MaintenanceWorkItemsField({
               onChange={(e) => updateDescription(work.uid, e.target.value)}
             />
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => toast.info("Вибір категорій буде доступний згодом")}
-            >
-              <Tags data-icon className="size-4" />
-              Додати категорію
-            </Button>
+            <MaintenanceCategoryPickerDialog
+              categories={categories}
+              selectedIds={work.categoryIds}
+              onConfirm={(ids) => updateCategories(work.uid, ids)}
+            />
+
+            <MaintenanceWorkCategoryList
+              categories={categories}
+              selectedIds={work.categoryIds}
+            />
 
             <div className="space-y-3">
               <div className="flex items-end gap-2">

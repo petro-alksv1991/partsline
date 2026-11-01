@@ -2,6 +2,7 @@ import { notFound } from "next/navigation"
 import PageEditLayout from "@/components/common/layout/PageEditLayout"
 import MaintenanceWorkForm from "@/components/maintenance/MaintenanceWorkForm"
 import { getMaintenanceById } from "@/actions/admin/maintenance-work.action"
+import { getMaintenanceCategories } from "@/actions/admin/maintenance-category.action"
 
 interface Props {
   params: Promise<{ dossierId: string; id: string }>
@@ -9,7 +10,10 @@ interface Props {
 
 export default async function MaintenanceWorkEditPage({ params }: Props) {
   const { dossierId, id } = await params
-  const maintenance = await getMaintenanceById(Number(id))
+  const [maintenance, categories] = await Promise.all([
+    getMaintenanceById(Number(id)),
+    getMaintenanceCategories(),
+  ])
 
   if (!maintenance || maintenance.dossierId !== Number(dossierId)) {
     notFound()
@@ -25,7 +29,11 @@ export default async function MaintenanceWorkEditPage({ params }: Props) {
       linkText="← До списку ТО"
       backLink="/admin/maintenance"
     >
-      <MaintenanceWorkForm dossierId={maintenance.dossierId} maintenance={maintenance} />
+      <MaintenanceWorkForm
+        dossierId={maintenance.dossierId}
+        maintenance={maintenance}
+        categories={categories}
+      />
     </PageEditLayout>
   )
 }

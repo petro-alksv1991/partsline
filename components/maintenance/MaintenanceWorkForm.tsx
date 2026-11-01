@@ -16,6 +16,7 @@ import {
   updateMaintenance,
   type MaintenanceWithDossier,
 } from "@/actions/admin/maintenance-work.action"
+import type { MaintenanceCategoryOption } from "@/actions/admin/maintenance-category.action"
 import { runAdminAction } from "@/utils/admin/admin-action.client"
 import { Status } from "@/utils/common/status-action.utils"
 import { DateTimeUtils } from "@/utils/common/date-time.utils"
@@ -32,11 +33,25 @@ import { MaintenanceWorkItemsField } from "@/components/maintenance/MaintenanceW
 type MaintenanceWorkFormProps = {
   dossierId: number
   maintenance?: MaintenanceWithDossier
+  categories: MaintenanceCategoryOption[]
+}
+
+function toWorkInputs(
+  maintenance?: MaintenanceWithDossier,
+): MaintenanceWorkItemInput[] {
+  return (
+    maintenance?.works.map((work) => ({
+      description: work.description,
+      images: work.images,
+      categoryIds: work.categories.map((category) => category.id),
+    })) ?? []
+  )
 }
 
 export default function MaintenanceWorkForm({
   dossierId,
   maintenance,
+  categories,
 }: MaintenanceWorkFormProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -56,11 +71,7 @@ export default function MaintenanceWorkForm({
     resolver: zodResolver(maintenanceWorkSchema),
     defaultValues: {
       mileage: maintenance?.mileage ?? 0,
-      works:
-        maintenance?.works.map((work) => ({
-          description: work.description,
-          images: work.images,
-        })) ?? [],
+      works: toWorkInputs(maintenance),
     },
   })
 
@@ -124,12 +135,8 @@ export default function MaintenanceWorkForm({
           </div>
 
           <MaintenanceWorkItemsField
-            defaultWorks={
-              maintenance?.works.map((work) => ({
-                description: work.description,
-                images: work.images,
-              })) ?? []
-            }
+            defaultWorks={toWorkInputs(maintenance)}
+            categories={categories}
             onChange={handleWorksChange}
             error={errors.works?.message}
           />
