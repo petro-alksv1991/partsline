@@ -62,9 +62,12 @@ export function MaintenanceWorkItemsField({
   useEffect(() => {
     onChange(
       works
-        .filter(({ description }) => description.trim() !== "")
+        .filter(
+          ({ description, categoryIds }) =>
+            description.trim() !== "" || categoryIds.length > 0,
+        )
         .map(({ description, images, categoryIds }) => ({
-          description,
+          description: description.trim(),
           images,
           categoryIds,
         })),

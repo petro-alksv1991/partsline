@@ -34,6 +34,7 @@ type Work = {
   id: number;
   description: string;
   images: string[];
+  categories: string[];
 };
 
 type Maintenance = {
@@ -201,7 +202,10 @@ function MaintenanceVisit({ maintenance }: { maintenance: Maintenance }) {
   const galleryId = `visit-${maintenance.id}`;
   const images = maintenance.works.flatMap((work) => work.images.filter(Boolean));
   const hasBody = maintenance.works.some(
-    (work) => work.description.trim().length > 0 || work.images.length > 0,
+    (work) =>
+      work.description.trim().length > 0 ||
+      work.categories.length > 0 ||
+      work.images.length > 0,
   );
   const Chevron = open ? ChevronUp : ChevronDown;
 
@@ -230,7 +234,9 @@ function MaintenanceVisit({ maintenance }: { maintenance: Maintenance }) {
       {open && hasBody && (
         <div className="flex flex-col gap-3 px-3.5 pb-3.5">
           {maintenance.works.map((work) => {
-            const interventionLines = getWorkInterventionLines(work.description);
+            const descriptionLines = getWorkInterventionLines(work.description);
+            const interventionLines =
+              descriptionLines.length > 0 ? descriptionLines : work.categories;
             const partDetailLines = getDescriptionLines(work.description).filter(isPartDetailLine);
             if (interventionLines.length === 0 && partDetailLines.length === 0) return null;
 

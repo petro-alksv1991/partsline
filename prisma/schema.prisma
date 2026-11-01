@@ -347,7 +347,7 @@ model DossierWork {
   id                   Int                   @id @default(autoincrement())
   maintenance          DossierMaintenance    @relation(fields: [dossierMaintenanceId], references: [id], onDelete: Cascade)
   dossierMaintenanceId Int
-  description          String
+  description          String                @default("")
   images               String[]              @default([])
   categories           MaintenanceCategory[]
   createdAt            DateTime              @default(now())
