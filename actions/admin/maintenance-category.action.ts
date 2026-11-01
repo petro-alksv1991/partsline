@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { guardAdminMutation, isAdminUnauthorized } from '@/lib/auth';
+import { maintenanceCategoryImageKey } from '@/lib/maintenance-category-image';
 import { HandleError } from '@/utils/common/handle-error.utils';
 import { StatusAction } from '@/utils/common/status-action.utils';
 import {
@@ -56,10 +57,18 @@ export async function createMaintenanceCategory(data: MaintenanceCategoryFormVal
       if (!parent) return StatusAction.error('Батьківську категорію не знайдено');
     }
 
+    const imageUrl = parsed.data.imageUrl?.trim() || null;
+    if (imageUrl && !maintenanceCategoryImageKey(imageUrl)) {
+      return StatusAction.error('Некоректне зображення');
+    }
+
     await prisma.maintenanceCategory.create({
       data: {
         name: parsed.data.name,
-        parentId: parsed.data.parentId,
+        imageUrl,
+        ...(parsed.data.parentId != null
+          ? { parent: { connect: { id: parsed.data.parentId } } }
+          : {}),
       },
     });
 

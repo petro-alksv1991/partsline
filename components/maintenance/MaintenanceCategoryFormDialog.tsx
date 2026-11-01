@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
+import type React from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
@@ -12,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -36,6 +38,26 @@ import {
 
 const NO_PARENT = '__none__';
 
+async function uploadCategoryImage(file: File): Promise<string> {
+  const body = new FormData();
+  body.append('file', file);
+  body.append('folder', 'maintenance-category');
+  const res = await fetch('/api/upload', { method: 'POST', body });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error || 'Помилка завантаження');
+  return data.url as string;
+}
+
+async function deleteUploadedImage(url: string) {
+  const res = await fetch('/api/upload', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: url }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || 'Не вдалося видалити файл');
+}
+
 type FlatCategory = {
   id: number;
   name: string;
@@ -56,16 +78,23 @@ function MaintenanceCategoryForm({ onSuccess }: { onSuccess: () => void }) {
   const { closeModal } = useModal();
   const [isPending, startTransition] = useTransition();
   const [parents, setParents] = useState<MaintenanceCategoryOption[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
 
-  const { control, handleSubmit } = useForm<MaintenanceCategoryFormInput>({
+  const { control, handleSubmit, setValue, watch } = useForm<MaintenanceCategoryFormInput>({
     resolver: zodResolver(maintenanceCategorySchema),
     mode: 'onSubmit',
     reValidateMode: 'onChange',
     defaultValues: {
       name: '',
       parentId: null,
+      imageUrl: null,
     },
   });
+
+  const imageUrl = watch('imageUrl') || null;
+  const busy = isPending || uploading || removing;
 
   useEffect(() => {
     getMaintenanceCategories().then(setParents);
@@ -80,6 +109,49 @@ function MaintenanceCategoryForm({ onSuccess }: { onSuccess: () => void }) {
     }),
     [flatParents],
   );
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setFileError('Дозволені лише зображення');
+      return;
+    }
+
+    setFileError(null);
+    setUploading(true);
+    try {
+      const url = await uploadCategoryImage(file);
+      const previous = imageUrl;
+      setValue('imageUrl', url, { shouldDirty: true });
+      if (previous) deleteUploadedImage(previous).catch(() => {});
+    } catch (error) {
+      setFileError(error instanceof Error ? error.message : 'Не вдалося завантажити файл');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleRemove() {
+    if (!imageUrl) return;
+    setFileError(null);
+    const current = imageUrl;
+    setValue('imageUrl', null, { shouldDirty: true });
+    setRemoving(true);
+    try {
+      await deleteUploadedImage(current);
+    } catch (error) {
+      setFileError(error instanceof Error ? error.message : 'Не вдалося видалити файл');
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  function handleCancel() {
+    if (imageUrl) deleteUploadedImage(imageUrl).catch(() => {});
+    closeModal();
+  }
 
   function onSubmit(data: MaintenanceCategoryFormInput) {
     startTransition(async () => {
@@ -159,12 +231,46 @@ function MaintenanceCategoryForm({ onSuccess }: { onSuccess: () => void }) {
           )}
         />
 
+        <Field data-invalid={!!fileError || undefined} data-disabled={busy || undefined}>
+          <FieldLabel htmlFor="maintenance-category-image">Зображення</FieldLabel>
+          {imageUrl ? (
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageUrl}
+                alt=""
+                className="size-20 rounded-md border object-cover"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={handleRemove}
+              >
+                {removing ? 'Видалення…' : 'Видалити'}
+              </Button>
+            </div>
+          ) : (
+            <input
+              id="maintenance-category-image"
+              type="file"
+              accept="image/*"
+              disabled={busy}
+              onChange={handleFile}
+              className="block w-full text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-1.5 hover:file:bg-muted"
+            />
+          )}
+          <FieldDescription>Лише зображення. Максимум 15 МБ.</FieldDescription>
+          {uploading && <p className="text-sm text-muted-foreground">Завантаження…</p>}
+          {fileError && <FieldError>{fileError}</FieldError>}
+        </Field>
+
         <Field orientation="horizontal" className="justify-end">
           <div className="flex gap-2">
-            <Button type="button" variant="outline" onClick={closeModal}>
+            <Button type="button" variant="outline" onClick={handleCancel} disabled={busy}>
               Скасувати
             </Button>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={busy}>
               {isPending && <Spinner data-icon="inline-start" />}
               Зберегти
             </Button>

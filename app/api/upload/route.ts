@@ -6,7 +6,14 @@ import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
 
-const ALLOWED_FOLDERS = new Set(['categories', 'maintenance', 'products', 'schemes', 'service-type']);
+const ALLOWED_FOLDERS = new Set([
+  'categories',
+  'maintenance',
+  'maintenance-category',
+  'products',
+  'schemes',
+  'service-type',
+]);
 
 function sanitizeFilename(name: string) {
   const base = path.basename(name).replace(/\s+/g, '-').replace(/[^a-zA-Z0-9._-]/g, '');
