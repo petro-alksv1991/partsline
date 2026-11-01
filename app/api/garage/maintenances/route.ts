@@ -44,7 +44,7 @@ export async function GET() {
                 id: true,
                 description: true,
                 images: true,
-                categories: { select: { name: true } },
+                categories: { select: { id: true, name: true, imageUrl: true } },
               },
             },
           },
@@ -63,7 +63,11 @@ export async function GET() {
           id: w.id,
           description: w.description,
           images: w.images,
-          categories: w.categories.map((c) => c.name),
+          categories: w.categories.map((c) => ({
+            id: c.id,
+            name: c.name,
+            imageUrl: c.imageUrl ?? null,
+          })),
         })),
       }))
     );

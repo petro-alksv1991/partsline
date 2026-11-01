@@ -30,11 +30,17 @@ const PHONES = [
 
 const VISIBLE_PHOTOS = 4;
 
+type WorkCategory = {
+  id: number;
+  name: string;
+  imageUrl: string | null;
+};
+
 type Work = {
   id: number;
   description: string;
   images: string[];
-  categories: string[];
+  categories: WorkCategory[];
 };
 
 type Maintenance = {
@@ -234,14 +240,41 @@ function MaintenanceVisit({ maintenance }: { maintenance: Maintenance }) {
       {open && hasBody && (
         <div className="flex flex-col gap-3 px-3.5 pb-3.5">
           {maintenance.works.map((work) => {
-            const descriptionLines = getWorkInterventionLines(work.description);
-            const interventionLines =
-              descriptionLines.length > 0 ? descriptionLines : work.categories;
+            const interventionLines = getWorkInterventionLines(work.description);
             const partDetailLines = getDescriptionLines(work.description).filter(isPartDetailLine);
-            if (interventionLines.length === 0 && partDetailLines.length === 0) return null;
+            if (
+              work.categories.length === 0 &&
+              interventionLines.length === 0 &&
+              partDetailLines.length === 0
+            ) {
+              return null;
+            }
 
             return (
               <div key={work.id} className="flex flex-col gap-2">
+                {work.categories.map((category) => (
+                  <p
+                    key={`${work.id}-category-${category.id}`}
+                    className="flex items-center gap-2 text-sm leading-snug font-medium text-gray-900"
+                  >
+                    {category.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={category.imageUrl}
+                        alt=""
+                        width={25}
+                        height={25}
+                        className="size-[25px] shrink-0 rounded-sm object-cover"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden
+                        className="size-[25px] shrink-0 rounded-sm bg-gray-200"
+                      />
+                    )}
+                    <span>{category.name}</span>
+                  </p>
+                ))}
                 {interventionLines.map((line, lineIndex) => (
                   <p
                     key={`${work.id}-line-${lineIndex}`}
