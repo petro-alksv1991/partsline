@@ -24,24 +24,24 @@ model Category {
 }
 
 model Product {
-  id               Int                    @id @default(autoincrement())
-  sku              String?                @unique
-  slug             String                 @unique
+  id               Int                @id @default(autoincrement())
+  sku              String?            @unique
+  slug             String             @unique
   description      String?
-  currency         String                 @default("EUR")
-  createdAt        DateTime               @default(now())
-  isActive         Boolean                @default(true)
+  currency         String             @default("EUR")
+  createdAt        DateTime           @default(now())
+  isActive         Boolean            @default(true)
   code             String?
-  price            Decimal                @db.Decimal(10, 2)
+  price            Decimal            @db.Decimal(10, 2)
   title            String
-  updatedAt        DateTime               @updatedAt
+  updatedAt        DateTime           @updatedAt
   longDescription  String?
-  quantityStore    Int                    @default(0)
-  quantityStock    Int                    @default(0)
-  category         Category               @relation(fields: [categoryId], references: [id])
+  quantityStore    Int                @default(0)
+  quantityStock    Int                @default(0)
+  category         Category           @relation(fields: [categoryId], references: [id])
   categoryId       Int
   images           ProductImage[]
-  orderItems       OrderItem[]            @relation("ProductToOrderItems")
+  orderItems       OrderItem[]        @relation("ProductToOrderItems")
   cartItems        CartItem[]
   invoiceItems     InvoiceItem[]
   repairOrderParts RepairOrderPart[]
@@ -344,13 +344,14 @@ model DossierMaintenance {
 }
 
 model DossierWork {
-  id                   Int                @id @default(autoincrement())
-  maintenance          DossierMaintenance @relation(fields: [dossierMaintenanceId], references: [id], onDelete: Cascade)
+  id                   Int                   @id @default(autoincrement())
+  maintenance          DossierMaintenance    @relation(fields: [dossierMaintenanceId], references: [id], onDelete: Cascade)
   dossierMaintenanceId Int
   description          String
-  images               String[]           @default([])
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  images               String[]              @default([])
+  categories           MaintenanceCategory[]
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
 
   @@index([dossierMaintenanceId])
 }
@@ -362,6 +363,7 @@ model MaintenanceCategory {
   parentId  Int?
   parent    MaintenanceCategory?  @relation("MaintenanceCategoryToChildren", fields: [parentId], references: [id])
   children  MaintenanceCategory[] @relation("MaintenanceCategoryToChildren")
+  works     DossierWork[]
   createdAt DateTime              @default(now())
   updatedAt DateTime              @updatedAt
 
@@ -462,13 +464,13 @@ model ServiceType {
 }
 
 model Car {
-  id         Int         @id @default(autoincrement())
-  brand      String
-  model      String
-  engineCode String?
-  yearFrom   String?
-  yearTo     String?
-  generation String?
+  id              Int     @id @default(autoincrement())
+  brand           String
+  model           String
+  engineCode      String?
+  yearFrom        String?
+  yearTo          String?
+  generation      String?
   modelGeneration String?
 
   fluidSpecs FluidSpec[]
@@ -485,10 +487,10 @@ model Car {
 // Одне авто може мати кілька записів одного типу рідини — виробник указує різні
 // варіанти (напр. різний об'єм оливи чи набір в'язкостей залежно від ринку/року).
 model FluidSpec {
-  id        Int       @id @default(autoincrement())
-  car       Car       @relation(fields: [carId], references: [id], onDelete: Cascade)
-  carId     Int
-  fluidType FluidType
+  id          Int       @id @default(autoincrement())
+  car         Car       @relation(fields: [carId], references: [id], onDelete: Cascade)
+  carId       Int
+  fluidType   FluidType
   volumeFrom  String?
   volumeTo    String?
   viscosities String[]  @default([])
@@ -565,8 +567,8 @@ model SchemeMarkerCrossCode {
   markerId  Int
   crossCode String
   /// Лише літери та цифри, верхній регістр. Символи з введеного крос-коду відкидаються.
-  codeNorm   String       @default("")
-  marker     SchemeMarker @relation(fields: [markerId], references: [id], onDelete: Cascade)
+  codeNorm  String       @default("")
+  marker    SchemeMarker @relation(fields: [markerId], references: [id], onDelete: Cascade)
 
   @@index([markerId])
   @@index([codeNorm])

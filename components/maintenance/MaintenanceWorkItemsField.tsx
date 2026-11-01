@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Loader2, Plus, X } from "lucide-react"
+import { Loader2, Plus, Tags, X } from "lucide-react"
 import { toast } from "sonner"
 import ImageUploader from "@/components/admin/ImageUploader"
 import { CameraCapture } from "@/components/maintenance/CameraCapture"
@@ -153,6 +153,16 @@ export function MaintenanceWorkItemsField({
               value={work.description}
               onChange={(e) => updateDescription(work.uid, e.target.value)}
             />
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => toast.info("Вибір категорій буде доступний згодом")}
+            >
+              <Tags data-icon className="size-4" />
+              Додати категорію
+            </Button>
 
             <div className="space-y-3">
               <div className="flex items-end gap-2">
