@@ -1,36 +1,84 @@
 // app/admin/categories/page.tsx
-import { Fragment } from "react";
-import Link from "next/link";
-import { prisma } from "@/lib/prisma";
-import DeleteButton from "@/components/admin/DeleteButton";
-import { EditAction, RowActions } from "@/components/admin/RowActions";
-import { removeCategory } from "@/actions/admin/categories.action";
-import { PAGE_SIZE } from "@/utils/app-constants";
+'use client';
 
-export default async function CategoriesPage(
-  props: {
-    searchParams?: Promise<{ page?: string }>;
-  }
-) {
-  const searchParams = await props.searchParams;
-  const page = Math.max(1, parseInt(searchParams?.page ?? "1", 10) || 1);
+import { Fragment, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { toast } from 'sonner';
+import type { Category } from '@prisma/client';
+import { DeleteAction, EditAction, RowActions } from '@/components/admin/RowActions';
+import PrevNextPagination from '@/components/admin/PrevNextPagination';
+import { getCategoriesPage, removeCategory } from '@/actions/admin/categories.action';
+import { runAdminAction } from '@/utils/admin/admin-action.client';
+import { Status } from '@/utils/common/status-action.utils';
 
-  const [roots, total] = await Promise.all([
-    prisma.category.findMany({
-      where: { parentId: null },
-      include: { children: { orderBy: [{ sort: "asc" }, { name: "asc" }] } },
-      orderBy: [{ sort: "asc" }, { name: "asc" }],
-      take: PAGE_SIZE,
-      skip: (page - 1) * PAGE_SIZE,
-    }),
-    prisma.category.count({ where: { parentId: null } }),
-  ]);
+type CategoryWithChildren = Category & { children: Category[] };
 
-  const totalPages = Math.ceil(total / PAGE_SIZE);
+export default function CategoriesPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
 
-  function pageHref(p: number) {
-    return p > 1 ? `/admin/categories?page=${p}` : "/admin/categories";
-  }
+  const [roots, setRoots] = useState<CategoryWithChildren[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [pageSize, setPageSize] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const setPage = (p: number, replace = false) => {
+    const href = p > 1 ? `/admin/categories?page=${p}` : '/admin/categories';
+    if (replace) router.replace(href);
+    else router.push(href);
+  };
+
+  const loadData = async (p = page) => {
+    setLoading(true);
+    try {
+      const data = await getCategoriesPage(p);
+      if (data.roots.length === 0 && p > 1) {
+        setPage(p - 1, true);
+        return;
+      }
+      setRoots(data.roots);
+      setTotal(data.total);
+      setPageSize(data.pageSize);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData(page);
+  }, [page]);
+
+  const handleDelete = async (id: number) => {
+    setDeletingId(id);
+    const result = await runAdminAction(() => removeCategory(id));
+    setDeletingId(null);
+    if (!result) return;
+    if (result.status === Status.ERROR) {
+      toast.error(result.message);
+      return;
+    }
+    loadData();
+  };
+
+  const renderImage = (cat: Category) =>
+    cat.image ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={cat.image} alt={cat.name} className="h-8 w-8 object-cover rounded" />
+    ) : (
+      <div className="h-8 w-8 flex items-center justify-center text-gray-300 text-xs">—</div>
+    );
+
+  const renderActions = (cat: Category) => (
+    <RowActions>
+      <EditAction
+        href={`/admin/categories/${cat.id}${page > 1 ? `?page=${page}` : ''}`}
+      />
+      <DeleteAction onClick={() => handleDelete(cat.id)} disabled={deletingId === cat.id} />
+    </RowActions>
+  );
 
   return (
     <div className="space-y-4">
@@ -46,7 +94,12 @@ export default async function CategoriesPage(
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-md border bg-white">
+      <div className="relative overflow-x-auto rounded-md border bg-white">
+        {loading && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-white/70">
+            <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+          </div>
+        )}
         <table className="w-full min-w-[760px] text-sm">
           <thead className="bg-gray-50">
             <tr>
@@ -59,69 +112,31 @@ export default async function CategoriesPage(
             </tr>
           </thead>
           <tbody>
-            {roots.length === 0 && (
+            {roots?.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-3 py-6 text-center text-gray-500">
                   Поки немає категорій
                 </td>
               </tr>
             )}
-            {roots.map((cat) => (
+            {roots?.map((cat) => (
               <Fragment key={cat.id}>
                 <tr className="border-t">
-                  <td className="px-3 py-2">
-                    {cat.image ? (
-                      <img
-                        src={cat.image}
-                        alt={cat.name}
-                        className="h-8 w-8 object-cover rounded"
-                      />
-                    ) : (
-                      <div className="h-8 w-8 flex items-center justify-center text-gray-300 text-xs">
-                        —
-                      </div>
-                    )}
-                  </td>
+                  <td className="px-3 py-2">{renderImage(cat)}</td>
                   <td className="px-3 py-2 font-medium">{cat.name}</td>
                   <td className="px-3 py-2 text-gray-500">{cat.slug}</td>
-                  <td className="px-3 py-2 text-center">
-                    {cat.showOnHome ? "✓" : ""}
-                  </td>
+                  <td className="px-3 py-2 text-center">{cat.showOnHome ? '✓' : ''}</td>
                   <td className="px-3 py-2 text-center">{cat.sort}</td>
-                  <td className="px-3 py-2 text-right">
-                    <RowActions>
-                      <EditAction href={`/admin/categories/${cat.id}`} />
-                      <DeleteButton onDelete={removeCategory.bind(null, cat.id)} />
-                    </RowActions>
-                  </td>
+                  <td className="px-3 py-2 text-right">{renderActions(cat)}</td>
                 </tr>
                 {cat.children.map((sub) => (
                   <tr key={`sub-${sub.id}`} className="border-t text-gray-600">
-                    <td className="px-3 py-2">
-                      {sub.image ? (
-                        <img
-                          src={sub.image}
-                          alt={sub.name}
-                          className="h-8 w-8 object-cover rounded"
-                        />
-                      ) : (
-                        <div className="h-8 w-8 flex items-center justify-center text-gray-300 text-xs">
-                          —
-                        </div>
-                      )}
-                    </td>
+                    <td className="px-3 py-2">{renderImage(sub)}</td>
                     <td className="px-3 py-2 pl-6">— {sub.name}</td>
                     <td className="px-3 py-2 text-gray-500">{sub.slug}</td>
-                    <td className="px-3 py-2 text-center">
-                      {sub.showOnHome ? "✓" : ""}
-                    </td>
+                    <td className="px-3 py-2 text-center">{sub.showOnHome ? '✓' : ''}</td>
                     <td className="px-3 py-2 text-center">{sub.sort}</td>
-                    <td className="px-3 py-2 text-right">
-                      <RowActions>
-                        <EditAction href={`/admin/categories/${sub.id}`} />
-                        <DeleteButton onDelete={removeCategory.bind(null, sub.id)} />
-                      </RowActions>
-                    </td>
+                    <td className="px-3 py-2 text-right">{renderActions(sub)}</td>
                   </tr>
                 ))}
               </Fragment>
@@ -130,43 +145,14 @@ export default async function CategoriesPage(
         </table>
       </div>
 
-      {totalPages > 1 && (
-        <div className="flex flex-col gap-3 text-sm text-gray-600 sm:flex-row sm:items-center sm:justify-between">
-          <span>
-            Показано {(page - 1) * PAGE_SIZE + 1}–
-            {Math.min(page * PAGE_SIZE, total)} з {total} категорій
-          </span>
-          <div className="flex items-center justify-between gap-2 sm:justify-end">
-            {page > 1 ? (
-              <Link
-                href={pageHref(page - 1)}
-                className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
-              >
-                ← Попередня
-              </Link>
-            ) : (
-              <span className="rounded-md border px-3 py-1.5 text-gray-300 cursor-not-allowed">
-                ← Попередня
-              </span>
-            )}
-            <span className="px-2">
-              Стор. {page} / {totalPages}
-            </span>
-            {page < totalPages ? (
-              <Link
-                href={pageHref(page + 1)}
-                className="rounded-md border px-3 py-1.5 hover:bg-gray-50"
-              >
-                Наступна →
-              </Link>
-            ) : (
-              <span className="rounded-md border px-3 py-1.5 text-gray-300 cursor-not-allowed">
-                Наступна →
-              </span>
-            )}
-          </div>
-        </div>
-      )}
+      <PrevNextPagination
+        page={page}
+        total={total}
+        pageSize={pageSize}
+        loading={loading}
+        label="категорій"
+        onPageChange={(p) => setPage(p)}
+      />
     </div>
   );
 }

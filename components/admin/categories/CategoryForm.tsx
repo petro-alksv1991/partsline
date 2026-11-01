@@ -36,10 +36,12 @@ export function CategoryForm({
   category,
   parentCategory,
   handleAction,
+  backHref = "/admin/categories",
 }: {
   category?: Category;
   parentCategory: CategorySelectItem[];
   handleAction: (formData: FormData) => Promise<any>;
+  backHref?: string;
 }) {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -84,7 +86,7 @@ export function CategoryForm({
 
       if (result.status === Status.SUCCESS) {
         toast.success(result.message);
-        router.push("/admin/categories");
+        router.push(backHref);
         return;
       }
 

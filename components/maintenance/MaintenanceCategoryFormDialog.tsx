@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import {
   createMaintenanceCategory,
   getMaintenanceCategories,
+  updateMaintenanceCategory,
   type MaintenanceCategoryOption,
 } from '@/actions/admin/maintenance-category.action';
 import { Button } from '@/components/ui/button';
@@ -66,30 +67,46 @@ type FlatCategory = {
 
 function flattenCategories(
   nodes: MaintenanceCategoryOption[],
+  excludeId?: number,
   depth = 0,
 ): FlatCategory[] {
-  return nodes.flatMap((node) => [
-    { id: node.id, name: node.name, depth },
-    ...flattenCategories(node.children, depth + 1),
-  ]);
+  return nodes
+    .filter((node) => node.id !== excludeId)
+    .flatMap((node) => [
+      { id: node.id, name: node.name, depth },
+      ...flattenCategories(node.children, excludeId, depth + 1),
+    ]);
 }
 
-function MaintenanceCategoryForm({ onSuccess }: { onSuccess: () => void }) {
+export type MaintenanceCategoryEditable = {
+  id: number;
+  name: string;
+  parentId: number | null;
+  imageUrl: string | null;
+};
+
+type MaintenanceCategoryFormProps = {
+  category?: MaintenanceCategoryEditable;
+  onSuccess: () => void;
+};
+
+function MaintenanceCategoryForm({ category, onSuccess }: MaintenanceCategoryFormProps) {
   const { closeModal } = useModal();
   const [isPending, startTransition] = useTransition();
   const [parents, setParents] = useState<MaintenanceCategoryOption[]>([]);
   const [uploading, setUploading] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const savedImageUrl = category?.imageUrl ?? null;
 
   const { control, handleSubmit, setValue, watch } = useForm<MaintenanceCategoryFormInput>({
     resolver: zodResolver(maintenanceCategorySchema),
     mode: 'onSubmit',
     reValidateMode: 'onChange',
     defaultValues: {
-      name: '',
-      parentId: null,
-      imageUrl: null,
+      name: category?.name ?? '',
+      parentId: category?.parentId ?? null,
+      imageUrl: savedImageUrl,
     },
   });
 
@@ -100,7 +117,15 @@ function MaintenanceCategoryForm({ onSuccess }: { onSuccess: () => void }) {
     getMaintenanceCategories().then(setParents);
   }, []);
 
-  const flatParents = useMemo(() => flattenCategories(parents), [parents]);
+  const flatParents = useMemo(
+    () => flattenCategories(parents, category?.id),
+    [parents, category?.id],
+  );
+
+  // The saved image is removed from storage by the server only after a successful update.
+  function discardUploadedImage(url: string | null) {
+    if (url && url !== savedImageUrl) deleteUploadedImage(url).catch(() => {});
+  }
 
   const parentItems = useMemo<Record<string, string>>(
     () => ({
@@ -125,7 +150,7 @@ function MaintenanceCategoryForm({ onSuccess }: { onSuccess: () => void }) {
       const url = await uploadCategoryImage(file);
       const previous = imageUrl;
       setValue('imageUrl', url, { shouldDirty: true });
-      if (previous) deleteUploadedImage(previous).catch(() => {});
+      discardUploadedImage(previous);
     } catch (error) {
       setFileError(error instanceof Error ? error.message : 'Не вдалося завантажити файл');
     } finally {
@@ -138,6 +163,7 @@ function MaintenanceCategoryForm({ onSuccess }: { onSuccess: () => void }) {
     setFileError(null);
     const current = imageUrl;
     setValue('imageUrl', null, { shouldDirty: true });
+    if (current === savedImageUrl) return;
     setRemoving(true);
     try {
       await deleteUploadedImage(current);
@@ -149,20 +175,24 @@ function MaintenanceCategoryForm({ onSuccess }: { onSuccess: () => void }) {
   }
 
   function handleCancel() {
-    if (imageUrl) deleteUploadedImage(imageUrl).catch(() => {});
+    discardUploadedImage(imageUrl);
     closeModal();
   }
 
   function onSubmit(data: MaintenanceCategoryFormInput) {
     startTransition(async () => {
-      const result = await createMaintenanceCategory(data);
+      const result = category
+        ? await updateMaintenanceCategory(category.id, data)
+        : await createMaintenanceCategory(data);
       if (await handleAdminActionResult(result)) return;
       if (result?.status === Status.ERROR) {
         toast.error(result.message);
         return;
       }
 
-      toast.success(result?.message ?? 'Категорію створено');
+      toast.success(
+        result?.message ?? (category ? 'Категорію оновлено' : 'Категорію створено'),
+      );
       closeModal();
       onSuccess();
     });
@@ -289,5 +319,19 @@ export function useMaintenanceCategoryCreateModal(onCreated?: () => void) {
       title: 'Створити категорію',
       className: 'sm:max-w-lg',
     });
+  };
+}
+
+export function useMaintenanceCategoryEditModal(onUpdated?: () => void) {
+  const { openModal } = useModal();
+
+  return (category: MaintenanceCategoryEditable) => {
+    openModal(
+      <MaintenanceCategoryForm category={category} onSuccess={onUpdated ?? (() => {})} />,
+      {
+        title: 'Редагувати категорію',
+        className: 'sm:max-w-lg',
+      },
+    );
   };
 }

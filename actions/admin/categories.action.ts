@@ -6,6 +6,7 @@ import { StatusAction } from '@/utils/common/status-action.utils';
 import logger from '@/lib/logger';
 import * as z from 'zod';
 import { guardAdminMutation, isAdminUnauthorized } from '@/lib/auth';
+import { PAGE_SIZE } from '@/utils/app-constants';
 
 const schema = z.object({
   name: z.string({ message: 'Поле обовязкове імя' }).trim(),
@@ -66,6 +67,22 @@ export async function getAllCategoriesExceptId(id: number) {
   });
 
   return buildTree(categories, id);
+}
+
+export async function getCategoriesPage(page: number) {
+  const safePage = Math.max(1, Math.floor(page) || 1);
+  const [roots, total] = await Promise.all([
+    prisma.category.findMany({
+      where: { parentId: null },
+      include: { children: { orderBy: [{ sort: 'asc' }, { name: 'asc' }] } },
+      orderBy: [{ sort: 'asc' }, { name: 'asc' }],
+      take: PAGE_SIZE,
+      skip: (safePage - 1) * PAGE_SIZE,
+    }),
+    prisma.category.count({ where: { parentId: null } }),
+  ]);
+
+  return { roots, total, pageSize: PAGE_SIZE };
 }
 
 export async function getCategoryById(id: number) {

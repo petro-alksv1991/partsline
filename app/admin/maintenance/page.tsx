@@ -14,7 +14,6 @@ import { useMaintenanceCategoryCreateModal } from '@/components/maintenance/Main
 import { MaintenanceDossiersTable } from '@/components/maintenance/MaintenanceDossiersTable';
 import { Button } from '@/components/ui/button';
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
-import { toast } from 'sonner';
 
 const headerButtonClassName =
   'h-9 w-full rounded-md border px-3 py-1.5 whitespace-nowrap hover:bg-gray-50 sm:w-auto';
@@ -103,7 +102,7 @@ export default function MaintenancePage() {
             type="button"
             variant="outline"
             className={headerButtonClassName}
-            onClick={() => toast('Перегляд категорій ще не реалізовано')}
+            onClick={() => router.push('/admin/maintenance/categories')}
           >
             Переглянути категорії
           </Button>
