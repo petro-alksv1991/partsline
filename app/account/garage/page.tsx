@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import GalleryOverview from '@/components/product/GalleryOverview';
 import { Spinner } from '@/components/ui/spinner';
@@ -204,7 +205,7 @@ function PhotoStrip({
 function MaintenanceVisit({ maintenance }: { maintenance: Maintenance }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const galleryId = `visit-${maintenance.id}`;
   const images = maintenance.works.flatMap((work) => work.images.filter(Boolean));
   const hasBody = maintenance.works.some(
@@ -262,14 +263,14 @@ function MaintenanceVisit({ maintenance }: { maintenance: Maintenance }) {
                       <img
                         src={category.imageUrl}
                         alt=""
-                        width={25}
-                        height={25}
-                        className="size-[25px] shrink-0 rounded-sm object-cover"
+                        width={40}
+                        height={40}
+                        className="size-[38px] shrink-0 rounded-sm object-cover"
                       />
                     ) : (
                       <span
                         aria-hidden
-                        className="size-[25px] shrink-0 rounded-sm bg-gray-200"
+                        className="size-[38px] shrink-0 rounded-sm bg-gray-200"
                       />
                     )}
                     <span>{category.name}</span>
@@ -336,6 +337,18 @@ function PartnerBanner() {
   );
 }
 
+function AppointmentButton() {
+  return (
+    <Link
+      href="/account/make-appointment"
+      className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand-red px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-red/90"
+    >
+      <Calendar className="size-5 shrink-0" />
+      <span>Prendre rendez-vous</span>
+    </Link>
+  );
+}
+
 function ContactCard() {
   return (
     <div className="flex items-center gap-2 rounded-lg border border-red-100 bg-[#fff6f6] px-2.5 py-3 shadow-[0_2px_14px_rgba(15,23,42,0.04)] sm:gap-3 sm:px-4">
@@ -396,6 +409,8 @@ function GarageHistory({ maintenances }: { maintenances: Maintenance[] }) {
         </button>
 
         <VehicleCard group={selected} expanded onClick={closeCar} />
+
+        <AppointmentButton />
 
         <div className="flex flex-col gap-3">
           {selected.maintenances.map((maintenance) => (
