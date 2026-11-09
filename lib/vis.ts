@@ -176,6 +176,7 @@ async function visGet(
 
   if (!response.ok) {
     const body = await response.text().catch(() => '');
+    log.error({ response }, 'VIS API error');
     throw new VISError(
       `VIS API ${response.status}: ${body || response.statusText}`,
       response.status,
