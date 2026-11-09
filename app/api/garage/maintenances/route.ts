@@ -53,7 +53,7 @@ export async function GET() {
         },
       }),
       prisma.maintenanceCategory.findMany({
-        select: { id: true, name: true, parentId: true },
+        select: { id: true, name: true, parentId: true, imageUrl: true },
       }),
     ]);
 
@@ -91,7 +91,9 @@ export async function GET() {
               name: c.name,
               imageUrl: c.imageUrl ?? null,
               parent:
-                root && root.id !== c.id ? { id: root.id, name: root.name } : null,
+                root && root.id !== c.id
+                  ? { id: root.id, name: root.name, imageUrl: root.imageUrl ?? null }
+                  : null,
             };
           }),
         })),

@@ -30,11 +30,14 @@ const PHONES = [
 
 const VISIBLE_PHOTOS = 4;
 
-type WorkCategory = {
+type CategoryNode = {
   id: number;
   name: string;
   imageUrl: string | null;
-  parent: { id: number; name: string } | null;
+};
+
+type WorkCategory = CategoryNode & {
+  parent: CategoryNode | null;
 };
 
 type Work = {
@@ -84,13 +87,17 @@ function formatMaintenanceDate(value: string) {
   return `${day}-${month}-${year}`;
 }
 
+function categoryNode(category: WorkCategory): CategoryNode {
+  return { id: category.id, name: category.name, imageUrl: category.imageUrl };
+}
+
 function getParentCategories(maintenance: Maintenance) {
   const seen = new Set<number>();
-  const parents: { id: number; name: string }[] = [];
+  const parents: CategoryNode[] = [];
 
   for (const work of maintenance.works) {
     for (const category of work.categories) {
-      const parent = category.parent ?? { id: category.id, name: category.name };
+      const parent = category.parent ?? categoryNode(category);
       if (seen.has(parent.id)) continue;
       seen.add(parent.id);
       parents.push(parent);
@@ -98,6 +105,27 @@ function getParentCategories(maintenance: Maintenance) {
   }
 
   return parents;
+}
+
+function groupWorkCategories(categories: WorkCategory[]) {
+  const groups = new Map<number, { parent: CategoryNode; children: CategoryNode[] }>();
+
+  for (const category of categories) {
+    const parent = category.parent ?? categoryNode(category);
+    const existing = groups.get(parent.id);
+
+    if (!existing) {
+      groups.set(parent.id, {
+        parent,
+        children: category.parent ? [categoryNode(category)] : [],
+      });
+      continue;
+    }
+
+    if (category.parent) existing.children.push(categoryNode(category));
+  }
+
+  return Array.from(groups.values());
 }
 
 function formatMileage(mileage: number) {
@@ -280,28 +308,16 @@ function MaintenanceVisit({ maintenance }: { maintenance: Maintenance }) {
 
             return (
               <div key={work.id} className="flex flex-col gap-2">
-                {work.categories.map((category) => (
-                  <p
-                    key={`${work.id}-category-${category.id}`}
-                    className="flex items-center gap-2 text-sm leading-snug font-medium text-gray-900"
-                  >
-                    {category.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={category.imageUrl}
-                        alt=""
-                        width={40}
-                        height={40}
-                        className="size-[38px] shrink-0 rounded-sm object-cover"
+                {groupWorkCategories(work.categories).map((group) => (
+                  <div key={`${work.id}-group-${group.parent.id}`} className="flex flex-col gap-1.5">
+                    <CategoryLine category={group.parent} parent />
+                    {group.children.map((child) => (
+                      <CategoryLine
+                        key={`${work.id}-category-${child.id}`}
+                        category={child}
                       />
-                    ) : (
-                      <span
-                        aria-hidden
-                        className="size-[38px] shrink-0 rounded-sm bg-gray-200"
-                      />
-                    )}
-                    <span>{category.name}</span>
-                  </p>
+                    ))}
+                  </div>
                 ))}
                 {interventionLines.map((line, lineIndex) => (
                   <p
@@ -331,6 +347,35 @@ function MaintenanceVisit({ maintenance }: { maintenance: Maintenance }) {
 
       <GalleryOverview images={images} title="Entretien" galleryId={galleryId} />
     </article>
+  );
+}
+
+function CategoryLine({
+  category,
+  parent = false,
+}: {
+  category: CategoryNode;
+  parent?: boolean;
+}) {
+  return (
+    <p
+      className={cn(
+        'flex items-center gap-2 text-sm leading-snug text-gray-900',
+        parent ? 'font-semibold' : 'pl-4 font-medium',
+      )}
+    >
+      {category.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={category.imageUrl}
+          alt=""
+          width={40}
+          height={40}
+          className="size-[38px] shrink-0 rounded-sm object-cover"
+        />
+      ) : null}
+      <span>{category.name}</span>
+    </p>
   );
 }
 
