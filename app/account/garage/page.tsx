@@ -21,7 +21,6 @@ import {
   Wrench,
 } from 'lucide-react';
 import { PAGE_SIZE } from '@/utils/app-constants';
-import { DateTimeUtils } from '@/utils/common/date-time.utils';
 import { preloadPhotos } from '@/lib/preload-photos';
 
 const PHONES = [
@@ -35,6 +34,7 @@ type WorkCategory = {
   id: number;
   name: string;
   imageUrl: string | null;
+  parent: { id: number; name: string } | null;
 };
 
 type Work = {
@@ -77,7 +77,27 @@ function getWorkInterventionLines(description: string) {
 }
 
 function formatMaintenanceDate(value: string) {
-  return DateTimeUtils.formatDate(value);
+  const date = new Date(value);
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const year = String(date.getUTCFullYear());
+  return `${day}-${month}-${year}`;
+}
+
+function getParentCategories(maintenance: Maintenance) {
+  const seen = new Set<number>();
+  const parents: { id: number; name: string }[] = [];
+
+  for (const work of maintenance.works) {
+    for (const category of work.categories) {
+      const parent = category.parent ?? { id: category.id, name: category.name };
+      if (seen.has(parent.id)) continue;
+      seen.add(parent.id);
+      parents.push(parent);
+    }
+  }
+
+  return parents;
 }
 
 function formatMileage(mileage: number) {
@@ -220,22 +240,29 @@ function MaintenanceVisit({ maintenance }: { maintenance: Maintenance }) {
     router.push(`${pathname}?photo=${imageIndex}&gid=${galleryId}`);
   };
 
+  const summary = (
+    <>
+      <span className="flex w-full items-center gap-3">
+        <VisitMeta maintenance={maintenance} />
+        {hasBody && <Chevron className="ml-auto size-5 shrink-0 text-brand-red" />}
+      </span>
+      {!open && <ParentCategories maintenance={maintenance} />}
+    </>
+  );
+
   return (
-    <article className="overflow-hidden rounded-lg border border-red-100 bg-white">
+    <article className="overflow-hidden rounded-lg border border-red-100 bg-white shadow-[0_2px_14px_rgba(15,23,42,0.06)]">
       {hasBody ? (
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
-          className="flex w-full items-center gap-3 px-3.5 py-3 text-left"
+          className="flex w-full flex-col gap-1.5 px-3.5 py-3 text-left"
         >
-          <VisitMeta maintenance={maintenance} />
-          <Chevron className="ml-auto size-5 shrink-0 text-brand-red" />
+          {summary}
         </button>
       ) : (
-        <div className="flex items-center px-3.5 py-3">
-          <VisitMeta maintenance={maintenance} />
-        </div>
+        <div className="flex flex-col gap-1.5 px-3.5 py-3">{summary}</div>
       )}
 
       {open && hasBody && (
@@ -309,15 +336,31 @@ function MaintenanceVisit({ maintenance }: { maintenance: Maintenance }) {
 
 function VisitMeta({ maintenance }: { maintenance: Maintenance }) {
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-red">
-        <Calendar className="size-4 shrink-0" />
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-medium text-black">
+      <span className="inline-flex items-center gap-1.5">
+        <Calendar className="size-4 shrink-0 text-brand-red" />
         {formatMaintenanceDate(maintenance.performedAt)}
       </span>
-      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-red">
-        <Gauge className="size-4 shrink-0" />
+      <span aria-hidden className="h-4 w-px shrink-0 bg-gray-300" />
+      <span className="inline-flex items-center gap-1.5">
+        <Gauge className="size-4 shrink-0 text-brand-red" />
         {formatMileage(maintenance.mileage)}
       </span>
+    </span>
+  );
+}
+
+function ParentCategories({ maintenance }: { maintenance: Maintenance }) {
+  const parents = getParentCategories(maintenance);
+  if (parents.length === 0) return null;
+
+  return (
+    <span className="flex flex-col gap-0.5">
+      {parents.map((parent) => (
+        <span key={parent.id} className="text-sm leading-snug font-bold text-black">
+          {parent.name}
+        </span>
+      ))}
     </span>
   );
 }

@@ -27,30 +27,51 @@ export async function GET() {
       return NextResponse.json({ maintenances: [] }, { status: 200 });
     }
 
-    const dossiers = await prisma.dossier.findMany({
-      where: { phone },
-      select: {
-        id: true,
-        carNumber: true,
-        carBrand: true,
-        maintenances: {
-          orderBy: { performedAt: 'desc' },
-          select: {
-            id: true,
-            performedAt: true,
-            mileage: true,
-            works: {
-              select: {
-                id: true,
-                description: true,
-                images: true,
-                categories: { select: { id: true, name: true, imageUrl: true } },
+    const [dossiers, categoryRows] = await Promise.all([
+      prisma.dossier.findMany({
+        where: { phone },
+        select: {
+          id: true,
+          carNumber: true,
+          carBrand: true,
+          maintenances: {
+            orderBy: { performedAt: 'desc' },
+            select: {
+              id: true,
+              performedAt: true,
+              mileage: true,
+              works: {
+                select: {
+                  id: true,
+                  description: true,
+                  images: true,
+                  categories: { select: { id: true, name: true, imageUrl: true } },
+                },
               },
             },
           },
         },
-      },
-    });
+      }),
+      prisma.maintenanceCategory.findMany({
+        select: { id: true, name: true, parentId: true },
+      }),
+    ]);
+
+    const categoriesById = new Map(categoryRows.map((row) => [row.id, row]));
+
+    const rootCategory = (id: number) => {
+      let current = categoriesById.get(id);
+      const seen = new Set<number>();
+
+      while (current?.parentId != null && !seen.has(current.id)) {
+        seen.add(current.id);
+        const parent = categoriesById.get(current.parentId);
+        if (!parent) break;
+        current = parent;
+      }
+
+      return current ?? null;
+    };
 
     const maintenances = dossiers.flatMap((d) =>
       d.maintenances.map((m) => ({
@@ -63,11 +84,16 @@ export async function GET() {
           id: w.id,
           description: w.description,
           images: w.images,
-          categories: w.categories.map((c) => ({
-            id: c.id,
-            name: c.name,
-            imageUrl: c.imageUrl ?? null,
-          })),
+          categories: w.categories.map((c) => {
+            const root = rootCategory(c.id);
+            return {
+              id: c.id,
+              name: c.name,
+              imageUrl: c.imageUrl ?? null,
+              parent:
+                root && root.id !== c.id ? { id: root.id, name: root.name } : null,
+            };
+          }),
         })),
       }))
     );
