@@ -257,6 +257,7 @@ model Schedule {
   startDate    DateTime
   endDate      DateTime
   source       ScheduleSource  @default(ADMIN)
+  seenByClient Boolean         @default(false)
   serviceTypes ServiceType[]
 
   @@index([source])

@@ -76,7 +76,7 @@ export async function updateScheduleStatus(id: number, status: ScheduleStatus) {
   try {
     const schedule = await prisma.schedule.update({
       where: { id },
-      data: { status },
+      data: { status, seenByClient: false },
     });
     log.info({ result: { scheduleId: schedule.id, status: schedule.status } }, 'Schedule status updated');
     return StatusAction.success(
@@ -90,7 +90,7 @@ export async function updateScheduleStatus(id: number, status: ScheduleStatus) {
   }
 }
 
-export async function createSchedule(data: Omit<Schedule, "id" | "status" | "source">) {
+export async function createSchedule(data: Omit<Schedule, "id" | "status" | "source" | "seenByClient">) {
   const auth = await guardAdminMutation();
   if (isAdminUnauthorized(auth)) return auth;
 
@@ -128,7 +128,7 @@ export async function createSchedule(data: Omit<Schedule, "id" | "status" | "sou
   }
 }
 
-export async function updateSchedule(id: number, data: Omit<Schedule, "id" | "status" | "source">) {
+export async function updateSchedule(id: number, data: Omit<Schedule, "id" | "status" | "source" | "seenByClient">) {
   const auth = await guardAdminMutation();
   if (isAdminUnauthorized(auth)) return auth;
 
@@ -152,6 +152,7 @@ export async function updateSchedule(id: number, data: Omit<Schedule, "id" | "st
         description: data.description,
         startDate: data.startDate,
         endDate: data.endDate,
+        seenByClient: false,
       },
     });
     log.info({ result: { scheduleId: schedule.id } }, 'Schedule updated');

@@ -6,6 +6,7 @@ import { signOut, useSession } from "next-auth/react";
 import { Role } from "@prisma/client";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
+import { useHasAppointmentNotification } from "@/context/AppointmentNotificationContext";
 import {
   Calendar,
   Car,
@@ -41,6 +42,15 @@ const profileHrefs = ["/account/vehicles", "/account/address", "/account/passwor
 const appointmentHref = "/account/make-appointment";
 const appointmentHrefs = [appointmentHref, "/account/appointments"];
 
+function NotificationDot() {
+  return (
+    <span
+      className="absolute -top-1 -left-1 size-2 rounded-full bg-brand-red ring-2 ring-white"
+      aria-label="Nouvelles informations sur vos rendez-vous"
+    />
+  );
+}
+
 function MobileTab({
   label,
   icon: Icon,
@@ -48,6 +58,7 @@ function MobileTab({
   href,
   onClick,
   tone = "default",
+  notification = false,
 }: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -55,6 +66,7 @@ function MobileTab({
   href?: string;
   onClick?: () => void;
   tone?: "default" | "danger";
+  notification?: boolean;
 }) {
   const className = cn(
     "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium transition-colors",
@@ -65,7 +77,10 @@ function MobileTab({
       {active && (
         <span className="absolute top-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-b-full bg-brand-red" />
       )}
-      <Icon className="size-5" />
+      <span className="relative">
+        <Icon className="size-5" />
+        {notification && <NotificationDot />}
+      </span>
       <span className="max-w-full truncate leading-tight">{label}</span>
     </>
   );
@@ -93,6 +108,7 @@ function SidebarItem({
   onClick,
   nested = false,
   trailing,
+  notification = false,
 }: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -101,6 +117,7 @@ function SidebarItem({
   onClick?: () => void;
   nested?: boolean;
   trailing?: React.ReactNode;
+  notification?: boolean;
 }) {
   const className = cn(
     "flex w-full items-center gap-3 border-l-4 py-3 text-sm transition-colors",
@@ -111,7 +128,10 @@ function SidebarItem({
   );
   const content = (
     <>
-      <Icon className={cn("size-4 shrink-0", active ? "text-brand-red" : "text-gray-900")} />
+      <span className="relative shrink-0">
+        <Icon className={cn("size-4", active ? "text-brand-red" : "text-gray-900")} />
+        {notification && <NotificationDot />}
+      </span>
       <span className="flex-1 text-left">{label}</span>
       {trailing}
       {active && !trailing && <ChevronRight className="size-4 text-brand-red" />}
@@ -143,6 +163,7 @@ export default function AccountLayout({
   const appointmentActive = appointmentHrefs.includes(pathname);
   const profileActive = profileHrefs.includes(pathname);
   const isAdmin = session?.user?.role === Role.ADMIN;
+  const hasAppointmentNotification = useHasAppointmentNotification();
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -170,6 +191,7 @@ export default function AccountLayout({
                 label="Rendez-vous"
                 icon={Calendar}
                 active={appointmentActive}
+                notification={hasAppointmentNotification}
               />
               <SidebarItem {...ordersLink} active={pathname === ordersLink.href} />
               <SidebarItem
@@ -223,6 +245,7 @@ export default function AccountLayout({
             label="Rendez-vous"
             icon={Calendar}
             active={appointmentActive}
+            notification={hasAppointmentNotification}
           />
           <MobileTab
             href={ordersLink.href}

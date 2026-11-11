@@ -1,16 +1,17 @@
-"use client";
+'use client';
 
-import { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { usePathname } from "next/navigation";
-import CartButton from "@/components/cart/CartButton";
-import SideMenu, { type SideMenuCategory } from "@/components/common/header/SideMenu";
-import SearchAutocomplete from "@/components/common/header/SearchAutocomplete";
-import { useSession } from "next-auth/react";
-import { cn } from "@/lib/utils";
+import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { usePathname } from 'next/navigation';
+import CartButton from '@/components/cart/CartButton';
+import SideMenu, { type SideMenuCategory } from '@/components/common/header/SideMenu';
+import SearchAutocomplete from '@/components/common/header/SearchAutocomplete';
+import { useSession } from 'next-auth/react';
+import { cn } from '@/lib/utils';
+import { useHasAppointmentNotification } from '@/context/AppointmentNotificationContext';
 
-const MOBILE_MQ = "(max-width: 767px)";
+const MOBILE_MQ = '(max-width: 767px)';
 
 function SearchBarFallback() {
   return (
@@ -33,14 +34,15 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
   const [mobileSearchHidden, setMobileSearchHidden] = useState(false);
   const { status } = useSession();
   const pathname = usePathname();
-  const accountHref = status === "authenticated" ? "/account" : "/login";
+  const accountHref = status === 'authenticated' ? '/account' : '/login';
+  const hasAppointmentNotification = useHasAppointmentNotification();
 
   useEffect(() => {
     setMobileSearchHidden(false);
   }, [pathname]);
 
   useEffect(() => {
-    const scroller = document.getElementById("page-scroll");
+    const scroller = document.getElementById('page-scroll');
     if (!scroller) return;
 
     const mq = window.matchMedia(MOBILE_MQ);
@@ -66,7 +68,11 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
           return;
         }
         const active = document.activeElement;
-        if (active instanceof HTMLElement && active.closest("header") && active.tagName === "INPUT") {
+        if (
+          active instanceof HTMLElement &&
+          active.closest('header') &&
+          active.tagName === 'INPUT'
+        ) {
           return;
         }
         if (delta > 6) setMobileSearchHidden(true);
@@ -78,11 +84,11 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
       if (!mq.matches) setMobileSearchHidden(false);
     };
 
-    scroller.addEventListener("scroll", onScroll, { passive: true });
-    mq.addEventListener("change", onMqChange);
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    mq.addEventListener('change', onMqChange);
     return () => {
-      scroller.removeEventListener("scroll", onScroll);
-      mq.removeEventListener("change", onMqChange);
+      scroller.removeEventListener('scroll', onScroll);
+      mq.removeEventListener('change', onMqChange);
     };
   }, []);
 
@@ -114,16 +120,16 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
                 />
               </svg>
             </button>
-          <Link href="/" className="flex shrink-0 items-center" aria-label="PartsLine">
-            <Image
-              src="/logo.png"
-              alt="PARTSLINE"
-              width={180}
-              height={40}
-              className="w-48 sm:w-56 object-contain select-none"
-              priority
-            />
-          </Link>
+            <Link href="/" className="flex shrink-0 items-center" aria-label="PartsLine">
+              <Image
+                src="/logo.png"
+                alt="PARTSLINE"
+                width={180}
+                height={40}
+                className="w-48 sm:w-56 object-contain select-none"
+                priority
+              />
+            </Link>
           </div>
 
           {/* Search bar — tablet and desktop */}
@@ -156,6 +162,12 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
                   strokeWidth="32"
                 />
               </svg>
+              {hasAppointmentNotification && (
+                <span
+                  className="absolute -top-0.5 left-1   size-2 rounded-full bg-brand-red ring-2 ring-black"
+                  aria-label="Nouvelles informations sur vos rendez-vous"
+                />
+              )}
             </Link>
             <CartButton />
           </nav>
@@ -164,8 +176,8 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
         {/* Search bar — mobile only, full-width second row */}
         <div
           className={cn(
-            "grid md:hidden transition-[grid-template-rows,margin] duration-200 ease-out",
-            mobileSearchHidden ? "mt-0 grid-rows-[0fr]" : "mt-2 grid-rows-[1fr]",
+            'grid md:hidden transition-[grid-template-rows,margin] duration-200 ease-out',
+            mobileSearchHidden ? 'mt-0 grid-rows-[0fr]' : 'mt-2 grid-rows-[1fr]',
           )}
           aria-hidden={mobileSearchHidden}
         >
