@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { resolvePlate, resolveVin, VISError } from '@/lib/vis';
 import { prisma } from '@/lib/prisma';
 import { readVehicleOemSet } from '@/lib/matching/vehicle-oem-cache';
+import { consumeVehicleSearchQuota } from '@/lib/vehicle-search-quota';
 
 export const runtime = 'nodejs';
 
@@ -17,6 +18,14 @@ export async function GET(req: NextRequest) {
   try {
     if (type !== 'plate' && type !== 'vin') {
       return NextResponse.json({ ok: false, error: 'type doit être plate ou vin' }, { status: 400 });
+    }
+
+    const quota = await consumeVehicleSearchQuota(req);
+    if (!quota.allowed) {
+      return NextResponse.json(
+        { ok: false, error: 'Limite dépassée', limitExceeded: true },
+        { status: 429 },
+      );
     }
 
     // Кеш DB лише для плак (квота VIS обмежена 100 кліками)

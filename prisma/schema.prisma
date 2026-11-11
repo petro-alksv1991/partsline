@@ -431,6 +431,17 @@ model VehicleLookupCache {
   @@index([createdAt])
 }
 
+// Денний лічильник пошуків авто за плакою/VIN. key = "user:<id>" або "ip:<адреса>", day — дата UTC.
+model VehicleSearchQuota {
+  id    Int      @id @default(autoincrement())
+  key   String
+  day   DateTime @db.Date
+  count Int      @default(0)
+
+  @@unique([key, day])
+  @@index([day])
+}
+
 model VisQuotaSnapshot {
   id        Int      @id @default(1)
   remaining Int
