@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
+import { Role } from "@prisma/client";
 import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 import {
@@ -141,7 +142,7 @@ export default function AccountLayout({
   const { data: session } = useSession();
   const appointmentActive = appointmentHrefs.includes(pathname);
   const profileActive = profileHrefs.includes(pathname);
-  const isAdmin = session?.user?.role === "ADMIN";
+  const isAdmin = session?.user?.role === Role.ADMIN;
 
   return (
     <div className="min-h-screen bg-gray-50">
