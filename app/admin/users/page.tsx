@@ -5,6 +5,9 @@ import DeleteButton from "@/components/admin/DeleteButton";
 import { EditAction, RowActions } from "@/components/admin/RowActions";
 import { removeUser } from "./actions";
 import { PAGE_SIZE } from "@/utils/app-constants";
+import TopSearchUsersChart, {
+  type TopSearchUser,
+} from "@/components/admin/TopSearchUsersChart";
 
 const userRole = {
   [Role.USER]: 'Користувач',
@@ -27,6 +30,34 @@ export default async function UsersPage(props: {
     prisma.user.count(),
   ]);
 
+  const searchStats = await prisma.vehicleSearchQuota.groupBy({
+    by: ["key"],
+    where: { key: { in: users.map((u) => `user:${u.id}`) } },
+    _sum: { count: true },
+  });
+  const searchCounts = new Map(
+    searchStats.map((s) => [s.key, s._sum.count ?? 0]),
+  );
+
+  const topStats = await prisma.vehicleSearchQuota.groupBy({
+    by: ["key"],
+    where: { key: { startsWith: "user:" } },
+    _sum: { count: true },
+    orderBy: { _sum: { count: "desc" } },
+    take: 10,
+  });
+  const topUsers = await prisma.user.findMany({
+    where: { id: { in: topStats.map((s) => s.key.slice("user:".length)) } },
+    select: { id: true, firstName: true, lastName: true, email: true },
+  });
+  const topUsersById = new Map(topUsers.map((u) => [u.id, u]));
+  const topSearchData: TopSearchUser[] = topStats.flatMap((s) => {
+    const user = topUsersById.get(s.key.slice("user:".length));
+    if (!user) return [];
+    const name = [user.firstName, user.lastName].filter(Boolean).join(" ");
+    return [{ name: name || user.email, searches: s._sum.count ?? 0 }];
+  });
+
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
   function pageHref(p: number) {
@@ -47,6 +78,8 @@ export default async function UsersPage(props: {
         </div>
       </div>
 
+      <TopSearchUsersChart data={topSearchData} />
+
       <div className="overflow-x-auto rounded-md border bg-white">
         <table className="w-full min-w-[760px] text-sm">
           <thead className="bg-gray-50">
@@ -57,6 +90,7 @@ export default async function UsersPage(props: {
               <th className="px-3 py-2 text-left">Телефон</th>
               <th className="px-3 py-2 text-left">Пошта</th>
               <th className="px-3 py-2 text-left">Роль</th>
+              <th className="px-3 py-2 text-right">Пошуків</th>
               <th className="px-3 py-2 text-left"></th>
             </tr>
           </thead>
@@ -65,7 +99,7 @@ export default async function UsersPage(props: {
               users.map((user, index) => (
                 <tr key={user.id} className="border-t">
                   <td className="px-3 py-2">
-                    {(page - 1) * PAGE_SIZE + index + 1}
+                    {total - (page - 1) * PAGE_SIZE - index}
                   </td>
                   <td className="px-3 py-2">{user.id}</td>
                   <td className="px-3 py-2">
@@ -74,6 +108,9 @@ export default async function UsersPage(props: {
                   <td className="px-3 py-2">{user.phone}</td>
                   <td className="px-3 py-2">{user.email}</td>
                   <td className="px-3 py-2">{userRole[user.role]}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {searchCounts.get(`user:${user.id}`) ?? 0}
+                  </td>
                   <td className="px-3 py-2 text-right">
                     <RowActions>
                       <EditAction href={`/admin/users/${user.id}`} />
@@ -84,7 +121,7 @@ export default async function UsersPage(props: {
               ))}
             {!users.length && (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-gray-500">
+                <td colSpan={8} className="px-3 py-6 text-gray-500">
                   Поки немає користувачів
                 </td>
               </tr>
