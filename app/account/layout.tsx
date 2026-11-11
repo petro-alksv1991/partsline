@@ -11,6 +11,7 @@ import {
   ChevronRight,
   ClipboardList,
   LogOut,
+  Shield,
   User,
 } from "lucide-react";
 
@@ -140,6 +141,7 @@ export default function AccountLayout({
   const { data: session } = useSession();
   const appointmentActive = appointmentHrefs.includes(pathname);
   const profileActive = profileHrefs.includes(pathname);
+  const isAdmin = session?.user?.role === "ADMIN";
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -175,6 +177,13 @@ export default function AccountLayout({
                 icon={User}
                 active={profileActive}
               />
+              {isAdmin && (
+                <SidebarItem
+                  href="/admin"
+                  label="Admin"
+                  icon={Shield}
+                />
+              )}
             </nav>
 
             <div className="border-t border-gray-200" />
