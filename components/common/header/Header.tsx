@@ -34,14 +34,12 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
   const { status } = useSession();
   const pathname = usePathname();
   const accountHref = status === "authenticated" ? "/account" : "/login";
-  const isCategoryPage = pathname.startsWith("/category");
 
   useEffect(() => {
-    if (!isCategoryPage) {
-      setMobileSearchHidden(false);
-      return;
-    }
+    setMobileSearchHidden(false);
+  }, [pathname]);
 
+  useEffect(() => {
     const scroller = document.getElementById("page-scroll");
     if (!scroller) return;
 
@@ -86,7 +84,7 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
       scroller.removeEventListener("scroll", onScroll);
       mq.removeEventListener("change", onMqChange);
     };
-  }, [isCategoryPage]);
+  }, []);
 
   return (
     <header className="sticky top-0 z-40 shrink-0 px-4 py-3 border-b border-gray-800 bg-black header-dark">
