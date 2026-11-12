@@ -2,6 +2,10 @@
 import { NextResponse } from 'next/server';
 import path from 'path';
 import { uploadToS3, deleteFromS3 } from '@/lib/s3';
+import {
+  isAllowedManufacturerImage,
+  MANUFACTURER_IMAGE_ERROR,
+} from '@/lib/manufacturer-image-file';
 import logger from '@/lib/logger';
 
 export const runtime = 'nodejs';
@@ -10,6 +14,7 @@ const ALLOWED_FOLDERS = new Set([
   'categories',
   'maintenance',
   'maintenance-category',
+  'Manufacturer',
   'products',
   'schemes',
   'service-type',
@@ -54,6 +59,10 @@ export async function POST(req: Request) {
   if (!file.type.startsWith('image/')) {
     log.error({ error: 'Not an image', params: { fileType: file.type, folder } }, 'Upload failed');
     return NextResponse.json({ error: 'Дозволені лише зображення' }, { status: 400 });
+  }
+  if (folder === 'Manufacturer' && !isAllowedManufacturerImage(file.name, file.type)) {
+    log.error({ error: 'Unsupported manufacturer image', params: { fileType: file.type, fileName: file.name } }, 'Upload failed');
+    return NextResponse.json({ error: MANUFACTURER_IMAGE_ERROR }, { status: 400 });
   }
 
   const maxSize = 15 * 1024 * 1024; // 15MB

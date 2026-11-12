@@ -1,60 +1,99 @@
-import ManufacturersTable from '@/components/admin/manufacturers/ManufacturersTable';
-import { getManufacturersPage } from '@/actions/admin/manufacturer.action';
+'use client';
 
-export default async function ManufacturersPage(props: {
-  searchParams?: Promise<{ q?: string }>;
-}) {
-  const searchParams = await props.searchParams;
-  const rawQ = typeof searchParams?.q === 'string' ? searchParams.q : '';
-  const qTrim = rawQ.trim();
-  const initial = await getManufacturersPage(1, qTrim);
+import { useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { toast } from 'sonner';
+import {
+  deleteManufacturer,
+  getManufacturersPage,
+  type ManufacturersPageData,
+} from '@/actions/admin/manufacturer.action';
+import {
+  useManufacturerCreateModal,
+  useManufacturerEditModal,
+} from '@/components/admin/manufacturers/ManufacturerFormDialog';
+import ManufacturersTable from '@/components/admin/manufacturers/ManufacturersTable';
+import type { DataTablePagination } from '@/components/common/DataTable';
+import PageLayout from '@/components/common/layout/PageLayout';
+import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
+import { Status } from '@/utils/common/status-action.utils';
+
+export default function ManufacturersPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
+  const search = searchParams.get('search')?.trim() ?? '';
+
+  const [data, setData] = useState<ManufacturersPageData | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const loadData = () => getManufacturersPage(page, search).then(setData);
+  const openCreate = useManufacturerCreateModal(loadData);
+  const openEdit = useManufacturerEditModal(loadData);
+
+  const handleDelete = async (id: number) => {
+    setDeletingId(id);
+    const result = await deleteManufacturer(id);
+    setDeletingId(null);
+    if (await handleAdminActionResult(result)) return;
+    if (result?.status === Status.ERROR) {
+      toast.error(result.message);
+      return;
+    }
+    toast.success(result?.message ?? 'Виробника видалено');
+    loadData();
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [page, search]);
+
+  const pushSearch = (value: string) => {
+    const params = new URLSearchParams();
+    if (value.trim()) params.set('search', value.trim());
+    const qs = params.toString();
+    router.push(`/admin/manufacturers${qs ? `?${qs}` : ''}`);
+  };
+
+  const pagination: DataTablePagination | undefined = data
+    ? {
+        page,
+        totalPages: data.totalPages,
+        total: data.total,
+        pageSize: data.pageSize,
+        pageHref: (p) => {
+          const params = new URLSearchParams();
+          if (p > 1) params.set('page', String(p));
+          if (search) params.set('search', search);
+          const qs = params.toString();
+          return `/admin/manufacturers${qs ? `?${qs}` : ''}`;
+        },
+      }
+    : undefined;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-semibold">Виробники</h1>
-        <form
-          method="GET"
-          action="/admin/manufacturers"
-          className="flex w-full items-center gap-2 sm:w-auto"
-        >
-          <input
-            type="text"
-            name="q"
-            defaultValue={qTrim}
-            placeholder="Назва виробника"
-            className="h-9 w-full min-w-0 rounded-lg border border-gray-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 sm:w-64"
-          />
-          <button
-            type="submit"
-            aria-label="Шукати"
-            title="Шукати"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-300 hover:bg-blue-50"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4"
-            >
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-          </button>
-        </form>
-      </div>
-
-      {initial.error ? (
+    <PageLayout
+      title="Виробники"
+      searchPlaceholder="Назва виробника"
+      searchValue={search}
+      onSearch={pushSearch}
+      onCreate={openCreate}
+      buttonText="Додати запис"
+    >
+      {data?.error ? (
         <p className="rounded-md border bg-white px-3 py-6 text-center text-sm text-gray-500">
-          {initial.error}
+          {data.error}
         </p>
-      ) : (
-        <ManufacturersTable key={qTrim} initial={initial} search={qTrim} />
-      )}
-    </div>
+      ) : data ? (
+        <ManufacturersTable
+          items={data.items}
+          emptyMessage={search ? 'Нічого не знайдено' : 'Поки немає виробників'}
+          pagination={pagination}
+          deletingId={deletingId}
+          onEdit={openEdit}
+          onDelete={handleDelete}
+        />
+      ) : null}
+    </PageLayout>
   );
 }
