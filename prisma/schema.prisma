@@ -23,6 +23,15 @@ model Category {
   updatedAt   DateTime   @updatedAt
 }
 
+/// Виробник автозапчастин.
+model Manufacturer {
+  id    Int     @id @default(autoincrement())
+  name  String  @unique
+  image String?
+
+  @@index([name])
+}
+
 model Product {
   id               Int                @id @default(autoincrement())
   sku              String?            @unique

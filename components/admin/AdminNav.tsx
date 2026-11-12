@@ -24,14 +24,23 @@ import AdminLogoutButton from '@/components/admin/AdminLogoutButton';
 const navItems = [
   { href: '/admin/users', label: 'Користувачі' },
   { href: '/admin/feedback', label: "Зворотній зв'язок" },
+];
+
+const salesItems = [
+  { href: '/admin/sales', label: 'Продаж' },
+  { href: '/admin/orders', label: 'Замовлення' },
+];
+
+const referenceItems = [
   { href: '/admin/schemes', label: 'Схеми' },
+  { href: '/admin/oil', label: 'Кількість оливи' },
+  { href: '/admin/manufacturers', label: 'Виробник' },
 ];
 
 const settingsItems = [
   { href: '/admin/profile', label: 'Профіль' },
   { href: '/admin/contacts', label: 'Контакти' },
   { href: '/admin/discount', label: 'Знижка' },
-  { href: '/admin/oil', label: 'Кількість оливи' },
 ];
 
 const catalogItems = [
@@ -58,8 +67,10 @@ export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
   const closeMobile = () => setMobileOpen(false);
 
   const mobileGroups = [
+    { title: 'Продажі', items: salesItems },
     { title: 'Клієнти', items: clientItems },
     { title: 'Каталог', items: catalogItems },
+    { title: 'Довідники', items: referenceItems },
     { title: 'Налаштування', items: settingsItems },
   ];
 
@@ -69,12 +80,36 @@ export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
         <NavigationMenu>
           <NavigationMenuList className="gap-4">
             <NavigationMenuItem>
-              <NavigationMenuLink
-                className="rounded-md border px-3 py-1.5"
-                render={<Link href="/admin/sales" />}
-              >
-                Продаж
-              </NavigationMenuLink>
+              <NavigationMenuTrigger className="relative rounded-md border px-3 py-1.5">
+                Продажі
+                {hasPendingOrders && (
+                  <span
+                    className="absolute top-0.5 right-0.5 size-2 rounded-full bg-green-500"
+                    aria-hidden="true"
+                  />
+                )}
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <ul className="flex w-36 flex-col">
+                  {salesItems.map((item) => (
+                    <li key={item.href}>
+                      <NavigationMenuLink
+                        render={<Link href={item.href} />}
+                        closeOnClick
+                        className="relative"
+                      >
+                        {item.label}
+                        {item.href === '/admin/orders' && hasPendingOrders && (
+                          <span
+                            className="absolute top-1 right-2 size-2 rounded-full bg-green-500"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </NavigationMenuLink>
+                    </li>
+                  ))}
+                </ul>
+              </NavigationMenuContent>
             </NavigationMenuItem>
             <NavigationMenuItem>
               <NavigationMenuTrigger className="rounded-md border px-3 py-1.5">
@@ -108,20 +143,6 @@ export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
                 </ul>
               </NavigationMenuContent>
             </NavigationMenuItem>
-            <NavigationMenuItem>
-              <NavigationMenuLink
-                render={<Link href="/admin/orders" />}
-                className="relative rounded-md border px-3 py-1.5 hover:bg-muted"
-              >
-                Замовлення
-                {hasPendingOrders && (
-                  <span
-                    className="absolute top-0.5 right-0.5 size-2 rounded-full bg-green-500"
-                    aria-hidden="true"
-                  />
-                )}
-              </NavigationMenuLink>
-            </NavigationMenuItem>
             {navItems.map((item) => (
               <NavigationMenuItem key={item.href}>
                 <NavigationMenuLink
@@ -132,6 +153,22 @@ export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
                 </NavigationMenuLink>
               </NavigationMenuItem>
             ))}
+            <NavigationMenuItem>
+              <NavigationMenuTrigger className="rounded-md border px-3 py-1.5">
+                Довідники
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <ul className="flex w-44 flex-col">
+                  {referenceItems.map((item) => (
+                    <li key={item.href}>
+                      <NavigationMenuLink render={<Link href={item.href} />} closeOnClick>
+                        {item.label}
+                      </NavigationMenuLink>
+                    </li>
+                  ))}
+                </ul>
+              </NavigationMenuContent>
+            </NavigationMenuItem>
             <NavigationMenuItem>
               <NavigationMenuTrigger className="rounded-md border px-3 py-1.5">
                 Налаштування
@@ -179,27 +216,6 @@ export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
           </SheetHeader>
 
           <nav className="flex flex-col gap-4">
-            <Link
-              href="/admin/sales"
-              onClick={closeMobile}
-              className="rounded-md border px-3 py-2 hover:bg-muted"
-            >
-              Продаж
-            </Link>
-            <Link
-              href="/admin/orders"
-              onClick={closeMobile}
-              className="relative rounded-md border px-3 py-2 hover:bg-muted"
-            >
-              Замовлення
-              {hasPendingOrders && (
-                <span
-                  className="absolute top-1 right-1 size-2 rounded-full bg-green-500"
-                  aria-hidden="true"
-                />
-              )}
-            </Link>
-
             {navItems.map((item) => (
               <Link
                 key={item.href}
@@ -221,9 +237,15 @@ export function AdminNav({ hasPendingOrders = false }: AdminNavProps) {
                     key={item.href}
                     href={item.href}
                     onClick={closeMobile}
-                    className="rounded-md px-3 py-2 hover:bg-muted"
+                    className="relative rounded-md px-3 py-2 hover:bg-muted"
                   >
                     {item.label}
+                    {item.href === '/admin/orders' && hasPendingOrders && (
+                      <span
+                        className="absolute top-1 right-1 size-2 rounded-full bg-green-500"
+                        aria-hidden="true"
+                      />
+                    )}
                   </Link>
                 ))}
               </div>
