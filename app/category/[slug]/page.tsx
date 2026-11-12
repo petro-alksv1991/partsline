@@ -59,16 +59,22 @@ export default async function CategoryPage(
   );
 
   // Сайдбар: кореневі категорії з підкатегоріями
-  const roots = await prisma.category.findMany({
-    where: { parentId: null },
-    include: {
-      children: {
-        orderBy: [{ sort: "asc" }, { name: "asc" }],
-        include: { _count: { select: { products: true, children: true } } },
+  const [roots, manufacturers] = await Promise.all([
+    prisma.category.findMany({
+      where: { parentId: null },
+      include: {
+        children: {
+          orderBy: [{ sort: "asc" }, { name: "asc" }],
+          include: { _count: { select: { products: true, children: true } } },
+        },
       },
-    },
-    orderBy: [{ sort: "asc" }, { name: "asc" }],
-  });
+      orderBy: [{ sort: "asc" }, { name: "asc" }],
+    }),
+    prisma.manufacturer.findMany({
+      select: { name: true, image: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   
   const visibleRoots = roots;
@@ -153,6 +159,7 @@ export default async function CategoryPage(
           slug={selectedCat}
           sub={selectedSub}
           currentPage={currentPage}
+          manufacturers={manufacturers}
           subcategories={cat.children.map(c => ({
             slug:        c.slug,
             name:        c.name,

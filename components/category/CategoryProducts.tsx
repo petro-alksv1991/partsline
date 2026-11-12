@@ -1,13 +1,16 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useVehicle } from '@/context/VehicleContext';
 import AddToCartButton from '@/components/cart/AddToCartButton';
 import AddToCartWithQty from '@/components/cart/AddToCartWithQty';
 import InStock from '@/components/category/InStock';
-import { findAutoPartsBrand } from '@/lib/autoPartsBrands';
+import {
+  createManufacturerMatcher,
+  type ManufacturerMark,
+} from '@/lib/manufacturer-match';
 import { cn } from '@/lib/utils';
 import { ChevronRight, ShoppingCart } from 'lucide-react';
 import {
@@ -66,31 +69,36 @@ interface Props {
   sub:            string;
   currentPage:    number;
   subcategories?: Subcategory[];
+  manufacturers?: ManufacturerMark[];
   columnClassName?: string;
   codeNorms?: string[];
 }
 
 const ORANGE = '#FF6B00';
 
-function BrandAboveImage({
+function ManufacturerLogo({
   title,
   description,
+  findManufacturer,
   className,
 }: {
   title: string;
   description?: string | null;
+  findManufacturer: (title?: string | null, description?: string | null) => ManufacturerMark | null;
   className?: string;
 }) {
-  const brand = findAutoPartsBrand(title, description);
-  if (!brand) return null;
+  const manufacturer = findManufacturer(title, description);
+  const image = manufacturer?.image?.trim();
+  if (!image) return null;
   return (
-    <span
-      className={cn(
-        'inline-flex w-fit items-center rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#FF6B00] ring-1 ring-orange-200',
-        className,
-      )}
-    >
-      {brand}
+    <span className={cn('relative block w-full shrink-0', className)}>
+      <Image
+        src={image}
+        alt={manufacturer?.name ?? ''}
+        fill
+        sizes="160px"
+        className="object-contain object-left"
+      />
     </span>
   );
 }
@@ -100,9 +108,14 @@ export default function CategoryProducts({
   sub,
   currentPage,
   subcategories,
+  manufacturers = [],
   columnClassName = 'md:col-span-9',
   codeNorms = [],
 }: Props) {
+  const findManufacturer = useMemo(
+    () => createManufacturerMatcher(manufacturers),
+    [manufacturers],
+  );
   const { selectedVehicle, hydrated } = useVehicle();
   const [data, setData]         = useState<ApiResponse | null>(null);
   const [loading, setLoading]   = useState(true);
@@ -198,8 +211,13 @@ export default function CategoryProducts({
                   href={`/category/${slug}?sub=${child.slug}`}
                   className="flex min-h-20 items-center gap-4 py-4 active:bg-gray-50"
                 >
-                  <div className="flex w-16 shrink-0 flex-col items-center gap-1">
-                    <BrandAboveImage title={child.name} description={child.description} />
+                  <div className="flex w-16 shrink-0 flex-col items-center">
+                    <ManufacturerLogo
+                      title={child.name}
+                      description={child.description}
+                      findManufacturer={findManufacturer}
+                      className="h-8"
+                    />
                     <div className={`relative h-16 w-full overflow-hidden ${child.image ? "bg-white" : "bg-gray-100"}`}>
                       {child.image && (
                         <Image
@@ -235,10 +253,11 @@ export default function CategoryProducts({
                   href={`/category/${slug}?sub=${child.slug}`}
                   className="group rounded-2xl border bg-white p-4 transition-colors hover:border-orange-500"
                 >
-                  <BrandAboveImage
+                  <ManufacturerLogo
                     title={child.name}
                     description={child.description}
-                    className="mb-2"
+                    findManufacturer={findManufacturer}
+                    className="mb-2 h-12 w-40"
                   />
                   <div className={`mb-3 relative h-40 rounded-lg overflow-hidden ${child.image ? "bg-white" : "bg-gray-100"}`}>
                     {child.image && (
@@ -474,13 +493,18 @@ export default function CategoryProducts({
                     aria-hidden="true"
                     tabIndex={-1}
                   />
-                  <div className="flex flex-col gap-1.5">
-                    <BrandAboveImage title={p.title} description={p.description} />
                   <div className="flex items-start gap-3 md:gap-6">
-                    <Link
-                      href={`/product/${p.slug}`}
-                      className="relative size-20 shrink-0 overflow-hidden bg-white md:size-28"
-                    >
+                    <div className="flex w-24 shrink-0 flex-col gap-2 md:w-36">
+                      <ManufacturerLogo
+                        title={p.title}
+                        description={p.description}
+                        findManufacturer={findManufacturer}
+                        className="h-12 md:h-14"
+                      />
+                      <Link
+                        href={`/product/${p.slug}`}
+                        className="relative size-20 overflow-hidden bg-white md:size-28"
+                      >
                         {p.images.length > 0 ? (
                           <Image
                             src={p.images[0].url}
@@ -496,6 +520,7 @@ export default function CategoryProducts({
                           </span>
                         )}
                       </Link>
+                    </div>
 
                     <div className="min-w-0 flex-1">
                       {p.code && (
@@ -564,7 +589,6 @@ export default function CategoryProducts({
                         />
                       </div>
                     </div>
-                  </div>
                   </div>
                 </article>
                 );

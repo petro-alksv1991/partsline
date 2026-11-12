@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useVehicle } from '@/context/VehicleContext';
 import CategoryProducts from '@/components/category/CategoryProducts';
 import CategoryScheme, { type CategorySchemeData } from '@/components/category/CategoryScheme';
+import type { ManufacturerMark } from '@/lib/manufacturer-match';
 
 interface Subcategory {
   slug: string;
@@ -20,9 +21,16 @@ interface Props {
   sub: string;
   currentPage: number;
   subcategories?: Subcategory[];
+  manufacturers: ManufacturerMark[];
 }
 
-export default function CategoryBrowse({ slug, sub, currentPage, subcategories }: Props) {
+export default function CategoryBrowse({
+  slug,
+  sub,
+  currentPage,
+  subcategories,
+  manufacturers,
+}: Props) {
   const router = useRouter();
   const { selectedVehicle, hydrated } = useVehicle();
   const [schemes, setSchemes] = useState<CategorySchemeData[]>([]);
@@ -94,6 +102,7 @@ export default function CategoryBrowse({ slug, sub, currentPage, subcategories }
         sub={sub}
         currentPage={currentPage}
         subcategories={subcategories}
+        manufacturers={manufacturers}
         columnClassName="w-full"
         codeNorms={selectedMarker?.codeNorms ?? NO_CODES}
       />
