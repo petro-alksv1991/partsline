@@ -259,6 +259,13 @@ export default function AccountLayout({
             icon={User}
             active={profileActive}
           />
+          {isAdmin && (
+            <MobileTab
+              href="/admin"
+              label="Admin"
+              icon={Shield}
+            />
+          )}
           <MobileTab
             label="Quitter"
             icon={LogOut}
