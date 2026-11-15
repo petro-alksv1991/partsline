@@ -23,7 +23,13 @@ export async function GET(req: NextRequest) {
     const quota = await consumeVehicleSearchQuota(req);
     if (!quota.allowed) {
       return NextResponse.json(
-        { ok: false, error: 'Limite dépassée', limitExceeded: true },
+        {
+          ok: false,
+          error: quota.guest
+            ? 'Limite dépassée. Pour continuer, inscrivez-vous gratuitement.'
+            : 'Limite dépassée',
+          limitExceeded: true,
+        },
         { status: 429 },
       );
     }

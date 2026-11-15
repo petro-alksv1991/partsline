@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { randomUUID } from 'node:crypto';
 import { getServerSession } from 'next-auth';
-import { Prisma } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
@@ -37,13 +37,17 @@ async function guestId(): Promise<string> {
 
 /**
  * Атомарно рахує спробу пошуку за плакою/VIN і повідомляє, чи вкладається вона в денний ліміт.
- * Зареєстровані рахуються за id користувача. Гості — одночасно за IP і за cookie:
+ * Адміни без ліміту. Зареєстровані рахуються за id користувача. Гості — одночасно за IP і за cookie:
  * блокуємо, якщо перевищено будь-який із лічильників, щоб зміна мережі чи очищення cookie
  * поодинці не скидали квоту.
  */
 export async function consumeVehicleSearchQuota(req: NextRequest) {
   const session = await getServerSession(authOptions);
   const userId  = session?.user?.id;
+
+  if (userId && session?.user?.role === Role.ADMIN) {
+    return { allowed: true, limit: Infinity, used: 0, guest: false };
+  }
 
   const keys  = userId
     ? [`user:${userId}`]
@@ -60,5 +64,5 @@ export async function consumeVehicleSearchQuota(req: NextRequest) {
   `;
   const used = Math.max(0, ...rows.map(r => Number(r.count)));
 
-  return { allowed: used <= limit, limit, used };
+  return { allowed: used <= limit, limit, used, guest: !userId };
 }
