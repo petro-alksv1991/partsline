@@ -25,18 +25,12 @@ import type { VISVehicle } from '@/lib/tecdoc';
 import { getVehiclesByVIN } from '@/lib/tecdoc';
 import logger from '@/lib/logger';
 import { prisma } from '@/lib/prisma';
+import { VISError } from '@/lib/vis-error';
+import { fetchUkrainianVin, isUkrainianPlate } from '@/lib/regcheck';
+
+export { VISError };
 
 const log = logger.child({ module: 'vis' });
-
-export class VISError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode?: number,
-  ) {
-    super(message);
-    this.name = 'VISError';
-  }
-}
 
 // ─── Конфігурація ─────────────────────────────────────────────────────────────
 
@@ -50,19 +44,6 @@ function getConfig(): { baseUrl: string; apiKey: string } {
   return { baseUrl: baseUrl.replace(/\/$/, ''), apiKey };
 }
 
-// ─── Сира форма відповіді VIS (підтверджено на живому API) ───────────────────
-//
-// {
-//   "vehicles": [{
-//     "vehicleInformation": {
-//       "ktype": 23486,          ← НЕ "kTypeNumber" — назва поля підтверджена живим API
-//       "make": "RENAULT",
-//       "model": "TWINGO II",
-//       ...
-//     },
-//     "engine": [...]
-//   }]
-// }
 
 interface VISRawVehicleInformation {
   ktype?: number;
@@ -217,6 +198,22 @@ async function visGet(
   return { vehicles: result, lastClickCount };
 }
 
+// ─── normalizePlate ───────────────────────────────────────────────────────────
+
+// Кириличні літери, дозволені на українських номерах, → латинські відповідники
+const CYRILLIC_TO_LATIN: Record<string, string> = {
+  А: 'A', В: 'B', Е: 'E', І: 'I', К: 'K', М: 'M',
+  Н: 'H', О: 'O', Р: 'P', С: 'C', Т: 'T', Х: 'X',
+};
+
+/** Видаляє розділювачі, приводить до верхнього регістру, кирилицю → латиниця. */
+export function normalizePlate(plate: string): string {
+  return plate
+    .replace(/[\s\-_.]/g, '')
+    .toUpperCase()
+    .replace(/[АВЕІКМНОРСТХ]/g, (ch) => CYRILLIC_TO_LATIN[ch] ?? ch);
+}
+
 // ─── resolvePlate ─────────────────────────────────────────────────────────────
 
 /**
@@ -230,8 +227,7 @@ export async function resolvePlateWithMeta(
   plate: string,
   lang = 'fr',
 ): Promise<{ vehicles: VISVehicle[]; visQuotaRemaining?: number }> {
-  // Нормалізація: видалити розділювачі, привести до верхнього регістру — VIS очікує чистий рядок
-  const normalisedPlate = plate.replace(/[\s\-_.]/g, '').toUpperCase();
+  const normalisedPlate = normalizePlate(plate);
 
   if (!normalisedPlate) {
     throw new VISError('Plaque vide après normalisation', 400);
@@ -239,6 +235,13 @@ export async function resolvePlateWithMeta(
 
   if (process.env.VIS_MOCK === 'true') {
     return { vehicles: [MOCK_DATA[normalisedPlate] ?? DEFAULT_MOCK] };
+  }
+
+  // Українські номери: RegCheck → VIN → TecDoc (RegCheck не повертає kType)
+  if (isUkrainianPlate(normalisedPlate)) {
+    const vin = await fetchUkrainianVin(normalisedPlate);
+    const vehicles = await resolveVin(vin);
+    return { vehicles: vehicles.map((v) => ({ ...v, vrm: normalisedPlate })) };
   }
 
   const { baseUrl, apiKey } = getConfig();

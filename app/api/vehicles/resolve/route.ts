@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { resolvePlate, resolveVin, VISError } from '@/lib/vis';
+import { normalizePlate, resolvePlate, resolveVin, VISError } from '@/lib/vis';
 import { prisma } from '@/lib/prisma';
 import { readVehicleOemSet } from '@/lib/matching/vehicle-oem-cache';
 import { consumeVehicleSearchQuota } from '@/lib/vehicle-search-quota';
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
 
     // Кеш DB лише для плак (квота VIS обмежена 100 кліками)
     if (type === 'plate') {
-      const normalizedPlate = q.replace(/[\s\-]/g, '').toUpperCase();
+      const normalizedPlate = normalizePlate(q);
 
       const cached = await prisma.vehicleLookupCache.findUnique({
         where: { plate: normalizedPlate },
