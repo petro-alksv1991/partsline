@@ -59,6 +59,10 @@ function storefrontMatchSql(qTrim: string, needle: string | null): Prisma.Sql {
 const storefrontOrderSql = (qTrim: string) => Prisma.sql`
   ORDER BY
     CASE
+      WHEN p."quantityStock" > 0 OR p."quantityStore" > 0 THEN 0
+      ELSE 1
+    END,
+    CASE
       WHEN lower(btrim(coalesce(p.code, ''))) = lower(${qTrim}) THEN 0
       ELSE 1
     END,
@@ -69,6 +73,8 @@ const storefrontOrderSql = (qTrim: string) => Prisma.sql`
 /**
  * Active products whose title or code contains the raw query, or whose
  * cross-code rows contain the normalized needle.
+ * In-stock products (store or warehouse quantity above zero) come first;
+ * exact code matches and title order are kept inside each group.
  * Returns null when the trimmed query is shorter than 3 characters.
  * `total` is omitted unless `includeTotal` is set (autocomplete does not need it).
  */
