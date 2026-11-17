@@ -11,6 +11,7 @@ import { DEFAULT_EVENT_DURATION } from '@/validators/schedule.schema';
 import { HandleError } from '@/utils/common/handle-error.utils';
 import { StatusAction } from '@/utils/common/status-action.utils';
 import { joinServiceTypeNames } from '@/utils/common/service-type.utils';
+import { BLOCKING_SCHEDULE_STATUS, isScheduleSlotFull } from '@/lib/schedule-slot';
 
 export type ServiceTypeItem = {
   id: number;
@@ -41,11 +42,6 @@ export type PendingAppointmentItem = {
   description: string;
   serviceTypeIds: number[];
   serviceTypeName: string | null;
-};
-
-/** Confirmés (ACCEPTED) et en attente / créés par l'admin (null) occupent le créneau. */
-const BLOCKING_SCHEDULE_STATUS = {
-  OR: [{ status: 'ACCEPTED' as const }, { status: null }],
 };
 
 function normalizePhone(phone: string): string {
@@ -277,19 +273,6 @@ export async function getAppointmentUserInfo(): Promise<AppointmentUserInfo> {
   };
 }
 
-async function isSlotBooked(startDate: Date, endDate: Date): Promise<boolean> {
-  const conflict = await prisma.schedule.findFirst({
-    where: {
-      ...BLOCKING_SCHEDULE_STATUS,
-      startDate: { lt: endDate },
-      endDate: { gt: startDate },
-    },
-    select: { id: true },
-  });
-
-  return conflict !== null;
-}
-
 async function createScheduleFromInput(input: CreateAppointmentInput, action: string) {
   const log = logger.child({ action });
 
@@ -326,7 +309,7 @@ async function createScheduleFromInput(input: CreateAppointmentInput, action: st
   const durationMinutes = durationHours > 0 ? durationHours * 60 : DEFAULT_EVENT_DURATION;
   const endDate = new Date(startDate.getTime() + durationMinutes * 60_000);
 
-  if (await isSlotBooked(startDate, endDate)) {
+  if (await isScheduleSlotFull(startDate, endDate)) {
     log.warn({ startDate, endDate }, 'Appointment slot already booked');
     return StatusAction.error("Ce créneau n'est plus disponible");
   }

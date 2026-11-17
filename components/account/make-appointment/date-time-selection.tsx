@@ -5,6 +5,7 @@ import { Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Calendar } from '@/components/ui/calendar';
 import { businessNow, toBusinessTime } from '@/utils/common/business-time.utils';
+import { isIntervalAtCapacity } from '@/utils/common/schedule-capacity';
 import type { BookedScheduleItem } from '@/actions/appointment.action';
 
 moment.locale('fr');
@@ -60,14 +61,18 @@ function isPastOrSunday(date: Date): boolean {
   return day.isBefore(today, 'day') || day.day() === 0;
 }
 
-/** Seul le créneau réellement occupé est bloqué : un service plus long qui
- * déborderait sur un rendez-vous suivant est refusé côté serveur. */
+/** A time stays open until two cars already overlap it. A longer service that
+ * would run into a full moment is still refused by the server. */
 function isTimeSlotBooked(date: Date, time: string, bookedSlots: BookedSlot[]): boolean {
   const [hours, minutes] = time.split(':').map(Number);
   const slotStart = moment(date).hour(hours).minute(minutes).second(0).millisecond(0);
   const slotEnd = slotStart.clone().add(SLOT_DURATION_MINUTES, 'minutes');
 
-  return bookedSlots.some(({ start, end }) => slotStart.isBefore(end) && slotEnd.isAfter(start));
+  return isIntervalAtCapacity(
+    bookedSlots.map((slot) => ({ start: slot.start.getTime(), end: slot.end.getTime() })),
+    slotStart.valueOf(),
+    slotEnd.valueOf(),
+  );
 }
 
 function getAvailableTimeSlots(date: Date, bookedSlots: BookedSlot[]): TimeSlot[] {
