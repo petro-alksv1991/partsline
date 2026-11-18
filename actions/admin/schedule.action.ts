@@ -7,7 +7,6 @@ import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 import { joinServiceTypeNames } from "@/utils/common/service-type.utils";
-import { isScheduleSlotFull } from "@/lib/schedule-slot";
 
 export type ScheduleListItem = {
   id: number;
@@ -106,11 +105,6 @@ export async function createSchedule(data: Omit<Schedule, "id" | "status" | "sou
     return StatusAction.error(message);
   }
 
-  if (await isScheduleSlotFull(data.startDate, data.endDate)) {
-    log.warn({ startDate: data.startDate, endDate: data.endDate }, 'Schedule slot is full');
-    return StatusAction.error('На цей час вже записано дві машини');
-  }
-
   try {
     const schedule = await prisma.schedule.create({
       data: {
@@ -146,11 +140,6 @@ export async function updateSchedule(id: number, data: Omit<Schedule, "id" | "st
     const message = parsed.error.issues.map((e) => e.message).join(", ");
     log.error({ error: message, params: { scheduleId: id } }, 'Validation failed');
     return StatusAction.error(message);
-  }
-
-  if (await isScheduleSlotFull(data.startDate, data.endDate, id)) {
-    log.warn({ scheduleId: id, startDate: data.startDate, endDate: data.endDate }, 'Schedule slot is full');
-    return StatusAction.error('На цей час вже записано дві машини');
   }
 
   try {
