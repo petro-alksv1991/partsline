@@ -5,7 +5,6 @@
  */
 import { getRefs, normalize } from '../oem-match';
 
-const OEM_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Скільки артикулів TecDoc авто читаємо для одного kType. */
 export const OEM_ARTICLE_CAP = 5000;
 /** Розмір однієї сторінки getArticles. */
@@ -65,10 +64,6 @@ export function crossCodeMatches(crossCode: string | null, oems: Set<string>): b
   return false;
 }
 
-function isOemCacheFresh(createdAt: Date): boolean {
-  return Date.now() - createdAt.getTime() < OEM_CACHE_TTL_MS;
-}
-
 /** Новий kType замінює поточний збір. Той самий kType збір не чіпає. */
 export function oemBuildAction(active: number | null, requested: number): 'keep' | 'start' | 'replace' {
   if (active === requested) return 'keep';
@@ -86,11 +81,4 @@ export class OemBuildCancelled extends Error {
 export function isOemBuildCancelled(err: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) return true;
   return err instanceof Error && err.name === 'OemBuildCancelled';
-}
-
-export function cacheVerdict(
-  row: { createdAt: Date; numbers: unknown } | null,
-): 'ready' | 'stale' | 'miss' {
-  if (!row || !Array.isArray(row.numbers) || row.numbers.some(n => typeof n !== 'string')) return 'miss';
-  return isOemCacheFresh(row.createdAt) ? 'ready' : 'stale';
 }

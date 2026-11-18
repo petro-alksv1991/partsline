@@ -9,7 +9,7 @@
  */
 
 import logger from './logger';
-import { getTecdocVersion } from './matching/tecdoc-version';
+import { readStoredDetails, storeDetails } from './tecdoc-vehicle-store';
 
 // ─── Типи ────────────────────────────────────────────────────────────────────
 
@@ -50,9 +50,16 @@ export interface TecDocArticle {
   }>;
 }
 
+/** OEM-номери одного артикула у форматі відповіді TecDoc, без змін. */
+export interface RawArticleOems {
+  oemNumbers: Array<Record<string, unknown>>;
+}
+
 export interface TecDocArticlesResult {
   totalMatchingArticles: number;
   articles: TecDocArticle[];
+  /** Той самий порядок і довжина, що й `articles`. */
+  raw: RawArticleOems[];
 }
 
 export class TecDocError extends Error {
@@ -67,7 +74,7 @@ export class TecDocError extends Error {
 
 // ─── Сира форма відповіді API (часткова) ─────────────────────────────────────
 
-interface RawOemNumber {
+interface RawOemNumber extends Record<string, unknown> {
   articleNumber: string;
   brandName?: string;
   mfrName?: string;
@@ -81,12 +88,6 @@ interface RawGetArticlesResponse {
   totalMatchingArticles?: number;
   articles?: RawArticle[];
 }
-
-// ─── Кеш у пам'яті процесу (ВЕРСІОНОВАНИЙ) ─────────────────────────────────────
-// getVehicleDetails повертає те саме для заданого kType, ПОКИ не зміниться версія даних TecDoc.
-// Ключ префіксований getTecdocVersion() (getVersion → supplierDataVersion) → bump версії = нові ключі,
-// старі записи стають недосяжні (нема змішування ст./нов. даних авто після оновлення TecDoc).
-const vehicleDetailsCache  = new Map<string, VehicleDetails | null>();
 
 // ─── Дефолтні параметри ринку TecDoc (DRY) ───────────────────────────────────
 // Один центральний об'єкт для параметрів, що залежать від РИНКУ: articleCountry + lang.
@@ -238,6 +239,7 @@ export async function getArticlesByVehicle(params: {
   return {
     totalMatchingArticles: total,
     articles:              mapRawArticles(raw.articles),
+    raw:                   raw.articles.map(a => ({ oemNumbers: a.oemNumbers ?? [] })),
   };
 }
 
@@ -277,69 +279,85 @@ function normalizeBodyStyle(raw: string): string {
  *   getArticlesByVehicle → linkageTargetId: kTypeNumber  (число)
  *   getVehicleDetails    → linkageTargetIds: { type, id } (об'єкт)
  *
- * Помилка мережі повертає null. Скасування збору (AbortSignal) прокидається далі і не кешується.
+ * Порядок: таблиця TecdocVehicle → TecDoc. Результат TecDoc пишеться в таблицю.
+ * Помилка мережі або запису повертає null / отримані деталі і нічого не кешує: наступний виклик спробує знову.
+ * Скасування збору (AbortSignal) прокидається далі.
  */
 export async function getVehicleDetails(
   kTypeNumber: number,
   signal?: AbortSignal,
 ): Promise<VehicleDetails | null> {
-  const vkey = `${await getTecdocVersion()}:${kTypeNumber}`;
-  if (vehicleDetailsCache.has(vkey)) return vehicleDetailsCache.get(vkey)!;
+  const stored = await readStoredDetails(kTypeNumber).catch((err: unknown) => {
+    logger.warn({ err: err instanceof Error ? err.message : err, kTypeNumber }, '[TecDoc] TecdocVehicle read failed');
+    return undefined;
+  });
+  if (stored !== undefined) return stored;
 
-  const { providerId } = getConfig();
-
+  let fetched: { details: VehicleDetails; raw: Record<string, unknown> } | null;
   try {
-    const raw = await tecDocPost<{ linkageTargets?: Record<string, unknown>[] }>(
-      TECDOC_ENDPOINT,
-      {
-        getLinkageTargets: {
-          linkageTargetCountry: 'fr',
-          lang: 'fr',
-          provider: providerId,
-          linkageTargetIds: {
-            type: 'P',
-            id: kTypeNumber,
-          },
-          includeAllFacets: true,
-        },
-      },
-      signal,
-    );
-
-    const t = raw.linkageTargets?.[0];
-    if (!t) {
-      vehicleDetailsCache.set(vkey, null);
-      return null;
-    }
-
-    const engines = t.engines as Array<{ id?: number; code?: string }> | undefined;
-
-    const details: VehicleDetails = {
-      mfrName:                  str(t.mfrName),
-      vehicleModelSeriesName:   str(t.vehicleModelSeriesName),
-      description:              str(t.description),
-      constructionIntervalFrom: str(t.beginYearMonth),
-      constructionIntervalTo:   str(t.endYearMonth),
-      powerKw:                  num(t.kiloWattsFrom),
-      powerHp:                  num(t.horsePowerFrom),
-      cylinderCapacityCcm:      num(t.capacityCC),
-      cylinderCapacityLiter:    num(t.capacityLiters),
-      cylinders:                num(t.cylinders),
-      valves:                   t.valves != null ? num(t.valves) : null,
-      fuelType:                 str(t.fuelType),
-      engineType:               str(t.engineType),
-      bodyStyle:                normalizeBodyStyle(str(t.bodyStyle)),
-      driveType:                str(t.driveType),
-      engineCode:               str(engines?.[0]?.code),
-    };
-    vehicleDetailsCache.set(vkey, details);
-    return details;
+    fetched = await fetchVehicleDetails(kTypeNumber, signal);
   } catch (err) {
     if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) throw err;
     logger.warn({ err: err instanceof Error ? err.message : err }, '[TecDoc] getVehicleDetails помилка');
-    vehicleDetailsCache.set(vkey, null);
     return null;
   }
+
+  const details = fetched?.details ?? null;
+  try {
+    await storeDetails(kTypeNumber, details, fetched?.raw ?? null);
+  } catch (err) {
+    logger.warn({ err: err instanceof Error ? err.message : err, kTypeNumber }, '[TecDoc] TecdocVehicle write failed');
+  }
+  return details;
+}
+
+async function fetchVehicleDetails(
+  kTypeNumber: number,
+  signal?: AbortSignal,
+): Promise<{ details: VehicleDetails; raw: Record<string, unknown> } | null> {
+  const { providerId } = getConfig();
+
+  const raw = await tecDocPost<{ linkageTargets?: Record<string, unknown>[] }>(
+    TECDOC_ENDPOINT,
+    {
+      getLinkageTargets: {
+        linkageTargetCountry: 'fr',
+        lang: 'fr',
+        provider: providerId,
+        linkageTargetIds: {
+          type: 'P',
+          id: kTypeNumber,
+        },
+        includeAllFacets: true,
+      },
+    },
+    signal,
+  );
+
+  const t = raw.linkageTargets?.[0];
+  if (!t) return null;
+
+  const engines = t.engines as Array<{ id?: number; code?: string }> | undefined;
+
+  const details: VehicleDetails = {
+    mfrName:                  str(t.mfrName),
+    vehicleModelSeriesName:   str(t.vehicleModelSeriesName),
+    description:              str(t.description),
+    constructionIntervalFrom: str(t.beginYearMonth),
+    constructionIntervalTo:   str(t.endYearMonth),
+    powerKw:                  num(t.kiloWattsFrom),
+    powerHp:                  num(t.horsePowerFrom),
+    cylinderCapacityCcm:      num(t.capacityCC),
+    cylinderCapacityLiter:    num(t.capacityLiters),
+    cylinders:                num(t.cylinders),
+    valves:                   t.valves != null ? num(t.valves) : null,
+    fuelType:                 str(t.fuelType),
+    engineType:               str(t.engineType),
+    bodyStyle:                normalizeBodyStyle(str(t.bodyStyle)),
+    driveType:                str(t.driveType),
+    engineCode:               str(engines?.[0]?.code),
+  };
+  return { details, raw: t };
 }
 
 // ─── Каскадний пошук за автомобілем ──────────────────────────────────────────
