@@ -424,21 +424,27 @@ enum ScheduleSource {
   CLIENT
 }
 
-model VehicleLookupCache {
+enum VehicleIdentifierType {
+  PLATE
+  VIN
+}
+
+// Номерний знак (VIS) або VIN (TecDoc getVehiclesByVIN) → kType. Дані самого авто — у TecdocVehicle.
+model VehicleIdentifier {
   id          Int      @id @default(autoincrement())
-  plate       String   @unique
+  type        VehicleIdentifierType
+  value       String   // нормалізований: плака через normalizePlate, VIN без пробілів у верхньому регістрі
   kTypeNumber Int
   carName     String
   mfrName     String
-  vin         String?
-  // Кількість консультацій цієї плаки (кеш-хіти + перший реальний виклик VIS). Інкрементується
-  // на КОЖНОМУ запиті (resolve + search/results). Перша консультація = 1 реальний виклик VIS;
-  // решта = обслуговано кешем (зекономлені кредити). Для /visquota (вплив економайзера VIS).
+  vin         String?  // лише для PLATE: VIN, який повернув VIS
+  // Кількість консультацій (кеш-хіти + перше розшифрування). Для PLATE перша = 1 реальний виклик VIS,
+  // решта — зекономлені кредити (/visquota).
   lookups     Int      @default(1)
   createdAt   DateTime @default(now())
 
-  @@index([plate])
-  @@index([createdAt])
+  @@unique([type, value])
+  @@index([kTypeNumber])
 }
 
 // Денний лічильник пошуків авто за плакою/VIN. key = "user:<id>" або "ip:<адреса>", day — дата UTC.
@@ -456,6 +462,21 @@ model VisQuotaSnapshot {
   id        Int      @id @default(1)
   remaining Int
   updatedAt DateTime @updatedAt
+}
+
+// Дані авто з TecDoc за kType. Номерний знак і VIN (VehicleIdentifier) вказують на kType.
+// detailsAt / oemAt = null — частину ще не завантажено. Завантажене з TecDoc не перезбирається.
+model TecdocVehicle {
+  id         Int       @id @default(autoincrement())
+  kType      Int       @unique
+  details    Json?     // VehicleDetails з lib/tecdoc.ts; null при заповненому detailsAt — TecDoc не знає авто
+  detailsRaw Json?     // linkageTargets[0] з getLinkageTargets як є
+  detailsAt  DateTime?
+  oemNumbers String[]  @default([])
+  oemRaw     Json?     // [{ oemNumbers }] кожного артикула getArticles як є, у межах OEM_ARTICLE_CAP
+  oemAt      DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 }
 
 model TecdocLinkedSetCache {

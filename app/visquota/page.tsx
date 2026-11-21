@@ -1,5 +1,5 @@
 // Публічний endpoint /visquota — залишок квоти VIS + історія плаки + вплив економайзера. БЕЗ логіну.
-// Читає VisQuotaSnapshot та VehicleLookupCache напряму (без токена/сесії).
+// Читає VisQuotaSnapshot та VehicleIdentifier (type = PLATE) напряму (без токена/сесії).
 // ⚠ RGPD: плаки показані В ЧИСТОМУ вигляді на публічній сторінці — свідомий вибір власника.
 // Значення квоти НЕ реального часу (lastClickCount останнього справжнього виклику VIS).
 
@@ -37,12 +37,14 @@ interface Data {
 async function load(): Promise<{ data: Data | null; error: string | null }> {
   try {
     const snap = await prisma.visQuotaSnapshot.findUnique({ where: { id: 1 } });
-    const agg  = await prisma.vehicleLookupCache.aggregate({ _count: { _all: true }, _sum: { lookups: true } });
-    const rows = await prisma.vehicleLookupCache.findMany({
+    const where = { type: "PLATE" } as const;
+    const agg  = await prisma.vehicleIdentifier.aggregate({ where, _count: { _all: true }, _sum: { lookups: true } });
+    const rows = (await prisma.vehicleIdentifier.findMany({
+      where,
       orderBy: [{ lookups: "desc" }, { createdAt: "desc" }],
       take: 500,
-      select: { plate: true, mfrName: true, carName: true, kTypeNumber: true, lookups: true, createdAt: true },
-    });
+      select: { value: true, mfrName: true, carName: true, kTypeNumber: true, lookups: true, createdAt: true },
+    })).map(({ value, ...rest }) => ({ plate: value, ...rest }));
     const plates = agg._count._all;
     const totalLookups = agg._sum.lookups ?? 0;
     return {
@@ -115,7 +117,7 @@ export default async function VisQuotaPublicPage() {
             <h2 className="font-semibold mb-1">Impact de l'économiseur VIS</h2>
             <p className="text-xs text-gray-400 mb-4">
               Chaque plaque n'appelle VIS qu'<b>une fois</b> (1er décodage) ; les consultations
-              suivantes sont servies par le cache (TTL 30 j) → crédits économisés.
+              suivantes sont servies par le cache → crédits économisés.
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
               <Stat label="Plaques enregistrées" value={data.plates} hint="≈ appels VIS réels" />

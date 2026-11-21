@@ -23,8 +23,8 @@
 | `extractProductBrand()` — марка з заголовку товару | `app/api/category/products/route.ts` | ✅ |
 | `/search` — активні товари, збіг title/code або `normalize_code(crossCode)`; точний `code` першим, далі назва A→Z; сторінка 20 | `app/search/page.tsx` + `lib/product-search.ts` | ✅ |
 | `normalize()` зведено до SQL `normalize_code` (прибирає всю не-алфанумерику) + робастний strip марок у `getRefs` | `lib/oem-match.ts` | ✅ |
-| Cache `Map` в пам'яті для `getVehicleDetails` (ключ з версією TecDoc) | `lib/tecdoc.ts` | ✅ |
-| Кеш VIS plaques (`VehicleLookupCache`) — TTL 30 днів, 0 кредитів при cache HIT, запис без await | `app/api/vehicles/resolve/route.ts` + `prisma/schema.prisma` | ✅ |
+| Деталі авто з `TecdocVehicle`, без кешу в пам'яті; промах іде в TecDoc і записується | `lib/tecdoc.ts` + `lib/tecdoc-vehicle-store.ts` | ✅ |
+| Кеш плак і VIN (`VehicleIdentifier`) — без терміну дії, 0 кредитів при cache HIT, запис без await | `app/api/vehicles/resolve/route.ts` + `prisma/schema.prisma` | ✅ |
 | Mobile bottom sheet (сортування / фільтр / марка) | `components/category/CategoryProducts.tsx` | ✅ |
 | Titre sous-catégorie sous VehicleSearchWidget (при `sub` встановленому) | `components/category/CategoryProducts.tsx` | ✅ |
 
@@ -227,56 +227,56 @@ VIS API повертає поле `lastClickCount` (з 2500 всього) у к�
 ```
 
 > **Кредит VIS не витрачається, якщо номер є в кеші DB** — `resolvePlate()` не викликається.
-> `VIS_MOCK=true` не викликає VIS. Відповідь mock все одно записується в `VehicleLookupCache`.
-> `POST /api/vehicle-lookup-cache` (токен `LINKED_SET_CACHE_TOKEN`) прибирає рядки старші за 30 днів. GitHub Actions викликає його в перший понеділок місяця о 01:15 UTC.
+> `VIS_MOCK=true` не викликає VIS. Відповідь mock все одно записується в `VehicleIdentifier`.
+> Записи `VehicleIdentifier` не мають терміну дії і не очищуються.
 
-### Кеш VIS plaques — `app/api/vehicles/resolve/route.ts`
+### Кеш плак і VIN — `app/api/vehicles/resolve/route.ts`
 
-Для `type=plate` маршрут перевіряє `VehicleLookupCache` перед кожним викликом VIS:
+Маршрут перевіряє `VehicleIdentifier` перед кожним викликом VIS (плака) або TecDoc (VIN):
 
 ```
 Клієнт → GET /api/vehicles/resolve?type=plate&q=DR-860-EY
           │
           ▼
-prisma.vehicleLookupCache.findUnique({ plate: "DR860EY" })   // ~2-5ms, @unique index
+prisma.vehicleIdentifier.findUnique({ type_value: { type: "PLATE", value: "DR860EY" } })
           │
-          ├─ ЗНАЙДЕНО і вік < 30 днів
+          ├─ ЗНАЙДЕНО
           │    └─ повернути { kTypeNumber, carName, mfrName, vin }   // 0 кредит VIS ✅
           │
-          └─ НЕ ЗНАЙДЕНО або застарілий
+          └─ НЕ ЗНАЙДЕНО
                │
                ▼
-          resolvePlate(normalizedPlate)   // 1 кредит VIS
+          resolvePlate(value)   // 1 кредит VIS   (для VIN — resolveVin, TecDoc)
                │
                ▼
-          prisma.vehicleLookupCache.upsert(...)   // без await — не блокує відповідь
+          prisma.vehicleIdentifier.upsert(...)   // без await; рядок VIN лише коли шукали за VIN
                │
                ▼
           повернути { kTypeNumber, carName, mfrName, vin }
 ```
 
-```typescript
-// Нормалізація перед записом/пошуком в кеші
-const normalizedPlate = q.replace(/[\s\-]/g, '').toUpperCase(); // "DR-860-EY" → "DR860EY"
-```
+Нормалізація: плака — `normalizePlate` (`"DR-860-EY"` → `"DR860EY"`), VIN — без пробілів, верхній регістр.
 
 Модель Prisma (`prisma/schema.prisma`):
 
 ```prisma
-model VehicleLookupCache {
+model VehicleIdentifier {
   id          Int      @id @default(autoincrement())
-  plate       String   @unique
+  type        VehicleIdentifierType   // PLATE | VIN
+  value       String
   kTypeNumber Int
   carName     String
   mfrName     String
-  vin         String?
+  vin         String?                 // лише для PLATE
   lookups     Int      @default(1)
   createdAt   DateTime @default(now())
 
-  @@index([plate])
-  @@index([createdAt])
+  @@unique([type, value])
+  @@index([kTypeNumber])
 }
 ```
+
+`/visquota` рахує лише рядки `type = PLATE`: тільки вони витрачають кредити VIS.
 
 ### resolveVin — TecDoc `getVehiclesByVIN`
 
@@ -434,7 +434,7 @@ const BODY_STYLE_MAP: Record<string, string> = {
 
 Один збір активний. Новий kType скасовує попередній. Скасування не є помилкою і в UI не показується.
 
-Кеш — `TecdocLinkedSetCache`, ключ `vehicle-oem-p|{kType}`, payload `{ numbers: string[] }`, 30 днів. Старший рядок видаляється і збирається знову. `POST /api/linked-set-cache` (токен `LINKED_SET_CACHE_TOKEN`) прибирає рядки старші за 30 днів.
+Дані авто зберігаються в `TecdocVehicle` (рядок на kType): `details` — результат `getVehicleDetails`, `oemNumbers` — OEM-набір. Кожна частина завантажується з TecDoc один раз (`detailsAt` / `oemAt` = null — ще не завантажена) і не має терміну дії. Номерний знак і VIN → kType кешуються у `VehicleIdentifier`.
 
 ### Збіг із товаром
 
