@@ -108,8 +108,15 @@ export const authOptions: NextAuthOptions = {
 
           if (!ok) return null
 
+          if (!user.verified) {
+            throw new Error("EmailNotVerified");
+          }
+
           return { id: String(user.id), email: user.email,  role: user.role };
         } catch (e) {
+          if (e instanceof Error && e.message === "EmailNotVerified") {
+            throw e;
+          }
           console.error("[auth] authorize error:", e);
           // повертаємо null, щоб NextAuth коректно показав /login
           return null;

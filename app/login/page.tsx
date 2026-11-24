@@ -46,6 +46,10 @@ export default function LoginPage() {
 
     if (res?.ok) {
       router.push('/account');
+    } else if (res?.error === 'EmailNotVerified') {
+      setError(
+        'Veuillez confirmer votre adresse e-mail avant de vous connecter. Consultez votre boîte de réception.',
+      );
     } else {
       setError('E-mail ou mot de passe incorrect');
     }
