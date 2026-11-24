@@ -73,7 +73,7 @@ export function BannerCarousel() {
   return (
     <section
       aria-label="Promotions"
-      className="mx-auto max-w-7xl px-0 pt-4 sm:px-4 sm:pt-6 lg:pt-8"
+      className="mx-auto max-w-7xl px-0 pt-2 sm:px-4 sm:pt-4 lg:pt-6"
     >
       <Carousel
         setApi={setApi}
