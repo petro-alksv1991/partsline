@@ -12,16 +12,16 @@ import { cn } from "@/lib/utils";
 
 const BANNERS = [
   {
-    src: "/images/banners/baner_1.jpeg",
+    src: "/images/banners/baner_1.jpg",
     alt: "Promotion Partsline 1",
-    width: 1536,
-    height: 768,
+    width: 1280,
+    height: 720,
   },
   {
     src: "/images/banners/baner_2.jpeg",
     alt: "Promotion Partsline 2",
     width: 1536,
-    height: 819,
+    height: 768,
   },
   {
     src: "/images/banners/baner_3.jpeg",
@@ -37,7 +37,7 @@ const BANNERS = [
   },
 ] as const;
 
-const AUTOPLAY_INTERVAL_MS = 8_000;
+const AUTOPLAY_INTERVAL_MS = 10_000;
 
 export function BannerCarousel() {
   const [api, setApi] = useState<CarouselApi>();
@@ -73,7 +73,7 @@ export function BannerCarousel() {
   return (
     <section
       aria-label="Promotions"
-      className="mx-auto max-w-7xl px-0 pt-4 sm:px-4 sm:pt-6 lg:pt-8"
+      className="mx-auto max-w-7xl px-0 pt-2 sm:px-4 sm:pt-4 lg:pt-6"
     >
       <Carousel
         setApi={setApi}

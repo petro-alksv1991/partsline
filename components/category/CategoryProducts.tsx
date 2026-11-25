@@ -550,7 +550,7 @@ export default function CategoryProducts({
 
                     <div className="relative z-20 flex w-[min(11.5rem,46%)] max-w-[46%] shrink-0 flex-col items-start gap-1.5 overflow-hidden md:z-auto md:w-54 md:max-w-none">
                       <div className="text-lg font-bold leading-none text-gray-900 md:text-2xl">
-                        {p.price.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} euro
+                        {p.price.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €
                       </div>
 
                       {(p.quantityStock > 0 || p.quantityStore > 0) && (

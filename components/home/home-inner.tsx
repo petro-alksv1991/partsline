@@ -6,6 +6,7 @@ import { Package } from "lucide-react";
 import { BRANDS } from "@/components/common/Brands";
 import { VehicleSearchWidget } from "@/components/search/VehicleSearchForms";
 import { BannerCarousel } from "@/components/home/banner-carousel";
+import { CategoryShortcuts } from "@/components/home/category-shortcuts";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 applyGoogleTranslateFix();
 
@@ -34,6 +35,7 @@ type Props = {
 export function HomeInner({ cats, contact }: Props) {
   return (
     <div className="min-h-screen bg-white text-gray-900">
+      <CategoryShortcuts />
       <BannerCarousel />
 
       <section className="max-w-7xl mx-auto px-4 py-8">
@@ -83,7 +85,7 @@ export function HomeInner({ cats, contact }: Props) {
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 pb-12">
+      <section id="toutes-les-pieces" className="max-w-7xl mx-auto px-4 pb-12">
         <h2 className="text-2xl md:text-3xl font-semibold">
           Toutes nos pièces auto, pièces détachées
         </h2>

@@ -29,13 +29,6 @@ export default async function PrendreRendezVousPage() {
 
         <div className="mt-4 flex flex-col gap-4 sm:gap-6">
           <div className="flex flex-col items-center gap-3 text-center sm:gap-4">
-            <Image
-              src="/images/garage/AUTO_CLUB_FR_logo.png"
-              alt="Auto Club FR"
-              width={360}
-              height={108}
-              className="h-16 w-auto max-w-[min(100%,280px)] object-contain sm:h-28 sm:max-w-[min(100%,360px)]"
-            />
             <div className="flex flex-col gap-1 sm:gap-2">
               <h1 className="text-lg font-bold text-gray-900 sm:text-xl">Prendre rendez-vous</h1>
               <p className="px-1 text-sm leading-relaxed text-gray-700">
