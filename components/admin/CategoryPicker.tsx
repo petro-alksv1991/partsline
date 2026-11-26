@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Select,
   SelectContent,
@@ -54,14 +54,13 @@ export default function CategoryPicker({
     return Object.fromEntries(subs.map((s) => [String(s.id), s.name]));
   }, [subs]);
 
-  const firstRender = useRef(true);
-  useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
+  function handleParentChange(val: string | null) {
+    const next = val ? Number(val) : '';
+    if (next !== parentId) {
+      setSubId('');
     }
-    setSubId('');
-  }, [parentId]);
+    setParentId(next);
+  }
 
   const finalCategoryId = (subId || parentId || '') as number | '';
 
@@ -78,7 +77,7 @@ export default function CategoryPicker({
           <Select
             items={parentItems}
             value={parentId !== '' ? String(parentId) : null}
-            onValueChange={(val) => setParentId(val ? Number(val) : '')}
+            onValueChange={handleParentChange}
           >
             <SelectTrigger className="w-full">
               <SelectValue placeholder="— Оберіть категорію —" />
