@@ -56,8 +56,8 @@ model Product {
   repairOrderParts RepairOrderPart[]
   productSaleItems ProductSaleItem[]
   crossCodes       ProductCrossCode[]
-  /// Сторони встановлення. Порожній масив, якщо нічого не обрано.
-  sides            ProductSide[]      @default([])
+  /// Сторона встановлення. Порожнє, якщо не обрано.
+  side             ProductSide?
 }
 
 /// Сторона встановлення запчастини.

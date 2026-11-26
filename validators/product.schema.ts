@@ -13,7 +13,7 @@ export const productSchema = z.object({
   quantityStock: z.coerce.number().min(0, "Не може бути від'ємним").default(0),
   crossCode: z.string().optional(),
   description: z.string().optional(),
-  sides: z.array(z.enum(PRODUCT_SIDE_VALUES)).default([]),
+  side: z.enum(PRODUCT_SIDE_VALUES).nullable().default(null),
   categoryId: z
     .number({ error: "Оберіть категорію" })
     .positive("Оберіть категорію"),

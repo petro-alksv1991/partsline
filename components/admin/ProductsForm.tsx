@@ -43,11 +43,10 @@ const formats = ["bold", "italic", "underline", "strike", "list", "indent"];
 const selectedSideClass =
   "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground hover:aria-pressed:border-primary hover:aria-pressed:bg-primary hover:aria-pressed:text-primary-foreground";
 
-function initialSides(product: { sides?: string[] } | null): ProductSideValue[] {
-  if (!product?.sides?.length) return [];
-  return product.sides.filter((side): side is ProductSideValue =>
-    PRODUCT_SIDES.some((item) => item.value === side),
-  );
+function initialSide(product: { side?: string | null } | null): ProductSideValue | null {
+  const side = product?.side;
+  if (!side) return null;
+  return PRODUCT_SIDES.find((item) => item.value === side)?.value ?? null;
 }
 
 function pastedCrossCodeNeedsTemplate(text: string): boolean {
@@ -110,7 +109,7 @@ export default function ProductsForm({
       quantityStock: product?.quantityStock ?? 0,
       crossCode: canonicalizeCrossCodeText(product?.crossCode ?? ""),
       description: product?.description ?? "",
-      sides: initialSides(product),
+      side: initialSide(product),
       categoryId: initialCategoryId ?? undefined,
     },
   });
@@ -246,9 +245,7 @@ export default function ProductsForm({
     formData.set("categoryId", String(data.categoryId));
     formData.set("quantityStore", String(data.quantityStore ?? 0));
     formData.set("quantityStock", String(data.quantityStock ?? 0));
-    for (const side of data.sides) {
-      formData.append("sides", side);
-    }
+    formData.set("side", data.side ?? "");
 
     startTransition(async () => {
       const result = await runAdminAction(() =>
@@ -374,19 +371,16 @@ export default function ProductsForm({
           <Field>
             <FieldTitle id="product-sides-label">Сторона</FieldTitle>
             <Controller
-              name="sides"
+              name="side"
               control={control}
               render={({ field }) => (
                 <ToggleGroup
-                  multiple
                   variant="outline"
                   spacing={2}
                   aria-labelledby="product-sides-label"
-                  value={field.value}
+                  value={field.value ? [field.value] : []}
                   onValueChange={(value) => {
-                    const next = value.filter((item): item is ProductSideValue =>
-                      PRODUCT_SIDES.some((side) => side.value === item),
-                    );
+                    const next = PRODUCT_SIDES.find((side) => side.value === value[0])?.value ?? null;
                     field.onChange(next);
                   }}
                   className="w-full flex-wrap"

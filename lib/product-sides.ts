@@ -29,16 +29,11 @@ export const PRODUCT_SIDES = PRODUCT_SIDE_VALUES.map((value) => ({
 
 const PRODUCT_SIDE_SET = new Set<string>(PRODUCT_SIDE_VALUES);
 
-export function parseProductSides(values: FormDataEntryValue[]): ProductSideValue[] | null {
-  const sides: ProductSideValue[] = [];
-
-  for (const raw of values) {
-    const value = String(raw);
-    if (!PRODUCT_SIDE_SET.has(value)) return null;
-    if (!sides.includes(value as ProductSideValue)) {
-      sides.push(value as ProductSideValue);
-    }
-  }
-
-  return sides;
+export function parseProductSide(
+  raw: FormDataEntryValue | null,
+): { side: ProductSideValue | null } | null {
+  if (raw == null || String(raw).trim() === "") return { side: null };
+  const value = String(raw);
+  if (!PRODUCT_SIDE_SET.has(value)) return null;
+  return { side: value as ProductSideValue };
 }

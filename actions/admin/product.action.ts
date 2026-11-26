@@ -8,7 +8,7 @@ import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 import { planCrossCodeUpdate, serializeCrossCodes, toCrossCodeRecords } from "@/lib/cross-codes";
-import { parseProductSides } from "@/lib/product-sides";
+import { parseProductSide } from "@/lib/product-sides";
 
 const schema = z.object({
   title: z.string({ message: "Поле обовязкове назва" }).trim(),
@@ -80,7 +80,7 @@ export async function createProduct(
   const description = String(formData.get("description") ?? "").trim() || null;
   const categoryId = Number(formData.get("categoryId") ?? 0);
   const skuInput = String(formData.get("sku") ?? "").trim();
-  const sides = parseProductSides(formData.getAll("sides"));
+  const parsedSide = parseProductSide(formData.get("side"));
   const sku = skuInput || code || `SKU-${Date.now()}`;
   const rawSlug = String(formData.get("slug") ?? "").trim() || title;
   const slug = slugForProduct(rawSlug);
@@ -97,8 +97,8 @@ export async function createProduct(
     return StatusAction.error(error);
   }
 
-  if (!sides) {
-    log.error({ params: { title, categoryId } }, 'Invalid product sides');
+  if (!parsedSide) {
+    log.error({ params: { title, categoryId } }, 'Invalid product side');
     return StatusAction.error("Некоректна сторона");
   }
 
@@ -118,7 +118,7 @@ export async function createProduct(
         longDescription,
         categoryId,
         slug,
-        sides,
+        side: parsedSide.side,
         images: {
           createMany: {
             data: urlsConvert,
@@ -155,7 +155,7 @@ export async function updateProduct(
   const description = String(formData.get("description") ?? "").trim() || null;
   const categoryId = Number(formData.get("categoryId") ?? 0);
   const skuInput = String(formData.get("sku") ?? "").trim();
-  const sides = parseProductSides(formData.getAll("sides"));
+  const parsedSide = parseProductSide(formData.get("side"));
   const slugInput = String(formData.get("slug") ?? "").trim();
   const priceNum = Number(priceRaw);
 
@@ -169,8 +169,8 @@ export async function updateProduct(
     return StatusAction.error(error);
   }
 
-  if (!sides) {
-    log.error({ params: { productId: product.id, title } }, 'Invalid product sides');
+  if (!parsedSide) {
+    log.error({ params: { productId: product.id, title } }, 'Invalid product side');
     return StatusAction.error("Некоректна сторона");
   }
 
@@ -204,7 +204,7 @@ export async function updateProduct(
         longDescription,
         categoryId,
         slug,
-        sides,
+        side: parsedSide.side,
         images: {
           deleteMany: {},
           createMany: {
