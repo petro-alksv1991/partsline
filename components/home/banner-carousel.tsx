@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import {
   Carousel,
@@ -9,6 +11,10 @@ import {
   type CarouselApi,
 } from "@/components/ui/carousel";
 import { cn } from "@/lib/utils";
+
+const ACCOUNT_APPOINTMENT_HREF = "/account/make-appointment";
+const GUEST_APPOINTMENT_HREF = "/prendre-rendez-vous";
+const APPOINTMENT_BANNER_SRC = "/images/banners/baner_1.jpg";
 
 const BANNERS = [
   {
@@ -40,6 +46,9 @@ const BANNERS = [
 const AUTOPLAY_INTERVAL_MS = 10_000;
 
 export function BannerCarousel() {
+  const { status } = useSession();
+  const appointmentHref =
+    status === "authenticated" ? ACCOUNT_APPOINTMENT_HREF : GUEST_APPOINTMENT_HREF;
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
 
@@ -81,8 +90,8 @@ export function BannerCarousel() {
         className="aspect-2/1 w-full overflow-hidden rounded-none sm:rounded-xl lg:aspect-auto lg:h-[500px] lg:rounded-2xl"
       >
         <CarouselContent className="ml-0 h-full">
-          {BANNERS.map((banner, index) => (
-            <CarouselItem key={banner.src} className="h-full pl-0">
+          {BANNERS.map((banner, index) => {
+            const image = (
               <Image
                 src={banner.src}
                 alt={banner.alt}
@@ -92,8 +101,24 @@ export function BannerCarousel() {
                 sizes="100vw"
                 className="h-full w-full object-fill lg:h-[500px]"
               />
-            </CarouselItem>
-          ))}
+            );
+
+            return (
+              <CarouselItem key={banner.src} className="h-full pl-0">
+                {banner.src === APPOINTMENT_BANNER_SRC ? (
+                  <Link
+                    href={appointmentHref}
+                    aria-label="Prendre rendez-vous"
+                    className="block h-full cursor-pointer"
+                  >
+                    {image}
+                  </Link>
+                ) : (
+                  image
+                )}
+              </CarouselItem>
+            );
+          })}
         </CarouselContent>
       </Carousel>
 
