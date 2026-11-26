@@ -7,6 +7,7 @@ import { useVehicle } from '@/context/VehicleContext';
 import AddToCartButton from '@/components/cart/AddToCartButton';
 import AddToCartWithQty from '@/components/cart/AddToCartWithQty';
 import InStock from '@/components/category/InStock';
+import ProductSideIcon from '@/components/product/ProductSideIcon';
 import {
   createManufacturerMatcher,
   type ManufacturerMark,
@@ -32,6 +33,7 @@ interface ProductDTO {
   price:         number;
   quantityStore: number;
   quantityStock: number;
+  side:          string | null;
   images:        { url: string }[];
   brand:         string | null;
   compatibilityUncertain?: boolean; // score=0 : OEM lié au véhicule mais famille moteur différente
@@ -571,19 +573,22 @@ export default function CategoryProducts({
                         </div>
                       )}
 
-                      <AddToCartButton
-                        iconOnly
-                        variant="orange"
-                        label="Ajouter au panier"
-                        className="mt-0.5 md:hidden"
-                        icon={<ShoppingCart className="size-5" />}
-                        product={cartProduct}
-                      />
-                      <div className="hidden w-full md:block">
+                      <div className="mt-0.5 flex items-center gap-2 md:hidden">
+                        <ProductSideIcon side={p.side} className="h-9" />
+                        <AddToCartButton
+                          iconOnly
+                          variant="orange"
+                          label="Ajouter au panier"
+                          icon={<ShoppingCart className="size-5" />}
+                          product={cartProduct}
+                        />
+                      </div>
+                      <div className="hidden w-full flex-col items-start gap-1.5 md:flex">
+                        <ProductSideIcon side={p.side} className="h-11" />
                         <AddToCartWithQty
                           hideQty
                           variant="orange"
-                          className="mt-0.5 whitespace-nowrap text-xs md:text-sm"
+                          className="whitespace-nowrap text-xs md:text-sm"
                           icon={<ShoppingCart className="size-3.5 md:size-4" />}
                           product={cartProduct}
                         />

@@ -25,6 +25,7 @@ const PRODUCT_SELECT = {
   price:         true,
   quantityStore: true,
   quantityStock: true,
+  side:          true,
   images: { select: { url: true }, take: 1, orderBy: { position: 'asc' as const } },
 } as const;
 
@@ -273,6 +274,7 @@ function toDTO(
     description: string | null; price: unknown;
     quantityStore: number; quantityStock: number;
     images: { url: string }[];
+    side: string | null;
   },
   discountPct: number,
   role: Role,
@@ -286,6 +288,7 @@ function toDTO(
     price:         PriceUtils.getPrice(p.price, discountPct, role),
     quantityStore: p.quantityStore,
     quantityStock: p.quantityStock,
+    side:          p.side,
     images:        p.images.map(i => ({ url: i.url })),
     brand:         extractProductBrand(p.title),
   };

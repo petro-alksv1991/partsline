@@ -22,12 +22,32 @@ export const PRODUCT_SIDE_LABELS: Record<ProductSideValue, string> = {
   RIGHT: "Правий",
 };
 
+export const PRODUCT_SIDE_LABELS_FR: Record<ProductSideValue, string> = {
+  FRONT_LEFT: "Avant gauche",
+  FRONT_RIGHT: "Avant droit",
+  REAR_LEFT: "Arrière gauche",
+  REAR_RIGHT: "Arrière droit",
+  REAR: "Arrière",
+  FRONT: "Avant",
+  LEFT: "Gauche",
+  RIGHT: "Droit",
+};
+
 export const PRODUCT_SIDES = PRODUCT_SIDE_VALUES.map((value) => ({
   value,
   label: PRODUCT_SIDE_LABELS[value],
 }));
 
 const PRODUCT_SIDE_SET = new Set<string>(PRODUCT_SIDE_VALUES);
+
+export function isProductSide(value: string | null | undefined): value is ProductSideValue {
+  return !!value && PRODUCT_SIDE_SET.has(value);
+}
+
+export function productSideImage(side: string | null | undefined): string | null {
+  if (!isProductSide(side)) return null;
+  return `/images/parties/${side}.png`;
+}
 
 export function parseProductSide(
   raw: FormDataEntryValue | null,

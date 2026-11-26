@@ -7,6 +7,7 @@ import { PriceUtils } from "@/utils/common/price.utils";
 import { getUserRoleFromSession } from "@/actions/user.action";
 import { getDiscountPercent } from "@/actions/discount.action";
 import GalleryOverview from "@/components/product/GalleryOverview";
+import ProductSideIcon from "@/components/product/ProductSideIcon";
 import Gallery from "@/components/product/Gallery";
 import ProductAccordion from "@/components/product/ProductAccordion";
 import ProductPurchase from "@/components/product/ProductPurchase";
@@ -182,6 +183,7 @@ export default async function ProductPage(
             <h1 className="text-2xl font-semibold md:text-3xl">
               {product.title}
             </h1>
+            <ProductSideIcon side={product.side} className="h-14 md:h-16" />
             {sku && (
               <div className="flex items-center gap-1 text-sm text-muted-foreground">
                 <span>
