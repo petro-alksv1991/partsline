@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, useEffect, useRef } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -10,15 +10,17 @@ import { toast } from "sonner";
 import ProductImageField from "@/components/admin/ProductImageField";
 import CategoryPicker from "@/components/admin/CategoryPicker";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel, FieldDescription, FieldError, FieldGroup } from "@/components/ui/field";
+import { Field, FieldLabel, FieldDescription, FieldError, FieldGroup, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Spinner } from "@/components/ui/spinner";
 import { applyGoogleTranslateFix } from "@/utils/common/apply-google-translate";
 import { Status } from "@/utils/common/status-action.utils";
 import { runAdminAction } from "@/utils/admin/admin-action.client";
 import { productSchema, type ProductFormValues, type ProductFormInput } from "@/validators/product.schema";
 import { canonicalizeCrossCodeText } from "@/lib/cross-codes";
+import { PRODUCT_SIDES, type ProductSideValue } from "@/lib/product-sides";
 
 const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
 
@@ -37,6 +39,16 @@ const modules = {
   ],
 };
 const formats = ["bold", "italic", "underline", "strike", "list", "indent"];
+
+const selectedSideClass =
+  "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground hover:aria-pressed:border-primary hover:aria-pressed:bg-primary hover:aria-pressed:text-primary-foreground";
+
+function initialSides(product: { sides?: string[] } | null): ProductSideValue[] {
+  if (!product?.sides?.length) return [];
+  return product.sides.filter((side): side is ProductSideValue =>
+    PRODUCT_SIDES.some((item) => item.value === side),
+  );
+}
 
 function pastedCrossCodeNeedsTemplate(text: string): boolean {
   return /[,;:\n\r]|\s+[-–—]\s+/.test(text);
@@ -84,6 +96,7 @@ export default function ProductsForm({
     handleSubmit,
     setValue,
     watch,
+    control,
     formState: { errors },
   } = useForm<ProductFormInput, unknown, ProductFormValues>({
     resolver: zodResolver(productSchema),
@@ -97,6 +110,7 @@ export default function ProductsForm({
       quantityStock: product?.quantityStock ?? 0,
       crossCode: canonicalizeCrossCodeText(product?.crossCode ?? ""),
       description: product?.description ?? "",
+      sides: initialSides(product),
       categoryId: initialCategoryId ?? undefined,
     },
   });
@@ -232,6 +246,9 @@ export default function ProductsForm({
     formData.set("categoryId", String(data.categoryId));
     formData.set("quantityStore", String(data.quantityStore ?? 0));
     formData.set("quantityStock", String(data.quantityStock ?? 0));
+    for (const side of data.sides) {
+      formData.append("sides", side);
+    }
 
     startTransition(async () => {
       const result = await runAdminAction(() =>
@@ -353,6 +370,41 @@ export default function ProductsForm({
               <FieldError>{errors.quantityStock?.message}</FieldError>
             </Field>
           </div>
+
+          <Field>
+            <FieldTitle id="product-sides-label">Сторона</FieldTitle>
+            <Controller
+              name="sides"
+              control={control}
+              render={({ field }) => (
+                <ToggleGroup
+                  multiple
+                  variant="outline"
+                  spacing={2}
+                  aria-labelledby="product-sides-label"
+                  value={field.value}
+                  onValueChange={(value) => {
+                    const next = value.filter((item): item is ProductSideValue =>
+                      PRODUCT_SIDES.some((side) => side.value === item),
+                    );
+                    field.onChange(next);
+                  }}
+                  className="w-full flex-wrap"
+                >
+                  {PRODUCT_SIDES.map((side) => (
+                    <ToggleGroupItem
+                      key={side.value}
+                      value={side.value}
+                      aria-label={side.label}
+                      className={selectedSideClass}
+                    >
+                      {side.label}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              )}
+            />
+          </Field>
 
           <Field>
             <FieldLabel>Зображення</FieldLabel>

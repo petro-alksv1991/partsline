@@ -56,6 +56,20 @@ model Product {
   repairOrderParts RepairOrderPart[]
   productSaleItems ProductSaleItem[]
   crossCodes       ProductCrossCode[]
+  /// Сторони встановлення. Порожній масив, якщо нічого не обрано.
+  sides            ProductSide[]      @default([])
+}
+
+/// Сторона встановлення запчастини.
+enum ProductSide {
+  FRONT_LEFT
+  FRONT_RIGHT
+  REAR_LEFT
+  REAR_RIGHT
+  REAR
+  FRONT
+  LEFT
+  RIGHT
 }
 
 /// One OE / cross reference, stored as in the old Product.crossCode field.
