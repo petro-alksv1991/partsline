@@ -474,7 +474,7 @@ export default function CategoryProducts({
                 : "Aucun article dans cette catégorie."}
             </div>
           ) : (
-            <div className="mt-4 divide-y divide-gray-200 border-y border-gray-200">
+            <div className="mt-4 flex flex-col gap-3 md:gap-0 md:divide-y md:divide-gray-200 md:border-y md:border-gray-200">
               {sortedProducts.map((p, index) => {
                 const cartProduct = {
                   id:          String(p.id),
@@ -484,40 +484,116 @@ export default function CategoryProducts({
                   description: p.description ?? undefined,
                   quantity:    p.quantityStore,
                 };
+                const priceLabel = p.price.toLocaleString('fr-FR', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                });
                 return (
                 <article
                   key={p.id}
-                  className="relative py-4 md:py-5 md:hover:bg-gray-50/80"
+                  className="relative rounded-2xl border border-gray-200 bg-white p-3 shadow-sm md:rounded-none md:border-0 md:bg-transparent md:p-0 md:py-5 md:shadow-none md:hover:bg-gray-50/80"
                 >
-                  <Link
-                    href={`/product/${p.slug}`}
-                    className="absolute inset-0 z-10 md:hidden"
-                    aria-hidden="true"
-                    tabIndex={-1}
-                  />
-                  <div className="flex items-start gap-3 md:gap-6">
-                    <div className="flex w-24 shrink-0 flex-col gap-2 md:w-36">
+                  <div className="flex items-center gap-3 md:hidden">
+                    <div className="relative h-28 w-[5.25rem] shrink-0 overflow-hidden">
+                      {p.images.length > 0 ? (
+                        <Image
+                          src={p.images[0].url}
+                          alt=""
+                          fill
+                          sizes="84px"
+                          className="object-contain"
+                          priority={index === 0}
+                        />
+                      ) : (
+                        <span className="absolute inset-0 flex items-center justify-center text-center text-[10px] text-gray-400">
+                          Photo indisponible
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={`/product/${p.slug}`}
+                        className="after:absolute after:inset-0 hover:underline"
+                      >
+                        <h3 className="text-base font-bold leading-snug text-gray-900">
+                          {p.title}
+                        </h3>
+                      </Link>
+                      {p.compatibilityUncertain && (
+                        <span
+                          title="Vérifiez la référence avant de commander — contactez-nous en cas de doute."
+                          className="relative z-20 mt-1 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-amber-200"
+                        >
+                          À confirmer avant achat
+                        </span>
+                      )}
+                      {p.description && (
+                        <p className="mt-1 line-clamp-3 text-sm leading-5 text-gray-600 wrap-break-word">
+                          {p.description}
+                        </p>
+                      )}
+                      <ProductSideIcon side={p.side} labeled className="h-11" />
+
+                      <div className="mt-2.5 flex items-center justify-between gap-2">
+                        <div className="text-xl font-bold leading-none tracking-tight text-gray-900">
+                          {priceLabel} €
+                        </div>
+                        <div className="relative z-20">
+                          <AddToCartButton
+                            iconOnly
+                            variant="orange"
+                            label="Ajouter au panier"
+                            icon={<ShoppingCart className="size-5" />}
+                            product={cartProduct}
+                          />
+                        </div>
+                      </div>
+
+                      {(p.quantityStock > 0 || p.quantityStore > 0) && (
+                        <InStock
+                          layout="row"
+                          className="mt-1.5"
+                          quantityStock={p.quantityStock}
+                          quantityStore={p.quantityStore}
+                        />
+                      )}
+                      {p.quantityStore === 0 && p.quantityStock === 0 && (
+                        <div className="mt-1.5 flex flex-col items-start gap-1">
+                          <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-1 text-sm text-red-800">
+                            Fabriqué sur commande.
+                          </span>
+                          <span className="px-0.5 text-sm text-red-800">
+                            Livraison sous 5 à 10 jours.
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="hidden items-start gap-6 md:flex">
+                    <div className="flex w-36 shrink-0 flex-col gap-2">
                       <ManufacturerLogo
                         title={p.title}
                         description={p.description}
                         findManufacturer={findManufacturer}
-                        className="h-12 md:h-14"
+                        className="h-14"
                       />
                       <Link
                         href={`/product/${p.slug}`}
-                        className="relative size-20 overflow-hidden bg-white md:size-28"
+                        className="relative size-28 overflow-hidden bg-white"
                       >
                         {p.images.length > 0 ? (
                           <Image
                             src={p.images[0].url}
                             alt={p.title}
                             fill
-                            sizes="(min-width: 768px) 112px, 80px"
+                            sizes="112px"
                             className="object-contain"
                             priority={index === 0}
                           />
                         ) : (
-                          <span className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-400 md:text-xs">
+                          <span className="absolute inset-0 flex items-center justify-center text-xs text-gray-400">
                             Photo indisponible
                           </span>
                         )}
@@ -526,12 +602,12 @@ export default function CategoryProducts({
 
                     <div className="min-w-0 flex-1">
                       {p.code && (
-                        <div className="text-xs text-gray-500 md:text-sm">
+                        <div className="text-sm text-gray-500">
                           Code: <span className="font-medium text-gray-800">{p.code}</span>
                         </div>
                       )}
                       <Link href={`/product/${p.slug}`} className="hover:underline">
-                        <h3 className="mt-0.5 text-sm font-bold leading-snug text-gray-900 md:text-base">
+                        <h3 className="mt-0.5 text-base font-bold leading-snug text-gray-900">
                           {p.title}
                         </h3>
                       </Link>
@@ -544,15 +620,15 @@ export default function CategoryProducts({
                         </span>
                       )}
                       {p.description && (
-                        <p className="mt-1 text-xs leading-5 text-gray-600 line-clamp-2 wrap-break-word md:mt-1.5 md:text-sm md:line-clamp-3">
+                        <p className="mt-1.5 line-clamp-3 text-sm leading-5 text-gray-600 wrap-break-word">
                           {p.description}
                         </p>
                       )}
-                      <ProductSideIcon side={p.side} labeled className="h-9 md:h-11" />
+                      <ProductSideIcon side={p.side} labeled className="h-11" />
                     </div>
 
-                    <div className="relative z-20 flex w-[min(11.5rem,46%)] max-w-[46%] shrink-0 flex-col items-start gap-1.5 overflow-hidden md:z-auto md:w-54 md:max-w-none">
-                      <div className="text-lg font-bold leading-none text-gray-900 md:text-2xl">
+                    <div className="flex w-54 shrink-0 flex-col items-start gap-1.5">
+                      <div className="text-2xl font-bold leading-none text-gray-900">
                         {p.price.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €
                       </div>
 
@@ -574,24 +650,13 @@ export default function CategoryProducts({
                         </div>
                       )}
 
-                      <div className="mt-0.5 flex items-center gap-2 md:hidden">
-                        <AddToCartButton
-                          iconOnly
-                          variant="orange"
-                          label="Ajouter au panier"
-                          icon={<ShoppingCart className="size-5" />}
-                          product={cartProduct}
-                        />
-                      </div>
-                      <div className="hidden w-full flex-col items-start gap-1.5 md:flex">
-                        <AddToCartWithQty
-                          hideQty
-                          variant="orange"
-                          className="whitespace-nowrap text-xs md:text-sm"
-                          icon={<ShoppingCart className="size-3.5 md:size-4" />}
-                          product={cartProduct}
-                        />
-                      </div>
+                      <AddToCartWithQty
+                        hideQty
+                        variant="orange"
+                        className="whitespace-nowrap text-sm"
+                        icon={<ShoppingCart className="size-4" />}
+                        product={cartProduct}
+                      />
                     </div>
                   </div>
                 </article>

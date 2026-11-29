@@ -36,8 +36,8 @@ export default function ProductSideIcon({
     <div className="mt-1.5 flex items-center gap-2">
       {image}
       <div className="flex min-w-0 flex-col leading-tight">
-        <span className="text-[11px] text-gray-500 md:text-xs">Côté</span>
-        <span className="text-xs font-medium text-gray-900 md:text-sm">{label}</span>
+        <span className="text-sm text-gray-500 md:text-xs">Côté</span>
+        <span className="text-sm font-medium text-gray-900">{label}</span>
       </div>
     </div>
   );
