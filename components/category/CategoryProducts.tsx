@@ -548,6 +548,7 @@ export default function CategoryProducts({
                           {p.description}
                         </p>
                       )}
+                      <ProductSideIcon side={p.side} labeled className="h-9 md:h-11" />
                     </div>
 
                     <div className="relative z-20 flex w-[min(11.5rem,46%)] max-w-[46%] shrink-0 flex-col items-start gap-1.5 overflow-hidden md:z-auto md:w-54 md:max-w-none">
@@ -574,7 +575,6 @@ export default function CategoryProducts({
                       )}
 
                       <div className="mt-0.5 flex items-center gap-2 md:hidden">
-                        <ProductSideIcon side={p.side} className="h-9" />
                         <AddToCartButton
                           iconOnly
                           variant="orange"
@@ -584,7 +584,6 @@ export default function CategoryProducts({
                         />
                       </div>
                       <div className="hidden w-full flex-col items-start gap-1.5 md:flex">
-                        <ProductSideIcon side={p.side} className="h-11" />
                         <AddToCartWithQty
                           hideQty
                           variant="orange"
