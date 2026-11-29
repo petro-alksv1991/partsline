@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
@@ -36,9 +36,31 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
   const pathname = usePathname();
   const accountHref = status === 'authenticated' ? '/account' : '/login';
   const hasAppointmentNotification = useHasAppointmentNotification();
+  const lastScrollYRef = useRef(0);
+  const ignoreScrollRef = useRef(false);
+  const userScrollRef = useRef(false);
+  const releaseTimerRef = useRef(0);
+  const pinToTopRef = useRef<() => void>(() => {});
 
-  useEffect(() => {
+  // #page-scroll is the scroller, not the window. Next.js only resets window
+  // scroll, so a tap at the bottom of a long page keeps the footer in view
+  // while the next route loads and those jumps hide and show the search bar.
+  pinToTopRef.current = () => {
+    const scroller = document.getElementById('page-scroll');
+    ignoreScrollRef.current = true;
+    userScrollRef.current = false;
     setMobileSearchHidden(false);
+    if (scroller && scroller.scrollTop !== 0) scroller.scrollTo(0, 0);
+    lastScrollYRef.current = 0;
+    window.clearTimeout(releaseTimerRef.current);
+    releaseTimerRef.current = window.setTimeout(() => {
+      ignoreScrollRef.current = false;
+      lastScrollYRef.current = scroller?.scrollTop ?? 0;
+    }, 400);
+  };
+
+  useLayoutEffect(() => {
+    pinToTopRef.current();
   }, [pathname]);
 
   useEffect(() => {
@@ -46,27 +68,78 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
     if (!scroller) return;
 
     const mq = window.matchMedia(MOBILE_MQ);
-    let lastY = scroller.scrollTop;
+    lastScrollYRef.current = scroller.scrollTop;
     let ticking = false;
+    let idleTimer = 0;
+    let suppressUntil = 0;
+
+    const markUserScroll = () => {
+      userScrollRef.current = true;
+    };
+
+    const onClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const anchor = (event.target as Element | null)?.closest('a');
+      if (!anchor || anchor.hasAttribute('download')) return;
+      if (anchor.target && anchor.target !== '_self') return;
+      const href = anchor.getAttribute('href');
+      if (!href || href.startsWith('#')) return;
+
+      let url: URL;
+      try {
+        url = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+
+      pinToTopRef.current();
+    };
 
     const onScroll = () => {
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
         ticking = false;
-        if (!mq.matches) {
-          setMobileSearchHidden(false);
-          return;
-        }
-
         const y = scroller.scrollTop;
-        const delta = y - lastY;
-        lastY = y;
 
-        if (y < 16) {
-          setMobileSearchHidden(false);
+        if (ignoreScrollRef.current || performance.now() < suppressUntil) {
+          lastScrollYRef.current = y;
           return;
         }
+
+        if (!mq.matches || y < 16) {
+          setMobileSearchHidden(false);
+          lastScrollYRef.current = y;
+          return;
+        }
+
+        // Height changes while a route loads also move scrollTop. Only a
+        // real touch or wheel gesture should hide or show the search field.
+        if (!userScrollRef.current) {
+          lastScrollYRef.current = y;
+          return;
+        }
+
+        window.clearTimeout(idleTimer);
+        idleTimer = window.setTimeout(() => {
+          userScrollRef.current = false;
+          lastScrollYRef.current = scroller.scrollTop;
+        }, 180);
+
+        const delta = y - lastScrollYRef.current;
+        lastScrollYRef.current = y;
+
         const active = document.activeElement;
         if (
           active instanceof HTMLElement &&
@@ -75,8 +148,12 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
         ) {
           return;
         }
-        if (delta > 6) setMobileSearchHidden(true);
-        else if (delta < -6) setMobileSearchHidden(false);
+        if (Math.abs(delta) > 6) {
+          // The bar's own height animation moves the scroller. Ignore that
+          // bounce, otherwise hide and show chase each other.
+          suppressUntil = performance.now() + 240;
+          setMobileSearchHidden(delta > 0);
+        }
       });
     };
 
@@ -84,9 +161,17 @@ export default function Header({ categories }: { categories: SideMenuCategory[] 
       if (!mq.matches) setMobileSearchHidden(false);
     };
 
+    document.addEventListener('click', onClick, true);
+    scroller.addEventListener('wheel', markUserScroll, { passive: true });
+    scroller.addEventListener('touchmove', markUserScroll, { passive: true });
     scroller.addEventListener('scroll', onScroll, { passive: true });
     mq.addEventListener('change', onMqChange);
     return () => {
+      window.clearTimeout(idleTimer);
+      window.clearTimeout(releaseTimerRef.current);
+      document.removeEventListener('click', onClick, true);
+      scroller.removeEventListener('wheel', markUserScroll);
+      scroller.removeEventListener('touchmove', markUserScroll);
       scroller.removeEventListener('scroll', onScroll);
       mq.removeEventListener('change', onMqChange);
     };

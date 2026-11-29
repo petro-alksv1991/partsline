@@ -64,7 +64,7 @@ export default async function RootLayout({
         <Providers>
           <Header categories={categories} />
           <PrefillFromAccount />
-          <div id="page-scroll" className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain">
+          <div id="page-scroll" className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-y-contain [overflow-anchor:none]">
             <main className="flex-1">{children}</main>
             <footer className="border-t border-gray-200 bg-gray-50 text-gray-800">
             {/* верхній інфо-бар */}
