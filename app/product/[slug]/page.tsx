@@ -183,7 +183,6 @@ export default async function ProductPage(
             <h1 className="text-2xl font-semibold md:text-3xl">
               {product.title}
             </h1>
-            <ProductSideIcon side={product.side} className="h-14 md:h-16" />
             {sku && (
               <div className="flex items-center gap-1 text-sm text-muted-foreground">
                 <span>
@@ -192,6 +191,7 @@ export default async function ProductPage(
                 <CopySkuButton value={sku} />
               </div>
             )}
+            <ProductSideIcon side={product.side} labeled className="h-14 md:h-16" />
           </div>
 
           {product.quantityStore === 0 && product.quantityStock === 0 && (
