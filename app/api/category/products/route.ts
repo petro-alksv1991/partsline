@@ -8,6 +8,12 @@ import { PAGE_SIZE } from '@/utils/app-constants';
 import { markerCodeNorms } from '@/lib/cross-codes';
 import { isUniversalCategory } from '@/lib/matching/universal';
 import { readVehicleOemSet } from '@/lib/matching/vehicle-oem-cache';
+import {
+  filterProductIds,
+  loadCategoryAttributeFilters,
+  parseAttributeFilters,
+  withAttributeFilters,
+} from '@/lib/category-attribute-filters';
 
 export const runtime = 'nodejs';
 
@@ -41,6 +47,7 @@ export async function GET(req: NextRequest) {
     ...sp.getAll('codeNorm').flatMap((value) => value.split(',')),
   ];
   const codeNorms = markerCodeNorms(markerCodes);
+  const attributeFilters = parseAttributeFilters(sp.getAll('attr'));
 
   if (!slug) return NextResponse.json({ ok: false, error: 'slug requis' }, { status: 400 });
 
@@ -57,7 +64,7 @@ export async function GET(req: NextRequest) {
 
   // Маркер схеми: кожен кроскод нормалізується так само, як у товару, і шукається в ProductCrossCode.codeNorm.
   if (markerCodes.some((value) => value.trim())) {
-    const where = {
+    const baseWhere = {
       AND: [
         activeCategoryWhere,
         { OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }] },
@@ -66,7 +73,8 @@ export async function GET(req: NextRequest) {
           : { id: -1 },
       ],
     };
-    const [session, discount, totalCount, rows] = await Promise.all([
+    const where = withAttributeFilters(baseWhere, attributeFilters);
+    const [session, discount, totalCount, rows, filters] = await Promise.all([
       getServerSession(authOptions),
       prisma.discount.findFirst(),
       prisma.product.count({ where }),
@@ -77,6 +85,7 @@ export async function GET(req: NextRequest) {
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
       }),
+      loadCategoryAttributeFilters(baseWhere),
     ]);
     const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
     const discountPct = discount?.percent ?? 0;
@@ -87,6 +96,7 @@ export async function GET(req: NextRequest) {
       totalPages: Math.max(1, Math.ceil(totalCount / PAGE_SIZE)),
       currentPage: page,
       filtered: true,
+      filters,
     });
   }
 
@@ -102,6 +112,7 @@ export async function GET(req: NextRequest) {
         totalPages: 1,
         currentPage: page,
         filtered: true,
+        filters: [],
       });
     }
     if (oem.status === 'error') {
@@ -136,12 +147,22 @@ export async function GET(req: NextRequest) {
       : [];
     const matchedIds = new Set(crossRows.map(r => r.productId));
     const matched = allInCategory.filter(p => matchedIds.has(p.id));
+    const matchedProductIds = matched.map((product) => product.id);
+    const [filters, allowedIds] = await Promise.all([
+      matchedProductIds.length
+        ? loadCategoryAttributeFilters({ id: { in: matchedProductIds } })
+        : Promise.resolve([]),
+      filterProductIds(matchedProductIds, attributeFilters),
+    ]);
+    const filteredMatched = attributeFilters.length
+      ? matched.filter((product) => allowedIds.has(product.id))
+      : matched;
 
     const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
     const discountPct = discount?.percent ?? 0;
-    const totalCount = matched.length;
+    const totalCount = filteredMatched.length;
     const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-    const paged = matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const paged = filteredMatched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     return NextResponse.json({
       ok: true,
       products: paged.map(p => toDTO(p, discountPct, userRole)),
@@ -149,6 +170,7 @@ export async function GET(req: NextRequest) {
       totalPages,
       currentPage: page,
       filtered: true,
+      filters,
     });
   }
 
@@ -169,14 +191,15 @@ export async function GET(req: NextRequest) {
     price: { gt: 0 },
     OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
   };
-  const realWhere    = { AND: [activeCategoryWhere, realFilter] };
-  const phantomWhere = { AND: [activeCategoryWhere, phantomFilter] };
+  const realWhere    = withAttributeFilters({ AND: [activeCategoryWhere, realFilter] }, attributeFilters);
+  const phantomWhere = withAttributeFilters({ AND: [activeCategoryWhere, phantomFilter] }, attributeFilters);
 
-  const [session, discount, realCount, phantomCount] = await Promise.all([
+  const [session, discount, realCount, phantomCount, filters] = await Promise.all([
     getServerSession(authOptions),
     prisma.discount.findFirst(),
     prisma.product.count({ where: realWhere }),
     prisma.product.count({ where: phantomWhere }),
+    loadCategoryAttributeFilters(activeCategoryWhere),
   ]);
 
   const totalCount = realCount + phantomCount;
@@ -221,6 +244,7 @@ export async function GET(req: NextRequest) {
     totalPages:  Math.max(1, Math.ceil(totalCount / PAGE_SIZE)),
     currentPage: page,
     filtered:    true,
+    filters,
   });
 }
 

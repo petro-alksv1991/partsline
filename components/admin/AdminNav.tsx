@@ -46,6 +46,7 @@ const settingsItems = [
 const catalogItems = [
   { href: '/admin/categories', label: 'Категорії' },
   { href: '/admin/products', label: 'Товари' },
+  { href: '/admin/attributes', label: 'Фільтри' },
   { href: '/admin/invoice', label: 'Прихід' },
 ];
 
