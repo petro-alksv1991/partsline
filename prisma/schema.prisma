@@ -281,9 +281,16 @@ model Schedule {
   endDate      DateTime
   source       ScheduleSource  @default(ADMIN)
   seenByClient Boolean         @default(false)
+  // Момент підтвердження (адмін підтвердив заявку або сам створив запис).
+  // Нагадування за 24 год не йде, якщо між цим моментом і візитом менше доби.
+  acceptedAt        DateTime?
+  reminderSmsSentAt DateTime?
+  // false для записів, які вже були до SMS. Нові записи отримують true.
+  smsEnabled        Boolean  @default(true)
   serviceTypes ServiceType[]
 
   @@index([source])
+  @@index([status, startDate])
 }
 
 model RepairOrder {
