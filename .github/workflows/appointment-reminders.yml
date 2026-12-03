@@ -1,0 +1,57 @@
+name: Appointment reminder SMS
+
+on:
+  schedule:
+    # GitHub Actions cron is UTC and cannot set a timezone.
+    # 12:00 in France is 11:00 UTC in winter (CET, UTC+1) and 10:00 UTC in summer (CEST, UTC+2).
+    # The job sends only when Europe/Paris is 12:00–13:59, so one of these two slots
+    # is noon and the other is skipped. Hour 13 covers a late GitHub schedule.
+    - cron: '0 10 * * *'
+    - cron: '0 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send due appointment reminder SMS
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          LINKED_SET_CACHE_TOKEN: ${{ secrets.LINKED_SET_CACHE_TOKEN }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$LINKED_SET_CACHE_TOKEN" ]; then
+            echo "APP_URL and LINKED_SET_CACHE_TOKEN repository secrets are required"
+            exit 1
+          fi
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            paris_hour=$(TZ=Europe/Paris date +%H)
+            case "$paris_hour" in
+              12|13) ;;
+              *)
+                echo "Europe/Paris hour is ${paris_hour}, not 12:00. Skipping."
+                exit 0
+                ;;
+            esac
+          fi
+          response=$(curl -sS -w "\n%{http_code}" -X POST \
+            -H "x-cron-token: $LINKED_SET_CACHE_TOKEN" \
+            "${APP_URL%/}/api/appointment-reminders")
+          http_code=$(printf '%s\n' "$response" | tail -n1)
+          body=$(printf '%s\n' "$response" | sed '$d')
+          status=$(printf '%s\n' "$body" | jq -r '.ok // false')
+          sent=$(printf '%s\n' "$body" | jq -r '.sent // 0')
+
+          echo "status: $status"
+          echo "http: $http_code"
+          echo "sent: $sent"
+
+          if [ "$http_code" -ge 400 ] || [ "$status" != "true" ]; then
+            echo "Appointment reminder SMS failed"
+            printf '%s\n' "$body"
+            exit 1
+          fi
+
+          echo "Appointment reminder SMS completed. Sent: $sent"

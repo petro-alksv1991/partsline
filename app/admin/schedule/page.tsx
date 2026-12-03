@@ -183,6 +183,9 @@ export default function SchedulePage() {
           toast.error(result.message);
           return;
         }
+        if (result.message.includes('SMS не надіслано')) {
+          toast.warning(result.message);
+        }
         fetchEvents();
       });
     },
@@ -260,7 +263,11 @@ export default function SchedulePage() {
                 toast.error(result.message);
                 return;
               }
-              toast.success(result.message);
+              if (result.message.includes('SMS не надіслано')) {
+                toast.warning(result.message);
+              } else {
+                toast.success(result.message);
+              }
               fetchEvents();
             });
           }}
@@ -273,7 +280,11 @@ export default function SchedulePage() {
                 toast.error(result.message);
                 return;
               }
-              toast.success(result.message);
+              if (result.message.includes('SMS не надіслано')) {
+                toast.warning(result.message);
+              } else {
+                toast.success(result.message);
+              }
               fetchEvents();
             });
           }}
