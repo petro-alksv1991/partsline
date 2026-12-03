@@ -219,10 +219,6 @@ export default function CategoryProducts({
     router.push(categoryHref(1, next));
   }
 
-  function clearAttributeFilters() {
-    router.push(categoryHref(1, []));
-  }
-
   function clearAttribute(attributeSlug: string) {
     const prefix = `${attributeSlug}:`;
     const current = attributeKey ? attributeKey.split('\n') : [];
@@ -897,8 +893,7 @@ export default function CategoryProducts({
 
             </div>
 
-            {/* Кнопки підтвердження та скидання */}
-            <div className="px-5 pb-6 pt-3 border-t shrink-0 flex flex-col gap-2">
+            <div className="px-5 pb-6 pt-3 border-t shrink-0">
               <button
                 onClick={() => setMobileSortOpen(false)}
                 className="w-full py-3.5 rounded-xl text-white font-semibold text-sm"
@@ -906,14 +901,6 @@ export default function CategoryProducts({
               >
                 Valider
               </button>
-              {(brandFilters.length > 0 || attributeSelectionCount > 0) && (
-                <button
-                  onClick={() => { setBrandFilters([]); clearAttributeFilters(); }}
-                  className="w-full py-3 text-sm text-red-500 hover:text-red-700 border border-red-200 rounded-xl transition-colors"
-                >
-                  Réinitialiser les filtres
-                </button>
-              )}
             </div>
 
           </div>
