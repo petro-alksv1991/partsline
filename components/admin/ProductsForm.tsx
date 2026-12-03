@@ -21,6 +21,8 @@ import { runAdminAction } from "@/utils/admin/admin-action.client";
 import { productSchema, type ProductFormValues, type ProductFormInput } from "@/validators/product.schema";
 import { canonicalizeCrossCodeText } from "@/lib/cross-codes";
 import { PRODUCT_SIDES, type ProductSideValue } from "@/lib/product-sides";
+import ProductAttributesField from "@/components/admin/ProductAttributesField";
+import type { ProductAttributeSelection } from "@/types/product-attribute";
 
 const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
 
@@ -78,6 +80,9 @@ export default function ProductsForm({
     ? product.images.map((item: { url: string }) => item.url)
     : [];
   const [urls, setUrls] = useState<string[]>(initImages);
+  const [attributeSelections, setAttributeSelections] = useState<ProductAttributeSelection[]>(
+    Array.isArray(product?.attributes) ? product.attributes : [],
+  );
   const [longDescription, setLongDescription] = useState<string>(
     product?.longDescription ?? "",
   );
@@ -246,6 +251,7 @@ export default function ProductsForm({
     formData.set("quantityStore", String(data.quantityStore ?? 0));
     formData.set("quantityStock", String(data.quantityStock ?? 0));
     formData.set("side", data.side ?? "");
+    formData.set("attributes", JSON.stringify(attributeSelections));
 
     startTransition(async () => {
       const result = await runAdminAction(() =>
@@ -457,6 +463,8 @@ export default function ProductsForm({
             />
             <FieldError>{errors.categoryId?.message}</FieldError>
           </Field>
+
+          <ProductAttributesField value={attributeSelections} onChange={setAttributeSelections} />
 
           <Button
             type="submit"

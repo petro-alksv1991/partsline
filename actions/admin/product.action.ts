@@ -8,6 +8,7 @@ import { HandleError } from "@/utils/common/handle-error.utils";
 import logger from "@/lib/logger";
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth";
 import { planCrossCodeUpdate, serializeCrossCodes, toCrossCodeRecords } from "@/lib/cross-codes";
+import { parseProductAttributes, ProductAttributeError, writeProductAttributes } from "@/lib/product-attributes";
 import { parseProductSide } from "@/lib/product-sides";
 
 const schema = z.object({
@@ -47,6 +48,14 @@ export async function getProductById(id: number) {
       category: { include: { parent: true } },
       images: true,
       crossCodes: { orderBy: { id: "asc" } },
+      attributeAssignments: {
+        orderBy: [{ sort: "asc" }, { id: "asc" }],
+        select: {
+          attributeId: true,
+          visible: true,
+          selections: { select: { termId: true } },
+        },
+      },
     },
   });
 
@@ -54,11 +63,16 @@ export async function getProductById(id: number) {
     return product;
   }
 
-  const { crossCodes, ...rest } = product;
+  const { crossCodes, attributeAssignments, ...rest } = product;
   return {
     ...rest,
     price: product.price.toNumber(),
     crossCode: serializeCrossCodes(crossCodes),
+    attributes: attributeAssignments.map((assignment) => ({
+      attributeId: assignment.attributeId,
+      visible: assignment.visible,
+      termIds: assignment.selections.map((selection) => selection.termId),
+    })),
   };
 }
 
@@ -102,35 +116,45 @@ export async function createProduct(
     return StatusAction.error("Некоректна сторона");
   }
 
+  const parsedAttributes = parseProductAttributes(formData.get("attributes"));
+  if (parsedAttributes.ok === false) {
+    log.error({ error: parsedAttributes.error, params: { title, categoryId } }, 'Invalid product attributes');
+    return StatusAction.error(parsedAttributes.error);
+  }
+
   const quantityStoreParse = getQuantity(quantityStore);
   const quantityStockParse = getQuantity(quantityStock);
 
   try {
-    await prisma.product.create({
-      data: {
-        title,
-        sku,
-        price: toMoneyString(priceNum) as any,
-        quantityStock: quantityStockParse,
-        quantityStore: quantityStoreParse,
-        code,
-        description,
-        longDescription,
-        categoryId,
-        slug,
-        side: parsedSide.side,
-        images: {
-          createMany: {
-            data: urlsConvert,
+    await prisma.$transaction(async (tx) => {
+      const created = await tx.product.create({
+        data: {
+          title,
+          sku,
+          price: toMoneyString(priceNum) as any,
+          quantityStock: quantityStockParse,
+          quantityStore: quantityStoreParse,
+          code,
+          description,
+          longDescription,
+          categoryId,
+          slug,
+          side: parsedSide.side,
+          images: {
+            createMany: {
+              data: urlsConvert,
+            },
           },
+          crossCodes: { create: toCrossCodeRecords(crossCode) },
         },
-        crossCodes: { create: toCrossCodeRecords(crossCode) },
-      },
+        select: { id: true },
+      });
+      await writeProductAttributes(tx, created.id, parsedAttributes.value ?? []);
     });
     log.info({ result: { title, slug, categoryId } }, 'Product created');
     return StatusAction.success('Товар успішно створено');
   } catch (e) {
-    const message = HandleError.handlePrismaError(e).message;
+    const message = e instanceof ProductAttributeError ? e.message : HandleError.handlePrismaError(e).message;
     log.error({ error: message, params: { title, categoryId } }, 'Create product failed');
     return StatusAction.error(message);
   }
@@ -174,6 +198,12 @@ export async function updateProduct(
     return StatusAction.error("Некоректна сторона");
   }
 
+  const parsedAttributes = parseProductAttributes(formData.get("attributes"));
+  if (parsedAttributes.ok === false) {
+    log.error({ error: parsedAttributes.error, params: { productId: product.id, title } }, 'Invalid product attributes');
+    return StatusAction.error(parsedAttributes.error);
+  }
+
   const slug =
     (slugInput ? slugForProduct(slugInput) : slugForProduct(title)) ||
     product.slug;
@@ -191,37 +221,42 @@ export async function updateProduct(
     });
     const crossCodePlan = planCrossCodeUpdate(existingCrossCodes, crossCode);
 
-    await prisma.product.update({
-      where: { id: product.id },
-      data: {
-        title,
-        sku,
-        price: toMoneyString(priceNum) as any,
-        quantityStock: quantityStockParse,
-        quantityStore: quantityStoreParse,
-        code,
-        description,
-        longDescription,
-        categoryId,
-        slug,
-        side: parsedSide.side,
-        images: {
-          deleteMany: {},
-          createMany: {
-            data: urlsConvert,
+    await prisma.$transaction(async (tx) => {
+      await tx.product.update({
+        where: { id: product.id },
+        data: {
+          title,
+          sku,
+          price: toMoneyString(priceNum) as any,
+          quantityStock: quantityStockParse,
+          quantityStore: quantityStoreParse,
+          code,
+          description,
+          longDescription,
+          categoryId,
+          slug,
+          side: parsedSide.side,
+          images: {
+            deleteMany: {},
+            createMany: {
+              data: urlsConvert,
+            },
+          },
+          crossCodes: {
+            deleteMany: { id: { in: crossCodePlan.deleteIds } },
+            update: crossCodePlan.update.map(({ id, data }) => ({ where: { id }, data })),
+            create: crossCodePlan.create,
           },
         },
-        crossCodes: {
-          deleteMany: { id: { in: crossCodePlan.deleteIds } },
-          update: crossCodePlan.update.map(({ id, data }) => ({ where: { id }, data })),
-          create: crossCodePlan.create,
-        },
-      },
+      });
+      if (parsedAttributes.value !== null) {
+        await writeProductAttributes(tx, product.id, parsedAttributes.value);
+      }
     });
     log.info({ result: { productId: product.id, title, slug } }, 'Product updated');
     return StatusAction.success('Товар успішно оновлено');
   } catch (e) {
-    const message = HandleError.handlePrismaError(e).message;
+    const message = e instanceof ProductAttributeError ? e.message : HandleError.handlePrismaError(e).message;
     log.error({ error: message, params: { productId: product.id, title } }, 'Update product failed');
     return StatusAction.error(message);
   }

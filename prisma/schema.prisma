@@ -56,6 +56,8 @@ model Product {
   repairOrderParts RepairOrderPart[]
   productSaleItems ProductSaleItem[]
   crossCodes       ProductCrossCode[]
+  /// Значення фільтрів, обрані для товару.
+  attributeAssignments ProductAttributeAssignment[]
   /// Сторона встановлення. Порожнє, якщо не обрано.
   side             ProductSide?
 }
@@ -96,6 +98,64 @@ model ProductImage {
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   url       String
   position  Int     @default(0)
+}
+
+/// Глобальний фільтр каталогу. Як атрибут у WooCommerce: фільтр має список значень, товар обирає з них.
+model ProductAttribute {
+  id          Int                           @id @default(autoincrement())
+  name        String
+  slug        String                        @unique
+  sort        Int                           @default(0)
+  createdAt   DateTime                      @default(now())
+  updatedAt   DateTime                      @updatedAt
+  terms       ProductAttributeTerm[]
+  assignments ProductAttributeAssignment[]
+
+  @@index([name])
+}
+
+/// Значення фільтра, наприклад «Bosch» для фільтра «Бренд».
+model ProductAttributeTerm {
+  id          Int                         @id @default(autoincrement())
+  attributeId Int
+  attribute   ProductAttribute            @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  name        String
+  slug        String
+  sort        Int                         @default(0)
+  createdAt   DateTime                    @default(now())
+  updatedAt   DateTime                    @updatedAt
+  selections  ProductAttributeSelection[]
+
+  @@unique([attributeId, slug])
+  @@unique([attributeId, name])
+  @@index([attributeId, sort])
+}
+
+/// Фільтр, доданий до конкретного товару.
+model ProductAttributeAssignment {
+  id          Int                         @id @default(autoincrement())
+  productId   Int
+  product     Product                     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attributeId Int
+  attribute   ProductAttribute            @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  /// Показувати на сторінці товару.
+  visible     Boolean                     @default(true)
+  sort        Int                         @default(0)
+  selections  ProductAttributeSelection[]
+
+  @@unique([productId, attributeId])
+  @@index([attributeId])
+  @@index([productId])
+}
+
+model ProductAttributeSelection {
+  assignmentId Int
+  termId       Int
+  assignment   ProductAttributeAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  term         ProductAttributeTerm       @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@id([assignmentId, termId])
+  @@index([termId])
 }
 
 model OrderItem {

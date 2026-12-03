@@ -3,11 +3,19 @@
 import { useState, useEffect, useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useVehicle } from '@/context/VehicleContext';
 import AddToCartButton from '@/components/cart/AddToCartButton';
 import AddToCartWithQty from '@/components/cart/AddToCartWithQty';
 import InStock from '@/components/category/InStock';
+import {
+  attributeSelectionKey,
+  FilterSelect,
+  FilterSelectOption,
+  MobileFilterSelect,
+} from '@/components/category/CategoryAttributeFilters';
 import ProductSideIcon from '@/components/product/ProductSideIcon';
+import type { CategoryAttributeFilter } from '@/lib/category-attribute-filters';
 import {
   createManufacturerMatcher,
   type ManufacturerMark,
@@ -57,6 +65,7 @@ interface ApiResponse {
   totalPages:  number;
   currentPage: number;
   variants?:   BrakeVariant[]; // facette freinage (optionnelle)
+  filters?:    CategoryAttributeFilter[];
 }
 
 interface Subcategory {
@@ -118,20 +127,32 @@ export default function CategoryProducts({
     () => createManufacturerMatcher(manufacturers),
     [manufacturers],
   );
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { selectedVehicle, hydrated } = useVehicle();
+  const attributeKey = searchParams.getAll('attr').join('\n');
+  const selectedAttributes = useMemo(
+    () => new Set(attributeKey ? attributeKey.split('\n') : []),
+    [attributeKey],
+  );
   const [data, setData]         = useState<ApiResponse | null>(null);
   const [loading, setLoading]   = useState(true);
   const [error, setError]       = useState<string | null>(null);
   const [sortOrder,     setSortOrder]     = useState<'none' | 'asc' | 'desc'>('none');
   const [brandFilters,  setBrandFilters]  = useState<string[]>([]);
-  const [brandsOpen,       setBrandsOpen]       = useState(false);
+  const [mobileOpenFilter, setMobileOpenFilter] = useState<string | null>(null);
   const [mobileSortOpen,   setMobileSortOpen]   = useState(false);
-  const [desktopBrandsOpen, setDesktopBrandsOpen] = useState(false);
+  const [desktopFiltersVisible, setDesktopFiltersVisible] = useState(true);
+  const [openDesktopFilter, setOpenDesktopFilter] = useState<string | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<string | null>(null); // filtre variante freinage (serveur)
 
   const codeNormKey = codeNorms.join('\n');
 
-  useEffect(() => { setSelectedVariant(null); }, [sub, selectedVehicle?.kTypeNumber]);
+  useEffect(() => {
+    setSelectedVariant(null);
+    setSortOrder('none');
+    setBrandFilters([]);
+  }, [sub, selectedVehicle?.kTypeNumber]);
 
   useEffect(() => {
     if (!sub) return;
@@ -139,10 +160,7 @@ export default function CategoryProducts({
     if (!hydrated) return;
     let ignore = false;
 
-
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSortOrder('none');
-    setBrandFilters([]);
     setLoading(true);
     setError(null);
 
@@ -151,6 +169,7 @@ export default function CategoryProducts({
     if (selectedVehicle?.kTypeNumber) params.set('ktype', String(selectedVehicle.kTypeNumber));
     if (selectedVariant) params.set('variant', selectedVariant);
     for (const code of codeNorms) params.append('codeNorm', code);
+    for (const value of attributeKey ? attributeKey.split('\n') : []) params.append('attr', value);
 
     async function load() {
       while (!ignore) {
@@ -178,14 +197,32 @@ export default function CategoryProducts({
     }
     void load();
     return () => { ignore = true; };
-  }, [slug, sub, currentPage, selectedVehicle?.kTypeNumber, selectedVariant, hydrated, codeNormKey]);
+  }, [slug, sub, currentPage, selectedVehicle?.kTypeNumber, selectedVariant, hydrated, codeNormKey, attributeKey]);
 
-  function buildHref(page: number) {
+  function categoryHref(page: number, attrs: string[]) {
     const sp = new URLSearchParams();
-    if (sub)    sp.set('sub', sub);
+    if (sub) sp.set('sub', sub);
     if (page > 1) sp.set('page', String(page));
+    for (const value of attrs) sp.append('attr', value);
     const qs = sp.toString();
     return `/category/${slug}${qs ? `?${qs}` : ''}`;
+  }
+
+  function buildHref(page: number) {
+    return categoryHref(page, attributeKey ? attributeKey.split('\n') : []);
+  }
+
+  function toggleAttribute(attributeSlug: string, termSlug: string) {
+    const key = attributeSelectionKey(attributeSlug, termSlug);
+    const current = attributeKey ? attributeKey.split('\n') : [];
+    const next = current.includes(key) ? current.filter((value) => value !== key) : [...current, key];
+    router.push(categoryHref(1, next));
+  }
+
+  function clearAttribute(attributeSlug: string) {
+    const prefix = `${attributeSlug}:`;
+    const current = attributeKey ? attributeKey.split('\n') : [];
+    router.push(categoryHref(1, current.filter((value) => !value.startsWith(prefix))));
   }
 
   function getPageNumbers(totalPages: number, page: number): (number | 'ellipsis')[] {
@@ -290,6 +327,8 @@ export default function CategoryProducts({
   const allBrands = data
     ? [...new Set(data.products.map(p => p.brand).filter((b): b is string => b !== null))].sort()
     : [];
+  const attributeFilters = data?.filters ?? [];
+  const attributeSelectionCount = selectedAttributes.size;
 
   const sortedProducts = (() => {
     if (!data) return [];
@@ -338,8 +377,98 @@ export default function CategoryProducts({
 
       {!loading && data && (
         <>
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            {/* Compteur */}
+          {(allBrands.length > 0 || attributeFilters.length > 0) && (
+            <div className="relative z-40 mb-3 hidden flex-wrap items-center gap-2 md:flex">
+              <button
+                type="button"
+                onClick={() => {
+                  setDesktopFiltersVisible((open) => !open);
+                  setOpenDesktopFilter(null);
+                }}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                  brandFilters.length + attributeSelectionCount > 0
+                    ? 'bg-orange-50 text-[#FF6B00]'
+                    : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                }`}
+                style={
+                  brandFilters.length + attributeSelectionCount > 0
+                    ? { borderColor: ORANGE }
+                    : undefined
+                }
+              >
+                {desktopFiltersVisible ? 'Masquer les filtres' : 'Afficher les filtres'}
+                {brandFilters.length + attributeSelectionCount > 0 && (
+                  <span
+                    className="flex size-4 items-center justify-center rounded-full text-xs font-bold text-white"
+                    style={{ backgroundColor: ORANGE }}
+                  >
+                    {brandFilters.length + attributeSelectionCount}
+                  </span>
+                )}
+              </button>
+
+              {desktopFiltersVisible && allBrands.length > 0 && (
+                <FilterSelect
+                  label="Marque"
+                  open={openDesktopFilter === 'marque'}
+                  onToggleOpen={() =>
+                    setOpenDesktopFilter((current) => (current === 'marque' ? null : 'marque'))
+                  }
+                  selectedCount={brandFilters.length}
+                  onClear={() => setBrandFilters([])}
+                >
+                  {allBrands.map((brand) => {
+                    const checked = brandFilters.includes(brand);
+                    return (
+                      <FilterSelectOption
+                        key={brand}
+                        checked={checked}
+                        label={brand}
+                        onChange={() =>
+                          setBrandFilters((prev) =>
+                            checked ? prev.filter((item) => item !== brand) : [...prev, brand],
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </FilterSelect>
+              )}
+
+              {desktopFiltersVisible &&
+                attributeFilters.map((filter) => {
+                  const selectedCount = filter.terms.filter((term) =>
+                    selectedAttributes.has(attributeSelectionKey(filter.slug, term.slug)),
+                  ).length;
+                  return (
+                    <FilterSelect
+                      key={filter.slug}
+                      label={filter.name}
+                      open={openDesktopFilter === filter.slug}
+                      onToggleOpen={() =>
+                        setOpenDesktopFilter((current) =>
+                          current === filter.slug ? null : filter.slug,
+                        )
+                      }
+                      selectedCount={selectedCount}
+                      onClear={() => clearAttribute(filter.slug)}
+                    >
+                      {filter.terms.map((term) => (
+                        <FilterSelectOption
+                          key={term.slug}
+                          checked={selectedAttributes.has(attributeSelectionKey(filter.slug, term.slug))}
+                          label={term.name}
+                          count={term.count}
+                          onChange={() => toggleAttribute(filter.slug, term.slug)}
+                        />
+                      ))}
+                    </FilterSelect>
+                  );
+                })}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-3 text-sm text-gray-600">
               <span>Nombre d&apos;articles trouvés :</span>
               <span className="font-semibold">{data.totalCount}</span>
@@ -350,15 +479,13 @@ export default function CategoryProducts({
               )}
             </div>
 
-            {/* Desktop: tri + filtre marque */}
-            <div className="relative z-40 hidden md:flex items-center gap-2">
-              {/* Boutons de tri */}
-              <div className="flex items-center gap-1 border border-gray-200 rounded-xl p-1">
+            <div className="hidden items-center gap-2 md:flex">
+              <div className="flex items-center gap-1 rounded-xl border border-gray-200 p-1">
                 {(['none', 'asc', 'desc'] as const).map(opt => (
                   <button
                     key={opt}
                     onClick={() => setSortOrder(opt)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
                       sortOrder === opt
                         ? 'text-white'
                         : 'text-gray-600 hover:bg-gray-100'
@@ -369,70 +496,6 @@ export default function CategoryProducts({
                   </button>
                 ))}
               </div>
-
-              {/* Dropdown filtre par marque */}
-              {allBrands.length > 0 && (
-                <div className="relative">
-                  <button
-                    onClick={() => setDesktopBrandsOpen(v => !v)}
-                    className={`flex items-center gap-2 px-3 py-2 border rounded-xl text-xs font-medium transition-colors ${
-                      brandFilters.length > 0
-                        ? 'bg-orange-50 text-[#FF6B00]'
-                        : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-                    }`}
-                    style={brandFilters.length > 0 ? { borderColor: ORANGE } : {}}
-                  >
-                    Marque
-                    {brandFilters.length > 0 && (
-                      <span className="text-white rounded-full text-xs font-bold w-4 h-4 flex items-center justify-center"
-                        style={{ backgroundColor: ORANGE }}>
-                        {brandFilters.length}
-                      </span>
-                    )}
-                    <svg className={`w-3 h-3 transition-transform duration-150 ${desktopBrandsOpen ? 'rotate-180' : ''}`}
-                      fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-
-                  {desktopBrandsOpen && (
-                    <>
-                      <div className="fixed inset-0 z-40" onClick={() => setDesktopBrandsOpen(false)} />
-                      <div className="absolute right-0 top-full z-50 mt-1.5 min-w-45 max-h-60 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-xl">
-                        {allBrands.map(brand => {
-                          const checked = brandFilters.includes(brand);
-                          return (
-                            <label key={brand}
-                              className="flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-gray-50 transition-colors">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() =>
-                                  setBrandFilters(prev =>
-                                    checked ? prev.filter(b => b !== brand) : [...prev, brand]
-                                  )
-                                }
-                                className="w-4 h-4 rounded accent-[#FF6B00] cursor-pointer"
-                              />
-                              <span className="text-sm text-gray-800">{brand}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {/* Réinitialiser */}
-              {(sortOrder !== 'none' || brandFilters.length > 0) && (
-                <button
-                  onClick={() => { setSortOrder('none'); setBrandFilters([]); }}
-                  className="text-xs text-red-500 hover:text-red-700 transition-colors"
-                >
-                  Réinitialiser
-                </button>
-              )}
             </div>
           </div>
 
@@ -709,7 +772,10 @@ export default function CategoryProducts({
       {data && (
         <div className="md:hidden fixed left-0 right-0 flex justify-center z-30 pointer-events-none" style={{ bottom: '1.5rem' }}>
           <button
-            onClick={() => { setBrandsOpen(brandFilters.length > 0); setMobileSortOpen(true); }}
+            onClick={() => {
+              setMobileOpenFilter(brandFilters.length > 0 ? 'marque' : null);
+              setMobileSortOpen(true);
+            }}
             className="pointer-events-auto flex items-center gap-2 px-5 py-3 rounded-full text-white font-semibold text-sm shadow-xl active:scale-95 transition-transform"
             style={{ backgroundColor: ORANGE }}
           >
@@ -717,9 +783,9 @@ export default function CategoryProducts({
               <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18M7 10h10M11 16h2" />
             </svg>
             Filtrer
-            {brandFilters.length > 0 && (
+            {brandFilters.length + attributeSelectionCount > 0 && (
               <span className="bg-white text-[#FF6B00] rounded-full text-xs font-bold w-5 h-5 flex items-center justify-center ml-0.5">
-                {brandFilters.length}
+                {brandFilters.length + attributeSelectionCount}
               </span>
             )}
           </button>
@@ -763,61 +829,71 @@ export default function CategoryProducts({
                 </div>
               )}
 
-              {/* Фільтр за брендом */}
-              {allBrands.length > 0 && (
-                <div className="border border-gray-200 rounded-xl overflow-hidden">
-                  <button
-                    onClick={() => setBrandsOpen(v => !v)}
-                    className="w-full flex items-center justify-between px-4 py-3 text-sm font-semibold bg-gray-50 hover:bg-gray-100 transition-colors"
-                  >
-                    <span className="flex items-center gap-2">
-                      Marque
-                      {brandFilters.length > 0 && (
-                        <span className="text-xs font-bold rounded-full px-2 py-0.5 text-white" style={{ backgroundColor: ORANGE }}>
-                          {brandFilters.length}
-                        </span>
-                      )}
-                    </span>
-                    <svg
-                      className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${brandsOpen ? 'rotate-180' : ''}`}
-                      fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+              {(allBrands.length > 0 || attributeFilters.length > 0) && (
+                <div className="flex flex-col gap-3">
+                  {allBrands.length > 0 && (
+                    <MobileFilterSelect
+                      label="Marque"
+                      open={mobileOpenFilter === 'marque'}
+                      onToggleOpen={() =>
+                        setMobileOpenFilter((current) => (current === 'marque' ? null : 'marque'))
+                      }
+                      onClear={() => setBrandFilters([])}
+                      selectedCount={brandFilters.length}
                     >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-
-                  {brandsOpen && (
-                    <div className="divide-y divide-gray-100 max-h-52 overflow-y-auto">
-                      {allBrands.map(brand => {
+                      {allBrands.map((brand) => {
                         const checked = brandFilters.includes(brand);
                         return (
-                          <label
+                          <FilterSelectOption
                             key={brand}
-                            className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() =>
-                                setBrandFilters(prev =>
-                                  checked ? prev.filter(b => b !== brand) : [...prev, brand]
-                                )
-                              }
-                              className="w-4 h-4 rounded accent-[#FF6B00] cursor-pointer"
-                            />
-                            <span className="text-sm text-gray-800">{brand}</span>
-                          </label>
+                            checked={checked}
+                            label={brand}
+                            onChange={() =>
+                              setBrandFilters((prev) =>
+                                checked ? prev.filter((item) => item !== brand) : [...prev, brand],
+                              )
+                            }
+                          />
                         );
                       })}
-                    </div>
+                    </MobileFilterSelect>
                   )}
+
+                  {attributeFilters.map((filter) => {
+                    const selectedCount = filter.terms.filter((term) =>
+                      selectedAttributes.has(attributeSelectionKey(filter.slug, term.slug)),
+                    ).length;
+                    return (
+                      <MobileFilterSelect
+                        key={filter.slug}
+                        label={filter.name}
+                        open={mobileOpenFilter === filter.slug}
+                        onToggleOpen={() =>
+                          setMobileOpenFilter((current) =>
+                            current === filter.slug ? null : filter.slug,
+                          )
+                        }
+                        onClear={() => clearAttribute(filter.slug)}
+                        selectedCount={selectedCount}
+                      >
+                        {filter.terms.map((term) => (
+                          <FilterSelectOption
+                            key={term.slug}
+                            checked={selectedAttributes.has(attributeSelectionKey(filter.slug, term.slug))}
+                            label={term.name}
+                            count={term.count}
+                            onChange={() => toggleAttribute(filter.slug, term.slug)}
+                          />
+                        ))}
+                      </MobileFilterSelect>
+                    );
+                  })}
                 </div>
               )}
 
             </div>
 
-            {/* Кнопки підтвердження та скидання */}
-            <div className="px-5 pb-6 pt-3 border-t shrink-0 flex flex-col gap-2">
+            <div className="px-5 pb-6 pt-3 border-t shrink-0">
               <button
                 onClick={() => setMobileSortOpen(false)}
                 className="w-full py-3.5 rounded-xl text-white font-semibold text-sm"
@@ -825,14 +901,6 @@ export default function CategoryProducts({
               >
                 Valider
               </button>
-              {brandFilters.length > 0 && (
-                <button
-                  onClick={() => setBrandFilters([])}
-                  className="w-full py-3 text-sm text-red-500 hover:text-red-700 border border-red-200 rounded-xl transition-colors"
-                >
-                  Réinitialiser les filtres
-                </button>
-              )}
             </div>
 
           </div>
