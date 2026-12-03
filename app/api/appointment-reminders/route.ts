@@ -1,5 +1,5 @@
-// POST /api/appointment-reminders — SMS « demain » для підтверджених візитів за ~24 год.
-// Захищено LINKED_SET_CACHE_TOKEN. Викликається GitHub Actions cron (кожні 15 хв).
+// POST /api/appointment-reminders — SMS « demain » для підтверджених візитів на завтра (Europe/Paris).
+// Захищено LINKED_SET_CACHE_TOKEN. Викликається GitHub Actions щодня о 12:00 за часом Франції.
 
 import { NextResponse } from 'next/server';
 import crypto from 'node:crypto';

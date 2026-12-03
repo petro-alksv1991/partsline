@@ -1,14 +1,22 @@
-import { BUSINESS_TIME_ZONE } from '../utils/common/business-time.utils';
+import { BUSINESS_TIME_ZONE, fromBusinessTime, toBusinessTime } from '../utils/common/business-time.utils';
 
 /** SMSFactor single-message API: https://dev.smsfactor.com/en/api/sms/send/send-single */
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * The reminder text says "demain", so it is sent in the last 90 minutes
- * before the 24h mark. That window absorbs a late cron run without firing
- * a day early.
+ * Visits whose start falls on the next calendar day in Europe/Paris.
+ * The reminder cron runs once a day at 12:00 there, and the SMS says "demain".
  */
-export const REMINDER_GRACE_MS = 90 * 60 * 1000;
+export function tomorrowBusinessWindow(now: Date): { start: Date; end: Date } {
+  const wall = toBusinessTime(now);
+  const startWall = new Date(wall.getFullYear(), wall.getMonth(), wall.getDate() + 1, 0, 0, 0, 0);
+  const endWall = new Date(wall.getFullYear(), wall.getMonth(), wall.getDate() + 2, 0, 0, 0, 0);
+
+  return {
+    start: fromBusinessTime(startWall),
+    end: fromBusinessTime(endWall),
+  };
+}
 
 const WORKSHOP_LINES = [
   'Adresse : 17 bis Rue Gay Lussac, 95500 Gonesse.',
@@ -94,12 +102,12 @@ export function shouldSendAppointmentReminder(input: {
     return false;
   }
 
-  const start = input.startDate.getTime();
-  const lead = start - input.now.getTime();
-  if (lead <= DAY_MS - REMINDER_GRACE_MS || lead > DAY_MS) return false;
+  const visit = input.startDate.getTime();
+  const tomorrow = tomorrowBusinessWindow(input.now);
+  if (visit < tomorrow.start.getTime() || visit >= tomorrow.end.getTime()) return false;
 
   // Confirmed less than 24h before the visit: confirmation SMS is enough.
-  if (input.acceptedAt.getTime() > start - DAY_MS) return false;
+  if (input.acceptedAt.getTime() > visit - DAY_MS) return false;
 
   return true;
 }

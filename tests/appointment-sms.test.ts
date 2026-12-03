@@ -5,8 +5,8 @@ import {
   formatAppointmentSmsWhen,
   rejectionSmsText,
   reminderSmsText,
-  REMINDER_GRACE_MS,
   shouldSendAppointmentReminder,
+  tomorrowBusinessWindow,
   toSmsDestination,
 } from '../lib/appointment-sms';
 import { buildSmsFactorRequest, interpretSmsFactorResponse } from '../lib/sms-factor';
@@ -51,9 +51,23 @@ describe('toSmsDestination', () => {
   });
 });
 
+describe('tomorrowBusinessWindow', () => {
+  it('covers the next calendar day in Europe/Paris, including daylight saving', () => {
+    expect(tomorrowBusinessWindow(new Date('2026-12-03T11:00:00.000Z'))).toEqual({
+      start: new Date('2026-12-03T23:00:00.000Z'),
+      end: new Date('2026-12-04T23:00:00.000Z'),
+    });
+    expect(tomorrowBusinessWindow(new Date('2026-07-03T10:00:00.000Z'))).toEqual({
+      start: new Date('2026-07-03T22:00:00.000Z'),
+      end: new Date('2026-07-04T22:00:00.000Z'),
+    });
+  });
+});
+
 describe('shouldSendAppointmentReminder', () => {
   const start = new Date('2026-12-04T13:30:00.000Z');
   const acceptedEarly = new Date(start.getTime() - 3 * DAY_MS);
+  const noonBefore = new Date('2026-12-03T11:00:00.000Z');
 
   function decide(now: Date, overrides: Partial<Parameters<typeof shouldSendAppointmentReminder>[0]> = {}) {
     return shouldSendAppointmentReminder({
@@ -67,22 +81,25 @@ describe('shouldSendAppointmentReminder', () => {
     });
   }
 
-  it('sends during the last 90 minutes before the 24h mark', () => {
-    expect(decide(new Date(start.getTime() - DAY_MS))).toBe(true);
-    expect(decide(new Date(start.getTime() - DAY_MS + REMINDER_GRACE_MS - 1))).toBe(true);
+  it('sends for a visit on the next calendar day in Europe/Paris', () => {
+    expect(decide(noonBefore)).toBe(true);
+    expect(decide(new Date('2026-12-03T00:30:00.000Z'))).toBe(true);
+    expect(
+      decide(noonBefore, { startDate: new Date('2026-12-04T07:00:00.000Z') }),
+    ).toBe(true);
   });
 
-  it('waits while the visit is still more than 24 hours away', () => {
-    expect(decide(new Date(start.getTime() - DAY_MS - 1))).toBe(false);
+  it('waits while the visit is still the day after tomorrow', () => {
+    expect(decide(new Date('2026-12-02T22:00:00.000Z'))).toBe(false);
   });
 
-  it('does not send once the reminder window has passed', () => {
-    expect(decide(new Date(start.getTime() - DAY_MS + REMINDER_GRACE_MS))).toBe(false);
+  it('does not send once that calendar day has started', () => {
+    expect(decide(new Date('2026-12-04T08:00:00.000Z'))).toBe(false);
   });
 
   it('skips a visit confirmed less than 24 hours before it starts', () => {
     expect(
-      decide(new Date(start.getTime() - 23 * 60 * 60 * 1000), {
+      decide(noonBefore, {
         acceptedAt: new Date(start.getTime() - 2 * 60 * 60 * 1000),
       }),
     ).toBe(false);
