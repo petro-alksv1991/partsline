@@ -2,12 +2,11 @@ name: Appointment reminder SMS
 
 on:
   schedule:
-    # GitHub Actions cron is UTC and cannot set a timezone.
-    # 12:00 in France is 11:00 UTC in winter (CET, UTC+1) and 10:00 UTC in summer (CEST, UTC+2).
-    # The job sends only when Europe/Paris is 12:00–13:59, so one of these two slots
-    # is noon and the other is skipped. Hour 13 covers a late GitHub schedule.
-    - cron: '0 10 * * *'
-    - cron: '0 11 * * *'
+    # GitHub Actions cron is UTC, cannot set a timezone, and scheduled runs are often
+    # delayed by hours or dropped (especially at minute 0). Hourly attempts from 10:17 UTC
+    # cover 12:00 Paris in both CET and CEST; the job skips runs outside 12:00–20:59 Paris.
+    # The endpoint marks reminderSmsSentAt, so repeated runs never send a second SMS.
+    - cron: '17 10-18 * * *'
   workflow_dispatch:
 
 permissions:
@@ -29,9 +28,9 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ]; then
             paris_hour=$(TZ=Europe/Paris date +%H)
             case "$paris_hour" in
-              12|13) ;;
+              12|13|14|15|16|17|18|19|20) ;;
               *)
-                echo "Europe/Paris hour is ${paris_hour}, not 12:00. Skipping."
+                echo "Europe/Paris hour is ${paris_hour}, outside 12:00–20:59. Skipping."
                 exit 0
                 ;;
             esac
