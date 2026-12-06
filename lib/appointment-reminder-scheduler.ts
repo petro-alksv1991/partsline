@@ -1,40 +1,33 @@
 import logger from '@/lib/logger';
 import { sendDueAppointmentReminders } from '@/lib/appointment-sms-delivery';
-import { toBusinessTime } from '@/utils/common/business-time.utils';
 
 const log = logger.child({ module: 'appointment-reminder-scheduler' });
 
-const CHECK_EVERY_MS = 60 * 60 * 1000;
-// Two hourly checks always fall inside 12:00–13:59 Paris, so one failed run gets a retry.
-// Later in the day a reminder could arrive right after the confirmation SMS.
-const WINDOW_START_HOUR = 12;
-const WINDOW_END_HOUR = 14;
+// A reminder goes out at most this late after it becomes due. A failed SMS is
+// released again, so the next check retries it.
+const CHECK_EVERY_MS = 15 * 60 * 1000;
 
 const state = globalThis as typeof globalThis & {
-  appointmentReminderScheduler?: { lastRunDay: string | null };
+  appointmentReminderScheduler?: { running: boolean };
 };
 
 async function tick(): Promise<void> {
   const scheduler = state.appointmentReminderScheduler;
-  if (!scheduler) return;
+  if (!scheduler || scheduler.running) return;
 
-  const paris = toBusinessTime(new Date());
-  const hour = paris.getHours();
-  const day = `${paris.getFullYear()}-${paris.getMonth() + 1}-${paris.getDate()}`;
-
-  if (hour < WINDOW_START_HOUR || hour >= WINDOW_END_HOUR || scheduler.lastRunDay === day) return;
-
+  scheduler.running = true;
   try {
-    const result = await sendDueAppointmentReminders();
-    if (result.failed === 0) scheduler.lastRunDay = day;
+    await sendDueAppointmentReminders();
   } catch (error) {
     log.error({ err: error }, 'Scheduled appointment reminder run failed');
+  } finally {
+    scheduler.running = false;
   }
 }
 
 export function startAppointmentReminderScheduler(): void {
   if (state.appointmentReminderScheduler) return;
-  state.appointmentReminderScheduler = { lastRunDay: null };
+  state.appointmentReminderScheduler = { running: false };
 
   setInterval(() => void tick(), CHECK_EVERY_MS).unref();
   void tick();

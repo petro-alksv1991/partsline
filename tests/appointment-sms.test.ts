@@ -4,9 +4,10 @@ import {
   DAY_MS,
   formatAppointmentSmsWhen,
   rejectionSmsText,
+  reminderDay,
+  reminderDueAt,
   reminderSmsText,
   shouldSendAppointmentReminder,
-  tomorrowBusinessWindow,
   toSmsDestination,
 } from '../lib/appointment-sms';
 import { buildSmsFactorRequest, interpretSmsFactorResponse } from '../lib/sms-factor';
@@ -28,8 +29,11 @@ describe('appointment SMS text', () => {
     expect(rejectionSmsText()).toBe(
       `Bonjour, votre RDV est refusé. Merci de choisir un autre créneau sur notre site.\n${ADDRESS}`,
     );
-    expect(reminderSmsText('14:30')).toBe(
+    expect(reminderSmsText('14:30', 'tomorrow')).toBe(
       `Bonjour, AUTO CLUB FR vous rappelle votre RDV demain à 14:30.\n${ADDRESS}`,
+    );
+    expect(reminderSmsText('14:30', 'today')).toBe(
+      `Bonjour, AUTO CLUB FR vous rappelle votre RDV aujourd'hui à 14:30.\n${ADDRESS}`,
     );
   });
 });
@@ -51,23 +55,42 @@ describe('toSmsDestination', () => {
   });
 });
 
-describe('tomorrowBusinessWindow', () => {
-  it('covers the next calendar day in Europe/Paris, including daylight saving', () => {
-    expect(tomorrowBusinessWindow(new Date('2026-12-03T11:00:00.000Z'))).toEqual({
-      start: new Date('2026-12-03T23:00:00.000Z'),
-      end: new Date('2026-12-04T23:00:00.000Z'),
-    });
-    expect(tomorrowBusinessWindow(new Date('2026-07-03T10:00:00.000Z'))).toEqual({
-      start: new Date('2026-07-03T22:00:00.000Z'),
-      end: new Date('2026-07-04T22:00:00.000Z'),
-    });
+describe('reminderDueAt', () => {
+  const start = new Date('2026-12-04T15:00:00.000Z');
+
+  it('is 24 hours before a visit confirmed early enough', () => {
+    expect(reminderDueAt(start, new Date('2026-12-01T10:00:00.000Z'))).toEqual(
+      new Date('2026-12-03T15:00:00.000Z'),
+    );
+  });
+
+  it('is 24 hours after a confirmation made less than a day before the visit', () => {
+    expect(reminderDueAt(start, new Date('2026-12-03T12:00:00.000Z'))).toEqual(
+      new Date('2026-12-04T12:00:00.000Z'),
+    );
+  });
+
+  it('is null when that moment is less than 2 hours before the visit', () => {
+    expect(reminderDueAt(start, new Date('2026-12-03T14:00:00.000Z'))).toBeNull();
+    expect(
+      reminderDueAt(new Date('2026-12-04T08:00:00.000Z'), new Date('2026-12-03T12:00:00.000Z')),
+    ).toBeNull();
+  });
+});
+
+describe('reminderDay', () => {
+  const start = new Date('2026-12-04T13:30:00.000Z');
+
+  it('compares calendar days in Europe/Paris', () => {
+    expect(reminderDay(start, new Date('2026-12-03T13:30:00.000Z'))).toBe('tomorrow');
+    expect(reminderDay(start, new Date('2026-12-04T09:00:00.000Z'))).toBe('today');
+    expect(reminderDay(start, new Date('2026-12-03T23:30:00.000Z'))).toBe('today');
   });
 });
 
 describe('shouldSendAppointmentReminder', () => {
   const start = new Date('2026-12-04T13:30:00.000Z');
   const acceptedEarly = new Date(start.getTime() - 3 * DAY_MS);
-  const noonBefore = new Date('2026-12-03T11:00:00.000Z');
 
   function decide(now: Date, overrides: Partial<Parameters<typeof shouldSendAppointmentReminder>[0]> = {}) {
     return shouldSendAppointmentReminder({
@@ -81,28 +104,33 @@ describe('shouldSendAppointmentReminder', () => {
     });
   }
 
-  it('sends for a visit on the next calendar day in Europe/Paris', () => {
-    expect(decide(noonBefore)).toBe(true);
-    expect(decide(new Date('2026-12-03T00:30:00.000Z'))).toBe(true);
+  it('sends from 24 hours before the visit until 2 hours before it', () => {
+    expect(decide(new Date('2026-12-03T13:00:00.000Z'))).toBe(false);
+    expect(decide(new Date('2026-12-03T13:30:00.000Z'))).toBe(true);
+    expect(decide(new Date('2026-12-04T09:00:00.000Z'))).toBe(true);
+    expect(decide(new Date('2026-12-04T12:00:00.000Z'))).toBe(false);
+  });
+
+  it('sends a next-day booking about 24 hours after it was confirmed', () => {
+    const afternoon = { startDate: new Date('2026-12-04T15:00:00.000Z'), acceptedAt: new Date('2026-12-03T12:00:00.000Z') };
+    expect(decide(new Date('2026-12-03T15:00:00.000Z'), afternoon)).toBe(false);
+    expect(decide(new Date('2026-12-04T11:45:00.000Z'), afternoon)).toBe(false);
+    expect(decide(new Date('2026-12-04T12:00:00.000Z'), afternoon)).toBe(true);
+  });
+
+  it('skips a next-day booking whose visit is before the reminder would be due', () => {
     expect(
-      decide(noonBefore, { startDate: new Date('2026-12-04T07:00:00.000Z') }),
-    ).toBe(true);
-  });
-
-  it('waits while the visit is still the day after tomorrow', () => {
-    expect(decide(new Date('2026-12-02T22:00:00.000Z'))).toBe(false);
-  });
-
-  it('does not send once that calendar day has started', () => {
-    expect(decide(new Date('2026-12-04T08:00:00.000Z'))).toBe(false);
-  });
-
-  it('skips a visit confirmed less than 24 hours before it starts', () => {
-    expect(
-      decide(noonBefore, {
-        acceptedAt: new Date(start.getTime() - 2 * 60 * 60 * 1000),
+      decide(new Date('2026-12-04T06:00:00.000Z'), {
+        startDate: new Date('2026-12-04T08:00:00.000Z'),
+        acceptedAt: new Date('2026-12-03T12:00:00.000Z'),
       }),
     ).toBe(false);
+  });
+
+  it('waits for the morning instead of sending at night', () => {
+    const early = { startDate: new Date('2026-12-05T06:00:00.000Z') };
+    expect(decide(new Date('2026-12-04T06:00:00.000Z'), early)).toBe(false);
+    expect(decide(new Date('2026-12-04T07:00:00.000Z'), early)).toBe(true);
   });
 
   it('skips rejected, already reminded, and not-yet-accepted visits', () => {

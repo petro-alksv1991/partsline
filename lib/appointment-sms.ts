@@ -1,22 +1,15 @@
-import { BUSINESS_TIME_ZONE, fromBusinessTime, toBusinessTime } from '../utils/common/business-time.utils';
+import { BUSINESS_TIME_ZONE, toBusinessTime } from '../utils/common/business-time.utils';
 
 /** SMSFactor single-message API: https://dev.smsfactor.com/en/api/sms/send/send-single */
-export const DAY_MS = 24 * 60 * 60 * 1000;
+export const HOUR_MS = 60 * 60 * 1000;
+export const DAY_MS = 24 * HOUR_MS;
 
-/**
- * Visits whose start falls on the next calendar day in Europe/Paris.
- * The reminder cron runs once a day at 12:00 there, and the SMS says "demain".
- */
-export function tomorrowBusinessWindow(now: Date): { start: Date; end: Date } {
-  const wall = toBusinessTime(now);
-  const startWall = new Date(wall.getFullYear(), wall.getMonth(), wall.getDate() + 1, 0, 0, 0, 0);
-  const endWall = new Date(wall.getFullYear(), wall.getMonth(), wall.getDate() + 2, 0, 0, 0, 0);
+/** A reminder closer to the visit than this is useless, so it is skipped. */
+export const REMINDER_MIN_LEAD_MS = 2 * HOUR_MS;
 
-  return {
-    start: fromBusinessTime(startWall),
-    end: fromBusinessTime(endWall),
-  };
-}
+/** Europe/Paris hours when no reminder is sent; a due reminder waits for the morning. */
+const QUIET_FROM_HOUR = 21;
+const QUIET_UNTIL_HOUR = 8;
 
 const WORKSHOP_LINES = [
   'Adresse : 17 bis Rue Gay Lussac, 95500 Gonesse.',
@@ -63,9 +56,12 @@ export function rejectionSmsText(): string {
   ].join('\n');
 }
 
-export function reminderSmsText(time: string): string {
+export type ReminderDay = 'today' | 'tomorrow';
+
+export function reminderSmsText(time: string, day: ReminderDay): string {
+  const when = day === 'today' ? "aujourd'hui" : 'demain';
   return [
-    `Bonjour, AUTO CLUB FR vous rappelle votre RDV demain à ${time}.`,
+    `Bonjour, AUTO CLUB FR vous rappelle votre RDV ${when} à ${time}.`,
     ...WORKSHOP_LINES,
   ].join('\n');
 }
@@ -90,6 +86,31 @@ export function toSmsDestination(phone: string): string | null {
   return digits;
 }
 
+/**
+ * 24h before the visit, or 24h after the confirmation when it came later than that.
+ * Null when that moment is too close to the visit: the confirmation SMS is enough then.
+ */
+export function reminderDueAt(startDate: Date, acceptedAt: Date): Date | null {
+  const visit = startDate.getTime();
+  const due = Math.max(visit - DAY_MS, acceptedAt.getTime() + DAY_MS);
+  return due <= visit - REMINDER_MIN_LEAD_MS ? new Date(due) : null;
+}
+
+export function reminderDay(startDate: Date, now: Date): ReminderDay {
+  const visit = toBusinessTime(startDate);
+  const today = toBusinessTime(now);
+  const sameDay =
+    visit.getFullYear() === today.getFullYear() &&
+    visit.getMonth() === today.getMonth() &&
+    visit.getDate() === today.getDate();
+  return sameDay ? 'today' : 'tomorrow';
+}
+
+function isQuietHour(now: Date): boolean {
+  const hour = toBusinessTime(now).getHours();
+  return hour >= QUIET_FROM_HOUR || hour < QUIET_UNTIL_HOUR;
+}
+
 export function shouldSendAppointmentReminder(input: {
   status: 'ACCEPTED' | 'REJECTED' | null;
   startDate: Date;
@@ -102,12 +123,11 @@ export function shouldSendAppointmentReminder(input: {
     return false;
   }
 
-  const visit = input.startDate.getTime();
-  const tomorrow = tomorrowBusinessWindow(input.now);
-  if (visit < tomorrow.start.getTime() || visit >= tomorrow.end.getTime()) return false;
+  const due = reminderDueAt(input.startDate, input.acceptedAt);
+  if (!due) return false;
 
-  // Confirmed less than 24h before the visit: confirmation SMS is enough.
-  if (input.acceptedAt.getTime() > visit - DAY_MS) return false;
+  const now = input.now.getTime();
+  if (now < due.getTime() || now > input.startDate.getTime() - REMINDER_MIN_LEAD_MS) return false;
 
-  return true;
+  return !isQuietHour(input.now);
 }

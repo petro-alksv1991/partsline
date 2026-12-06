@@ -3,10 +3,12 @@ import logger from '@/lib/logger';
 import {
   confirmationSmsText,
   formatAppointmentSmsWhen,
+  DAY_MS,
   rejectionSmsText,
+  REMINDER_MIN_LEAD_MS,
+  reminderDay,
   reminderSmsText,
   shouldSendAppointmentReminder,
-  tomorrowBusinessWindow,
   type SmsDelivery,
 } from '@/lib/appointment-sms';
 import { sendSms } from '@/lib/sms-factor';
@@ -54,15 +56,16 @@ export async function sendDueAppointmentReminders(now = new Date()): Promise<{
   sent: number;
   failed: number;
 }> {
-  const tomorrow = tomorrowBusinessWindow(now);
-
   const candidates = await prisma.schedule.findMany({
     where: {
       status: 'ACCEPTED',
       smsEnabled: true,
       reminderSmsSentAt: null,
       acceptedAt: { not: null },
-      startDate: { gte: tomorrow.start, lt: tomorrow.end },
+      startDate: {
+        gte: new Date(now.getTime() + REMINDER_MIN_LEAD_MS),
+        lte: new Date(now.getTime() + DAY_MS),
+      },
     },
     select: {
       id: true,
@@ -88,7 +91,12 @@ export async function sendDueAppointmentReminders(now = new Date()): Promise<{
     if (claimed.count !== 1) continue;
 
     const when = formatAppointmentSmsWhen(schedule.startDate);
-    const result = await deliver(schedule.id, 'reminder', schedule.phone, reminderSmsText(when.time));
+    const result = await deliver(
+      schedule.id,
+      'reminder',
+      schedule.phone,
+      reminderSmsText(when.time, reminderDay(schedule.startDate, now)),
+    );
 
     if (result.ok) {
       sent += 1;
