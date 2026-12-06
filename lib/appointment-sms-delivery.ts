@@ -5,7 +5,6 @@ import {
   formatAppointmentSmsWhen,
   DAY_MS,
   rejectionSmsText,
-  REMINDER_MIN_LEAD_MS,
   reminderDay,
   reminderSmsText,
   shouldSendAppointmentReminder,
@@ -63,7 +62,7 @@ export async function sendDueAppointmentReminders(now = new Date()): Promise<{
       reminderSmsSentAt: null,
       acceptedAt: { not: null },
       startDate: {
-        gte: new Date(now.getTime() + REMINDER_MIN_LEAD_MS),
+        gt: now,
         lte: new Date(now.getTime() + DAY_MS),
       },
     },

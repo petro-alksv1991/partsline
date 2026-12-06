@@ -4,8 +4,8 @@ import { BUSINESS_TIME_ZONE, toBusinessTime } from '../utils/common/business-tim
 export const HOUR_MS = 60 * 60 * 1000;
 export const DAY_MS = 24 * HOUR_MS;
 
-/** A reminder closer to the visit than this is useless, so it is skipped. */
-export const REMINDER_MIN_LEAD_MS = 2 * HOUR_MS;
+/** A reminder that would come later is sent this long before the visit instead. */
+export const REMINDER_MIN_LEAD_MS = HOUR_MS;
 
 /** Europe/Paris hours when no reminder is sent; a due reminder waits for the morning. */
 const QUIET_FROM_HOUR = 21;
@@ -87,13 +87,17 @@ export function toSmsDestination(phone: string): string | null {
 }
 
 /**
- * 24h before the visit, or 24h after the confirmation when it came later than that.
- * Null when that moment is too close to the visit: the confirmation SMS is enough then.
+ * 24h before the visit, or 24h after the confirmation when it came later than that,
+ * but no later than REMINDER_MIN_LEAD_MS before the visit.
+ * Null for a visit confirmed less than 24h ahead: the confirmation SMS is enough then.
  */
 export function reminderDueAt(startDate: Date, acceptedAt: Date): Date | null {
   const visit = startDate.getTime();
-  const due = Math.max(visit - DAY_MS, acceptedAt.getTime() + DAY_MS);
-  return due <= visit - REMINDER_MIN_LEAD_MS ? new Date(due) : null;
+  const accepted = acceptedAt.getTime();
+  if (accepted > visit - DAY_MS) return null;
+
+  const afterConfirmation = Math.min(accepted + DAY_MS, visit - REMINDER_MIN_LEAD_MS);
+  return new Date(Math.max(visit - DAY_MS, afterConfirmation));
 }
 
 export function reminderDay(startDate: Date, now: Date): ReminderDay {
@@ -127,7 +131,7 @@ export function shouldSendAppointmentReminder(input: {
   if (!due) return false;
 
   const now = input.now.getTime();
-  if (now < due.getTime() || now > input.startDate.getTime() - REMINDER_MIN_LEAD_MS) return false;
+  if (now < due.getTime() || now >= input.startDate.getTime()) return false;
 
   return !isQuietHour(input.now);
 }
