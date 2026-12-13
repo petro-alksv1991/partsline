@@ -223,6 +223,7 @@ model User {
   orders              Order[]
   passwordResetTokens PasswordResetToken[]
   sessions            Session[]
+  pushTokens          PushToken[]
 }
 
 model Address {
@@ -246,6 +247,19 @@ model Session {
   expiresAt DateTime @default(dbgenerated("(now() + '14 days'::interval)")) @db.Timestamptz(6)
   userId    String
   user      User     @relation(fields: [userId], references: [id])
+}
+
+// Expo push-токени пристроїв мобільного додатку (один користувач — кілька пристроїв).
+model PushToken {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  platform  String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 model Cart {
