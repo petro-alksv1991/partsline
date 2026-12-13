@@ -1,8 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getMobileUser } from '../../_lib/auth';
-import { errorMessage, fail, ok } from '../../_lib/http';
-import { checkOrderAccessToken, orderDTO, ORDER_INCLUDE } from '../../_lib/orders';
+import { getMobileUser } from '@/lib/mobile/auth';
+import { errorMessage, fail, ok } from '@/lib/mobile/http';
+import { checkOrderAccessToken, orderDTO, ORDER_INCLUDE } from '@/lib/mobile/orders';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

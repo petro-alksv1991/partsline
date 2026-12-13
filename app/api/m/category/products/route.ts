@@ -3,8 +3,8 @@ import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import { GET as siteCategoryProducts } from '@/app/api/category/products/route';
 import { PriceUtils } from '@/utils/common/price.utils';
-import { getMobileUser } from '../../_lib/auth';
-import { discountPercent } from '../../_lib/http';
+import { getMobileUser } from '@/lib/mobile/auth';
+import { discountPercent } from '@/lib/mobile/http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

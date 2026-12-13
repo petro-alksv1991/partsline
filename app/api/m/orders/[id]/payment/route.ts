@@ -1,9 +1,9 @@
 import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { stripe } from '@/lib/stripe';
-import { getMobileUser } from '../../../_lib/auth';
-import { errorMessage, fail, ok, readJson } from '../../../_lib/http';
-import { checkOrderAccessToken } from '../../../_lib/orders';
+import { getMobileUser } from '@/lib/mobile/auth';
+import { errorMessage, fail, ok, readJson } from '@/lib/mobile/http';
+import { checkOrderAccessToken } from '@/lib/mobile/orders';
 
 export const runtime = 'nodejs';
 

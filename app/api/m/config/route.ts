@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { fail, ok, errorMessage } from '../_lib/http';
+import { fail, ok, errorMessage } from '@/lib/mobile/http';
 
 export const dynamic = 'force-dynamic';
 

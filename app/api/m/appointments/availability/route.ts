@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { getBookedSchedules } from '@/actions/appointment.action';
 import { businessNow, combineBusinessDateAndTime } from '@/utils/common/business-time.utils';
 import { isIntervalAtCapacity } from '@/utils/common/schedule-capacity';
-import { errorMessage, fail, ok } from '../../_lib/http';
+import { errorMessage, fail, ok } from '@/lib/mobile/http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

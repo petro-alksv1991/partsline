@@ -3,8 +3,8 @@ import {
   findUnseenAppointmentNotificationIds,
   markAppointmentNotificationsSeen,
 } from '@/lib/appointment-notifications';
-import { getMobileUser } from '../../_lib/auth';
-import { errorMessage, fail, ok, unauthorized } from '../../_lib/http';
+import { getMobileUser } from '@/lib/mobile/auth';
+import { errorMessage, fail, ok, unauthorized } from '@/lib/mobile/http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

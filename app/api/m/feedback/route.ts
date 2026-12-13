@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { fail, ok, readJson } from '../_lib/http';
+import { fail, ok, readJson } from '@/lib/mobile/http';
 
 export const runtime = 'nodejs';
 

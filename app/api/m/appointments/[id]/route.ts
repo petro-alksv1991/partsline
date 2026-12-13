@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
-import { schedulesForPhone } from '../../_lib/appointments';
-import { getMobileUser } from '../../_lib/auth';
-import { errorMessage, fail, ok, unauthorized } from '../../_lib/http';
+import { schedulesForPhone } from '@/lib/mobile/appointments';
+import { getMobileUser } from '@/lib/mobile/auth';
+import { errorMessage, fail, ok, unauthorized } from '@/lib/mobile/http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

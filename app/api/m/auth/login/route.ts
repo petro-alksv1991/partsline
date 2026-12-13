@@ -2,8 +2,8 @@ import type { NextRequest } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { loginSchema } from '@/validators/login.schema';
-import { createMobileSession, publicUser } from '../../_lib/auth';
-import { errorMessage, fail, ok, readJson } from '../../_lib/http';
+import { createMobileSession, publicUser } from '@/lib/mobile/auth';
+import { errorMessage, fail, ok, readJson } from '@/lib/mobile/http';
 
 export const runtime = 'nodejs';
 

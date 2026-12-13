@@ -3,8 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { searchStorefrontProductIds } from '@/lib/product-search';
 import { STOREFRONT_MIN_QUERY_LEN } from '@/lib/storefront-search';
 import { PriceUtils } from '@/utils/common/price.utils';
-import { getMobileUser, roleOf } from '../../_lib/auth';
-import { discountPercent, errorMessage, fail, ok } from '../../_lib/http';
+import { getMobileUser, roleOf } from '@/lib/mobile/auth';
+import { discountPercent, errorMessage, fail, ok } from '@/lib/mobile/http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

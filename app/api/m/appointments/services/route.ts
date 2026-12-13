@@ -1,6 +1,6 @@
 import { getServiceTypes } from '@/actions/appointment.action';
 import { MAX_APPOINTMENT_SERVICE_TYPES } from '@/utils/common/service-type.utils';
-import { errorMessage, fail, ok } from '../../_lib/http';
+import { errorMessage, fail, ok } from '@/lib/mobile/http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

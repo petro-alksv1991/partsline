@@ -5,8 +5,8 @@ import { prisma } from '@/lib/prisma';
 import { normalizePlate, resolvePlate, resolveVin, VISError } from '@/lib/vis';
 import { readVehicleOemSet } from '@/lib/matching/vehicle-oem-cache';
 import { GUEST_DAILY_LIMIT, USER_DAILY_LIMIT } from '@/lib/vehicle-search-quota';
-import { getMobileUser, type MobileUser } from '../../_lib/auth';
-import { errorMessage, fail, ok } from '../../_lib/http';
+import { getMobileUser, type MobileUser } from '@/lib/mobile/auth';
+import { errorMessage, fail, ok } from '@/lib/mobile/http';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

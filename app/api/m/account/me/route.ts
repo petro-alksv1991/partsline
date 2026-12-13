@@ -1,8 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { getMobileUser, publicUser } from '../../_lib/auth';
-import { errorMessage, fail, ok, readJson, unauthorized } from '../../_lib/http';
+import { getMobileUser, publicUser } from '@/lib/mobile/auth';
+import { errorMessage, fail, ok, readJson, unauthorized } from '@/lib/mobile/http';
 
 export const runtime = 'nodejs';
 

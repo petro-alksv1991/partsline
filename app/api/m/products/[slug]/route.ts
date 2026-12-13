@@ -3,8 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { extractProductBrand, normalizeCrossCodes, parseDescriptionRows } from '@/utils/pages/product.helper';
 import { serializeCrossCodes } from '@/lib/cross-codes';
-import { getMobileUser, roleOf } from '../../_lib/auth';
-import { discountPercent, errorMessage, fail, ok } from '../../_lib/http';
+import { getMobileUser, roleOf } from '@/lib/mobile/auth';
+import { discountPercent, errorMessage, fail, ok } from '@/lib/mobile/http';
 
 export const dynamic = 'force-dynamic';
 

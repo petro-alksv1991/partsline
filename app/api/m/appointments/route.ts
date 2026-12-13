@@ -1,8 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { createGuestAppointment } from '@/actions/appointment.action';
-import { schedulesForPhone } from '../_lib/appointments';
-import { getMobileUser } from '../_lib/auth';
-import { errorMessage, fail, ok, readJson, unauthorized } from '../_lib/http';
+import { schedulesForPhone } from '@/lib/mobile/appointments';
+import { getMobileUser } from '@/lib/mobile/auth';
+import { errorMessage, fail, ok, readJson, unauthorized } from '@/lib/mobile/http';
 import { BLOCKING_SCHEDULE_STATUS } from '@/lib/schedule-slot';
 
 export const runtime = 'nodejs';
