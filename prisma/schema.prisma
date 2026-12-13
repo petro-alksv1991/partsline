@@ -249,7 +249,7 @@ model Session {
   user      User     @relation(fields: [userId], references: [id])
 }
 
-// Expo push-токени пристроїв мобільного додатку (один користувач — кілька пристроїв).
+// FCM-токени (Firebase Cloud Messaging) пристроїв мобільного додатку (один користувач — кілька пристроїв).
 model PushToken {
   id        Int      @id @default(autoincrement())
   token     String   @unique

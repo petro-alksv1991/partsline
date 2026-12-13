@@ -1,12 +1,9 @@
 import { prisma } from '@/lib/prisma';
 import logger from '@/lib/logger';
 import { formatAppointmentSmsWhen, toSmsDestination } from '@/lib/appointment-sms';
-import { sendExpoPush, type PushMessage } from '@/lib/expo-push';
+import { sendPush, type PushMessage } from '@/lib/fcm-push';
 
 const log = logger.child({ module: 'appointment-push' });
-
-/** Той самий id каналу Android, що створює додаток (src/lib/push.ts). */
-const CHANNEL_ID = 'appointments';
 
 /** 06 12…, +33 6 12…, 0033… → один і той самий ключ. */
 function phoneKey(phone: string): string {
@@ -34,21 +31,19 @@ export function appointmentPushMessage(
   decision: 'ACCEPTED' | 'REJECTED',
   startDate: Date,
 ): PushMessage {
-  const data = { type: 'appointment', id: scheduleId, status: decision };
+  const data = { type: 'appointment', id: String(scheduleId), status: decision };
   if (decision === 'ACCEPTED') {
     const when = formatAppointmentSmsWhen(startDate);
     return {
       title: 'Rendez-vous confirmé',
       body: `Votre rendez-vous chez AUTO CLUB FR est confirmé le ${when.date} à ${when.time}.`,
       data,
-      channelId: CHANNEL_ID,
     };
   }
   return {
     title: 'Rendez-vous refusé',
     body: "Votre demande de rendez-vous n'a pas pu être acceptée. Merci de choisir un autre créneau ou de nous contacter.",
     data,
-    channelId: CHANNEL_ID,
   };
 }
 
@@ -62,7 +57,7 @@ export async function pushAppointmentDecision(schedule: {
   try {
     const tokens = await tokensForPhone(schedule.phone);
     if (!tokens.length) return;
-    const result = await sendExpoPush(
+    const result = await sendPush(
       tokens,
       appointmentPushMessage(schedule.id, schedule.status, schedule.startDate),
     );
