@@ -18,6 +18,12 @@ const APPOINTMENT_BANNER_SRC = "/images/banners/baner_1.jpg";
 
 const BANNERS = [
   {
+    src: "/images/banners/baner_holidays.jpg",
+    alt: "Joyeuses Fêtes ! Vos garages seront fermés le 25 décembre et du 31 décembre au 5 janvier",
+    width: 1536,
+    height: 1024,
+  },
+  {
     src: "/images/banners/baner_1.jpg",
     alt: "Promotion Partsline 1",
     width: 1280,
