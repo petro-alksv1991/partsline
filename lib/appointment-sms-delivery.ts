@@ -11,6 +11,7 @@ import {
   type SmsDelivery,
 } from '@/lib/appointment-sms';
 import { sendSms } from '@/lib/sms-factor';
+import { notifyClient } from '@/lib/client-messages';
 
 const log = logger.child({ module: 'appointment-sms' });
 
@@ -90,12 +91,16 @@ export async function sendDueAppointmentReminders(now = new Date()): Promise<{
     if (claimed.count !== 1) continue;
 
     const when = formatAppointmentSmsWhen(schedule.startDate);
-    const result = await deliver(
-      schedule.id,
-      'reminder',
-      schedule.phone,
-      reminderSmsText(when.time, reminderDay(schedule.startDate, now)),
-    );
+    const day = reminderDay(schedule.startDate, now);
+    // Те саме нагадування — у розділ «Messages» додатку (повтор після збою SMS не дублюється).
+    await notifyClient({
+      scheduleId: schedule.id,
+      phone: schedule.phone,
+      startDate: schedule.startDate,
+      kind: 'reminder',
+      day,
+    });
+    const result = await deliver(schedule.id, 'reminder', schedule.phone, reminderSmsText(when.time, day));
 
     if (result.ok) {
       sent += 1;

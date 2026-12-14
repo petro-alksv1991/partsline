@@ -368,6 +368,24 @@ model Schedule {
   @@index([status, startDate])
 }
 
+/// Повідомлення клієнту в мобільному додатку (розділ «Messages»): той самий текст, що й SMS.
+/// У Schedule немає userId, тому власник визначається телефоном (phoneKey = toSmsDestination).
+model ClientMessage {
+  id         Int       @id @default(autoincrement())
+  phoneKey   String
+  scheduleId Int?
+  // confirmation | rejection | reminder
+  kind       String
+  title      String
+  body       String
+  // Не дає записати одне нагадування двічі, коли SMS повторюється після збою.
+  dedupeKey  String?   @unique
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phoneKey, createdAt])
+}
+
 model RepairOrder {
   id          Int               @id @default(autoincrement())
   name        String
