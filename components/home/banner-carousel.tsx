@@ -22,6 +22,7 @@ const BANNERS = [
     alt: "Joyeuses Fêtes ! Vos garages seront fermés le 25 décembre et du 31 décembre au 5 janvier",
     width: 1536,
     height: 1024,
+    fit: "fill",
   },
   {
     src: "/images/banners/baner_1.jpg",
@@ -97,6 +98,7 @@ export function BannerCarousel() {
       >
         <CarouselContent className="ml-0 h-full">
           {BANNERS.map((banner, index) => {
+            const isFit = "fit" in banner && banner.fit === "fill";
             const image = (
               <Image
                 src={banner.src}
@@ -105,7 +107,10 @@ export function BannerCarousel() {
                 height={banner.height}
                 priority={index === 0}
                 sizes="100vw"
-                className="h-full w-full object-fill lg:h-[500px]"
+                className={cn(
+                  "w-full object-fill lg:h-[500px]",
+                  isFit ? "aspect-2/1 h-auto lg:aspect-auto" : "h-full"
+                )}
               />
             );
 
