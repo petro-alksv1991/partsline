@@ -12,6 +12,7 @@ import {
   sendAppointmentConfirmation,
   sendAppointmentRejection,
 } from "@/lib/appointment-sms-delivery";
+import { pushAppointmentDecision } from "@/lib/appointment-push";
 
 type ScheduleWriteInput = Omit<
   Schedule,
@@ -113,6 +114,9 @@ export async function updateScheduleStatus(id: number, status: ScheduleStatus) {
     } else if (schedule.smsEnabled && becomingRejected) {
       message = withSmsNote(message, await sendAppointmentRejection(schedule));
     }
+    if (becomingAccepted || becomingRejected) {
+      await pushAppointmentDecision({ ...schedule, status });
+    }
 
     return StatusAction.success(message, schedule);
   } catch (error) {
@@ -154,6 +158,7 @@ export async function createSchedule(data: ScheduleWriteInput) {
     });
     log.info({ result: { scheduleId: schedule.id } }, 'Schedule created');
     const message = withSmsNote('Запис створено', await sendAppointmentConfirmation(schedule));
+    await pushAppointmentDecision({ ...schedule, status: 'ACCEPTED' });
     return StatusAction.success(message, schedule);
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message;

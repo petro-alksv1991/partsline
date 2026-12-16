@@ -223,6 +223,7 @@ model User {
   orders              Order[]
   passwordResetTokens PasswordResetToken[]
   sessions            Session[]
+  pushTokens          PushToken[]
 }
 
 model Address {
@@ -246,6 +247,19 @@ model Session {
   expiresAt DateTime @default(dbgenerated("(now() + '14 days'::interval)")) @db.Timestamptz(6)
   userId    String
   user      User     @relation(fields: [userId], references: [id])
+}
+
+// FCM-токени (Firebase Cloud Messaging) пристроїв мобільного додатку (один користувач — кілька пристроїв).
+model PushToken {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  platform  String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 model Cart {
@@ -352,6 +366,24 @@ model Schedule {
 
   @@index([source])
   @@index([status, startDate])
+}
+
+/// Повідомлення клієнту в мобільному додатку (розділ «Messages»): той самий текст, що й SMS.
+/// У Schedule немає userId, тому власник визначається телефоном (phoneKey = toSmsDestination).
+model ClientMessage {
+  id         Int       @id @default(autoincrement())
+  phoneKey   String
+  scheduleId Int?
+  // confirmation | rejection | reminder
+  kind       String
+  title      String
+  body       String
+  // Не дає записати одне нагадування двічі, коли SMS повторюється після збою.
+  dedupeKey  String?   @unique
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phoneKey, createdAt])
 }
 
 model RepairOrder {
