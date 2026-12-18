@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
         select: {
           carNumber: true,
           carBrand: true,
+          images: true,
           maintenances: {
             orderBy: { performedAt: 'desc' },
             select: {
@@ -61,6 +62,7 @@ export async function GET(req: NextRequest) {
         mileage: m.mileage,
         carNumber: d.carNumber,
         carBrand: d.carBrand ?? null,
+        carImages: d.images,
         works: m.works.map((w) => ({
           id: w.id,
           description: w.description,

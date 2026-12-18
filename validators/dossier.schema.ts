@@ -8,6 +8,12 @@ const phoneField = z
     'Невірний формат номера телефону',
   )
 
+export const DOSSIER_MAX_IMAGES = 1
+
+const imagesField = z
+  .array(z.string().url('Невірне посилання на зображення'))
+  .max(DOSSIER_MAX_IMAGES, 'Можна додати лише одне зображення')
+
 const vinField = z
   .string()
   .max(17, 'VIN код може містити до 17 символів')
@@ -18,6 +24,7 @@ export const dossierSchema = z.object({
   carNumber: z.string().min(1, 'Введіть номер машини'),
   phone: phoneField,
   vin: vinField,
+  images: imagesField,
 })
 
 export type DossierFormValues = z.infer<typeof dossierSchema>
@@ -27,6 +34,7 @@ export const dossierFormSchema = z.object({
   carNumber: z.string().min(1, 'Введіть номер машини'),
   customer_phone: phoneField,
   vin: vinField,
+  images: imagesField,
 })
 
 export type DossierFormInputValues = z.infer<typeof dossierFormSchema>

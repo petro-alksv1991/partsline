@@ -1,6 +1,6 @@
 'use client';
 
-import { useTransition } from 'react';
+import { useEffect, useRef, useTransition } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -17,12 +17,21 @@ import { Input } from '@/components/ui/input';
 import { useModal } from '@/context/ModalContext';
 import { createDossier, updateDossier } from '@/actions/admin/dossier.action';
 import { DossierAutocompleteField } from '@/components/maintenance/DossierAutocompleteField';
+import { DossierImagesField } from '@/components/maintenance/DossierImagesField';
 import { handleAdminActionResult } from '@/utils/admin/admin-action.client';
 import { Status } from '@/utils/common/status-action.utils';
 import {
   dossierFormSchema,
   type DossierFormInputValues,
 } from '@/validators/dossier.schema';
+
+function deleteUploadedImage(url: string) {
+  return fetch('/api/upload', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: url }),
+  }).catch(() => {});
+}
 
 type DossierFormProps = {
   dossier?: Dossier;
@@ -39,6 +48,8 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
     register,
     control,
     handleSubmit,
+    setValue,
+    watch,
     formState: { errors, isValid },
   } = useForm<DossierFormInputValues>({
     resolver: zodResolver(dossierFormSchema),
@@ -48,8 +59,40 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
       carNumber: dossier?.carNumber ?? '',
       customer_phone: dossier?.phone ?? '',
       vin: dossier?.vin ?? '',
+      images: dossier?.images ?? [],
     },
   });
+
+  const images = watch('images');
+  const savedImages = dossier?.images ?? [];
+  // Нові файли, вже завантажені в S3, але ще не збережені в досьє.
+  const pendingUploads = useRef<Set<string>>(new Set());
+  const submitted = useRef(false);
+
+  useEffect(() => {
+    const pending = pendingUploads.current;
+    return () => {
+      if (submitted.current) return;
+      pending.forEach((url) => void deleteUploadedImage(url));
+    };
+  }, []);
+
+  function addImage(url: string) {
+    pendingUploads.current.add(url);
+    setValue('images', [...images, url], { shouldDirty: true, shouldValidate: true });
+  }
+
+  function removeImage(url: string) {
+    setValue(
+      'images',
+      images.filter((image) => image !== url),
+      { shouldDirty: true, shouldValidate: true },
+    );
+    // Збережене зображення видаляє сервер після успішного оновлення.
+    if (!savedImages.includes(url) && pendingUploads.current.delete(url)) {
+      void deleteUploadedImage(url);
+    }
+  }
 
   function onSubmit(data: DossierFormInputValues) {
     startTransition(async () => {
@@ -58,6 +101,7 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
         carNumber: data.carNumber,
         phone: data.customer_phone,
         vin: data.vin,
+        images: data.images,
       }
       const result = isEditing
         ? await updateDossier(dossier.id, payload)
@@ -69,6 +113,8 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
         return;
       }
 
+      submitted.current = true;
+      pendingUploads.current.clear();
       toast.success(
         result?.message ?? (isEditing ? 'Досьє оновлено' : 'Досьє створено'),
       );
@@ -177,6 +223,16 @@ function DossierForm({ dossier, onSuccess }: DossierFormProps) {
             autoComplete="off"
           />
           <FieldError>{errors.vin?.message}</FieldError>
+        </Field>
+
+        <Field>
+          <DossierImagesField
+            value={images}
+            onAdd={addImage}
+            onRemove={removeImage}
+            disabled={isPending}
+          />
+          <FieldError>{errors.images?.message}</FieldError>
         </Field>
 
         <Field orientation="horizontal" className="justify-end">

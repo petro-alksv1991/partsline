@@ -143,6 +143,7 @@ export function MaintenanceDossiersTable({
               <TableHead>Номер машини</TableHead>
               <TableHead>Номер телефона</TableHead>
               <TableHead>VIN код</TableHead>
+              <TableHead>Зображення</TableHead>
               <TableHead className="w-72" />
             </TableRow>
           </TableHeader>
@@ -151,7 +152,7 @@ export function MaintenanceDossiersTable({
             <TableBody>
               <TableRow className="border-t-0 hover:bg-transparent">
                 <TableCell
-                  colSpan={6}
+                  colSpan={7}
                   className="py-6 text-center text-muted-foreground"
                 >
                   {emptyMessage}
@@ -206,6 +207,31 @@ export function MaintenanceDossiersTable({
                     <TableCell>{dossier.phone}</TableCell>
                     <TableCell>{dossier.vin ?? "—"}</TableCell>
                     <TableCell>
+                      {dossier.images.length === 0 ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {dossier.images.map((url, index) => (
+                            <a
+                              key={url}
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={stopRowClick}
+                              aria-label={`Відкрити зображення ${index + 1}`}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={url}
+                                alt={`Зображення ${index + 1}`}
+                                className="h-12 w-12 rounded border object-cover"
+                              />
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
                       <RowActions onClick={stopRowClick}>
                         <EditAction
                           onClick={() =>
@@ -227,7 +253,7 @@ export function MaintenanceDossiersTable({
 
                   {isExpanded && (
                     <TableRow className="hover:bg-transparent border-t-0">
-                      <TableCell colSpan={6} className="p-0">
+                      <TableCell colSpan={7} className="p-0">
                         <Collapsible open>
                           <CollapsibleContent>
                             <div className="border-t bg-muted/20 px-3 py-3">
