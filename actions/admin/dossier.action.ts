@@ -11,6 +11,18 @@ import { dossierSchema, type DossierFormValues } from "@/validators/dossier.sche
 import { StatusAction } from "@/utils/common/status-action.utils"
 import { HandleError } from "@/utils/common/handle-error.utils"
 import { guardAdminMutation, isAdminUnauthorized } from "@/lib/auth"
+import { deleteDossierImages, dossierImageKey } from "@/lib/dossier-image"
+
+function parseDossier(data: DossierFormValues) {
+  const parsed = dossierSchema.safeParse(data)
+  if (!parsed.success) {
+    return { error: parsed.error.issues.map((e) => e.message).join(", ") }
+  }
+  if (parsed.data.images.some((url) => !dossierImageKey(url))) {
+    return { error: "Недозволене посилання на зображення" }
+  }
+  return { data: parsed.data }
+}
 
 function buildDossierWhere(search?: string) {
   const trimmed = search?.trim() ?? ""
@@ -94,11 +106,8 @@ export async function createDossier(data: DossierFormValues) {
   const auth = await guardAdminMutation()
   if (isAdminUnauthorized(auth)) return auth
 
-  const parsed = dossierSchema.safeParse(data)
-  if (!parsed.success) {
-    const message = parsed.error.issues.map((e) => e.message).join(", ")
-    return StatusAction.error(message)
-  }
+  const parsed = parseDossier(data)
+  if (!parsed.data) return StatusAction.error(parsed.error)
 
   try {
     await prisma.dossier.create({
@@ -107,6 +116,7 @@ export async function createDossier(data: DossierFormValues) {
         carNumber: parsed.data.carNumber,
         phone: parsed.data.phone,
         vin: parsed.data.vin || null,
+        images: parsed.data.images,
       },
     })
 
@@ -121,11 +131,8 @@ export async function updateDossier(id: number, data: DossierFormValues) {
   const auth = await guardAdminMutation()
   if (isAdminUnauthorized(auth)) return auth
 
-  const parsed = dossierSchema.safeParse(data)
-  if (!parsed.success) {
-    const message = parsed.error.issues.map((e) => e.message).join(", ")
-    return StatusAction.error(message)
-  }
+  const parsed = parseDossier(data)
+  if (!parsed.data) return StatusAction.error(parsed.error)
 
   try {
     const existing = await prisma.dossier.findUnique({ where: { id } })
@@ -140,8 +147,14 @@ export async function updateDossier(id: number, data: DossierFormValues) {
         carNumber: parsed.data.carNumber,
         phone: parsed.data.phone,
         vin: parsed.data.vin || null,
+        images: parsed.data.images,
       },
     })
+
+    const removed = existing.images.filter(
+      (url) => !parsed.data.images.includes(url),
+    )
+    await deleteDossierImages(removed)
 
     return StatusAction.success("Досьє успішно оновлено")
   } catch (error) {
@@ -155,7 +168,11 @@ export async function deleteDossier(id: number) {
   if (isAdminUnauthorized(auth)) return auth
 
   try {
-    await prisma.dossier.delete({ where: { id } })
+    const deleted = await prisma.dossier.delete({
+      where: { id },
+      select: { images: true },
+    })
+    await deleteDossierImages(deleted.images)
     return StatusAction.success("Досьє успішно видалено")
   } catch (error) {
     const message = HandleError.handlePrismaError(error).message

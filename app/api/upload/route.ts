@@ -12,6 +12,7 @@ export const runtime = 'nodejs';
 
 const ALLOWED_FOLDERS = new Set([
   'categories',
+  'dossier',
   'maintenance',
   'maintenance-category',
   'Manufacturer',
@@ -60,7 +61,7 @@ export async function POST(req: Request) {
     log.error({ error: 'Not an image', params: { fileType: file.type, folder } }, 'Upload failed');
     return NextResponse.json({ error: 'Дозволені лише зображення' }, { status: 400 });
   }
-  if (folder === 'Manufacturer' && !isAllowedManufacturerImage(file.name, file.type)) {
+  if ((folder === 'Manufacturer' || folder === 'dossier') && !isAllowedManufacturerImage(file.name, file.type)) {
     log.error({ error: 'Unsupported manufacturer image', params: { fileType: file.type, fileName: file.name } }, 'Upload failed');
     return NextResponse.json({ error: MANUFACTURER_IMAGE_ERROR }, { status: 400 });
   }
