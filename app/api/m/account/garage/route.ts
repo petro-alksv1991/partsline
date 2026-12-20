@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getMobileUser } from '@/lib/mobile/auth';
+import { mobileLocale, translationWhere, trName } from '@/lib/mobile/i18n';
 import { errorMessage, fail, ok, unauthorized } from '@/lib/mobile/http';
 
 export const runtime = 'nodejs';
@@ -12,6 +13,7 @@ export async function GET(req: NextRequest) {
   if (!user) return unauthorized();
   const phone = user.phone?.trim();
   if (!phone) return ok({ maintenances: [] });
+  const translations = { ...translationWhere(mobileLocale(req)), select: { name: true } };
 
   try {
     const [dossiers, categoryRows] = await Promise.all([
@@ -32,14 +34,16 @@ export async function GET(req: NextRequest) {
                   id: true,
                   description: true,
                   images: true,
-                  categories: { select: { id: true, name: true, imageUrl: true } },
+                  categories: { select: { id: true } },
                 },
               },
             },
           },
         },
       }),
-      prisma.maintenanceCategory.findMany({ select: { id: true, name: true, parentId: true, imageUrl: true } }),
+      prisma.maintenanceCategory.findMany({
+        select: { id: true, name: true, parentId: true, imageUrl: true, translations },
+      }),
     ]);
 
     const byId = new Map(categoryRows.map((row) => [row.id, row]));
@@ -67,14 +71,18 @@ export async function GET(req: NextRequest) {
           id: w.id,
           description: w.description,
           images: w.images,
-          categories: w.categories.map((c) => {
-            const root = rootOf(c.id);
-            return {
-              id: c.id,
-              name: c.name,
-              imageUrl: c.imageUrl ?? null,
-              parent: root && root.id !== c.id ? { id: root.id, name: root.name, imageUrl: root.imageUrl ?? null } : null,
-            };
+          categories: w.categories.flatMap(({ id }) => {
+            const c = byId.get(id);
+            if (!c) return [];
+            const root = rootOf(id);
+            return [
+              {
+                id,
+                name: trName(c),
+                imageUrl: c.imageUrl ?? null,
+                parent: root && root.id !== id ? { id: root.id, name: trName(root), imageUrl: root.imageUrl ?? null } : null,
+              },
+            ];
           }),
         })),
       })),

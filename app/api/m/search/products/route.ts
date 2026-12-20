@@ -5,6 +5,7 @@ import { STOREFRONT_MIN_QUERY_LEN } from '@/lib/storefront-search';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { getMobileUser, roleOf } from '@/lib/mobile/auth';
 import { discountPercent, errorMessage, fail, ok } from '@/lib/mobile/http';
+import { mobileLocale, translationWhere, trName } from '@/lib/mobile/i18n';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest) {
             quantityStore: true,
             quantityStock: true,
             images: { select: { url: true }, take: 1, orderBy: { position: 'asc' } },
-            category: { select: { name: true } },
+            category: { select: { name: true, translations: { ...translationWhere(mobileLocale(req)), select: { name: true } } } },
           },
         })
       : [];
@@ -65,7 +66,7 @@ export async function GET(req: NextRequest) {
         quantityStore: p.quantityStore,
         quantityStock: p.quantityStock,
         images: p.images,
-        category: p.category?.name ?? null,
+        category: p.category ? trName(p.category) : null,
       })),
       totalCount,
       totalPages: Math.max(1, Math.ceil(totalCount / SEARCH_PAGE_SIZE)),

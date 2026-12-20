@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { createGuestAppointment } from '@/actions/appointment.action';
 import { schedulesForPhone } from '@/lib/mobile/appointments';
 import { getMobileUser } from '@/lib/mobile/auth';
+import { mobileLocale } from '@/lib/mobile/i18n';
 import { errorMessage, fail, ok, readJson, unauthorized } from '@/lib/mobile/http';
 import { BLOCKING_SCHEDULE_STATUS } from '@/lib/schedule-slot';
 
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
       user.phone,
       { ...BLOCKING_SCHEDULE_STATUS, endDate: { gte: new Date() } },
       { startDate: 'asc' },
+      mobileLocale(req),
     );
     return ok({ appointments: upcoming, prefill: { name: user.firstName ?? '', phone: user.phone ?? '' } });
   } catch (e) {
