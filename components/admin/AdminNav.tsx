@@ -41,6 +41,7 @@ const settingsItems = [
   { href: '/admin/profile', label: 'Профіль' },
   { href: '/admin/contacts', label: 'Контакти' },
   { href: '/admin/discount', label: 'Знижка' },
+  { href: '/admin/translations', label: 'Переклади' },
 ];
 
 const catalogItems = [
