@@ -7,20 +7,21 @@ datasource db {
 }
 
 model Category {
-  id          Int        @id @default(autoincrement())
-  name        String
-  slug        String     @unique
-  image       String?
-  showOnHome  Boolean    @default(false)
-  sort        Int        @default(0)
-  parentId    Int?
-  parent      Category?  @relation("CategoryToChildren", fields: [parentId], references: [id])
-  children    Category[] @relation("CategoryToChildren")
-  products    Product[]
-  schemes     Scheme[]
-  createdAt   DateTime   @default(now())
-  description String?
-  updatedAt   DateTime   @updatedAt
+  id           Int                   @id @default(autoincrement())
+  name         String
+  slug         String                @unique
+  image        String?
+  showOnHome   Boolean               @default(false)
+  sort         Int                   @default(0)
+  parentId     Int?
+  parent       Category?             @relation("CategoryToChildren", fields: [parentId], references: [id])
+  children     Category[]            @relation("CategoryToChildren")
+  products     Product[]
+  schemes      Scheme[]
+  createdAt    DateTime              @default(now())
+  description  String?
+  updatedAt    DateTime              @updatedAt
+  translations CategoryTranslation[]
 }
 
 /// Виробник автозапчастин.
@@ -33,33 +34,33 @@ model Manufacturer {
 }
 
 model Product {
-  id               Int                @id @default(autoincrement())
-  sku              String?            @unique
-  slug             String             @unique
-  description      String?
-  currency         String             @default("EUR")
-  createdAt        DateTime           @default(now())
-  isActive         Boolean            @default(true)
-  code             String?
-  price            Decimal            @db.Decimal(10, 2)
-  title            String
-  updatedAt        DateTime           @updatedAt
-  longDescription  String?
-  quantityStore    Int                @default(0)
-  quantityStock    Int                @default(0)
-  category         Category           @relation(fields: [categoryId], references: [id])
-  categoryId       Int
-  images           ProductImage[]
-  orderItems       OrderItem[]        @relation("ProductToOrderItems")
-  cartItems        CartItem[]
-  invoiceItems     InvoiceItem[]
-  repairOrderParts RepairOrderPart[]
-  productSaleItems ProductSaleItem[]
-  crossCodes       ProductCrossCode[]
+  id                   Int                          @id @default(autoincrement())
+  sku                  String?                      @unique
+  slug                 String                       @unique
+  description          String?
+  currency             String                       @default("EUR")
+  createdAt            DateTime                     @default(now())
+  isActive             Boolean                      @default(true)
+  code                 String?
+  price                Decimal                      @db.Decimal(10, 2)
+  title                String
+  updatedAt            DateTime                     @updatedAt
+  longDescription      String?
+  quantityStore        Int                          @default(0)
+  quantityStock        Int                          @default(0)
+  category             Category                     @relation(fields: [categoryId], references: [id])
+  categoryId           Int
+  images               ProductImage[]
+  orderItems           OrderItem[]                  @relation("ProductToOrderItems")
+  cartItems            CartItem[]
+  invoiceItems         InvoiceItem[]
+  repairOrderParts     RepairOrderPart[]
+  productSaleItems     ProductSaleItem[]
+  crossCodes           ProductCrossCode[]
   /// Значення фільтрів, обрані для товару.
   attributeAssignments ProductAttributeAssignment[]
   /// Сторона встановлення. Порожнє, якщо не обрано.
-  side             ProductSide?
+  side                 ProductSide?
 }
 
 /// Сторона встановлення запчастини.
@@ -102,12 +103,12 @@ model ProductImage {
 
 /// Глобальний фільтр каталогу. Як атрибут у WooCommerce: фільтр має список значень, товар обирає з них.
 model ProductAttribute {
-  id          Int                           @id @default(autoincrement())
+  id          Int                          @id @default(autoincrement())
   name        String
-  slug        String                        @unique
-  sort        Int                           @default(0)
-  createdAt   DateTime                      @default(now())
-  updatedAt   DateTime                      @updatedAt
+  slug        String                       @unique
+  sort        Int                          @default(0)
+  createdAt   DateTime                     @default(now())
+  updatedAt   DateTime                     @updatedAt
   terms       ProductAttributeTerm[]
   assignments ProductAttributeAssignment[]
 
@@ -345,24 +346,24 @@ model InvoiceItem {
 }
 
 model Schedule {
-  id           Int             @id @default(autoincrement())
-  carNumber    String
-  name         String
-  phone        String
-  description  String
-  status       ScheduleStatus?
-  startDate    DateTime
-  endDate      DateTime
-  source       ScheduleSource  @default(ADMIN)
-  seenByClient Boolean         @default(false)
+  id                Int             @id @default(autoincrement())
+  carNumber         String
+  name              String
+  phone             String
+  description       String
+  status            ScheduleStatus?
+  startDate         DateTime
+  endDate           DateTime
+  source            ScheduleSource  @default(ADMIN)
+  seenByClient      Boolean         @default(false)
   // Момент підтвердження (адмін підтвердив заявку або сам створив запис).
   // Нагадування йде за 24 год до візиту або через 24 год після цього моменту, якщо він пізніший
   // (але не пізніше ніж за 1 год до візиту). Підтверджено менше ніж за 24 год до візиту — без нагадування.
   acceptedAt        DateTime?
   reminderSmsSentAt DateTime?
   // false для записів, які вже були до SMS. Нові записи отримують true.
-  smsEnabled        Boolean  @default(true)
-  serviceTypes ServiceType[]
+  smsEnabled        Boolean         @default(true)
+  serviceTypes      ServiceType[]
 
   @@index([source])
   @@index([status, startDate])
@@ -482,15 +483,16 @@ model DossierWork {
 }
 
 model MaintenanceCategory {
-  id        Int                   @id @default(autoincrement())
-  name      String
-  imageUrl  String?
-  parentId  Int?
-  parent    MaintenanceCategory?  @relation("MaintenanceCategoryToChildren", fields: [parentId], references: [id])
-  children  MaintenanceCategory[] @relation("MaintenanceCategoryToChildren")
-  works     DossierWork[]
-  createdAt DateTime              @default(now())
-  updatedAt DateTime              @updatedAt
+  id           Int                              @id @default(autoincrement())
+  name         String
+  imageUrl     String?
+  parentId     Int?
+  parent       MaintenanceCategory?             @relation("MaintenanceCategoryToChildren", fields: [parentId], references: [id])
+  children     MaintenanceCategory[]            @relation("MaintenanceCategoryToChildren")
+  works        DossierWork[]
+  translations MaintenanceCategoryTranslation[]
+  createdAt    DateTime                         @default(now())
+  updatedAt    DateTime                         @updatedAt
 
   @@index([id])
   @@index([parentId])
@@ -546,17 +548,17 @@ enum VehicleIdentifierType {
 
 // Номерний знак (VIS) або VIN (TecDoc getVehiclesByVIN) → kType. Дані самого авто — у TecdocVehicle.
 model VehicleIdentifier {
-  id          Int      @id @default(autoincrement())
+  id          Int                   @id @default(autoincrement())
   type        VehicleIdentifierType
-  value       String   // нормалізований: плака через normalizePlate, VIN без пробілів у верхньому регістрі
+  value       String // нормалізований: плака через normalizePlate, VIN без пробілів у верхньому регістрі
   kTypeNumber Int
   carName     String
   mfrName     String
-  vin         String?  // лише для PLATE: VIN, який повернув VIS
+  vin         String? // лише для PLATE: VIN, який повернув VIS
   // Кількість консультацій (кеш-хіти + перше розшифрування). Для PLATE перша = 1 реальний виклик VIS,
   // решта — зекономлені кредити (/visquota).
-  lookups     Int      @default(1)
-  createdAt   DateTime @default(now())
+  lookups     Int                   @default(1)
+  createdAt   DateTime              @default(now())
 
   @@unique([type, value])
   @@index([kTypeNumber])
@@ -584,11 +586,11 @@ model VisQuotaSnapshot {
 model TecdocVehicle {
   id         Int       @id @default(autoincrement())
   kType      Int       @unique
-  details    Json?     // VehicleDetails з lib/tecdoc.ts; null при заповненому detailsAt — TecDoc не знає авто
-  detailsRaw Json?     // linkageTargets[0] з getLinkageTargets як є
+  details    Json? // VehicleDetails з lib/tecdoc.ts; null при заповненому detailsAt — TecDoc не знає авто
+  detailsRaw Json? // linkageTargets[0] з getLinkageTargets як є
   detailsAt  DateTime?
   oemNumbers String[]  @default([])
-  oemRaw     Json?     // [{ oemNumbers }] кожного артикула getArticles як є, у межах OEM_ARTICLE_CAP
+  oemRaw     Json? // [{ oemNumbers }] кожного артикула getArticles як є, у межах OEM_ARTICLE_CAP
   oemAt      DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -608,14 +610,15 @@ model TecdocLinkedSetCache {
 }
 
 model ServiceType {
-  id        Int        @id @default(autoincrement())
-  name      String
-  duration  Int        @default(0)
-  sort      Int        @default(0)
-  fileUrl   String?
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-  schedules Schedule[]
+  id           Int                      @id @default(autoincrement())
+  name         String
+  duration     Int                      @default(0)
+  sort         Int                      @default(0)
+  fileUrl      String?
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+  schedules    Schedule[]
+  translations ServiceTypeTranslation[]
 
   @@index([name])
 }
@@ -729,4 +732,48 @@ model SchemeMarkerCrossCode {
 
   @@index([markerId])
   @@index([codeNorm])
+}
+
+/// Мови, на які перекладаються довідники в адмін-панелі (основна мова сайту — французька).
+enum Locale {
+  uk
+  pl
+  ro
+}
+
+model CategoryTranslation {
+  id          Int      @id @default(autoincrement())
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId  Int
+  locale      Locale
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([categoryId, locale])
+}
+
+model ServiceTypeTranslation {
+  id            Int         @id @default(autoincrement())
+  serviceType   ServiceType @relation(fields: [serviceTypeId], references: [id], onDelete: Cascade)
+  serviceTypeId Int
+  locale        Locale
+  name          String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([serviceTypeId, locale])
+}
+
+model MaintenanceCategoryTranslation {
+  id                    Int                 @id @default(autoincrement())
+  maintenanceCategory   MaintenanceCategory @relation(fields: [maintenanceCategoryId], references: [id], onDelete: Cascade)
+  maintenanceCategoryId Int
+  locale                Locale
+  name                  String
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  @@unique([maintenanceCategoryId, locale])
 }

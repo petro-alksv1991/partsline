@@ -5,6 +5,7 @@ import { extractProductBrand, normalizeCrossCodes, parseDescriptionRows } from '
 import { serializeCrossCodes } from '@/lib/cross-codes';
 import { getMobileUser, roleOf } from '@/lib/mobile/auth';
 import { discountPercent, errorMessage, fail, ok } from '@/lib/mobile/http';
+import { mobileLocale, translationWhere, trName } from '@/lib/mobile/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +24,7 @@ const similarSelect = {
 /** Сторінка товару: як app/product/[slug]/page.tsx (ціна за роллю, OE-референції, схожі товари). */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
+  const translations = translationWhere(mobileLocale(req));
   try {
     const [user, pct, product] = await Promise.all([
       getMobileUser(req),
@@ -31,7 +33,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: strin
         where: { slug },
         include: {
           images: { orderBy: { position: 'asc' } },
-          category: { include: { parent: true } },
+          category: { include: { translations, parent: { include: { translations } } } },
           crossCodes: { orderBy: { id: 'asc' } },
         },
       }),
@@ -98,8 +100,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: strin
         side: product.side,
         images: product.images.map((i) => ({ url: i.url })),
         oeReferences: normalizeCrossCodes(crossCode).filter((i) => i.name && i.code),
-        category: category ? { name: category.name, slug: category.slug } : null,
-        parentCategory: parent ? { name: parent.name, slug: parent.slug } : null,
+        category: category ? { name: trName(category), slug: category.slug } : null,
+        parentCategory: parent ? { name: trName(parent), slug: parent.slug } : null,
       },
       similar: [...realRows, ...phantomRows].map((item) => ({
         id: item.id,
