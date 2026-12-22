@@ -150,6 +150,9 @@ export default async function RootLayout({
                 <Link href="/contact" className="hover:underline">
                   CONTACT
                 </Link>
+                <Link href="/confidentialite" className="hover:underline">
+                  CONFIDENTIALITÉ
+                </Link>
               </div>
             </div>
             </footer>

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getMobileUser, publicUser } from '@/lib/mobile/auth';
 import { errorMessage, fail, ok, readJson, unauthorized } from '@/lib/mobile/http';
+import { deleteUserAccount, verifyUserPassword } from '@/lib/account-deletion';
 
 export const runtime = 'nodejs';
 
@@ -55,6 +56,22 @@ export async function PUT(req: NextRequest) {
       },
     });
     return ok({ user: publicUser(updated), message: 'Données enregistrées avec succès.' });
+  } catch (e) {
+    return fail(errorMessage(e), 500);
+  }
+}
+
+// Видалення акаунта з додатку (вимога Google Play). Пароль підтверджує, що це власник.
+export async function DELETE(req: NextRequest) {
+  const user = await getMobileUser(req);
+  if (!user) return unauthorized();
+  const body = (await readJson<{ password?: unknown }>(req)) ?? {};
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!password) return fail('Le mot de passe est requis.');
+  if (!(await verifyUserPassword(user.id, password))) return fail('Mot de passe incorrect.', 403);
+  try {
+    await deleteUserAccount(user.id);
+    return ok({ message: 'Votre compte a été supprimé.' });
   } catch (e) {
     return fail(errorMessage(e), 500);
   }
