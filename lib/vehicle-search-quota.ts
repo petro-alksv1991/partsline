@@ -8,6 +8,10 @@ import { prisma } from '@/lib/prisma';
 
 export const GUEST_DAILY_LIMIT = 3;
 export const USER_DAILY_LIMIT  = 10;
+/** Спільний на всіх гостей (сайт + мобільний API) ліміт реальних викликів VIS за добу UTC. */
+export const GUEST_VIS_DAILY_LIMIT = 50;
+
+const GUEST_VIS_KEY = 'vis:guest';
 
 const GUEST_COOKIE = 'pl_guest_id';
 const GUEST_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
@@ -37,22 +41,20 @@ async function guestId(): Promise<string> {
 
 /**
  * Атомарно рахує спробу пошуку за плакою/VIN і повідомляє, чи вкладається вона в денний ліміт.
- * Адміни без ліміту. Зареєстровані рахуються за id користувача. Гості — одночасно за IP і за cookie:
+ * Адміни без ліміту, але їхні пошуки теж записуються — для статистики в /admin/users.
+ * Зареєстровані рахуються за id користувача. Гості — одночасно за IP і за cookie:
  * блокуємо, якщо перевищено будь-який із лічильників, щоб зміна мережі чи очищення cookie
  * поодинці не скидали квоту.
  */
 export async function consumeVehicleSearchQuota(req: NextRequest) {
   const session = await getServerSession(authOptions);
   const userId  = session?.user?.id;
-
-  if (userId && session?.user?.role === Role.ADMIN) {
-    return { allowed: true, limit: Infinity, used: 0, guest: false };
-  }
+  const isAdmin = !!userId && session?.user?.role === Role.ADMIN;
 
   const keys  = userId
     ? [`user:${userId}`]
     : [`ip:${clientIp(req)}`, `guest:${await guestId()}`];
-  const limit = userId ? USER_DAILY_LIMIT : GUEST_DAILY_LIMIT;
+  const limit = isAdmin ? Infinity : userId ? USER_DAILY_LIMIT : GUEST_DAILY_LIMIT;
   const day   = new Date(new Date().toISOString().slice(0, 10));
 
   const values = Prisma.join(keys.map(key => Prisma.sql`(${key}, ${day}::date, 1)`));
@@ -65,4 +67,21 @@ export async function consumeVehicleSearchQuota(req: NextRequest) {
   const used = Math.max(0, ...rows.map(r => Number(r.count)));
 
   return { allowed: used <= limit, limit, used, guest: !userId };
+}
+
+/**
+ * Атомарно резервує один виклик VIS зі спільного денного ліміту гостей. false — ліміт вичерпано.
+ * Не залежить від IP, cookie чи ID пристрою, тому їх зміна ліміт не обходить.
+ * Викликати лише після промаху кешу, безпосередньо перед зверненням до VIS.
+ */
+export async function reserveGuestVisCall(): Promise<boolean> {
+  const day = new Date(new Date().toISOString().slice(0, 10));
+  const rows = await prisma.$queryRaw<{ count: number }[]>`
+    INSERT INTO "VehicleSearchQuota" ("key", "day", "count")
+    VALUES (${GUEST_VIS_KEY}, ${day}::date, 1)
+    ON CONFLICT ("key", "day") DO UPDATE SET "count" = "VehicleSearchQuota"."count" + 1
+    WHERE "VehicleSearchQuota"."count" < ${GUEST_VIS_DAILY_LIMIT}
+    RETURNING "count"
+  `;
+  return rows.length > 0;
 }

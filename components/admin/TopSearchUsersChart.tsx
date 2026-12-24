@@ -26,7 +26,7 @@ export default function TopSearchUsersChart({ data }: { data: TopSearchUser[] })
     <Card>
       <CardHeader>
         <CardTitle>Топ-10 користувачів за пошуками</CardTitle>
-        <CardDescription>Пошуки авто за номером або VIN за весь час</CardDescription>
+        <CardDescription>Пошуки авто за номером або VIN за весь час. Останній рядок — усі гості разом</CardDescription>
       </CardHeader>
       <CardContent>
         {data.length ? (

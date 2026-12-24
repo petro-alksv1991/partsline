@@ -2,9 +2,9 @@ import type { NextRequest } from 'next/server';
 import type { VehicleIdentifierType } from '@prisma/client';
 import { Prisma, Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { normalizePlate, resolvePlate, resolveVin, VISError } from '@/lib/vis';
+import { normalizePlate, plateUsesVis, resolvePlate, resolveVin, VISError } from '@/lib/vis';
 import { readVehicleOemSet } from '@/lib/matching/vehicle-oem-cache';
-import { GUEST_DAILY_LIMIT, USER_DAILY_LIMIT } from '@/lib/vehicle-search-quota';
+import { GUEST_DAILY_LIMIT, reserveGuestVisCall, USER_DAILY_LIMIT } from '@/lib/vehicle-search-quota';
 import { getMobileUser, type MobileUser } from '@/lib/mobile/auth';
 import { errorMessage, fail, ok } from '@/lib/mobile/http';
 
@@ -23,13 +23,12 @@ function clientIp(req: NextRequest): string {
  * Замість cookie гостя — ID пристрою з заголовка X-Device-Id.
  */
 async function consumeQuota(req: NextRequest, user: MobileUser | null) {
-  if (user?.role === Role.ADMIN) return { allowed: true, guest: false };
-
   const deviceId = req.headers.get('x-device-id') ?? '';
   const keys = user
     ? [`user:${user.id}`]
     : [`ip:${clientIp(req)}`, ...(UUID_RE.test(deviceId) ? [`guest:${deviceId.toLowerCase()}`] : [])];
-  const limit = user ? USER_DAILY_LIMIT : GUEST_DAILY_LIMIT;
+  // Адміни без ліміту, але їхні пошуки теж записуються — для статистики в /admin/users
+  const limit = user?.role === Role.ADMIN ? Infinity : user ? USER_DAILY_LIMIT : GUEST_DAILY_LIMIT;
   const day = new Date(new Date().toISOString().slice(0, 10));
 
   const values = Prisma.join(keys.map((key) => Prisma.sql`(${key}, ${day}::date, 1)`));
@@ -81,6 +80,11 @@ export async function GET(req: NextRequest) {
         mfrName: cached.mfrName,
         ...(vin ? { vin } : {}),
       });
+    }
+
+    // Спільний денний ліміт гостей на реальні виклики VIS (захист від масового перебору)
+    if (quota.guest && key.type === 'PLATE' && plateUsesVis(key.value) && !(await reserveGuestVisCall())) {
+      return fail('Limite dépassée. Pour continuer, inscrivez-vous gratuitement.', 429, { limitExceeded: true });
     }
 
     const vehicles = key.type === 'PLATE' ? await resolvePlate(key.value) : await resolveVin(key.value);
