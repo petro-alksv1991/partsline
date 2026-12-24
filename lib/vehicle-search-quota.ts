@@ -41,22 +41,20 @@ async function guestId(): Promise<string> {
 
 /**
  * Атомарно рахує спробу пошуку за плакою/VIN і повідомляє, чи вкладається вона в денний ліміт.
- * Адміни без ліміту. Зареєстровані рахуються за id користувача. Гості — одночасно за IP і за cookie:
+ * Адміни без ліміту, але їхні пошуки теж записуються — для статистики в /admin/users.
+ * Зареєстровані рахуються за id користувача. Гості — одночасно за IP і за cookie:
  * блокуємо, якщо перевищено будь-який із лічильників, щоб зміна мережі чи очищення cookie
  * поодинці не скидали квоту.
  */
 export async function consumeVehicleSearchQuota(req: NextRequest) {
   const session = await getServerSession(authOptions);
   const userId  = session?.user?.id;
-
-  if (userId && session?.user?.role === Role.ADMIN) {
-    return { allowed: true, limit: Infinity, used: 0, guest: false };
-  }
+  const isAdmin = !!userId && session?.user?.role === Role.ADMIN;
 
   const keys  = userId
     ? [`user:${userId}`]
     : [`ip:${clientIp(req)}`, `guest:${await guestId()}`];
-  const limit = userId ? USER_DAILY_LIMIT : GUEST_DAILY_LIMIT;
+  const limit = isAdmin ? Infinity : userId ? USER_DAILY_LIMIT : GUEST_DAILY_LIMIT;
   const day   = new Date(new Date().toISOString().slice(0, 10));
 
   const values = Prisma.join(keys.map(key => Prisma.sql`(${key}, ${day}::date, 1)`));

@@ -23,13 +23,12 @@ function clientIp(req: NextRequest): string {
  * Замість cookie гостя — ID пристрою з заголовка X-Device-Id.
  */
 async function consumeQuota(req: NextRequest, user: MobileUser | null) {
-  if (user?.role === Role.ADMIN) return { allowed: true, guest: false };
-
   const deviceId = req.headers.get('x-device-id') ?? '';
   const keys = user
     ? [`user:${user.id}`]
     : [`ip:${clientIp(req)}`, ...(UUID_RE.test(deviceId) ? [`guest:${deviceId.toLowerCase()}`] : [])];
-  const limit = user ? USER_DAILY_LIMIT : GUEST_DAILY_LIMIT;
+  // Адміни без ліміту, але їхні пошуки теж записуються — для статистики в /admin/users
+  const limit = user?.role === Role.ADMIN ? Infinity : user ? USER_DAILY_LIMIT : GUEST_DAILY_LIMIT;
   const day = new Date(new Date().toISOString().slice(0, 10));
 
   const values = Prisma.join(keys.map((key) => Prisma.sql`(${key}, ${day}::date, 1)`));
