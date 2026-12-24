@@ -1,8 +1,3 @@
-@.cursor/rules/common-instruction.mdc
-@.cursor/rules/env-instruction.mdc    
-@.cursor/rules/env.mdc
-
-
 # Залальні правилі
 partslime - це веб додаток написаний на (Next.js presma orm, postgress)
 partsline-mobile - це додаток на React Native.
@@ -18,3 +13,7 @@ https://github.com/petro-alksv1991/partsline-mobile/tree/claude-dev - це гі�
 - When fixing a bug or feature, run ONLY the targeted test file or single command relevant to the change. Never run full repo test suites or build logs unless asked.
 - Do NOT enter long fix-test-fix loops: after 2 failed attempts on the same issue, stop and report the exact error instead of rewriting more code/tests.
 - Keep responses concise; report only changed files, key diffs, and exact verification commands.
+
+# Правила для .env
+Don't look inside .env.
+Не дивись в .env файли
