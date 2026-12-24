@@ -229,6 +229,8 @@ VIS API повертає поле `lastClickCount` (з 2500 всього) у к�
 > **Кредит VIS не витрачається, якщо номер є в кеші DB** — `resolvePlate()` не викликається.
 > `VIS_MOCK=true` не викликає VIS. Відповідь mock все одно записується в `VehicleIdentifier`.
 > Записи `VehicleIdentifier` не мають терміну дії і не очищуються.
+> Гості (сайт + мобільний API разом) мають спільний ліміт `GUEST_VIS_DAILY_LIMIT` = 50 реальних викликів VIS
+> за добу UTC (`lib/vehicle-search-quota.ts`, рядок `vis:guest` у `VehicleSearchQuota`). Кеш, VIN та українські номери його не витрачають.
 
 ### Кеш плак і VIN — `app/api/vehicles/resolve/route.ts`
 

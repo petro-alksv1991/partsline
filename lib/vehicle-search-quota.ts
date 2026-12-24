@@ -8,6 +8,10 @@ import { prisma } from '@/lib/prisma';
 
 export const GUEST_DAILY_LIMIT = 3;
 export const USER_DAILY_LIMIT  = 10;
+/** Спільний на всіх гостей (сайт + мобільний API) ліміт реальних викликів VIS за добу UTC. */
+export const GUEST_VIS_DAILY_LIMIT = 50;
+
+const GUEST_VIS_KEY = 'vis:guest';
 
 const GUEST_COOKIE = 'pl_guest_id';
 const GUEST_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
@@ -65,4 +69,21 @@ export async function consumeVehicleSearchQuota(req: NextRequest) {
   const used = Math.max(0, ...rows.map(r => Number(r.count)));
 
   return { allowed: used <= limit, limit, used, guest: !userId };
+}
+
+/**
+ * Атомарно резервує один виклик VIS зі спільного денного ліміту гостей. false — ліміт вичерпано.
+ * Не залежить від IP, cookie чи ID пристрою, тому їх зміна ліміт не обходить.
+ * Викликати лише після промаху кешу, безпосередньо перед зверненням до VIS.
+ */
+export async function reserveGuestVisCall(): Promise<boolean> {
+  const day = new Date(new Date().toISOString().slice(0, 10));
+  const rows = await prisma.$queryRaw<{ count: number }[]>`
+    INSERT INTO "VehicleSearchQuota" ("key", "day", "count")
+    VALUES (${GUEST_VIS_KEY}, ${day}::date, 1)
+    ON CONFLICT ("key", "day") DO UPDATE SET "count" = "VehicleSearchQuota"."count" + 1
+    WHERE "VehicleSearchQuota"."count" < ${GUEST_VIS_DAILY_LIMIT}
+    RETURNING "count"
+  `;
+  return rows.length > 0;
 }

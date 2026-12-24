@@ -214,6 +214,11 @@ export function normalizePlate(plate: string): string {
     .replace(/[АВЕІКМНОРСТХ]/g, (ch) => CYRILLIC_TO_LATIN[ch] ?? ch);
 }
 
+/** Чи витратить розшифровка номера кредит VIS (українські номери йдуть у RegCheck, mock — нікуди). */
+export function plateUsesVis(normalisedPlate: string): boolean {
+  return process.env.VIS_MOCK !== 'true' && normalisedPlate !== '' && !isUkrainianPlate(normalisedPlate);
+}
+
 // ─── resolvePlate ─────────────────────────────────────────────────────────────
 
 /**

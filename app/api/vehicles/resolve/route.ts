@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { VehicleIdentifierType } from '@prisma/client';
-import { normalizePlate, resolvePlate, resolveVin, VISError } from '@/lib/vis';
+import { normalizePlate, plateUsesVis, resolvePlate, resolveVin, VISError } from '@/lib/vis';
 import { prisma } from '@/lib/prisma';
 import { readVehicleOemSet } from '@/lib/matching/vehicle-oem-cache';
-import { consumeVehicleSearchQuota } from '@/lib/vehicle-search-quota';
+import { consumeVehicleSearchQuota, reserveGuestVisCall } from '@/lib/vehicle-search-quota';
 
 export const runtime = 'nodejs';
 
@@ -52,6 +52,18 @@ export async function GET(req: NextRequest) {
         mfrName:     cached.mfrName,
         ...(vin ? { vin } : {}),
       });
+    }
+
+    // Спільний денний ліміт гостей на реальні виклики VIS (захист від масового перебору)
+    if (quota.guest && key.type === 'PLATE' && plateUsesVis(key.value) && !(await reserveGuestVisCall())) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'Limite dépassée. Pour continuer, inscrivez-vous gratuitement.',
+          limitExceeded: true,
+        },
+        { status: 429 },
+      );
     }
 
     const vehicles = key.type === 'PLATE' ? await resolvePlate(key.value) : await resolveVin(key.value);
