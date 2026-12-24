@@ -58,6 +58,16 @@ export default async function UsersPage(props: {
     return [{ name: name || user.email, searches: s._sum.count ?? 0 }];
   });
 
+  // Кожен пошук гостя збільшує і "ip:", і "guest:" — беремо лише "ip:", щоб не рахувати двічі
+  const guestStats = await prisma.vehicleSearchQuota.aggregate({
+    where: { key: { startsWith: "ip:" } },
+    _sum: { count: true },
+  });
+  const guestSearches = guestStats._sum.count ?? 0;
+  if (guestSearches > 0) {
+    topSearchData.push({ name: "Гості", searches: guestSearches });
+  }
+
   const totalPages = Math.ceil(total / PAGE_SIZE);
 
   function pageHref(p: number) {
