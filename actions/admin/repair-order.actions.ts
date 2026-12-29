@@ -75,14 +75,25 @@ export async function searchProductsForRepairOrder(query: string) {
 
   const products = await prisma.product.findMany({
     where,
-    select: { id: true, title: true, quantityStore: true, price: true },
+    select: {
+      id: true,
+      title: true,
+      quantityStore: true,
+      price: true,
+      images: { take: 1, select: { url: true } },
+    },
     orderBy: { title: "asc" },
     take: 100,
   })
 
   log.info({ result: { count: products.length } }, "Products found")
 
-  return PriceUtils.transformDecimal(products)
+  return PriceUtils.transformDecimal(
+    products.map(({ images, ...product }) => ({
+      ...product,
+      image: images[0]?.url ?? null,
+    })),
+  )
 }
 
 function buildRepairOrderWhere(isCompleted: boolean, search?: string) {
@@ -159,7 +170,11 @@ export async function getRepairOrderById(id: number): Promise<RepairOrderWithPar
         orderBy: { id: "asc" },
         include: {
           product: {
-            select: { quantityStore: true, price: true },
+            select: {
+              quantityStore: true,
+              price: true,
+              images: { take: 1, select: { url: true } },
+            },
           },
         },
       },

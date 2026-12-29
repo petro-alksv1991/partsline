@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { Role } from '@prisma/client';
+import { Role, type Prisma } from '@prisma/client';
 import { PriceUtils } from '@/utils/common/price.utils';
 import { PAGE_SIZE } from '@/utils/app-constants';
 import { markerCodeNorms } from '@/lib/cross-codes';
@@ -34,6 +34,45 @@ const PRODUCT_SELECT = {
   side:          true,
   images: { select: { url: true }, take: 1, orderBy: { position: 'asc' as const } },
 } as const;
+
+// Порядок за наявністю, як на сторінці пошуку (storefrontOrderSql у lib/product-search.ts):
+// спочатку «En stock» (quantityStore), потім лише «Entrepôt de transit» (quantityStock), решта в кінці.
+const IN_STORE_WHERE     = { quantityStore: { gt: 0 } };
+const TRANSIT_ONLY_WHERE = { quantityStore: { lte: 0 }, quantityStock: { gt: 0 } };
+
+const PRODUCT_ORDER = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
+
+function stockRank(p: { quantityStore: number; quantityStock: number }): number {
+  if (p.quantityStore > 0) return 0;
+  if (p.quantityStock > 0) return 1;
+  return 2;
+}
+
+// Сторінка віртуального списку, складеного з груп, що йдуть одна за одною.
+// Групи не мають перетинатися, інакше товар потрапить у список двічі.
+async function findGroupedPage(groups: Prisma.ProductWhereInput[], page: number) {
+  const counts = await Promise.all(groups.map((where) => prisma.product.count({ where })));
+  const start = (page - 1) * PAGE_SIZE;
+  const end   = start + PAGE_SIZE;
+
+  let offset = 0;
+  const queries = groups.map((where, index) => {
+    const groupStart = offset;
+    offset += counts[index];
+    const from = Math.max(start, groupStart);
+    const take = Math.min(end, offset) - from;
+    if (take <= 0) return Promise.resolve([]);
+    return prisma.product.findMany({
+      where,
+      orderBy: PRODUCT_ORDER,
+      select:  PRODUCT_SELECT,
+      skip:    from - groupStart,
+      take,
+    });
+  });
+
+  return { rows: (await Promise.all(queries)).flat(), totalCount: offset };
+}
 
 export async function GET(req: NextRequest) {
   const sp    = req.nextUrl.searchParams;
@@ -74,17 +113,13 @@ export async function GET(req: NextRequest) {
       ],
     };
     const where = withAttributeFilters(baseWhere, attributeFilters);
-    const [session, discount, totalCount, rows, filters] = await Promise.all([
+    const [session, discount, { rows, totalCount }, filters] = await Promise.all([
       getServerSession(authOptions),
       prisma.discount.findFirst(),
-      prisma.product.count({ where }),
-      prisma.product.findMany({
-        where,
-        orderBy: [{ createdAt: 'desc' }],
-        select: PRODUCT_SELECT,
-        skip: (page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
-      }),
+      findGroupedPage(
+        [{ AND: [where, IN_STORE_WHERE] }, { AND: [where, TRANSIT_ONLY_WHERE] }],
+        page,
+      ),
       loadCategoryAttributeFilters(baseWhere),
     ]);
     const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
@@ -133,7 +168,7 @@ export async function GET(req: NextRequest) {
           ],
         },
         select: PRODUCT_SELECT,
-        orderBy: [{ createdAt: 'desc' }],
+        orderBy: PRODUCT_ORDER,
       }),
     ]);
 
@@ -146,7 +181,10 @@ export async function GET(req: NextRequest) {
         })
       : [];
     const matchedIds = new Set(crossRows.map(r => r.productId));
-    const matched = allInCategory.filter(p => matchedIds.has(p.id));
+    // sort стабільний: усередині групи лишається порядок із БД.
+    const matched = allInCategory
+      .filter(p => matchedIds.has(p.id))
+      .sort((a, b) => stockRank(a) - stockRank(b));
     const matchedProductIds = matched.map((product) => product.id);
     const [filters, allowedIds] = await Promise.all([
       matchedProductIds.length
@@ -187,52 +225,18 @@ export async function GET(req: NextRequest) {
       { quantityStock: 0, quantityStore: 0 },
     ],
   };
-  const realFilter = {
-    price: { gt: 0 },
-    OR: [{ quantityStock: { gt: 0 } }, { quantityStore: { gt: 0 } }],
-  };
-  const realWhere    = withAttributeFilters({ AND: [activeCategoryWhere, realFilter] }, attributeFilters);
-  const phantomWhere = withAttributeFilters({ AND: [activeCategoryWhere, phantomFilter] }, attributeFilters);
+  const groups = [
+    { price: { gt: 0 }, ...IN_STORE_WHERE },
+    { price: { gt: 0 }, ...TRANSIT_ONLY_WHERE },
+    phantomFilter,
+  ].map((group) => withAttributeFilters({ AND: [activeCategoryWhere, group] }, attributeFilters));
 
-  const [session, discount, realCount, phantomCount, filters] = await Promise.all([
+  const [session, discount, { rows: rawProducts, totalCount }, filters] = await Promise.all([
     getServerSession(authOptions),
     prisma.discount.findFirst(),
-    prisma.product.count({ where: realWhere }),
-    prisma.product.count({ where: phantomWhere }),
+    findGroupedPage(groups, page),
     loadCategoryAttributeFilters(activeCategoryWhere),
   ]);
-
-  const totalCount = realCount + phantomCount;
-
-  // Вікно пагінації над віртуальним списком [реальні… , привиди…].
-  // Реальні беруться першими; привиди добираються лише коли сторінка виходить за межі реальних.
-  const start       = (page - 1) * PAGE_SIZE;
-  const end         = start + PAGE_SIZE;
-  const realTake    = Math.max(0, Math.min(end, realCount) - start);
-  const phantomSkip = Math.max(0, start - realCount);
-  const phantomTake = Math.max(0, end - Math.max(start, realCount));
-
-  const [realRows, phantomRows] = await Promise.all([
-    realTake > 0
-      ? prisma.product.findMany({
-          where:   realWhere,
-          orderBy: [{ createdAt: 'desc' }],
-          select:  PRODUCT_SELECT,
-          skip:    start,
-          take:    realTake,
-        })
-      : Promise.resolve([]),
-    phantomTake > 0
-      ? prisma.product.findMany({
-          where:   phantomWhere,
-          orderBy: [{ createdAt: 'desc' }],
-          select:  PRODUCT_SELECT,
-          skip:    phantomSkip,
-          take:    phantomTake,
-        })
-      : Promise.resolve([]),
-  ]);
-  const rawProducts = [...realRows, ...phantomRows];
 
   const userRole: Role = (session?.user?.role as Role) ?? Role.USER;
   const discountPct    = discount?.percent ?? 0;
