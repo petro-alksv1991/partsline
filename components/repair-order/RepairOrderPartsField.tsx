@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { searchProductsForRepairOrder } from "@/actions/admin/repair-order.actions"
 import type { RepairOrderPartInput } from "@/validators/repair-order.schema"
 
+import { ProductThumbnail } from "@/components/product-sale/ProductThumbnail"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -34,6 +35,7 @@ type SearchProduct = {
   title: string
   quantityStore: number
   price: number
+  image: string | null
 }
 
 type DefaultPartItem = {
@@ -42,6 +44,7 @@ type DefaultPartItem = {
   qty: number
   quantityStore?: number
   price?: number | null
+  image?: string | null
 }
 
 type PartItem = {
@@ -52,6 +55,7 @@ type PartItem = {
   quantityStore: number
   productDeleted: boolean
   price: number | null
+  image: string | null
 }
 
 type RepairOrderPartsFieldProps = {
@@ -135,6 +139,7 @@ export function RepairOrderPartsField({
         quantityStore: part.quantityStore ?? 9999,
         productDeleted,
         price: part.price,
+        image: part.image ?? null,
       }
     }),
   )
@@ -145,7 +150,7 @@ export function RepairOrderPartsField({
   const virtualizer = useVirtualizer({
     count: parts.length,
     getScrollElement: () => tableScrollRef.current,
-    estimateSize: () => 49,
+    estimateSize: () => 57,
     overscan: 5,
   })
 
@@ -188,6 +193,7 @@ export function RepairOrderPartsField({
           title: r.title,
           quantityStore: r.quantityStore,
           price: r.price,
+          image: r.image,
         })),
       )
     }, 300)
@@ -221,6 +227,7 @@ export function RepairOrderPartsField({
           quantityStore: product.quantityStore,
           productDeleted: false,
           price: product.price,
+          image: product.image,
         },
       ]
     })
@@ -285,7 +292,10 @@ export function RepairOrderPartsField({
                   className={atMax ? "text-muted-foreground" : undefined}
                 >
                   <span className="flex w-full items-center justify-between gap-2">
-                    <span>{product.title}</span>
+                    <span className="flex items-center gap-2">
+                      <ProductThumbnail image={product.image} title={product.title} />
+                      <span>{product.title}</span>
+                    </span>
                     {outOfStock ? (
                       <span className="text-xs text-muted-foreground">Немає на складі</span>
                     ) : atMax ? (
@@ -313,6 +323,7 @@ export function RepairOrderPartsField({
             <Table>
               <TableHeader className="sticky top-0 z-10 bg-background">
                 <TableRow>
+                  <TableHead className="w-12" />
                   <TableHead className="text-muted-foreground">Назва запчастини</TableHead>
                   <TableHead className="w-24 text-muted-foreground">Ціна</TableHead>
                   <TableHead className="w-36 text-muted-foreground">Кількість</TableHead>
@@ -334,6 +345,9 @@ export function RepairOrderPartsField({
                       ref={virtualizer.measureElement}
                       className={highlighted ? "bg-destructive/5" : undefined}
                     >
+                      <TableCell className="pl-4 pr-0">
+                        <ProductThumbnail image={part.image} title={part.title} size="md" />
+                      </TableCell>
                       <TableCell className="font-medium">
                         <div className="flex flex-col gap-0.5">
                           <span className={cn(highlighted && "text-destructive")}>{part.title}</span>

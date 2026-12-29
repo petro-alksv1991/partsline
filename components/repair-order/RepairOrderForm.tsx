@@ -231,6 +231,7 @@ export default function RepairOrderForm({ order }: RepairOrderFormProps) {
               qty: part.qty,
               quantityStore: part.product?.quantityStore,
               price: PriceUtils.convertDecimalToNumber(part.price),
+              image: part.product?.images[0]?.url ?? null,
             })) ?? []
           }
           onChange={handlePartsChange}

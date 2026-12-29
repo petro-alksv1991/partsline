@@ -1,7 +1,7 @@
 "use client"
 
-import Image from "next/image"
 import type { SearchProduct, SaleItem } from "./types"
+import { ProductThumbnail } from "./ProductThumbnail"
 import {
   Combobox,
   ComboboxContent,
@@ -68,23 +68,7 @@ export function ProductSearchCombobox({
                 >
                   <span className="flex w-full items-center justify-between gap-2">
                     <span className="flex items-center gap-2">
-                      <span className="size-8 shrink-0 overflow-hidden rounded bg-muted flex items-center justify-center">
-                        {product.image ? (
-                          <Image
-                            src={product.image}
-                            alt={product.title}
-                            width={32}
-                            height={32}
-                            className="size-8 object-cover"
-                          />
-                        ) : (
-                          <span className="size-4 text-muted-foreground/40">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909M3 21h18M3 3h18" />
-                            </svg>
-                          </span>
-                        )}
-                      </span>
+                      <ProductThumbnail image={product.image} title={product.title} />
                       <span>{product.title}</span>
                     </span>
                     {outOfStock || atMax ? (
