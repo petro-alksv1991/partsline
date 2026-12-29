@@ -41,12 +41,12 @@ function Calendar({
     }
   }, [selected, locale])
 
-  const weekdays = moment().locale(locale).localeData().weekdaysMin()
   const monthStart = viewMonth.clone().startOf("month")
   const gridStart = monthStart.clone().startOf("week")
   const days = Array.from({ length: CALENDAR_DAYS }, (_, index) =>
     gridStart.clone().add(index, "days")
   )
+  const weekdays = days.slice(0, 7).map((day) => day.format("dd"))
   const today = moment().startOf("day")
 
   function handleSelect(day: Moment) {
